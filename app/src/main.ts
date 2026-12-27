@@ -10,6 +10,7 @@ import { flyScreen } from './screens/fly.ts';
 import { menuScreen } from './screens/menu.ts';
 import { pathScreen } from './screens/path.ts';
 import { Store, emptyDesign, forSharing, fromPreset, readDesign, withOwn } from './store.ts';
+import { fileName, objText, saveFile } from './save.ts';
 import { h, iconButton, mass, short, toClipboard } from './ui.ts';
 import { blow } from './view/site.ts';
 import { View } from './view/view.ts';
@@ -76,11 +77,14 @@ async function start(given: unknown) {
   const name = h('input', { id: 'name', 'aria-label': 'Name of this rocket', maxlength: 60, spellcheck: false, onchange: () => void store.edit('the name', d => { d.name = name.value.trim() || 'Untitled'; }) });
   const undo = iconButton('undo', 'Undo', () => store.undo()), redo = iconButton('redo', 'Redo', () => store.redo());
   const menu = at('menu') as HTMLDialogElement, code = h('textarea', { id: 'design-code', rows: 4, spellcheck: false, 'aria-label': 'Design as text' });
+  const objSize = h('select', { id: 'obj-size' }, [[1, 'Life size'], [10, '1 to 10'], [24, '1 to 24'], [48, '1 to 48'], [100, '1 to 100'], [200, '1 to 200']].map(([v, t]) => h('option', { value: v, selected: v === 100 }, t)));
   const load = (d: ReturnType<typeof fromPreset>) => { menu.close(); void store.edit('opening another rocket', x => { Object.assign(x, withOwn(d, x.own)); }).then(() => { view.frame(); if (mode !== 'build') void app.go(mode); }); };
   menu.append(h('h2', {}, 'Open a rocket'), h('div', { class: 'presets' }, h('button', { type: 'button', onclick: () => load(emptyDesign()) }, h('b', {}, 'Empty base'), h('span', {}, 'Start with nothing and build your own, with ready parts or parts you make.')), presets.map(p => h('button', { type: 'button', onclick: () => load(fromPreset(p.id)) }, h('b', {}, p.name), h('span', {}, p.description)))),
     h('h2', {}, 'Save or share a design'), h('p', { class: 'hint' }, 'Your design is kept in this browser. To keep it elsewhere or send it to someone, copy its text. To open one, paste its text here.'), code,
     h('div', { class: 'row' }, h('button', { type: 'button', onclick: async () => { code.value = JSON.stringify({ schema: 'superior/build@1', ...forSharing(store.design) }); code.select(); app.say(await toClipboard(code.value) ? 'Design copied.' : 'Copy the selected text to keep it.'); } }, 'Copy this design'),
-      h('button', { type: 'button', onclick: () => { const d = readDesign(code.value); if (d) load(d); else app.say('That text is not a rocket design.'); } }, 'Open pasted design'), h('button', { type: 'button', onclick: () => menu.close() }, 'Close')));
+      h('button', { type: 'button', onclick: () => { const d = readDesign(code.value); if (d) load(d); else app.say('That text is not a rocket design.'); } }, 'Open pasted design'), h('button', { type: 'button', onclick: () => menu.close() }, 'Close')),
+    h('h2', {}, 'Save files'), h('p', { class: 'hint' }, 'The outer shape of the whole rocket, for 3D printing and drawing programs. In millimetres.'),
+    h('div', { class: 'row' }, h('label', { class: 'inline', for: 'obj-size' }, 'Size', objSize), h('button', { type: 'button', onclick: async () => { if (!store.items.length) { app.say('Nothing on the base yet.'); return; } const text = await saveFile(fileName(store.design.name, 'obj'), objText(view.rocket.bodies(), Number(objSize.value), view.rocket.group)); menu.close(); app.say(text); } }, 'Save the shape (OBJ)')));
   menu.addEventListener('click', e => { if (e.target === menu) menu.close(); });
   at('bar').append(h('button', { type: 'button', class: 'rockets', onclick: () => { code.value = ''; menu.showModal(); } }, 'Rockets'), undo, redo);
   const plainName = h('span', { hidden: true }, 'Drone test'), sub = at('sub'); at('bar-name').append(name, plainName);

@@ -1,7 +1,9 @@
 // Build: pick parts, stack them, look inside, change what they are made of.
-import type { Design, Part } from '../contract.ts';
+import type { Design, Effect, Part, SetValues } from '../contract.ts';
 import type { App } from '../main.ts';
-import { fitsAt, goodWeight, isSurface, isOwn, partList, parts, placeFor, toBuild, toItems, type Item } from '../kit.ts';
+import { finPoints } from '../view/own.ts';
+import { fileName, objText, saveFile } from '../save.ts';
+import { cleanSet, ownShapes, setOf, fitsAt, goodWeight, isSurface, isOwn, partList, parts, placeFor, toBuild, toItems, type Item } from '../kit.ts';
 import { force } from '../flight.ts';
 import { makeScreen } from './make.ts';
 import { h, icon, iconButton, mass, num, short, volume, choice } from '../ui.ts';
@@ -14,11 +16,11 @@ const materialNames: Record<string, string> = {
 export const materialName = (id: string) => materialNames[id] ?? (id[0]!.toUpperCase() + id.slice(1)).replace(/_/g, ' ');
 
 export function buildScreen(app: App, root: HTMLElement) {
-  const { store, view } = app;
+  const { store, view, core } = app;
   let picked: number | null = null;   // index into items
   let search = '', kind = '', onlyFits = true;
 
-  type Tab = 'parts' | 'rocket' | 'stuff' | 'seams';
+  type Tab = 'parts' | 'rocket' | 'balance' | 'stuff' | 'seams';
   // ---- the panel at the bottom ----
   const cards = h('div', { class: 'cards' }), pick = h('div', { class: 'pick', hidden: true });
   const find = h('input', { type: 'search', id: 'part-search', placeholder: 'Search', 'aria-label': 'Search parts', oninput: () => { search = find.value.toLowerCase(); drawParts(); } });
@@ -26,8 +28,8 @@ export function buildScreen(app: App, root: HTMLElement) {
   const fitBox = h('input', { type: 'checkbox', id: 'part-fits', checked: true, onchange: () => { onlyFits = fitBox.checked; drawParts(); } });
   const makeOne = h('button', { type: 'button', class: 'tool make', onclick: () => make(null) }, icon('plus') as unknown as Node, 'Make a part');
   const filters = h('div', { class: 'row filters' }, makeOne, pickKind, find, h('label', { class: 'check', for: 'part-fits' }, fitBox, 'Only what fits'));
-  const facts = h('div', { class: 'facts' }), stack = h('ol', { class: 'cards stack' }), rocket = h('div', { class: 'whole' }, facts, stack), stuff = h('div', { class: 'grid stuff' }), seams = h('div', { class: 'grid seams' });
-  const tabs = choice<Tab>('Show', [['parts', 'Parts'], ['rocket', 'Rocket'], ['stuff', 'Materials'], ['seams', 'Joints']], t => { dock.dataset.tab = t; tabs.set(t); shut(false); if (t === 'rocket') drawStack(); });
+  const facts = h('div', { class: 'facts' }), stack = h('ol', { class: 'cards stack' }), rocket = h('div', { class: 'whole' }, facts, stack), stuff = h('div', { class: 'grid stuff' }), seams = h('div', { class: 'grid seams' }), balance = h('div', { class: 'balance' });
+  const tabs = choice<Tab>('Show', [['parts', 'Parts'], ['rocket', 'Rocket'], ['balance', 'Air and balance'], ['stuff', 'Materials'], ['seams', 'Joints']], t => { dock.dataset.tab = t; tabs.set(t); shut(false); if (t === 'rocket') drawStack(); if (t === 'balance') void drawBalance(); });
   const cut = h('button', { type: 'button', class: 'tool', 'aria-pressed': 'false', 'aria-label': 'Look inside', title: 'Look inside', onclick: async () => {
     const on = !view.rocket.isOpen;
     cut.setAttribute('aria-pressed', String(on));
@@ -36,7 +38,7 @@ export function buildScreen(app: App, root: HTMLElement) {
   } }, icon('cut') as unknown as Node, h('span', {}, 'Look inside'));
   const whole = iconButton('look', 'Show the whole rocket', () => view.frame());
   const fold = iconButton('down', 'Hide the panel', () => shut(!dock.classList.contains('shut')));
-  const dock = h('section', { class: 'panel dock', 'aria-label': 'Build', 'data-tab': 'parts' }, h('div', { class: 'head' }, tabs.el, filters, h('div', { class: 'row ends' }, cut, whole, fold)), pick, cards, rocket, stuff, seams);
+  const dock = h('section', { class: 'panel dock', 'aria-label': 'Build', 'data-tab': 'parts' }, h('div', { class: 'head' }, tabs.el, filters, h('div', { class: 'row ends' }, cut, whole, fold)), pick, cards, rocket, balance, stuff, seams);
   tabs.set('parts');
   function shut(on: boolean) { dock.classList.toggle('shut', on); fold.replaceChildren(icon(on ? 'up' : 'down') as unknown as Node); fold.setAttribute('aria-label', on ? 'Show the panel' : 'Hide the panel'); fold.title = on ? 'Show the panel' : 'Hide the panel'; fitPanels(); view.frame(); }
   // A wheel that only goes up and down also moves the row of cards.
@@ -132,6 +134,19 @@ export function buildScreen(app: App, root: HTMLElement) {
         save(Math.abs(x - own) < own * 1e-5 ? undefined : x);
       } }), set !== undefined && h('button', { type: 'button', class: 'link', onclick: () => save(undefined) }, `Back to ${mass(own)}`));
   }
+  /** A number the player may set in place of ours. Empty means ours. */
+  const setField = (id: string, label: string, now: number | undefined, ours: string, most: number, save: (x: number | undefined) => void) => h('label', { for: id }, label,
+    h('input', { type: 'number', id, min: 0, max: most, step: 'any', placeholder: ours, value: now ?? '', onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === 'Enter') (e.target as HTMLElement).blur(); }, onchange: (e: Event) => {
+      const i = e.target as HTMLInputElement, x = i.valueAsNumber; if (i.value !== '' && !(x >= 0 && x <= most)) { app.say(`Choose a number from 0 to ${short(most)}, or leave it empty.`); i.value = String(now ?? ''); return; }
+      save(i.value === '' ? undefined : x);
+    } }));
+  let moreOpen = false;
+  /** Balance point and drag, for those who know better than our formulas. */
+  const more = (id: string, name: string, set: SetValues, long: number, height: number, change: (it: Item) => SetValues, i: number) => {
+    const put = (k: 'balance_m' | 'cd') => (x: number | undefined) => void store.edit(`the values of ${name}`, d => { reweigh(d, i, it => { const v = change(it); if (x === undefined) delete v[k]; else v[k] = x; }); d.path = null; });
+    return h('details', { class: 'more weigh', open: moreOpen, ontoggle: (e: Event) => { moreOpen = (e.target as HTMLDetailsElement).open; } }, h('summary', {}, set.balance_m !== undefined || set.cd !== undefined ? 'Balance and drag (set)' : 'Balance and drag'),
+      setField(`balance-${id}`, 'Balance point from its foot, m ', set.balance_m, short(height), long, put('balance_m')), setField(`cd-${id}`, 'Drag coefficient ', set.cd, 'from shape', 20, put('cd')));
+  };
   /** Change one item of the list inside the design. */
   const reweigh = (d: Design, i: number, fn: (it: Item) => void) => { const it = toItems(d.build); fn(it[i]!); d.build = toBuild(it); };
 
@@ -143,7 +158,9 @@ export function buildScreen(app: App, root: HTMLElement) {
     const p = parts.get(it.part)!; pick.dataset.at = String(i);
     pick.replaceChildren(h('b', {}, p.display),
       weightField(`weight-${i}`, p.display, w[p.id]?.[0] ?? 0, it.dry_kg, (d, kg) => reweigh(d, i, x => { if (kg === undefined) delete x.dry_kg; else x.dry_kg = kg; })),
+      more(String(i), p.display, it, p.length_m, w[p.id]?.[1] ?? 0, x => x, i),
       ...(isOwn(p) ? [h('button', { type: 'button', onclick: () => make(p.id) }, 'Change its shape')] : []),
+      h('button', { type: 'button', title: 'For 3D printing and drawing programs, life size in millimetres', onclick: async () => { app.say(await saveFile(fileName(p.display, 'obj'), objText([view.rocket.bodies()[partIndex(i)]!], 1, view.rocket.bodies()[partIndex(i)]!))); } }, 'Save its shape'),
       h('div', { class: 'acts' },
         iconButton('up', 'Move up', () => move(i, -1), i === 0 ? { disabled: true } : {}), iconButton('down', 'Move down', () => move(i, 1), i === all.length - 1 ? { disabled: true } : {}),
         iconButton('zoom', 'Look closer', () => select(i, true)), iconButton('bin', 'Remove', () => { void store.restack(`removing ${p.display}`, x => { x.splice(i, 1); }).then(() => select(null)); })),
@@ -151,6 +168,7 @@ export function buildScreen(app: App, root: HTMLElement) {
         const f = parts.get(s.part)!, room = p.length_m - f.length_m;
         return h('div', { class: 'fin' }, h('span', {}, f.display),
           weightField(`weight-${i}-${k}`, f.display, w[f.id]?.[0] ?? 0, s.dry_kg, (d, kg) => reweigh(d, i, x => { const y = x.surface[k]!; if (kg === undefined) delete y.dry_kg; else y.dry_kg = kg; })),
+          more(`${i}-${k}`, f.display, s, f.length_m, w[f.id]?.[1] ?? 0, x => x.surface[k]!, i),
           room > 0.05 && h('input', { type: 'range', id: `fin-${i}-${k}`, min: 0, max: room, step: room / 100, value: s.offset_y_m, 'aria-label': `Height of ${f.display}`, title: 'Height on the part', oninput: (e: Event) => {
             const y = Number((e.target as HTMLInputElement).value);
             void store.edit(`moving ${f.display}`, d => { const st = d.build.stages; let n = i; for (const g of st) { if (n < g.stack.length) { const mine = g.surface!.filter(x => x.on === n)[k]; if (mine) mine.offset_y_m = y; break; } n -= g.stack.length; } }, `fin-${i}-${k}`);
@@ -222,12 +240,50 @@ export function buildScreen(app: App, root: HTMLElement) {
       }));
   }
 
+  // ---- what each part does to the whole ----
+  let mach = 0.3, effectTurn = 0;
+  const speedPick = choice<number>('Speed, as a Mach number', [[0.3, 'Mach 0.3'], [0.9, '0.9'], [1.1, '1.1'], [2, '2'], [5, '5']], m => { mach = m; speedPick.set(m); void drawBalance(); }); speedPick.set(mach);
+  async function drawBalance() {
+    if (dock.dataset.tab !== 'balance' || balance.contains(document.activeElement) && document.activeElement?.tagName === 'INPUT') return;
+    const mine = ++effectTurn, r = store.facts.report, first = r?.firing_order[0];
+    if (!r || !first) { balance.replaceChildren(h('p', { class: 'hint' }, 'Fix the rocket first, then what each part does shows here.')); return; }
+    const all = await core.effects(store.design.build, mach).catch(() => [] as Effect[]); if (mine !== effectTurn) return;
+    const kg = all.reduce((a, e) => a + e.mass_kg, 0), cg = all.reduce((a, e) => a + e.mass_kg * e.balance_m, 0) / kg, lift = all.reduce((a, e) => a + e.lift, 0), cp = all.reduce((a, e) => a + e.lift * (e.pressure_m ?? 0), 0) / lift, cd = all.reduce((a, e) => a + e.cd, 0), wide = store.facts.layout.diameter_m;
+    const spin = all.reduce((a, e) => a + e.spins * e.holds_spin, 0) / (all.reduce((a, e) => a + e.holds_spin, 0) || 1), turns = Math.abs(spin) > 1e-6;
+    const called = (e: Effect) => { const s = store.design.build.stages[e.stage]!; return parts.get(e.surface ? s.surface![e.index]!.part : s.stack[e.index]!)?.display ?? ''; };
+    const head = ['Part', 'Weight', 'Balance from nose', 'Drag', 'Holds it straight', ...(turns ? ['Spin alone, 100 m/s'] : [])];
+    balance.replaceChildren(h('div', {}, sideView(cg, cp), h('p', { class: 'hint' }, `${short((cp - cg) / wide)} body widths between the two. ${cp > cg ? 'The air pushes behind the balance point, which keeps it straight.' : 'The air pushes ahead of the balance point: it needs steering.'}${turns ? ` It settles at ${short(Math.abs(spin) * 100)} turns a second at 100 m/s.` : ''}`),
+      h('details', { open: !!store.items.find(i => i.stage?.set && Object.keys(i.stage.set).length) }, h('summary', {}, 'Set the values of a whole stage'), ...store.design.build.stages.map((s, n) => {
+        const put = (k: keyof SetValues) => (x: number | undefined) => void store.edit(`the values of stage ${n + 1}`, d => { const st = d.build.stages[n]!, set = setOf(st.set_stage); if (x === undefined) delete set[k]; else set[k] = x; if (Object.keys(set).length) st.set_stage = cleanSet(set); else delete st.set_stage; d.path = null; });
+        const long = s.stack.reduce((a, id) => a + parts.get(id)!.length_m, 0), set = s.set_stage ?? {}, own = all.filter(e => e.stage === n);
+        return h('div', {}, h('b', {}, `Stage ${store.design.build.stages.length - n}`), h('div', { class: 'setrow' }, setField(`stage-kg-${n}`, 'Empty weight, kg', set.dry_kg, 'added up', 1e7, put('dry_kg')), setField(`stage-balance-${n}`, 'Balance from its foot, m', set.balance_m, 'worked out', long, put('balance_m')), setField(`stage-cd-${n}`, 'Drag coefficient', set.cd, short(own.reduce((a, e) => a + e.cd, 0)), 20, put('cd'))));
+      }))),
+      h('div', { class: 'shares' }, speedPick.el, h('table', {}, h('thead', {}, h('tr', {}, head.map(t => h('th', { scope: 'col' }, t)))), h('tbody', {}, ...all.map(e => h('tr', {}, h('td', {}, called(e)), h('td', {}, mass(e.mass_kg)), h('td', {}, `${short(e.balance_m)} m`), h('td', {}, `${num(100 * e.cd / cd)}%`),
+        h('td', {}, Math.abs(e.lift) < 1e-6 ? '–' : `${e.lift * (e.pressure_m! - cg) >= 0 ? '+' : '−'}${short(Math.abs(e.lift * (e.pressure_m! - cg) / lift / wide))}`), turns && h('td', {}, e.spins ? short(Math.abs(e.spins) * 100) : '–'))),
+        h('tr', {}, h('td', {}, 'Whole rocket'), h('td', {}, mass(kg)), h('td', {}, `${short(cg)} m`), h('td', {}, `Cd ${short(cd)}`), h('td', {}, short((cp - cg) / wide)), turns && h('td', {}, short(Math.abs(spin) * 100)))))));
+  }
+  /** The rocket lying on its side, nose left, with its two important points. */
+  function sideView(cg: number, cp: number): Node {
+    const l = store.facts.layout, W = 400, H = 84, out = Math.max(...l.parts.map(p => p.part.diameter_m / 2 + (p.part.fins?.span_m ?? 0))), k = Math.min((W - 16) / l.length_m, (H - 34) / 2 / out), mid = (H - 22) / 2, x0 = (W - l.length_m * k) / 2;
+    const X = (s: number) => (x0 + s * k).toFixed(1), s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.setAttribute('class', 'side'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', `Balance point ${short(cg)} m from the nose, centre of air forces ${short(cp)} m`);
+    let d = '';
+    for (const p of l.parts) {
+      const top = l.length_m - p.base_m - p.part.length_m;
+      if (p.surface) { const f = p.part.fins!, own = ownShapes.get(p.part.model)?.sketch, r = p.part.diameter_m / 2, pts = own ? finPoints(own) : [[0, 0], [f.sweep_length_m ?? 0, f.span_m], [(f.sweep_length_m ?? 0) + f.tip_chord_m, f.span_m], [p.part.length_m, 0]]; for (const way of [1, -1]) d += `<path d="M${pts.map(([a, b]) => `${X(top + a!)} ${(mid - way * (r + b!) * k).toFixed(1)}`).join('L')}Z"/>`; continue; }
+      const o = p.part.outline_m ?? [[0, p.part.diameter_m / 2], [p.part.length_m, p.part.diameter_m / 2]];
+      d += `<path d="M${[...o.map(([a, r]) => `${X(top + a)} ${(mid - r * k).toFixed(1)}`), ...[...o].reverse().map(([a, r]) => `${X(top + a)} ${(mid + r * k).toFixed(1)}`)].join('L')}Z"/>`;
+    }
+    const near = Math.abs(cg - cp) * k < 130, left = cg < cp, tag = (x: number, first: boolean) => `x="${near ? (first ? Number(X(x)) + 8 : Number(X(x)) - 8) : X(x)}" text-anchor="${near ? (first ? 'end' : 'start') : 'middle'}"`;
+    s.innerHTML = `${d}<circle class="cg" cx="${X(cg)}" cy="${mid}" r="4.5"/><circle class="cp" cx="${X(cp)}" cy="${mid}" r="6.5"/><text ${tag(cg, left)} y="${H - 5}">balance point</text><text ${tag(cp, !left)} y="${H - 5}">air pushes here</text>`;
+    return s;
+  }
+
   function fitPanels() { view.setInsets({ left: 0, right: 0, top: innerWidth <= 640 ? 110 : 20, bottom: innerHeight - (dock.hidden ? maker.el : dock).getBoundingClientRect().top }); }
 
   store.on(() => {
     if (!store.facts) return;
     if (picked !== null && picked >= items().length) picked = null;
-    drawFacts(); drawPick(); drawStack(); drawParts(); drawStuff(); drawSeams();
+    drawFacts(); drawPick(); drawStack(); drawParts(); drawStuff(); drawSeams(); void drawBalance();
   });
   return {
     enter() { view.mode = 'orbit'; view.moment = null; view.setLive(false); fitPanels(); view.frame(); if (picked !== null) select(picked); },

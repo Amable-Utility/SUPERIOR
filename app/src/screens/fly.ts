@@ -5,13 +5,17 @@ import type { CameraMode } from '../view/view.ts';
 import { between, damage, headline, place, request } from '../flight.ts';
 import { choice, clock, far, h, icon, iconButton, num, short } from '../ui.ts';
 import { BEACH_M, Rumble, ambience } from '../sound.ts';
+import { Flight } from '../record.ts';
+import { graphWindow } from './graphs.ts';
 import { WIND } from '../view/site.ts';
 
 type State = 'wait' | 'count' | 'fly' | 'done';
 const COUNT_S = 5;
 
 export function flyScreen(app: App, root: HTMLElement) {
-  const { core, store, view } = app, sound = new Rumble();
+  const { core, store, view } = app, sound = new Rumble(), graphs = graphWindow(app);
+  /** Flights of this visit, newest first. */
+  let record: Flight | null = null, flights: Flight[] = [];
   let state: State = 'wait', looks: Look[] = [], shown = 0, warp = 1, paused = false, asking = false, visit = 0, plan: [number, number][] = [], ended = false, slowed = false;
   let events: FlightEvent[] = [], told = 0, countdown = 0, flown: [number, number][] = [], textClock = 0;
 
@@ -52,6 +56,7 @@ export function flyScreen(app: App, root: HTMLElement) {
       plan = store.design.path && store.facts.steers ? await core.curve(store.design.path) : [];
       const l = await core.launch('live', { ...request(app), parachutes: !crash.checked });
       if (mine !== visit) return;
+      record = new Flight(store.design.name); record.add(l);
       looks = [l]; view.moment = between(l, l, 0); go.disabled = false; tanks(l); readout(l); drawMini(); time.textContent = clock(-COUNT_S); view.setLive(true);
     } catch (e) { app.busy(null); title.textContent = (e as Error).message; }
   }
@@ -65,7 +70,7 @@ export function flyScreen(app: App, root: HTMLElement) {
     asking = true;
     void core.run('live', piece).then(l => {
       asking = false; if (mine !== visit) return;
-      events.push(...l.events); looks.push(l);
+      events.push(...l.events); looks.push(l); record?.add(l);
       // Older flight is kept more coarsely, for the replay.
       const old = looks.length - 200;
       if (old > 1 && looks[old]!.time_s - looks[old - 1]!.time_s < 0.19 && looks[old + 1]!.time_s - looks[old - 1]!.time_s < 0.21) looks.splice(old, 1);
@@ -134,6 +139,7 @@ export function flyScreen(app: App, root: HTMLElement) {
   }
 
   function finish() {
+    if (record) flights = [record, ...flights].slice(0, 6);
     const l = looks.at(-1)!, s = l.summary, o = events.find(e => e.type === 'orbit'), d = events.find(e => e.type === 'touchdown' && !e.body), no = events.some(e => e.type === 'no_liftoff');
     readout(l); time.textContent = clock(l.time_s);
     state = 'done'; seek.max = String(l.time_s); seek.value = seek.max; show(); fit(); sound.set(0, 1, 0, false);
@@ -143,7 +149,7 @@ export function flyScreen(app: App, root: HTMLElement) {
       ['Top speed', `${num(s.max_speed_m_s)} m/s`], ['Most the crew felt in flight', `${num(s.max_felt_acceleration_m_s2 / 9.80665, 1)} g`], ['Most air pressure', `${short(s.max_dynamic_pressure_pa / 1000)} kPa`],
       ...(d?.type === 'touchdown' ? [['Touchdown speed', `${num(d.speed_m_s, 1)} m/s`], ['Distance from the pad', far(Math.abs(end[0]))]] as [string, string][] : []), ['Flight time', clock(l.time_s, false)]];
     card.replaceChildren(h('h2', {}, name), h('dl', {}, rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))), joints ? damage(joints) : '', h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'primary', onclick: () => void ready() }, 'Fly again'), h('button', { type: 'button', onclick: () => app.go('path') }, 'Edit path'), h('button', { type: 'button', onclick: () => app.go('build') }, 'Edit rocket'),
+      h('button', { type: 'button', class: 'primary', onclick: () => void ready() }, 'Fly again'), h('button', { type: 'button', onclick: () => graphs.show(flights) }, 'Graphs'), h('button', { type: 'button', onclick: () => app.go('path') }, 'Edit path'), h('button', { type: 'button', onclick: () => app.go('build') }, 'Edit rocket'),
       h('button', { type: 'button', onclick: () => { card.hidden = true; read.hidden = false; fit(); shown = 0; told = events.length; view.fire.clear(); setPause(false); } }, 'Replay'))); fit();
   }
 

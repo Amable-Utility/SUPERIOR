@@ -888,6 +888,7 @@ impl Flight {
     }
 
     fn step(&mut self, sticks: Sticks) {
+        self.environment.clock_s = self.time();
         let here = self.environment.at(self.state.position);
         let density = here.air.density_kg_m3;
         let (s, heading) = self.sense();

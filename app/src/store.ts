@@ -1,7 +1,7 @@
 // The player's design, its undo history, and what follows from it.
 import type { Core } from './core.ts';
 import type { Design, Facts, Made, Path, Sketch } from './contract.ts';
-import { engines, goodWeight, inWords, keepOwn, layOut, parts, presets, sites, toBuild, toItems, type Item } from './kit.ts';
+import { cleanSet, engines, inWords, keepOwn, layOut, parts, presets, sites, toBuild, toItems, type Item } from './kit.ts';
 
 const KEY = 'superior.design.v1';
 const copy = <T>(v: T): T => structuredClone(v);
@@ -10,7 +10,7 @@ export function fromPreset(id: string): Design {
   const p = presets.find(x => x.id === id) ?? presets[0]!;
   const f = p.flight;
   return {
-    name: p.name, from: p.id, build: copy({ stages: p.stages }), site: f?.site ?? 'spaceport_america', wind: 'light',
+    name: p.name, from: p.id, build: copy({ stages: p.stages }), site: f?.site ?? 'spaceport_america', wind: 'light', gusts: 'none', gust_seed: 1,
     goal: f ? (f.aim === 'orbit' ? { aim: 'orbit', height_m: f.height_m } : { aim: 'height', height_m: f.height_m, stop_speed_m_s: f.stop_speed_m_s ?? null })
       : { aim: 'height', height_m: 100_000 },
     azimuth_deg: f?.azimuth_deg ?? 90, limit_g: f?.limit_g ?? null, path: null, rail_elevation_deg: 86, densities: {}, own: [],
@@ -39,14 +39,17 @@ export function readDesign(raw: unknown): Design | null {
     const ok = stages.every(s => Array.isArray(s.stack) && s.stack.length > 0 && s.stack.every(known) && (s.surface ?? []).every(f => known(f.part) && Number.isFinite(f.offset_y_m) && f.on >= 0 && f.on < s.stack.length));
     if (!ok) return null;
     for (const s of stages) {
-      if (s.set_weights) s.set_weights = Array.isArray(s.set_weights) ? s.set_weights.filter(w => Number.isInteger(w?.on) && w.on >= 0 && w.on < s.stack.length && goodWeight(w.dry_kg)) : [];
-      for (const f of s.surface ?? []) if (!goodWeight(f.dry_kg)) delete f.dry_kg;
+      if (s.set_weights) s.set_weights = Array.isArray(s.set_weights) ? s.set_weights.filter(w => Number.isInteger(w?.on) && w.on >= 0 && w.on < s.stack.length).map(w => ({ on: w.on, ...cleanSet(w) })).filter(w => Object.keys(w).length > 1) : [];
+      if (s.set_stage) s.set_stage = cleanSet(s.set_stage);
+      s.surface = (s.surface ?? []).map(f => ({ part: f.part, on: f.on, offset_y_m: f.offset_y_m, ...cleanSet(f) }));
     }
     const base = fromPreset(typeof d.from === 'string' ? d.from : 'saturn_v');
     const out = { ...base, ...d, name: String(d.name ?? base.name).slice(0, 60), build: { stages }, own } as Design & { stages?: unknown };
     delete out.stages;
     if (!sites.some(s => s.id === out.site)) out.site = base.site;
     if (!['calm', 'light', 'jet_stream'].includes(out.wind)) out.wind = base.wind;
+    if (!['none', 'light', 'moderate', 'severe'].includes(out.gusts)) out.gusts = 'none';
+    if (!Number.isInteger(out.gust_seed) || out.gust_seed < 0 || out.gust_seed > 1e9) out.gust_seed = 1;
     if (!['orbit', 'height'].includes(out.goal?.aim) || !Number.isFinite(out.goal.height_m)) out.goal = base.goal;
     for (const k of ['azimuth_deg', 'rail_elevation_deg'] as const) if (!Number.isFinite(out[k])) out[k] = base[k];
     if (out.limit_g !== null && !Number.isFinite(out.limit_g)) out.limit_g = base.limit_g;

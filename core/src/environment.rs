@@ -7,7 +7,7 @@ use crate::atmosphere::{Air, Atmosphere};
 use crate::earth::{Compass, Planet};
 use crate::land::Land;
 use crate::math::{Quat, Vec3, vec3};
-use crate::wind::Wind;
+use crate::wind::{Gusts, Wind};
 
 #[derive(Clone, Debug)]
 pub struct Environment {
@@ -18,6 +18,9 @@ pub struct Environment {
     pub ground_m: f64,
     /// Hills around it. `None` means level everywhere.
     pub land: Option<Land>,
+    pub gusts: Option<Gusts>,
+    /// Time of the step being worked out. Gusts blow past with it.
+    pub clock_s: f64,
 }
 
 /// Conditions at one place and time. Vectors are in the non-rotating frame.
@@ -42,7 +45,27 @@ impl Environment {
             wind: Wind::bundled(wind)?,
             ground_m,
             land: None,
+            gusts: None,
+            clock_s: 0.0,
         })
+    }
+
+    /// Let gusts blow around this launch site: `none`, `light`, `moderate` or `severe`.
+    pub fn stir(
+        &mut self,
+        level: &str,
+        seed: u32,
+        latitude_deg: f64,
+        longitude_deg: f64,
+    ) -> Result<(), String> {
+        self.gusts = Gusts::bundled(level, seed, &self.wind)?;
+        if let Some(g) = &mut self.gusts {
+            let compass =
+                self.planet.locate(self.planet.position(latitude_deg, longitude_deg, self.ground_m)).1;
+            let [e, n] = g.heading();
+            g.along = compass.to_planet([e, n, 0.0]);
+        }
+        Ok(())
     }
 
     /// How much higher the ground is than the launch site, below a place in the planet-fixed frame.
@@ -63,7 +86,14 @@ impl Environment {
         // The planet is symmetric about its axis, so its spin angle does not matter here.
         let (altitude_m, compass) = self.planet.locate(position);
         let ground_velocity = self.spin().cross(position);
-        let wind = compass.to_planet(self.wind.at(altitude_m - self.ground_m));
+        let height_m = altitude_m - self.ground_m;
+        let mut wind = self.wind.at(height_m);
+        if let Some(g) = &self.gusts {
+            let run = self.planet_attitude(self.clock_s).conj().rotate(position).dot(g.along);
+            let gust = g.at(height_m, run, self.clock_s);
+            (0..3).for_each(|i| wind[i] += gust[i]);
+        }
+        let wind = compass.to_planet(wind);
         Surroundings {
             altitude_m,
             compass,

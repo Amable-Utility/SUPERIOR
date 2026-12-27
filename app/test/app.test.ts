@@ -248,3 +248,48 @@ test('every first shape of a part is one the core accepts, small and large', asy
   const { fresh } = await vite.ssrLoadModule('/src/screens/make.ts') as typeof import('../src/screens/make.ts');
   for (const wide of [0.1, 0.3048, 1, 3.7, 10.06]) for (const k of ['nose', 'tube', 'tank', 'engine', 'recovery', 'fins'] as const) await core.sketch(fresh(k, wide, 'own_x')).catch(e => assert.fail(`${k} ${wide}: ${e.message}`));
 });
+
+test('values the player sets survive the list of parts, and change the rocket', async () => {
+  const d = shop.fromPreset('space_shot'), first = d.build.stages[0]!;
+  first.set_weights = [{ on: 0, dry_kg: 40, balance_m: 0.2, cd: 0.3 }]; first.set_stage = { cd: 0.5 }; first.fill = 0.9;
+  const again = kit.toBuild(kit.toItems(d.build)).stages[0]!;
+  assert.deepEqual([again.set_weights, again.set_stage, again.fill], [first.set_weights, first.set_stage, 0.9]);
+  const s = new shop.Store(core, d); await s.refresh(); assert.deepEqual(s.facts.problems, []);
+  const all = await core.effects(d.build, 0.5), n = d.build.stages.reduce((a, x) => a + x.stack.length + (x.surface?.length ?? 0), 0);
+  assert.equal(all.length, n);
+  const kg = all.reduce((a, e) => a + e.mass_kg, 0); assert.ok(Math.abs(kg - s.facts.report!.firing_order[0]!.ignition_mass_kg) < 1e-6 * kg);
+  // Damaged values are dropped, good ones kept.
+  const read = shop.readDesign({ ...d, gusts: 'wild', build: { stages: [{ ...first, set_weights: [{ on: 0, dry_kg: -4, cd: 0.2 }], set_stage: { cd: NaN } }, ...d.build.stages.slice(1)] } })!;
+  assert.deepEqual([read.gusts, read.build.stages[0]!.set_weights, read.build.stages[0]!.set_stage], ['none', [{ on: 0, cd: 0.2 }], {}]);
+});
+
+test('a flight is written down as a table, and gusts change it', async () => {
+  const rec = await vite.ssrLoadModule('/src/record.ts') as typeof import('../src/record.ts');
+  const fly = async (gusts: 'none' | 'moderate', seed: number) => {
+    const s = new shop.Store(core, { ...shop.fromPreset('space_shot'), gusts, gust_seed: seed }); await s.refresh();
+    const f = new rec.Flight('Test'); f.add(await core.launch('test', flight.request({ core, store: s } as never))); await core.command('test', { type: 'ignite' });
+    for (let i = 0; i < 200; i++) f.add(await core.run('test', 0.1));
+    return f;
+  };
+  const a = await fly('none', 1), b = await fly('moderate', 1), c = await fly('moderate', 2), lines = a.csv().trim().split('\r\n'), angle = rec.columnAt.get('angle')!;
+  assert.equal(lines.length, a.rows.length + 1); assert.ok(a.rows.length > 190);
+  assert.ok(lines.every(l => l.split(',').length === rec.columns.length) && !a.csv().includes('NaN'));
+  const wobble = (f: typeof a) => Math.max(...f.rows.slice(60, 100).map(r => r[angle]!));
+  assert.ok(wobble(b) > wobble(a)); assert.notDeepEqual(b.rows.at(-1), c.rows.at(-1));
+  assert.deepEqual(rec.ticks(0, 97, 4), [0, 50]); const peak = Array.from({ length: 5000 }, (_, i): [number, number] => [i, i === 3333 ? 9 : 0]);
+  assert.ok(rec.thin(peak, 500).length < 900 && rec.thin(peak, 500).some(p => p[1] === 9));
+});
+
+test('fins of every shape can be made, drawn and put on a rocket', async () => {
+  const make = await vite.ssrLoadModule('/src/screens/make.ts') as typeof import('../src/screens/make.ts'), own = await vite.ssrLoadModule('/src/view/own.ts') as typeof import('../src/view/own.ts'), save = await vite.ssrLoadModule('/src/save.ts') as typeof import('../src/save.ts');
+  const base = make.fresh('fins', 0.5, 'own_f');
+  for (const more of [{}, { fin_round: true }, { fin_outline_m: [[0, 0], [0.2, 0.3], [0.5, 0.35], [0.4, 0.1], [0.6, 0]] as [number, number][] }, { fins: { ...base.fins!, tube: true, count: 6, span_m: 0.4 } }]) {
+    const s = { ...base, ...more }, m = await core.sketch({ ...s, fins: { ...s.fins!, cant_deg: 2 } }), g = own.shapeOf(s, m.part);
+    assert.ok(m.facts.weight_kg > 0 && m.facts.lift_n! > 0);
+    const text = save.objText([g], 1, g), points = text.split('\n').filter(l => l.startsWith('v ')).map(l => l.split(' ').slice(1).map(Number));
+    // Millimetres, standing on its lower end, as wide as the body and the fins.
+    const wide = Math.max(...points.map(p => Math.hypot(p[0]!, p[1]!))), high = Math.max(...points.map(p => p[2]!)), out = Math.max(...own.finPoints(s).map(p => p[1]));
+    assert.ok(Math.abs(wide - 1000 * (0.25 + out)) < 12, `${wide}`); assert.ok(Math.abs(high - 1000 * m.part.length_m) < 1);
+    const faces = text.split('\n').filter(l => l.startsWith('f ')).flatMap(l => l.split(' ').slice(1).map(Number)); assert.ok(faces.length && Math.max(...faces) === points.length && Math.min(...faces) === 1);
+  }
+});

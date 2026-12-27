@@ -22,7 +22,10 @@ fn shape_against_the_tables() {
             // The Matterhorn's table is LV3.1's, and Hyak-1's is read off a chart, for fins whose edges are not given.
             if id == "sounding_lv31" || id == "liquid_lv4" {
                 let near_sound = (0.85..1.35).contains(&m);
-                assert!((a / b - 1.0).abs() < if near_sound { 0.35 } else { 0.14 }, "{id} at Mach {m}: {a} and {b}");
+                assert!(
+                    (a / b - 1.0).abs() < if near_sound { 0.35 } else { 0.14 },
+                    "{id} at Mach {m}: {a} and {b}"
+                );
             }
         }
     }

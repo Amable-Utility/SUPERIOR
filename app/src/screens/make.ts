@@ -5,7 +5,7 @@ import { engines } from '../kit.ts';
 import { force } from '../flight.ts';
 import { choice, h, iconButton, mass, num, short, volume } from '../ui.ts';
 import { join } from '../view/models.ts';
-import { shapeOf } from '../view/own.ts';
+import { finPoints, shapeOf } from '../view/own.ts';
 
 const kinds: [OwnKind, string][] = [['nose', 'Nose'], ['tube', 'Tube or adapter'], ['tank', 'Fuel tank'], ['engine', 'Engine'], ['recovery', 'Parachutes'], ['fins', 'Fins']];
 const metals: [string, string][] = [['aluminum_2219', 'Aluminium 2219'], ['aluminum_2014', 'Aluminium 2014'], ['aluminum_6061_t6', 'Aluminium 6061'], ['aluminum_7075', 'Aluminium 7075'], ['aluminum_lithium', 'Aluminium lithium'], ['aluminum_5052', 'Aluminium 5052'], ['magnesium', 'Magnesium'], ['titanium', 'Titanium'],
@@ -14,6 +14,12 @@ const colours: [string, string][] = [['bare', 'Bare'], ['white', 'White'], ['bla
 const liquids: [string, string][] = [['liquid_oxygen', 'Liquid oxygen'], ['kerosene', 'Kerosene'], ['liquid_hydrogen', 'Liquid hydrogen'], ['alcohol', 'Alcohol'], ['udmh', 'UDMH'], ['nitrogen_tetroxide', 'Nitrogen tetroxide'], ['nitric_acid', 'Nitric acid']];
 const real = [...engines.values()].filter(e => e.type === 'liquid' && e.exit_area_m2);
 const mouth = (id: string) => 2 * Math.sqrt((engines.get(id)?.exit_area_m2 ?? 1) / Math.PI);
+
+type FinShape = 'four' | 'round' | 'free' | 'tube';
+const finShapes: [FinShape, string][] = [['four', 'Four corners'], ['round', 'Ellipse'], ['free', 'Free outline'], ['tube', 'Tubes']];
+const finShape = (s: Sketch): FinShape => s.fins?.tube ? 'tube' : s.fin_outline_m?.length ? 'free' : s.fin_round ? 'round' : 'four';
+/** Widest tube of which this many fit around the body. */
+const widestTube = (body: number, n: number) => { const k = n > 1 ? Math.sin(Math.PI / n) : 1; return n > 1 && k < 1 ? body * k / (1 - k) : 20; };
 
 /** Short lengths in millimetres. */
 const small = (m: number) => m < 1e-5 ? 'under 0.01 mm' : m < 0.01 ? `${short(m * 1000)} mm` : m < 1 ? `${short(m * 100)} cm` : `${short(m)} m`;
@@ -83,8 +89,16 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
         field('Nozzle width, m', number(e.exit_diameter_m, 0.02, 12, 0.05, x => { e.exit_diameter_m = x; })), field('Engines', number(e.count, 1, 37, 1, x => { e.count = Math.round(x); })));
     }
     if (s.kind === 'recovery') list.push(field('Main parachute, m wide', number(s.chute_m!, 0.2, 60, 0.5, x => { s.chute_m = x; }), true));
-    if (s.fins) { const f = s.fins; list.push(field('Fins', number(f.count, 1, 8, 1, x => { f.count = Math.round(x); })), field('Body width, m', number(s.fits_m!, 0.02, 20, 0.1, x => { s.fits_m = x; }))); }
-    list.push(field('Material', select(metals, s.material, v => { s.material = v; }), true), field(s.fins ? 'Thickness, mm' : 'Wall, mm', number(s.wall_m * 1000, 0.2, 500, 0.5, x => { s.wall_m = x / 1000; })), field('Colour', select(colours, s.finish, v => { s.finish = v; })));
+    if (s.fins) { const f = s.fins, t = finShape(s); list.push(field('Shape', select(finShapes, t, v => {
+      const root = t === 'free' ? s.fin_outline_m!.at(-1)![0] : f.root_chord_m;
+      if (v === 'free') s.fin_outline_m = t === 'round' ? Array.from({ length: 9 }, (_, i): [number, number] => [round(root / 2 * (1 - Math.cos(Math.PI * i / 8)), 0.001), i % 8 ? round(f.span_m * Math.sin(Math.PI * i / 8), 0.001) : 0])
+        : [[0, 0], [f.sweep_length_m, f.span_m], [f.sweep_length_m + Math.max(f.tip_chord_m, 0.01), f.span_m], [root, 0]];
+      else delete s.fin_outline_m;
+      s.fin_round = v === 'round'; f.root_chord_m = root; at = 0;
+      if (v === 'tube') { f.tube = true; f.count = 6; f.span_m = round(Math.min(widestTube(s.fits_m!, 6), s.fits_m!) - 0.0005, 0.001); f.root_chord_m = round(f.span_m * 1.5, 0.001); s.wall_m = Math.min(s.wall_m, Math.max(0.0005, f.span_m / 60)); } else if (f.tube) { delete f.tube; f.count = 4; }
+    }), true));
+    list.push(field(f.tube ? 'Tubes' : 'Fins', number(f.count, 1, 8, 1, x => { f.count = Math.round(x); })), field('Body width, m', number(s.fits_m!, 0.02, 20, 0.1, x => { s.fits_m = x; })), field('Lean, degrees', number(f.cant_deg ?? 0, -20, 20, 0.5, x => { f.cant_deg = x; }))); }
+    list.push(field('Material', select(metals, s.material, v => { s.material = v; }), true), field(s.fins && !s.fins.tube ? 'Thickness, mm' : 'Wall, mm', number(s.wall_m * 1000, 0.2, 500, 0.5, x => { s.wall_m = x / 1000; })), field('Colour', select(colours, s.finish, v => { s.finish = v; })));
     if (!s.fins) { const b = h('input', { type: 'checkbox', checked: s.smooth, onchange: () => { s.smooth = b.checked; changed(); } }); list.push(h('label', { class: 'check' }, b, 'Rounded')); }
     if (s.kind === 'tube') { const b = h('input', { type: 'checkbox', checked: !!s.separates, onchange: () => { s.separates = b.checked; changed(); } }); list.push(h('label', { class: 'check' }, b, 'Splits here')); }
     fields.replaceChildren(...list.filter((x): x is HTMLElement => !!x));
@@ -94,7 +108,10 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
   /** Points that can be dragged, in metres: along the part, and away from its middle line. */
   function spots(): { x: number; y: number; name: string; move(x: number, y: number): void }[] {
     if (s.fins) {
-      const f = s.fins;
+      const f = s.fins, shape = finShape(s);
+      if (shape === 'tube') return [{ x: f.root_chord_m, y: f.span_m, name: 'Length and width', move: (x, y) => { f.root_chord_m = Math.max(0.02, x); f.span_m = Math.max(0.01, y); } }];
+      if (shape === 'round') return [{ x: f.root_chord_m, y: 0, name: 'End of the foot', move: x => { f.root_chord_m = Math.max(0.02, x); } }, { x: f.root_chord_m / 2, y: f.span_m, name: 'Tip', move: (_, y) => { f.span_m = Math.max(0.01, y); } }];
+      if (shape === 'free') { const o = s.fin_outline_m!, end = o.length - 1; return o.slice(1).map((q, i) => ({ x: q[0], y: q[1], name: i + 1 === end ? 'End of the foot' : `Corner ${i + 1}`, move: (x, y) => { q[0] = i + 1 === end ? Math.max(0.02, x) : x; q[1] = i + 1 === end ? 0 : Math.min(15, Math.max(0, y)); } })); }
       return [{ x: f.root_chord_m, y: 0, name: 'End of the foot', move: x => { f.root_chord_m = Math.max(0.02, x); } },
         { x: f.sweep_length_m, y: f.span_m, name: 'Front of the tip', move: (x, y) => { f.sweep_length_m = x; f.span_m = Math.max(0.01, y); } },
         { x: f.sweep_length_m + f.tip_chord_m, y: f.span_m, name: 'Back of the tip', move: (x, y) => { f.tip_chord_m = Math.max(0, round(x - f.sweep_length_m, 1e-6)); f.span_m = Math.max(0.01, y); } }];
@@ -117,8 +134,7 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
     if (!held) fit();
     const X = (x: number) => (ox + x * scale).toFixed(1), Y = (y: number) => (oy - y * scale).toFixed(1), all = spots(); let out = '';
     if (s.fins) {
-      const f = s.fins, end = f.sweep_length_m + f.tip_chord_m;
-      out = `<line class="axis" x1="0" x2="4000" y1="${Y(0)}" y2="${Y(0)}"/><path class="body" d="M${X(0)} ${Y(0)}L${X(f.sweep_length_m)} ${Y(f.span_m)}L${X(end)} ${Y(f.span_m)}L${X(f.root_chord_m)} ${Y(0)}Z"/>`;
+      out = `<line class="axis" x1="0" x2="4000" y1="${Y(0)}" y2="${Y(0)}"/><path class="body" d="M${finPoints(s).map(([x, y]) => `${X(x)} ${Y(y)}`).join('L')}Z"/>`;
     } else {
       const line = shown ?? s.outline_m, wall = Math.max(s.wall_m, 1.5 / scale);
       const shape = (pts: [number, number][]) => 'M' + [...pts.map(([x, r]) => `${X(x)} ${Y(r)}`), ...[...pts].reverse().map(([x, r]) => `${X(x)} ${Y(-r)}`)].join('L') + 'Z';
@@ -141,8 +157,11 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
     const all = spots(); at = Math.min(at, all.length - 1); const p = all[at]!, end = all.length - 1;
     const move = (x: number, y: number) => { p.move(x, y); };
     spot.replaceChildren(h('b', {}, p.name), ...(at || s.fins ? [h('label', {}, 'From front, m', number(p.x, s.fins ? -20 : 0, 60, 0.05, x => move(x, spots()[at]!.y)))] : []),
-      ...(s.fins && !at ? [] : [h('label', {}, s.fins ? 'Out, m' : 'Width, m', number(p.y * (s.fins ? 1 : 2), 0, 20, 0.05, x => move(spots()[at]!.x, s.fins ? x : x / 2)))]),
-      ...(s.fins ? [] : [h('button', { type: 'button', onclick: () => {
+      ...(s.fins && p.y === 0 && p.name.startsWith('End') ? [] : [h('label', {}, s.fins?.tube ? 'Width, m' : s.fins ? 'Out, m' : 'Width, m', number(p.y * (s.fins ? 1 : 2), 0, 20, 0.05, x => move(spots()[at]!.x, s.fins ? x : x / 2)))]),
+      ...(s.fins && !s.fin_outline_m?.length ? [] : s.fins ? [h('button', { type: 'button', onclick: () => {
+        const o = s.fin_outline_m!; if (o.length >= 24) { app.say('A fin can have 24 corners.'); return; }
+        const [a, b] = [o[at]!, o[at + 1]!]; o.splice(at + 1, 0, [round((a[0] + b[0]) / 2, 0.001), round((a[1] + b[1]) / 2, 0.001)]); changed();
+      } }, 'Add a corner'), h('button', { type: 'button', disabled: at === end || s.fin_outline_m!.length < 4, onclick: () => { s.fin_outline_m!.splice(at + 1, 1); at = Math.max(0, at - 1); changed(); } }, 'Remove it')] : [h('button', { type: 'button', onclick: () => {
         // In the middle of the longest stretch next to this point.
         const o = s.outline_m; let i = at === end ? at : at + 1; if (at && at < end && o[at]![0] - o[at - 1]![0] > o[at + 1]![0] - o[at]![0]) i = at;
         if (o.length >= 24) { app.say('An outline can have 24 points.'); return; }
@@ -186,7 +205,7 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
   function show(mine: Sketch, m: Made) {
     const p = m.part, group = join(shapeOf(mine, p)), f = mine.fins;
     // A set of fins hangs in the air as it would sit on the body.
-    view.showPart({ group, base_m: (p.overhang_m ?? 0) + (f ? Math.max(0, f.sweep_length_m + f.tip_chord_m - f.root_chord_m) + 0.02 : 0.02), length_m: p.length_m + (p.overhang_m ?? 0), width_m: p.diameter_m + (f ? 2 * f.span_m : 0) });
+    view.showPart({ group, base_m: (p.overhang_m ?? 0) + (f ? Math.max(0, Math.max(...finPoints(mine).map(p => p[0])) - p.length_m) + 0.02 : 0.02), length_m: p.length_m + (p.overhang_m ?? 0), width_m: p.diameter_m + (f ? 2 * Math.max(...finPoints(mine).map(p => p[1])) : 0) });
   }
   function drawFacts(m: Made) {
     const f = m.facts, row = (k: string, value: string, first = false) => h('div', { class: first && 'first' }, h('dt', {}, k), h('dd', {}, value)), out: HTMLElement[] = [], weight = row('Weight', mass(f.weight_kg), s.kind !== 'tank' && s.kind !== 'engine');
@@ -194,7 +213,7 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
     else if (s.engine) out.push(row('Most push, in space', force(f.thrust_vacuum_n!), true), row('At sea level', force(f.thrust_ground_n!)), row('Nozzle cross-section', area(f.nozzle_area_m2!)), weight);
     else out.push(weight);
     if (f.lands_kg !== null) out.push(row('Lands gently with', `up to ${mass(f.lands_kg)}`));
-    if (f.lift_n !== null) out.push(row('Turning push, 100 m/s', force(f.lift_n)), row('Tip bends then', small(f.bends_m)));
+    if (f.lift_n !== null) out.push(row('Turning push, 100 m/s', force(f.lift_n)), ...(s.fins?.tube ? [] : [row('Tip bends then', small(f.bends_m))]), ...(s.fins?.cant_deg ? [row('Spins, at 100 m/s', `up to ${short(100 * Math.sin(Math.abs(s.fins.cant_deg) * Math.PI / 180) / (s.fits_m! / 2 + s.fins.span_m * 0.45) / (2 * Math.PI))} turns a second`)] : []));
     else out.push(row('Sags on its ends', small(f.bends_m)));
     out.push(row('Air drag, 100 m/s', force(f.drag_n)));
     if (f.folds_n !== null) out.push(row('Folds under', force(f.folds_n)));

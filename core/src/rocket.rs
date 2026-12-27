@@ -80,6 +80,15 @@ pub struct Fins {
     /// A pair of wings in one plane. They lift one way only.
     #[serde(default)]
     pub planar: bool,
+    /// Turned this far about the line they stand on, which makes the rocket spin.
+    #[serde(default)]
+    pub cant_deg: f64,
+    /// Open tubes around the body instead of plates. `span` is then their width, and both chords their length.
+    #[serde(default)]
+    pub tube: bool,
+    /// Drag area set by the player, m2.
+    #[serde(skip)]
+    pub set_drag_m2: Option<f64>,
 }
 
 /// A place where the body widens or narrows. That is where a body makes lift.
@@ -153,6 +162,8 @@ pub struct Rocket {
     pub drag: Vec<(f64, f64)>,
     /// Drag worked out from the shape, for every run of stages that can fly by itself.
     pub shape_drag: Vec<(Range<usize>, Vec<(f64, f64)>)>,
+    /// Stretches whose drag the player set: first and last station, and drag area, m2.
+    pub set_drag: Vec<(f64, f64, f64)>,
     pub stages: Vec<Stage>,
     pub parachutes: Vec<Parachute>,
     /// Where the parachute lines are attached.
@@ -374,17 +385,34 @@ pub struct BuildStage {
     /// Share of the liquid tanks that is filled.
     #[serde(default = "full")]
     pub fill: f64,
-    /// Weights typed in by the player, in place of volume times density.
+    /// What the player typed in for parts of the stack, in place of what follows from shape and material.
     #[serde(default)]
     pub set_weights: Vec<SetWeight>,
+    /// The same for the stage as a whole. It wins over its parts.
+    #[serde(default)]
+    pub set_stage: Set,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub struct SetWeight {
     /// Index into `stack`.
     pub on: usize,
+    #[serde(flatten)]
+    pub set: Set,
+}
+
+/// Values typed in by the player. None: worked out.
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+pub struct Set {
     /// Without propellant.
-    pub dry_kg: f64,
+    #[serde(default)]
+    pub dry_kg: Option<f64>,
+    /// Balance point above the lower face, without propellant.
+    #[serde(default)]
+    pub balance_m: Option<f64>,
+    /// Drag coefficient on its own widest cross-section, or for fins, on that of the body they stand on.
+    #[serde(default)]
+    pub cd: Option<f64>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -393,20 +421,20 @@ pub struct SurfacePart {
     /// Index into `stack`.
     pub on: i64,
     pub offset_y_m: f64,
-    /// Typed in by the player, in place of volume times density.
-    #[serde(default)]
-    pub dry_kg: Option<f64>,
+    #[serde(flatten)]
+    pub set: Set,
 }
 
 impl BuildStage {
-    /// The player's own weight for a part of the stack, if there is one.
-    fn set_weight(&self, on: usize) -> Option<f64> {
-        self.set_weights.iter().rfind(|w| w.on == on).map(|w| w.dry_kg)
+    /// The player's own values for a part of the stack.
+    fn set_on(&self, on: usize) -> Set {
+        self.set_weights.iter().rfind(|w| w.on == on).map(|w| w.set).unwrap_or_default()
     }
 }
 
 /// Lightest and heaviest part a player may ask for, kg.
 const WEIGHT_LIMITS: std::ops::RangeInclusive<f64> = 0.001..=10_000_000.0;
+const CD_LIMITS: std::ops::RangeInclusive<f64> = 0.0..=20.0;
 
 impl Build {
     pub fn from_json(text: &str) -> Result<Self, String> {
@@ -487,7 +515,8 @@ impl Catalog {
             ["chamber and nozzle", "pumps and valves", "thrust frame", "motor drive and batteries"];
         const NOT: [&str; 3] = ["engine beams", "engine fairings", "engine section skirt"];
         let own = p.made_of.iter().filter(|m| {
-            (m.what.starts_with("engine ") || ALSO.contains(&m.what.as_str())) && !NOT.contains(&m.what.as_str())
+            (m.what.starts_with("engine ") || ALSO.contains(&m.what.as_str()))
+                && !NOT.contains(&m.what.as_str())
         });
         let n = f64::from(p.count);
         Some(Preset {
@@ -623,15 +652,24 @@ impl Catalog {
             if !(stage.fill > 0.0 && stage.fill <= 1.0) {
                 errors.push(format!("stage {} must be filled between 0 and 100%", i + 1));
             }
-            let hand_set = stage.set_weights.iter().map(|w| (stage.stack.get(w.on), w.dry_kg));
-            let on_sides = stage.surface.iter().filter_map(|s| Some((Some(&s.part), s.dry_kg?)));
-            for (id, kg) in hand_set.chain(on_sides) {
-                match id {
-                    None => errors.push("a weight is set for a part that does not exist".into()),
-                    Some(id) if !WEIGHT_LIMITS.contains(&kg) => {
-                        errors.push(format!("the weight of {id} must be between 1 g and 10,000 t"));
-                    }
-                    Some(_) => {}
+            let whole = parts.iter().map(|p| p.length_m).sum::<f64>();
+            let name = format!("stage {}", i + 1);
+            let long = |id: &String| (id.clone(), part(id).length_m);
+            let hand_set = stage.set_weights.iter().map(|w| (stage.stack.get(w.on).map(long), w.set));
+            let on_sides = stage.surface.iter().map(|s| (Some(long(&s.part)), s.set));
+            for (of, set) in hand_set.chain(on_sides).chain([(Some((name, whole)), stage.set_stage)]) {
+                let Some((id, length)) = of else {
+                    errors.push("a weight is set for a part that does not exist".into());
+                    continue;
+                };
+                if set.dry_kg.is_some_and(|kg| !WEIGHT_LIMITS.contains(&kg)) {
+                    errors.push(format!("the weight of {id} must be between 1 g and 10,000 t"));
+                }
+                if set.balance_m.is_some_and(|m| !(0.0..=length).contains(&m)) {
+                    errors.push(format!("the balance point of {id} must lie inside it"));
+                }
+                if set.cd.is_some_and(|cd| !CD_LIMITS.contains(&cd)) {
+                    errors.push(format!("the drag coefficient of {id} must be between 0 and 20"));
                 }
             }
             for s in &stage.surface {
@@ -677,6 +715,7 @@ impl Catalog {
         let mut shoulders = vec![];
         let (mut volume, mut fin_m3) = (Volume::default(), 0.0);
         let mut sections: Vec<Section> = vec![];
+        let mut set_drag = vec![];
         for (si, bs) in build.stages.iter().enumerate() {
             let first = sections.len();
             let (mut dry, mut loads, mut fins, mut fronts) = (vec![], vec![], vec![], vec![]);
@@ -690,11 +729,32 @@ impl Catalog {
             }
             let mut widest = 0.0;
             let mut held_in = vec![]; // material of each load
+            // A weight set for the whole stage is shared out over its parts.
+            let mut times = 1.0;
+            if let Some(kg) = bs.set_stage.dry_kg {
+                let mut sum = 0.0;
+                for (on, id) in bs.stack.iter().enumerate() {
+                    sum += bs.set_on(on).dry_kg.unwrap_or(self.weigh_part(part(id)?).0);
+                }
+                for s in &bs.surface {
+                    sum += s.set.dry_kg.unwrap_or(self.weigh_part(part(&s.part)?).0);
+                }
+                times = kg / sum;
+            }
+            let weight = |set: Set, p: &Part| match (set.dry_kg, bs.set_stage.dry_kg) {
+                (None, None) => None,
+                (own, _) => Some(times * own.unwrap_or(self.weigh_part(p).0)),
+            };
             for (on, id) in bs.stack.iter().enumerate() {
                 let p = part(id)?;
                 let (length, radius) = (p.length_m, p.diameter_m / 2.0);
                 fronts.push(station);
-                let (mass, height) = self.put_in(p, bs.set_weight(on), &mut volume);
+                let set = bs.set_on(on);
+                let (mass, height) = self.put_in(p, weight(set, p), &mut volume);
+                let height = set.balance_m.unwrap_or(height);
+                if let (Some(cd), None) = (set.cd, bs.set_stage.cd) {
+                    set_drag.push((station, station + length, cd * PI * radius * radius));
+                }
                 let lump = Lump { mass, station: station + length - height, length, radius, hollow: true };
                 sections.push(Section {
                     stage: si,
@@ -774,7 +834,7 @@ impl Catalog {
             for (index, s) in bs.surface.iter().enumerate() {
                 let p = part(&s.part)?;
                 fin_m3 += p.made_of.iter().map(|m| m.volume_m3).sum::<f64>();
-                let (mass, _) = self.put_in(p, s.dry_kg, &mut volume);
+                let (mass, _) = self.put_in(p, weight(s.set, p), &mut volume);
                 let on = usize::try_from(s.on).map_err(|e| e.to_string())?;
                 let host = part(&bs.stack[on])?;
                 let mut f = p.fins.ok_or("only fins can be attached to a side")?;
@@ -782,7 +842,12 @@ impl Catalog {
                 if f.body_radius == 0.0 {
                     f.body_radius = p.diameter_m / 2.0;
                 }
-                let lump = fin_lump(&f, mass);
+                let own = s.set.cd.map(|cd| cd * PI * f.body_radius * f.body_radius);
+                f.set_drag_m2 = if bs.set_stage.cd.is_some() { Some(0.0) } else { own };
+                let mut lump = fin_lump(&f, mass);
+                if let Some(m) = s.set.balance_m {
+                    lump.station = f.leading_edge + p.length_m - m;
+                }
                 sections.push(Section {
                     stage: si,
                     index,
@@ -798,6 +863,15 @@ impl Catalog {
                 });
                 dry.push(lump);
                 fins.push(f);
+            }
+            if let Some(m) = bs.set_stage.balance_m {
+                let now = mass_properties(dry.iter().copied()).station;
+                let by = station - m - now;
+                dry.iter_mut().for_each(|l| l.station += by);
+                sections[first..].iter_mut().filter(|c| !c.tower).for_each(|c| c.lump.station += by);
+            }
+            if let Some(cd) = bs.set_stage.cd {
+                set_drag.push((front, station, cd * PI * widest * widest));
             }
             stages.push(Stage { engine, dry, loads, fins, front, back: station, radius: widest });
         }
@@ -820,6 +894,7 @@ impl Catalog {
             capsule,
             drag: vec![],
             shape_drag: vec![],
+            set_drag,
             stages,
             parachutes,
             parachute_station,
@@ -893,6 +968,7 @@ impl Catalog {
             capsule: false,
             drag: self.drag(&v.aero_table)?,
             shape_drag: vec![],
+            set_drag: vec![],
             stages: vec![Stage {
                 engine: self.engine(&v.engine)?.clone(),
                 dry,
@@ -943,7 +1019,7 @@ fn fin_lump(f: &Fins, mass: f64) -> Lump {
         mass,
         station: f.leading_edge + 0.6 * f.root,
         length: f.root,
-        radius: f.body_radius + 0.42 * f.span,
+        radius: f.body_radius + if f.tube { 0.5 } else { 0.42 } * f.span,
         hollow: true,
     }
 }

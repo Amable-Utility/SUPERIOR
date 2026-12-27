@@ -15,6 +15,7 @@ pub mod breakup;
 pub mod drag;
 pub mod drone;
 pub mod earth;
+pub mod effects;
 pub mod environment;
 pub mod guidance;
 pub mod joints;

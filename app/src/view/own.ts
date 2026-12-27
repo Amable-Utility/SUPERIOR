@@ -35,14 +35,30 @@ function turned(pts: [number, number][]): THREE.BufferGeometry[] {
 /** [radius, height], from the tail up. */
 const rising = (p: Part): [number, number][] => [...p.outline_m!].reverse().map(([x, r]) => [r, p.length_m - x]);
 
+/** Corners of a fin, [from the front, outwards], front to back. For tubes, the outline of one from the side. */
+export function finPoints(s: Sketch): [number, number][] {
+  const f = s.fins!, root = f.root_chord_m;
+  if (f.tube) return [[0, 0], [0, f.span_m], [root, f.span_m], [root, 0]];
+  if (s.fin_outline_m?.length) return s.fin_outline_m;
+  if (s.fin_round) return Array.from({ length: 33 }, (_, i) => [root / 2 * (1 - Math.cos(Math.PI * i / 32)), f.span_m * Math.sin(Math.PI * i / 32)]);
+  return [[0, 0], [f.sweep_length_m, f.span_m], [f.sweep_length_m + f.tip_chord_m, f.span_m], [root, 0]];
+}
+
 export function shapeOf(s: Sketch, p: Part): THREE.Group {
   const g = new THREE.Group(), put = (geo: THREE.BufferGeometry | THREE.BufferGeometry[], m: THREE.Material) => { for (const x of [geo].flat()) g.add(new THREE.Mesh(x, m)); };
   if (s.fins && p.fins) {
-    const { count, root_chord_m: root, tip_chord_m: tip, span_m: span, sweep_length_m: sweep } = s.fins, r = (s.fits_m ?? 1) / 2, step = Math.PI * 2 / count;
+    const { count, span_m: span } = s.fins, r = (s.fits_m ?? 1) / 2, step = Math.PI * 2 / count, root = p.length_m, lean = -(s.fins.cant_deg ?? 0) * Math.PI / 180;
+    // Each stands on the +x side first, leans about the middle of its foot, then goes to its place.
+    const stand = (geo: THREE.BufferGeometry, i: number) => geo.translate(0, -root / 2, 0).rotateX(lean).translate(0, root / 2, 0).rotateY(-(step / 2 + i * step));
+    if (s.fins.tube) {
+      const o = span / 2, w = s.wall_m;
+      for (let i = 0; i < count; i++) for (const b of turned([[o - w, 0], [o, 0], [o, root], [o - w, root], [o - w, 0]])) put(stand(b.translate(r + o, 0, 0), i), outside(s));
+      return g;
+    }
     // The foot reaches a little into the round body, so that no gap shows.
     const deep = r - Math.sqrt(Math.max(r * r - s.wall_m * s.wall_m / 4, 0)) + s.wall_m * 0.2;
-    const plate = new THREE.Shape([new THREE.Vector2(r - deep, 0), new THREE.Vector2(r, 0), new THREE.Vector2(r + span, root - sweep - tip), new THREE.Vector2(r + span, root - sweep), new THREE.Vector2(r, root), new THREE.Vector2(r - deep, root)]);
-    for (let i = 0; i < count; i++) put(new THREE.ExtrudeGeometry(plate, { depth: s.wall_m, bevelEnabled: false }).translate(0, 0, -s.wall_m / 2).rotateY(-(step / 2 + i * step)), outside(s));
+    const plate = new THREE.Shape([new THREE.Vector2(r - deep, root), new THREE.Vector2(r - deep, 0), ...[...finPoints(s)].reverse().map(([x, y]) => new THREE.Vector2(r + y, root - x))]);
+    for (let i = 0; i < count; i++) put(stand(new THREE.ExtrudeGeometry(plate, { depth: s.wall_m, bevelEnabled: false }).translate(0, 0, -s.wall_m / 2), i), outside(s));
     return g;
   }
   const up = rising(p), low = up[0]!, high = up.at(-1)!;

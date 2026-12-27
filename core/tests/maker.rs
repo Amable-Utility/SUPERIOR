@@ -7,7 +7,8 @@ use superior_core::rocket::{Build, Catalog};
 use superior_core::world::{Command, LaunchPad, World};
 
 fn sketch(more: &str) -> Sketch {
-    serde_json::from_str(&format!(r#"{{"id":"own_a","name":"Test","material":"aluminum_6061_t6",{more}}}"#)).unwrap()
+    serde_json::from_str(&format!(r#"{{"id":"own_a","name":"Test","material":"aluminum_6061_t6",{more}}}"#))
+        .unwrap()
 }
 
 #[track_caller]
@@ -50,8 +51,11 @@ fn a_catalogue_tank_can_be_made_again() {
         )))
         .unwrap();
     let (real, _) = c.weigh("tank_fuel").unwrap();
-    println!("{:.2} kg, catalogue {real:.2} kg; holds {:.4} m3, catalogue 0.1076", m.facts.weight_kg,
-        m.part["tanks"][0]["volume_m3"].as_f64().unwrap());
+    println!(
+        "{:.2} kg, catalogue {real:.2} kg; holds {:.4} m3, catalogue 0.1076",
+        m.facts.weight_kg,
+        m.part["tanks"][0]["volume_m3"].as_f64().unwrap()
+    );
     close(m.facts.weight_kg, real, 0.12);
     close(m.part["tanks"][0]["volume_m3"].as_f64().unwrap(), 0.107558, 0.2);
 }
@@ -115,7 +119,13 @@ fn a_rocket_of_own_parts_flies() {
     let report = rocket.report();
     println!("{:?}", report.firing_order);
     assert!(report.firing_order[0].twr > 1.5 && report.firing_order[0].static_margin_cal > 1.0);
-    let pad = LaunchPad { latitude_deg: 32.94, longitude_deg: -106.92, rail_length_m: 9.8, elevation_deg: 86.0, azimuth_deg: 90.0 };
+    let pad = LaunchPad {
+        latitude_deg: 32.94,
+        longitude_deg: -106.92,
+        rail_length_m: 9.8,
+        elevation_deg: 86.0,
+        azimuth_deg: 90.0,
+    };
     let mut w = World::new(rocket, Environment::earth("light", 1401.0).unwrap(), pad);
     w.sync_in(&[Command::Ignite]);
     while !w.finished() && w.time() < 4000.0 {

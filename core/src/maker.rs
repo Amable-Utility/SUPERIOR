@@ -78,6 +78,13 @@ pub struct Sketch {
     pub engine: Option<Thruster>,
     #[serde(default)]
     pub fins: Option<Fins>,
+    /// Any outline for a fin, in place of the four corners: (from the front, outwards), front to back. Both ends
+    /// stand on the body.
+    #[serde(default)]
+    pub fin_outline_m: Vec<(f64, f64)>,
+    /// Half an ellipse as deep as the foot and as high as the span.
+    #[serde(default)]
+    pub fin_round: bool,
     /// Body width the fins are for.
     #[serde(default)]
     pub fits_m: f64,
@@ -222,7 +229,13 @@ fn hollow(outline: &[(f64, f64)], wall: f64) -> (f64, f64, f64) {
             let (p, q) = (at(u0), at(u1));
             // Where the walls meet, near a pointed tip, the room ends inside this slice.
             let (low, high) = (p.min(q) - side, p.max(q) - side);
-            let open = if high <= 0.0 { 0.0 } else if low < 0.0 { high / (high - low) } else { 1.0 };
+            let open = if high <= 0.0 {
+                0.0
+            } else if low < 0.0 {
+                high / (high - low)
+            } else {
+                1.0
+            };
             let room = cone(open * dx / N as f64, low.max(0.0), high.max(0.0));
             let v = cone(dx / N as f64, p, q) - room;
             metal += v;
@@ -271,6 +284,21 @@ impl Sketch {
             if !(1..=8).contains(&f.count) || !good(f.root, 0.02, 20.0) || !good(f.tip, 0.0, 20.0) {
                 return Err("fins need a base between 2 cm and 20 m, and at most 8 of them".into());
             }
+            if !good(f.cant_deg, -20.0, 20.0) {
+                return Err("fins can lean up to 20 degrees".into());
+            }
+            if f.tube {
+                let ring = self.fits_m / 2.0 + f.span / 2.0;
+                if f.count > 1 && 2.0 * ring * libm::sin(PI / f64::from(f.count)) < f.span * (1.0 - 1e-6) {
+                    return Err("these tubes do not fit around the body. Use fewer, or narrower ones".into());
+                }
+                if self.wall_m >= f.span / 2.0 {
+                    return Err("the wall is thicker than the tube".into());
+                }
+            }
+            if !self.fin_outline_m.is_empty() {
+                check_fin(&self.fin_outline_m)?;
+            }
             if !good(f.span, 0.01, 15.0) || !good(f.sweep, -20.0, 20.0) || !good(self.fits_m, 0.02, 20.0) {
                 return Err("these fins are too large or too small".into());
             }
@@ -296,7 +324,8 @@ impl Sketch {
     /// Work everything out. `preset` finds an engine by its id.
     pub fn make(&self, m: &Materials, preset: impl Fn(&str) -> Option<Preset>) -> Result<Made, String> {
         self.problems()?;
-        let density = |id: &str| m.densities.get(id).copied().ok_or_else(|| format!("unknown material: {id}"));
+        let density =
+            |id: &str| m.densities.get(id).copied().ok_or_else(|| format!("unknown material: {id}"));
         let stiff = STIFFNESS.iter().find(|s| s.0 == self.material).ok_or("a wall cannot be made of that")?.1;
         let strength = *m.strengths.get(&self.material).ok_or("a wall cannot be made of that")?;
         if self.kind == Kind::Fins {
@@ -363,7 +392,9 @@ impl Sketch {
                 let area = PI * t.exit_diameter_m * t.exit_diameter_m / 4.0;
                 scale = area / e.exit_area_m2;
                 if !(0.02..=9.0).contains(&scale) {
-                    return Err("this engine can be made between a seventh and three times its real width".into());
+                    return Err(
+                        "this engine can be made between a seventh and three times its real width".into()
+                    );
                 }
                 if !(1..=37).contains(&t.count) {
                     return Err("an engine part can hold 1 to 37 engines".into());
@@ -393,14 +424,17 @@ impl Sketch {
                 let small = tidy(self.chute_m / 2.0);
                 let cloth = PI / 4.0 * (self.chute_m * self.chute_m + small * small);
                 if cloth * (CLOTH_M + LINES_M) * PACKED > inside {
-                    return Err("the parachutes do not fit inside. Make the part larger, or the parachute smaller".into());
+                    return Err(
+                        "the parachutes do not fit inside. Make the part larger, or the parachute smaller"
+                            .into(),
+                    );
                 }
                 put("parachutes", "ripstop_nylon", cloth * CLOTH_M, length / 2.0);
                 put("lines", "kevlar_cord", cloth * LINES_M, length / 2.0);
                 let pull = 2.2 * PI / 4.0 * self.chute_m * self.chute_m;
-                facts.lands_kg = Some(0.5 * AIR * 64.0 * (pull + 0.7854 * PI / 4.0 * small * small) / G0);
+                facts.lands_kg = Some(0.5 * AIR * 64.0 * (pull + 0.785 * PI / 4.0 * small * small) / G0);
                 part["recovery"] = json!([
-                    { "id": "drogue", "diameter_m": small, "cd": 0.7854, "deploy": { "event": "apogee" } },
+                    { "id": "drogue", "diameter_m": small, "cd": 0.785, "deploy": { "event": "apogee" } },
                     { "id": "main", "diameter_m": self.chute_m, "cd": 2.2,
                       "deploy": { "event": "descent_below_agl", "altitude_m": 500.0 } },
                 ]);
@@ -431,12 +465,14 @@ impl Sketch {
         facts.empty_m3 = inside;
         facts.bends_m = sag(&outline, self.wall_m, stiff, mass);
         // The weakest cut is the narrowest one that carries a neighbour. A nose carries nothing at its tip.
-        let thin = if self.kind == Kind::Nose { back } else { outline.iter().map(|p| p.1).fold(f64::MAX, f64::min) };
+        let thin =
+            if self.kind == Kind::Nose { back } else { outline.iter().map(|p| p.1).fold(f64::MAX, f64::min) };
         let cut = PI * (thin * thin - pow((thin - self.wall_m).max(0.0), 2.0));
         facts.tears_n = Some(cut * strength);
         facts.folds_n = Some(cut * strength * m.buckling_share);
         let push = 0.5 * AIR * SHOWN_SPEED * SHOWN_SPEED;
-        facts.drag_n = push * drag::body_area(&outline, length.max(10.0 * widest), false, SHOWN_SPEED / 340.3);
+        facts.drag_n =
+            push * drag::body_area(&outline, length.max(10.0 * widest), false, SHOWN_SPEED / 340.3);
         Ok(Made { part, facts, scale })
     }
 
@@ -444,11 +480,27 @@ impl Sketch {
         let mut f = *self.fins.as_ref().ok_or("draw the fins first")?;
         f.thickness = self.wall_m;
         f.body_radius = self.fits_m / 2.0;
-        let (n, one) = (f64::from(f.count), f.span * (f.root + f.tip) / 2.0);
+        let free = !self.fin_outline_m.is_empty();
+        if f.tube {
+            (f.tip, f.sweep) = (f.root, 0.0);
+        } else if free || self.fin_round {
+            let corners = if free { self.fin_outline_m.clone() } else { half_ellipse(f.root, f.span) };
+            let same = same_as(&corners);
+            f = Fins { root: same.root, tip: same.tip, sweep: same.sweep, span: same.span, ..f };
+        }
+        let foot = if free {
+            self.fin_outline_m[self.fin_outline_m.len() - 1].0
+        } else {
+            self.fins.as_ref().map_or(f.root, |f| f.root)
+        };
+        let n = f64::from(f.count);
+        // A tube is its skin rolled out flat.
+        let one = if f.tube { PI * (f.span - self.wall_m) * f.root } else { f.span * (f.root + f.tip) / 2.0 };
         let volume = n * one * self.wall_m;
         // From the foot of the leading edge to the rearmost corner. The balance point is the middle of the plate.
         let sum = f.root + f.tip;
-        let middle = (f.root * f.root + f.root * f.tip + f.tip * f.tip + f.sweep * (f.root + 2.0 * f.tip)) / (3.0 * sum);
+        let middle = (f.root * f.root + f.root * f.tip + f.tip * f.tip + f.sweep * (f.root + 2.0 * f.tip))
+            / (3.0 * sum);
         let push = 0.5 * AIR * SHOWN_SPEED * SHOWN_SPEED;
         let slope = crate::aero::fin_lift_area(&f, SHOWN_SPEED / 340.3);
         let lift = push * slope * 5.0_f64.to_radians();
@@ -457,24 +509,98 @@ impl Sketch {
         let inertia = sum / 2.0 * pow(self.wall_m, 3.0) / 12.0;
         let facts = Facts {
             weight_kg: volume * density,
-            balance_m: f.root - middle,
+            balance_m: foot - middle,
             material_m3: volume,
-            area_m2: n * self.wall_m * f.span,
-            bends_m: lift / facing * pow(f.span, 3.0) / (8.0 * stiff * inertia),
+            area_m2: n * self.wall_m * if f.tube { PI * f.span } else { f.span },
+            bends_m: if f.tube { 0.0 } else { lift / facing * pow(f.span, 3.0) / (8.0 * stiff * inertia) },
             drag_n: push * drag::fin_area(&f, 10.0 * self.fits_m, SHOWN_SPEED / 340.3),
             lift_n: Some(lift),
             ..Facts::default()
         };
         let part = json!({
             "id": self.id, "display": self.name.trim(), "family": "Your own parts", "category": "fins",
-            "length_m": tidy(f.root), "diameter_m": tidy(self.fits_m), "fits": tidy(self.fits_m),
+            "length_m": tidy(foot), "diameter_m": tidy(self.fits_m), "fits": tidy(self.fits_m),
             "model": format!("own/{}", self.id), "provenance": "Made by you. Weights are volume times density.",
-            "made_of": [{ "what": "plates", "material": self.material, "volume_m3": volume, "at_m": f.root - middle }],
+            "made_of": [{ "what": "plates", "material": self.material, "volume_m3": volume, "at_m": foot - middle }],
             "attach_nodes": [{ "id": "surface", "position_m": [self.fits_m / 2.0, 0, 0], "direction": [-1, 0, 0], "size_m": 0 }],
             "fins": { "count": f.count, "root_chord_m": f.root, "tip_chord_m": f.tip, "span_m": f.span,
-                "sweep_length_m": f.sweep, "thickness_m": self.wall_m },
+                "sweep_length_m": f.sweep, "thickness_m": self.wall_m, "cant_deg": f.cant_deg, "tube": f.tube },
         });
         Ok(Made { part, facts, scale: 1.0 })
+    }
+}
+
+fn half_ellipse(foot: f64, high: f64) -> Vec<(f64, f64)> {
+    let turn = |i: u32| PI * f64::from(i) / 48.0;
+    (0..=48)
+        .map(|i| {
+            (foot / 2.0 * (1.0 - libm::cos(turn(i))), if i == 48 { 0.0 } else { high * libm::sin(turn(i)) })
+        })
+        .collect()
+}
+
+fn check_fin(p: &[(f64, f64)]) -> Result<(), String> {
+    let n = p.len();
+    if !(3..=24).contains(&n) || !p.iter().all(|p| p.0.abs() <= 20.0 && (0.0..=15.0).contains(&p.1)) {
+        return Err("a fin can have 3 to 24 corners, all of them outside the body".into());
+    }
+    if p[0] != (0.0, 0.0) || p[n - 1].1 != 0.0 || p[n - 1].0 < 0.02 {
+        return Err("a fin must start and end on the body, front to back".into());
+    }
+    // No two sides may cross.
+    let side =
+        |a: (f64, f64), b: (f64, f64), c: (f64, f64)| (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0);
+    for i in 0..n - 1 {
+        for j in i + 2..n - 1 {
+            let (a, b, c, d) = (p[i], p[i + 1], p[j], p[j + 1]);
+            if side(a, b, c) * side(a, b, d) < 0.0 && side(c, d, a) * side(c, d, b) < 0.0 {
+                return Err("the outline of this fin crosses itself".into());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The four-sided fin that flies like a fin of any outline: same area and span, same mean chord in the same place.
+/// This is how Barrowman's method treats other shapes, too.
+fn same_as(p: &[(f64, f64)]) -> Fins {
+    const N: usize = 400;
+    let span = p.iter().map(|p| p.1).fold(0.0, f64::max);
+    let (mut area, mut square, mut front, mut out) = (0.0, 0.0, 0.0, 0.0);
+    for i in 0..N {
+        let y = span * (i as f64 + 0.5) / N as f64;
+        let mut cuts: Vec<f64> = p
+            .windows(2)
+            .filter(|w| (w[0].1 > y) != (w[1].1 > y))
+            .map(|w| w[0].0 + (w[1].0 - w[0].0) * (y - w[0].1) / (w[1].1 - w[0].1))
+            .collect();
+        cuts.sort_by(f64::total_cmp);
+        let chord: f64 = cuts.chunks_exact(2).map(|c| c[1] - c[0]).sum();
+        area += chord;
+        square += chord * chord;
+        front += chord * cuts.first().copied().unwrap_or(0.0);
+        out += chord * y;
+    }
+    let (mean, even) = (square / area, area / N as f64);
+    let mut lean = sqrt((3.0 * (mean / even - 1.0)).clamp(0.0, 1.0));
+    if out / area > span / 2.0 {
+        lean = -lean;
+    }
+    let (root, tip) = (even * (1.0 + lean), even * (1.0 - lean));
+    let sweep = front / area * 3.0 * (root + tip) / (root + 2.0 * tip);
+    Fins {
+        count: 1,
+        root,
+        tip,
+        span,
+        sweep,
+        leading_edge: 0.0,
+        body_radius: 0.0,
+        thickness: 0.0,
+        planar: false,
+        cant_deg: 0.0,
+        tube: false,
+        set_drag_m2: None,
     }
 }
 

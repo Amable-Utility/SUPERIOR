@@ -8,7 +8,7 @@
 use crate::atmosphere::Air;
 use crate::math::{Vec3, smoothstep, vec3};
 use crate::rocket::{Fins, MassProperties, Rocket};
-use libm::sqrt;
+use libm::{cos, sin, sqrt};
 use std::ops::Range;
 
 /// Drag of a cylinder across the flow. Handbook value for long bodies.
@@ -43,6 +43,9 @@ struct Surface {
 /// Subsonic: Barrowman with the Prandtl-Glauert correction. Supersonic: thin-wing theory with a
 /// tip loss, never more than the slender-wing limit the subsonic formula reaches at Mach 1.
 fn fin_surface(f: &Fins, area: f64, mach: f64) -> Surface {
+    if f.tube {
+        return tube_surface(f, area, mach);
+    }
     let body_radius = f.body_radius;
     let n = f64::from(f.count);
     let beta = sqrt((1.0 - mach * mach).abs());
@@ -73,6 +76,36 @@ fn fin_surface(f: &Fins, area: f64, mach: f64) -> Surface {
     }
 }
 
+/// Open tubes around the body. A ring lifts twice as much as a flat wing as wide and as deep (Ribner), whichever way
+/// it is turned. What the tubes and the body do to each other is left out.
+fn tube_surface(f: &Fins, area: f64, mach: f64) -> Surface {
+    let (n, wide, deep) = (f64::from(f.count), f.span, f.root);
+    let beta = sqrt((1.0 - mach * mach).abs());
+    let aspect = wide / deep;
+    let slender = n * core::f64::consts::PI * wide * wide / area;
+    let slope = if mach < 1.0 {
+        let k = beta * aspect / 2.0;
+        2.0 * slender / (1.0 + sqrt(1.0 + k * k))
+    } else if beta * aspect <= 1.0 {
+        slender
+    } else {
+        (n * 8.0 / beta * wide * deep / area * (1.0 - 1.0 / (2.0 * beta * aspect))).min(slender)
+    };
+    let along = 0.25 + 0.25 * smoothstep((mach - 0.5) / 1.5);
+    Surface { slope, station: f.leading_edge + along * deep, either_way: true, planar: false }
+}
+
+/// How hard a set of fins turns the rocket about its long axis: lift slope of all of them, each pushing its own way
+/// round, and the arm they do it on.
+pub fn roll_slope(f: &Fins, area: f64, mach: f64) -> (f64, f64) {
+    let all = fin_surface(f, area, mach).slope;
+    if f.tube {
+        return (all, f.body_radius + 0.5 * f.span);
+    }
+    let both = 1.0 + f.body_radius / (f.span + f.body_radius);
+    (2.0 * all / both, f.body_radius + 0.42 * f.span)
+}
+
 fn surfaces(r: &Rocket, stages: Range<usize>, mach: f64) -> impl Iterator<Item = Surface> {
     let r2 = r.radius * r.radius;
     let body = r.shoulders.iter().filter({
@@ -92,6 +125,12 @@ fn surfaces(r: &Rocket, stages: Range<usize>, mach: f64) -> impl Iterator<Item =
 /// Lift of a set of fins per radian, as an area: multiply by the dynamic pressure to get N.
 pub fn fin_lift_area(f: &Fins, mach: f64) -> f64 {
     fin_surface(f, 1.0, mach).slope
+}
+
+/// Lift slope and the station where it acts, for one set of fins on the area of the whole rocket.
+pub fn fin_lift(f: &Fins, area: f64, mach: f64) -> (f64, f64) {
+    let s = fin_surface(f, area, mach);
+    (s.slope, s.station)
 }
 
 /// Total lift slope per radian and centre of pressure from the nose tip, near zero angle.
@@ -157,18 +196,18 @@ pub fn air_load(
         push(station, v * (-half_rho * CROSS_FLOW_CD * width * slice * v.norm()));
     }
 
-    let mut roll_damping = 0.0;
+    // Fins resist turning about the long axis. Set at an angle, they also cause it.
     for f in r.stages[stages.clone()].iter().flat_map(|s| &s.fins) {
-        let arm = f.body_radius + 0.42 * f.span;
-        let both = 1.0 + f.body_radius / (f.span + f.body_radius);
-        roll_damping += 2.0 * fin_surface(f, r.area, mach).slope / both * arm * arm;
+        let (slope, arm) = roll_slope(f, r.area, mach);
+        let lean = f.cant_deg.to_radians();
+        let push = half_rho * speed * r.area * slope * (sin(lean) * through_air.y - arm * spin.y);
+        out.torque.y += push * cos(lean) * arm;
+        out.force.y -= push * sin(lean);
     }
-    out.torque.y -= half_rho * speed * r.area * roll_damping * spin.y;
 
     let blunt = if stages.start == 0 { 0.0 } else { BLUNT_FRONT_CD };
     let cd = r.drag_coefficient(&stages, mach) + blunt;
-    out.force.y -=
-        half_rho * r.frontal_area(stages) * cd * speed * through_air.y;
+    out.force.y -= half_rho * r.frontal_area(stages) * cd * speed * through_air.y;
     out
 }
 

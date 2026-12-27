@@ -35,6 +35,12 @@ struct Site {
     /// Kind of ground, which decides the hills around the site. Left out: level.
     #[serde(default)]
     surface: String,
+    /// `none`, `light`, `moderate` or `severe`.
+    #[serde(default = "none")]
+    gusts: String,
+    /// Another number, another day.
+    #[serde(default)]
+    gust_seed: u32,
 }
 
 #[derive(Debug, Deserialize)]
@@ -57,6 +63,11 @@ enum Question {
     },
     Report {
         build: Build,
+    },
+    /// What each part does to the whole, at a Mach number.
+    Effects {
+        build: Build,
+        mach: f64,
     },
     Estimate {
         build: Build,
@@ -123,6 +134,10 @@ fn made(m: Made) -> Value {
     json!({ "part": m.part, "facts": m.facts, "scale": m.scale })
 }
 
+fn none() -> String {
+    "none".into()
+}
+
 fn yes() -> bool {
     true
 }
@@ -151,6 +166,7 @@ fn environment(s: &Site) -> Result<Environment, String> {
     }
     let mut e = Environment::earth(&s.wind, s.altitude_m)?;
     e.land = Land::around(&e.planet, s.latitude_deg, s.longitude_deg, s.altitude_m, &s.surface);
+    e.stir(&s.gusts, s.gust_seed, s.latitude_deg, s.longitude_deg)?;
     Ok(e)
 }
 
@@ -189,6 +205,10 @@ impl Bridge {
             Question::Report { build } => {
                 let rocket = self.catalog.assemble(&build).map_err(|e| e.join("; "))?;
                 to_json(rocket.report())
+            }
+            Question::Effects { build, mach } => {
+                let rocket = self.catalog.assemble(&build).map_err(|e| e.join("; "))?;
+                to_json(superior_core::effects::effects(&rocket, mach.clamp(0.0, 10.0)))
             }
             Question::Estimate { build, site, azimuth_deg, goal, limit_g } => {
                 let rocket = self.catalog.assemble(&build).map_err(|e| e.join("; "))?;

@@ -1,11 +1,49 @@
 # Goal: do everything the open source rocket programs can, and more
 
-Status: **started.** Own parts and drag from shape are in. Written 2026-12-27.
-The owner wants every feature of https://openrocket.info/features.html. That page has **not been read yet** (the network blocked it).
+Status: **started.** Written 2026-12-27.
 *Owner:* "our software must surpass and be able to do everything that other open source free rocket softwares can."
 
 The list below is written from general knowledge. **First step when work starts: check each line against the current
 manual of the program.** Licences too.
+
+## OpenRocket's own feature list
+
+The owner asked for every feature on https://openrocket.info/features.html and pasted its contents (2026-12-27). We write our own
+code for all of it: theirs is under the GPL.
+
+| Their feature | Us |
+|---|---|
+| Runs on every system | Have, in a browser |
+| Open source | Have, Apache 2.0 |
+| Documented simulation methods | **Partly**: sources in `TRACKING.md` and code, no single document |
+| Easy interface | Have |
+| Balance point and centre of pressure, live | Have, in the tab "Air and balance" |
+| Height, speed, acceleration from a flight in the background while designing | **Missing**, next. It must warn when a rocket becomes unstable on the way up |
+| Side and rear drawing with zoom and turning | **Partly**: small side drawing, and the 3D view |
+| Many components | Have, plus own parts |
+| Trapezoidal, elliptical, free-form and tube fins | Have |
+| Canted fins that spin the rocket | Have |
+| Staging and clusters | Have |
+| Pods | **Missing** |
+| Weight and balance point from shape and density | Have |
+| Typed-in weight, balance point and drag, per part or stage | Have |
+| 6 degrees of freedom | Have |
+| Stability by extended Barrowman | Have |
+| Automatic optimisation | **Missing** |
+| Realistic wind | Have: wind by height and Dryden gusts, other gusts for every seed |
+| What each part does to stability, drag and spin | Have, at five Mach numbers |
+| Graphs with presets | Have |
+| CSV export | Have, 19 columns |
+| Own code during a flight | **Missing** |
+| Export to RockSim and RASAero II | **Missing** |
+| Export to OBJ for 3D printing | Have, whole rocket to scale or one part. Shapes have thin surfaces and are not checked for printing |
+| *Planned there:* flight animation | Have |
+| *Planned there:* better supersonic support | Have, not better proven near Mach 1 |
+| *Planned there:* import of measured flights | **Missing** |
+| *Planned there:* hybrids | Have as presets. Water rockets missing |
+| *Planned there:* guide for a first design | **Missing** |
+| *Planned there:* saving pictures and drawings | **Missing** |
+| *Planned there:* flow computation (CFD) | **Missing**, not planned for the browser |
 
 ## Who we compare with
 
@@ -25,17 +63,17 @@ manual of the program.** Licences too.
 | Full 3D flight with rotation, stages, parachutes | OpenRocket, RocketPy | Have |
 | Stability margin | OpenRocket, RocketPy | Have |
 | Weight from material and shape | OpenRocket | Have, own parts too |
-| Own nose, tube and fin shapes | OpenRocket | Have, straight or rounded outlines and four-sided fins; no free fin outlines yet |
+| Own nose, tube and fin shapes | OpenRocket | Have, straight or rounded outlines; fins four-sided, elliptical, free or tubes |
 | Drag worked out from the shape | OpenRocket | Have, 10 to 35% off near the speed of sound |
 | Thrust curves and a motor database | OpenRocket | **Partly**: presets only |
 | Side boosters and clusters | OpenRocket | **Partly**: clusters yes, side boosters no |
-| Gusts and turbulence | OpenRocket, RocketPy | **Missing** (steady wind only) |
+| Gusts and turbulence | OpenRocket, RocketPy | Have (Dryden) |
 | Real weather of a day and place | RocketPy | **Missing** |
 | Many flights with small changes, landing area on a map | RocketPy, Cambridge | **Missing** |
 | Air brakes and own control rules | RocketPy | **Partly**: path following only |
-| Graphs of any value, export as a table | All | **Missing** |
+| Graphs of any value, export as a table | All | Have |
 | Automatic improvement of a design (highest, most stable) | OpenRocket | **Missing** |
-| Compare two designs or flights side by side | OpenRocket | **Missing** |
+| Compare two designs or flights side by side | OpenRocket | Have, for flights of the same visit |
 | Open and save OpenRocket files | OpenRocket | **Missing** |
 | Running from code or the command line | RocketPy, openMotor | **Missing** as a public feature; the core is a separate library already |
 | Bending of fins and body in flight, fin flutter | Mostly add-ons | **Missing**; fits with the folding work |
@@ -60,14 +98,14 @@ with nothing to install. Next: folding wrecks.
 ## Order
 
 1. Drag from shape (also needed by the part maker). **Done.**
-2. Graphs, export as a table, compare two flights.
+2. Graphs, export as a table, compare two flights. **Done.**
 3. More preset motors, side boosters.
-4. Gusts, then real weather.
+4. Gusts (**done**), then real weather.
 5. Many flights and the landing area.
 6. Automatic improvement.
 7. OpenRocket files in and out.
 8. Flying on in orbit, transfers.
 9. Bending and flutter in flight.
 
-The part maker still comes first. Known errors in `TRACKING.md` (Hyak-1 12% high, LV4 7.6% high) must be explained before we
+Known errors in `TRACKING.md` (Hyak-1 12% high, LV4 7.6% high) must be explained before we
 claim to be more accurate than anyone.

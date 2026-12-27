@@ -12,20 +12,40 @@ export interface BuildStage {
   surface?: SurfacePart[];
   /** Share of the liquid tanks that is filled, 0 to 1. */
   fill?: number;
-  /** Weights the player typed in, in place of volume times density. Without propellant. */
-  set_weights?: { on: number; dry_kg: number }[];
+  /** What the player typed in for parts of the stack. */
+  set_weights?: ({ on: number } & SetValues)[];
+  /** The same for the whole stage. It wins over its parts. */
+  set_stage?: SetValues;
 }
-export interface SurfacePart {
+/** Typed in by the player, in place of what follows from shape and material. */
+export interface SetValues {
+  /** Without propellant. */
+  dry_kg?: number;
+  /** Balance point above the lower face, without propellant. */
+  balance_m?: number;
+  /** Drag coefficient on its own widest cross-section, or for fins, on that of the body. */
+  cd?: number;
+}
+/** What one part does to the whole rocket. */
+export interface Effect {
+  stage: number; index: number; surface: boolean;
+  /** Loaded, and its balance point from the nose tip. */
+  mass_kg: number; balance_m: number;
+  /** On the rocket's widest cross-section. Lift is per radian. */
+  cd: number; lift: number; pressure_m: number | null;
+  /** Turns per second it would settle at alone, per m/s. */
+  spins: number; holds_spin: number;
+}
+export interface SurfacePart extends SetValues {
   part: string;
   /** Which part of `stack` it is fixed to. */
   on: number;
   /** Height of its lower end above that part's lower end. */
   offset_y_m: number;
-  /** Typed in by the player, in place of volume times density. */
-  dry_kg?: number;
 }
 
 export type Wind = 'calm' | 'light' | 'jet_stream';
+export type Gusts = 'none' | 'light' | 'moderate' | 'severe';
 export interface Site {
   id: string;
   name: string;
@@ -148,6 +168,12 @@ export interface Telemetry {
   /** Lowest and highest point if everything stopped now, above sea level. */
   orbit_m: [number, number];
   static_margin_cal: number;
+  /** Balance point and centre of pressure, from the nose tip of the complete rocket. */
+  balance_m: number;
+  pressure_m: number;
+  drag_n: number;
+  /** Turns per second about the long axis. */
+  spin_hz: number;
   region: string;
   flow: string;
 }
@@ -223,7 +249,7 @@ export interface Look {
 
 export interface LaunchRequest {
   build: Build;
-  site: Pick<Site, 'latitude_deg' | 'longitude_deg' | 'altitude_m'> & { wind: Wind; surface?: string };
+  site: Pick<Site, 'latitude_deg' | 'longitude_deg' | 'altitude_m'> & { wind: Wind; surface?: string; gusts?: Gusts; gust_seed?: number };
   /** Null flies without steering, straight off the rail. */
   path: Path | null;
   limit_g: number | null;
@@ -363,7 +389,11 @@ export interface Sketch {
   finish: string;
   holds?: string;
   engine?: { like: string; exit_diameter_m: number; count: number };
-  fins?: { count: number; root_chord_m: number; tip_chord_m: number; span_m: number; sweep_length_m: number };
+  fins?: { count: number; root_chord_m: number; tip_chord_m: number; span_m: number; sweep_length_m: number; cant_deg?: number; tube?: boolean };
+  /** Any outline for a fin, [from the front, outwards], in place of its four corners. */
+  fin_outline_m?: [number, number][];
+  /** Half an ellipse. */
+  fin_round?: boolean;
   fits_m?: number;
   chute_m?: number;
   separates?: boolean;
@@ -386,6 +416,9 @@ export interface Design {
   build: Build;
   site: string;
   wind: Wind;
+  gusts: Gusts;
+  /** Another number, other gusts. */
+  gust_seed: number;
   goal: Goal;
   azimuth_deg: number;
   limit_g: number | null;

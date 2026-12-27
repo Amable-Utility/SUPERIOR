@@ -343,6 +343,7 @@ impl World {
 
     /// Advance everything by `DT`.
     pub fn step(&mut self) {
+        self.environment.clock_s = self.time();
         for c in std::mem::take(&mut self.commands) {
             self.obey(c);
         }
@@ -1040,6 +1041,7 @@ impl World {
         let wind = b.state.attitude.conj().rotate(through_air);
         let mut drag =
             aero::air_load(&self.rocket, b.stages.clone(), m.station, &here.air, wind, b.state.spin).force;
+        let drag_n = -drag.y;
         drag.y += thrust;
         let (low, high, _) = self.orbit(&b.state);
         Telemetry {
@@ -1056,6 +1058,10 @@ impl World {
             felt_g: drag.norm() / (m.mass * 9.80665),
             orbit_m: [low, high],
             static_margin_cal: (cp - m.station) / (2.0 * self.rocket.radius),
+            balance_m: m.station,
+            pressure_m: cp,
+            drag_n,
+            spin_hz: b.state.spin.y / core::f64::consts::TAU,
             region: b.region,
             flow: here.air.flow_regime(2.0 * self.rocket.radius),
         }
@@ -1143,6 +1149,13 @@ pub struct Telemetry {
     /// Lowest and highest points of the path if everything stopped now, above sea level.
     pub orbit_m: [f64; 2],
     pub static_margin_cal: f64,
+    /// Balance point and centre of pressure, from the nose tip of the complete rocket.
+    pub balance_m: f64,
+    pub pressure_m: f64,
+    /// Air force along the body, towards the tail.
+    pub drag_n: f64,
+    /// Turns per second about the long axis.
+    pub spin_hz: f64,
     pub region: Region,
     pub flow: FlowRegime,
 }

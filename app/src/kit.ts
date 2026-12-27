@@ -2,7 +2,7 @@
 import cat from '@assets/parts/catalogue.json';
 import eng from '@assets/propulsion/engines.json';
 import sit from '@assets/environment/sites.json';
-import type { Build, Engine, EngineMount, Goal, Layout, Made, Part, PlacedPart, Site, Sketch } from './contract.ts';
+import type { Build, Engine, EngineMount, Goal, Layout, Made, Part, PlacedPart, SetValues, Site, Sketch } from './contract.ts';
 
 export const partList = (cat as { parts: Part[] }).parts;
 export const parts = new Map(partList.map(p => [p.id, p]));
@@ -54,22 +54,25 @@ export function assetUrl(path: string): string {
 
 // ---- a build as one list, nose to tail ----
 
-/** `dry_kg` is a weight the player typed in. Without one it is worked out from volume and density. */
-export interface Item { part: string; dry_kg?: number; surface: { part: string; offset_y_m: number; dry_kg?: number }[] }
+/** The set values are what the player typed in. `stage` is kept on the first part of a stage. */
+export interface Item extends SetValues { part: string; surface: ({ part: string; offset_y_m: number } & SetValues)[]; stage?: { fill?: number; set?: SetValues } }
+export const setKeys = ['dry_kg', 'balance_m', 'cd'] as const;
+/** Only the values that are set. */
+export const setOf = (x: SetValues | undefined): SetValues => Object.fromEntries(setKeys.filter(k => x?.[k] !== undefined).map(k => [k, x![k]]));
 
 export const toItems = (b: Build): Item[] => b.stages.flatMap(s => s.stack.map((part, i) => {
-  const dry_kg = s.set_weights?.find(w => w.on === i)?.dry_kg;
-  return { part, ...(dry_kg !== undefined && { dry_kg }), surface: (s.surface ?? []).filter(x => x.on === i).map(({ on: _, ...x }) => x) };
+  const set = setOf(s.set_stage), own = !i && (s.fill !== undefined || Object.keys(set).length);
+  return { part, ...setOf(s.set_weights?.find(w => w.on === i)), ...(own && { stage: { ...(s.fill !== undefined && { fill: s.fill }), set } }), surface: (s.surface ?? []).filter(x => x.on === i).map(({ on: _, ...x }) => x) };
 }));
 
 /** A new stage begins at every part that separates. */
 export function toBuild(items: Item[]): Build {
   const stages: Build['stages'] = [];
   for (const it of items) {
-    if (!stages.length || parts.get(it.part)?.separates) stages.push({ stack: [], surface: [] });
+    if (!stages.length || parts.get(it.part)?.separates) stages.push({ stack: [], surface: [], ...(it.stage?.fill !== undefined && { fill: it.stage.fill }), ...(it.stage?.set && Object.keys(it.stage.set).length && { set_stage: it.stage.set }) });
     const s = stages[stages.length - 1]!;
     for (const x of it.surface) s.surface!.push({ ...x, on: s.stack.length });
-    if (it.dry_kg !== undefined) (s.set_weights ??= []).push({ on: s.stack.length, dry_kg: it.dry_kg });
+    const set = setOf(it); if (Object.keys(set).length) (s.set_weights ??= []).push({ on: s.stack.length, ...set });
     s.stack.push(it.part);
   }
   return { stages };
@@ -88,6 +91,13 @@ export function joins(upper: Part, lower: Part): boolean {
 /** Lightest and heaviest a player may make a part, kg. The core checks it too. */
 export const weightLimits = [0.001, 10_000_000] as const;
 export const goodWeight = (kg: unknown): kg is number => typeof kg === 'number' && kg >= weightLimits[0] && kg <= weightLimits[1];
+/** The set values that can be used, from a saved design. */
+export function cleanSet(x: SetValues | undefined): SetValues {
+  const out = setOf(x);
+  if (!goodWeight(out.dry_kg)) delete out.dry_kg;
+  for (const k of ['balance_m', 'cd'] as const) if (!(Number.isFinite(out[k]) && out[k]! >= 0)) delete out[k];
+  return out;
+}
 
 export const isSurface = (p: Part) => p.category === 'fins' || p.category === 'wings';
 

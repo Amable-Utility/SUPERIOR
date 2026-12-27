@@ -51,9 +51,9 @@ trace every mismatch. Never tune to match.
 | Calls from the app to the core | done, `bridge/` |
 | Joints that break, and hitting the ground | done, `core/src/breakup.rs`, `joints.rs`. Our own code, not Rapier |
 | Stages bumping into each other or the tower | todo |
-| Seeded Dryden turbulence | todo |
+| Seeded Dryden turbulence | done, `core/src/wind.rs`. Strength and likeness over distance checked against the model |
 | Free-molecular drag for thin air (`Air::flow_regime` already says when) | todo |
-| Drag worked out from the actual parts | todo |
+| Drag worked out from the actual parts | done, `core/src/drag.rs`. Up to 35% high near the speed of sound for one rocket, see the log |
 | WASM build running in a Web Worker | todo. The core already gives identical results in WASM |
 
 Speed: about 3 microseconds per step natively, so a 5-minute flight takes 0.2 s.
@@ -262,3 +262,10 @@ Weights are ours, paths are planned by the core and flown in calm air.
 - **2026-12-27** Next big step written down, not started: an in-game part maker with an empty base, then sliding wrecks and crashes by force
   direction. The full plan, checks and open questions are in `docs/PART_MAKER.md`. Read it first.
   Also: credits moved to an About window on the main menu, and the result buttons no longer cover the damage list.
+- **2026-12-27** First batch from OpenRocket's feature list (`docs/BEAT_THE_REST.md`). Fins can be elliptical, a free outline or tubes, and
+  can lean to spin the rocket. A free outline flies as the four-sided fin with the same area, span and mean chord, the usual handbook
+  way. Gusts follow the Dryden model; the same seed gives the same gusts. A new tab "Air and balance" shows what each part does to
+  weight, drag, stability and spin, and lets the player type in balance points and drag. Flights have graphs, a table, a CSV file and
+  a comparison with earlier flights. Shapes can be saved as OBJ. Seen while testing: a home-made rocket broke up near Mach 4 even
+  without wind, because its fins grip less there and it became unstable. That follows from the formulas and is not an error; the Build
+  screen does not warn about it yet.

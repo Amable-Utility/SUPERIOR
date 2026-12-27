@@ -19,8 +19,8 @@ const VISCOSITY: f64 = 1.461e-5;
 const ROUGHNESS: f64 = 60e-6;
 /// Speeds a table is made for, as Mach numbers.
 const MACHS: [f64; 26] = [
-    0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95, 1.0, 1.05, 1.1, 1.2, 1.3, 1.5, 1.75, 2.0, 2.5,
-    3.0, 4.0, 5.0, 7.0, 10.0,
+    0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95, 1.0, 1.05, 1.1, 1.2, 1.3, 1.5, 1.75, 2.0,
+    2.5, 3.0, 4.0, 5.0, 7.0, 10.0,
 ];
 
 /// Friction per area of skin, for a surface this long.
@@ -90,22 +90,24 @@ fn edge(mach: f64) -> f64 {
 /// Drag of a turned body, as an area: multiply by the dynamic pressure to get N. `outline` holds (station,
 /// radius). `closed` adds the suction behind its last point.
 pub fn body_area(outline: &[(f64, f64)], whole_length: f64, closed: bool, mach: f64) -> f64 {
+    body_pieces(outline, whole_length, closed, mach).iter().map(|p| p.1).sum()
+}
+
+/// The same, as (station, area) for every stretch of the outline.
+pub fn body_pieces(outline: &[(f64, f64)], whole_length: f64, closed: bool, mach: f64) -> Vec<(f64, f64)> {
     let widest = outline.iter().map(|p| p.1).fold(0.0, f64::max);
     if outline.len() < 2 || widest <= 0.0 {
-        return 0.0;
+        return vec![];
     }
-    let skin: f64 = outline
-        .windows(2)
-        .map(|w| {
-            let (dx, dr) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
-            // A flat face across the wind has no friction worth the name.
-            if dx > 1e-5 { PI * (w[0].1 + w[1].1) * sqrt(dx * dx + dr * dr) } else { 0.0 }
-        })
-        .sum();
-    let thickness = 1.0 + 0.5 * 2.0 * widest / whole_length;
-    let mut out = friction(mach, whole_length) * thickness * skin;
+    let rub = friction(mach, whole_length) * (1.0 + 0.5 * 2.0 * widest / whole_length);
+    let mut all = vec![];
     for w in outline.windows(2) {
+        let mut out = 0.0;
         let (dx, dr) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
+        // A flat face across the wind has no friction worth the name.
+        if dx > 1e-5 {
+            out += rub * PI * (w[0].1 + w[1].1) * sqrt(dx * dx + dr * dr);
+        }
         let ring = PI * (w[1].1 * w[1].1 - w[0].1 * w[0].1);
         if dr > 0.0 {
             out += ring * slope(dr / sqrt(dx * dx + dr * dr), mach);
@@ -114,16 +116,27 @@ pub fn body_area(outline: &[(f64, f64)], whole_length: f64, closed: bool, mach: 
             let long = dx / (-2.0 * dr);
             out += -ring * base(mach) * ((3.0 - long) / 2.0).clamp(0.0, 1.0);
         }
+        all.push(((w[0].0 + w[1].0) / 2.0, out));
     }
     if closed {
-        let end = outline[outline.len() - 1].1;
-        out += PI * end * end * base(mach);
+        let (at, end) = outline[outline.len() - 1];
+        // Just inside, so that it counts for the last part.
+        all.push((at - 1e-6, PI * end * end * base(mach)));
     }
-    out
+    all
 }
 
-/// The same for a set of fins with rounded edges.
+/// The same for a set of fins with rounded edges, or of open tubes.
 pub fn fin_area(f: &crate::rocket::Fins, body_length: f64, mach: f64) -> f64 {
+    if let Some(area) = f.set_drag_m2 {
+        return area;
+    }
+    if f.tube {
+        // Air rubs on the inside and the outside, and meets a ring-shaped edge.
+        let round = PI * f.span;
+        let skin = friction(mach, body_length.max(f.root)) * 2.0 * round * f.root;
+        return f64::from(f.count) * (skin + f.thickness * round * (edge(mach) + base(mach) / 2.0));
+    }
     let (n, plan) = (f64::from(f.count), f.span * (f.root + f.tip) / 2.0);
     let chord = (f.root + f.tip) / 2.0;
     let skin = friction(mach, body_length.max(chord)) * (1.0 + 2.0 * f.thickness / chord) * 2.0 * plan;
@@ -132,20 +145,28 @@ pub fn fin_area(f: &crate::rocket::Fins, body_length: f64, mach: f64) -> f64 {
     n * (skin + f.thickness * f.span * (edge(mach) * lean + base(mach) / 2.0))
 }
 
-/// Cd against Mach for a run of stages, on their widest cross-section.
-pub fn table(r: &Rocket, stages: Range<usize>) -> Vec<(f64, f64)> {
+/// Drag of the body of a run of stages as (station, area), with what the player set in place of our own.
+pub fn stage_pieces(r: &Rocket, stages: Range<usize>, mach: f64) -> Vec<(f64, f64)> {
     let (front, back) = (r.stages[stages.start].front, r.stages[stages.end - 1].back);
     let mut outline = vec![(front, r.radius_at(front))];
     outline.extend(r.outline.iter().copied().filter(|p| p.0 > front && p.0 < back - 1e-5));
     outline.push((back, r.radius_at(back)));
+    let mut all = body_pieces(&outline, back - front, true, mach);
+    for &(a, b, area) in r.set_drag.iter().filter(|s| s.0 >= front - 1e-6 && s.1 <= back + 1e-6) {
+        all.retain(|p| p.0 < a || p.0 > b);
+        all.push(((a + b) / 2.0, area));
+    }
+    all
+}
+
+/// Cd against Mach for a run of stages, on their widest cross-section.
+pub fn table(r: &Rocket, stages: Range<usize>) -> Vec<(f64, f64)> {
+    let length = r.stages[stages.end - 1].back - r.stages[stages.start].front;
     let area = r.frontal_area(stages.clone());
     let one = |mach: f64| {
-        let fins: f64 = r.stages[stages.clone()]
-            .iter()
-            .flat_map(|s| &s.fins)
-            .map(|f| fin_area(f, back - front, mach))
-            .sum();
-        (body_area(&outline, back - front, true, mach) + fins) / area
+        let fins: f64 =
+            r.stages[stages.clone()].iter().flat_map(|s| &s.fins).map(|f| fin_area(f, length, mach)).sum();
+        (stage_pieces(r, stages.clone(), mach).iter().map(|p| p.1).sum::<f64>() + fins) / area
     };
     MACHS.iter().map(|&m| (m, one(m))).collect()
 }
