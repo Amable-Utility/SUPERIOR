@@ -12,6 +12,18 @@ python3 tools/assetgen/build.py
 - **Earth** has unit radius; scale it by `model.scale_m`. ECEF to glTF is `(x, y, z) -> (x, z, -y)`.
 - `manifest.json` lists every file with size, hash, triangle count and bounds.
 
+## Parts
+`parts/catalogue.json` lists every part.
+
+- `made_of` is the bill of materials: volume, material and height. **Weight = volume x density**, with
+  densities from `materials/densities.json`. Change one there and every part made of it changes weight.
+- `clear_m` is the free height inside, below and above the contents. Negative means a dome or nozzle
+  reaches into the neighbour. Parts whose insides would meet cannot be stacked.
+- `interior` is a model of what is inside, one named piece per thing, for cutaway views. It has no weight
+  of its own. See `docs/ROCKET_INTERIOR.txt`.
+- `nasa/` holds models made from NASA's free 3D files by `tools/nasa/import.mjs`. NASA does not endorse
+  this project.
+
 ## Build files
 `builds/*.json` is the format players will save and share.
 

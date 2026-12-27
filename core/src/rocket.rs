@@ -149,6 +149,46 @@ pub struct Rocket {
     pub parachutes: Vec<Parachute>,
     /// Where the parachute lines are attached.
     pub parachute_station: f64,
+    /// Added up once, when the parts are joined. Flights read weights from here on, never volumes.
+    pub volume: Option<Volume>,
+}
+
+/// What a finished rocket is filled with, and the weight that follows from it.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct Volume {
+    /// Inside the outer skin, nose to tail, without fins.
+    pub outside_m3: f64,
+    pub hardware_m3: f64,
+    pub propellant_m3: f64,
+    /// Room left over: cabins, gaps between tanks, and the gas above the liquid.
+    pub empty_m3: f64,
+    pub dry_kg: f64,
+    pub propellant_kg: f64,
+    pub total_kg: f64,
+    /// Every material and propellant on board.
+    pub materials: BTreeMap<String, Amount>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize)]
+pub struct Amount {
+    pub m3: f64,
+    pub kg: f64,
+}
+
+impl Volume {
+    fn add(&mut self, material: &str, m3: f64, density: f64) {
+        let sum = self.materials.entry(material.to_string()).or_default();
+        sum.m3 += m3;
+        sum.kg += m3 * density;
+    }
+}
+
+/// Volume of the body turned around its axis, as a row of slices of a cone.
+fn body_volume(outline: &[(f64, f64)]) -> f64 {
+    outline
+        .windows(2)
+        .map(|w| PI / 3.0 * (w[1].0 - w[0].0) * (w[0].1 * w[0].1 + w[0].1 * w[1].1 + w[1].1 * w[1].1))
+        .sum()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -232,8 +272,7 @@ impl Rocket {
                 propellant_kg: full[i],
                 thrust_n: thrust,
                 twr: thrust / (loaded.mass * G0),
-                start_acceleration_m_s2: thrust / loaded.mass
-                    - if stages.is_empty() { G0 } else { 0.0 },
+                start_acceleration_m_s2: thrust / loaded.mass - if stages.is_empty() { G0 } else { 0.0 },
                 burnout_g: count * s.engine.thrust(0.34, 1.0, 0.0) / (empty.mass * G0),
                 peak_g,
                 burn_time_s,
@@ -246,7 +285,12 @@ impl Rocket {
             });
             rocket.escape_tower = None;
         }
-        Report { length_m: self.length, ideal_delta_v_m_s: delta_v, firing_order: stages }
+        Report {
+            length_m: self.length,
+            ideal_delta_v_m_s: delta_v,
+            volume: self.volume.clone(),
+            firing_order: stages,
+        }
     }
 
     /// Hardest push of a stage with no engine shut down early, in g, and how long it burns.
@@ -271,6 +315,8 @@ impl Rocket {
 pub struct Report {
     pub length_m: f64,
     pub ideal_delta_v_m_s: f64,
+    /// None for the reference rockets, whose weights are measured.
+    pub volume: Option<Volume>,
     pub firing_order: Vec<StageReport>,
 }
 
@@ -332,7 +378,8 @@ impl Build {
 
 impl Catalog {
     pub fn bundled() -> Self {
-        Self::from_json(PARTS_JSON, ENGINES_JSON, DRAG_JSON, DENSITIES_JSON).expect("bundled catalogue is valid")
+        Self::from_json(PARTS_JSON, ENGINES_JSON, DRAG_JSON, DENSITIES_JSON)
+            .expect("bundled catalogue is valid")
     }
 
     pub fn from_json(parts: &str, engines: &str, drag: &str, densities: &str) -> Result<Self, String> {
@@ -499,6 +546,7 @@ impl Catalog {
         let mut capsule = false;
         let mut outline = vec![(0.0, 0.0)];
         let mut shoulders = vec![];
+        let (mut volume, mut fin_m3) = (Volume::default(), 0.0);
         for (si, bs) in build.stages.iter().enumerate() {
             let (mut dry, mut loads, mut fins, mut fronts) = (vec![], vec![], vec![], vec![]);
             let front = station;
@@ -510,8 +558,12 @@ impl Catalog {
                 }
             }
             let mut widest = 0.0;
+            let mut held_in = vec![]; // material of each load
             for id in &bs.stack {
                 let p = part(id)?;
+                p.made_of
+                    .iter()
+                    .for_each(|m| volume.add(&m.material, m.volume_m3, self.densities[&m.material]));
                 let (length, radius) = (p.length_m, p.diameter_m / 2.0);
                 fronts.push(station);
                 let (mass, height) = self.weigh_part(p);
@@ -533,6 +585,7 @@ impl Catalog {
                         hollow: false,
                     };
                     loads.push(Load { full, settles: true });
+                    held_in.push(t.material.as_str());
                 }
                 if let Some(g) = &p.grain {
                     let full = Lump {
@@ -543,6 +596,7 @@ impl Catalog {
                         hollow: false,
                     };
                     loads.push(Load { full, settles: false });
+                    held_in.push("solid_propellant");
                 }
                 if !p.recovery.is_empty() && recovery.is_none() {
                     recovery = Some((station, p.recovery.clone()));
@@ -551,7 +605,8 @@ impl Catalog {
                     let ((x0, r0), x1) = (outline[outline.len() - 1], station + s);
                     widest = f64::max(widest, r1);
                     if p.pointed && r1 > r0 {
-                        outline.extend(pointed_nose(x1 - x0, r1).into_iter().skip(1).map(|(x, r)| (x0 + x, r)));
+                        outline
+                            .extend(pointed_nose(x1 - x0, r1).into_iter().skip(1).map(|(x, r)| (x0 + x, r)));
                     } else {
                         outline.push((x1, r1));
                     }
@@ -569,8 +624,18 @@ impl Catalog {
                 let share = (engine.propellant_kg / held).min(1.0);
                 loads.iter_mut().for_each(|l| l.full.mass *= share);
             }
+            for (l, material) in loads.iter().zip(held_in) {
+                let m3 = l.full.mass / self.densities[material];
+                volume.propellant_m3 += m3;
+                volume.propellant_kg += l.full.mass;
+                volume.add(material, m3, self.densities[material]);
+            }
             for s in &bs.surface {
                 let p = part(&s.part)?;
+                for m in &p.made_of {
+                    fin_m3 += m.volume_m3;
+                    volume.add(&m.material, m.volume_m3, self.densities[&m.material]);
+                }
                 let on = usize::try_from(s.on).map_err(|e| e.to_string())?;
                 let host = part(&bs.stack[on])?;
                 let mut f = p.fins.ok_or("only fins can be attached to a side")?;
@@ -585,12 +650,19 @@ impl Catalog {
         }
         let (parachute_station, parachutes) = recovery.ok_or("no recovery bay")?;
         let radius = stages.iter().map(|s| s.radius).fold(0.0, f64::max);
+        let outline = tidy(outline);
+        volume.total_kg = volume.materials.values().map(|a| a.kg).sum();
+        volume.dry_kg = volume.total_kg - volume.propellant_kg;
+        volume.hardware_m3 = volume.materials.values().map(|a| a.m3).sum::<f64>() - volume.propellant_m3;
+        volume.outside_m3 = body_volume(&outline);
+        volume.empty_m3 = volume.outside_m3 - volume.propellant_m3 - (volume.hardware_m3 - fin_m3);
         Ok(Rocket {
             length: station,
             radius,
             area: PI * radius * radius,
             shoulders,
-            outline: tidy(outline),
+            outline,
+            volume: Some(volume),
             escape_tower,
             capsule,
             drag: self.drag(BUILD_DRAG)?,
@@ -657,6 +729,7 @@ impl Catalog {
             area: v.reference_area_m2,
             shoulders,
             outline: tidy(outline),
+            volume: None,
             escape_tower: None,
             capsule: false,
             drag: self.drag(&v.aero_table)?,

@@ -160,7 +160,8 @@ pub fn air_load(
     out.torque.y -= half_rho * speed * r.area * roll_damping * spin.y;
 
     let blunt = if stages.start == 0 { 0.0 } else { BLUNT_FRONT_CD };
-    out.force.y -= half_rho * r.frontal_area(stages) * (r.drag_coefficient(mach) + blunt) * speed * through_air.y;
+    out.force.y -=
+        half_rho * r.frontal_area(stages) * (r.drag_coefficient(mach) + blunt) * speed * through_air.y;
     out
 }
 
@@ -169,8 +170,11 @@ pub fn settling_rate(r: &Rocket, stages: Range<usize>, m: &MassProperties, air: 
     let length = r.stages[stages.end - 1].back - r.stages[stages.start].front;
     let (slope, _) = centre_of_pressure(r, stages.clone(), 1.0);
     let k = air.density_kg_m3 * speed * r.area * slope.max(1.0);
-    let arm =
-        r.stages[stages].iter().flat_map(|s| &s.fins).map(|f| f.body_radius + 0.42 * f.span).fold(0.0, f64::max);
+    let arm = r.stages[stages]
+        .iter()
+        .flat_map(|s| &s.fins)
+        .map(|f| f.body_radius + 0.42 * f.span)
+        .fold(0.0, f64::max);
     (k * length * length / (4.0 * m.transverse)).max(k * arm * arm / m.axial).max(k / m.mass)
 }
 

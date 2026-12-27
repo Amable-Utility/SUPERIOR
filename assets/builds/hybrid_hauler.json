@@ -41,6 +41,15 @@
     "burnout_g": 8.82
    }
   ],
+  "volume": {
+   "outside_m3": 0.27,
+   "hardware_m3": 0.0499,
+   "propellant_m3": 0.019,
+   "empty_m3": 0.204,
+   "dry_kg": 58.67,
+   "propellant_kg": 33.0,
+   "total_kg": 91.67
+  },
   "placements": [
    {
     "part": "nose_von_karman",

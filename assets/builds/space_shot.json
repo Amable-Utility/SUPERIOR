@@ -30,21 +30,30 @@
  "expected": {
   "provenance": "derived: tools/assetgen/assembly.py; vertical, windless, sea-level launch on a non-rotating Earth with the hyak1 drag table",
   "length_m": 8.6464,
-  "ideal_delta_v_m_s": 2679.2,
+  "ideal_delta_v_m_s": 2672.1,
   "firing_order": [
    {
     "stage": 0,
-    "ignition_mass_kg": 352.32,
-    "burnout_mass_kg": 114.89,
-    "twr": 3.97,
+    "ignition_mass_kg": 352.83,
+    "burnout_mass_kg": 115.4,
+    "twr": 3.96,
     "cg_from_nose_m": 5.564,
     "cp_from_nose_m": 7.248,
     "static_margin_cal": 5.52,
-    "static_margin_cal_burnout": 6.39,
-    "inertia_transverse_kg_m2": 1086.84,
-    "burnout_g": 14.85
+    "static_margin_cal_burnout": 6.38,
+    "inertia_transverse_kg_m2": 1087.6,
+    "burnout_g": 14.79
    }
   ],
+  "volume": {
+   "outside_m3": 0.589,
+   "hardware_m3": 0.0695,
+   "propellant_m3": 0.239,
+   "empty_m3": 0.285,
+   "dry_kg": 110.74,
+   "propellant_kg": 242.1,
+   "total_kg": 352.83
+  },
   "placements": [
    {
     "part": "nose_von_karman",
@@ -98,11 +107,11 @@
    }
   ],
   "vertical_flight": {
-   "apogee_agl_m": 159004.02,
-   "time_to_apogee_s": 204.47,
-   "max_speed_m_s": 1682.02,
-   "max_mach": 5.68,
-   "max_dynamic_pressure_pa": 170432.55
+   "apogee_agl_m": 158048.22,
+   "time_to_apogee_s": 203.88,
+   "max_speed_m_s": 1676.8,
+   "max_mach": 5.66,
+   "max_dynamic_pressure_pa": 170134.28
   }
  }
 }

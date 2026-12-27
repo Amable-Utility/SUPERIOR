@@ -36,10 +36,23 @@ enum Question {
     /// Dry weight of every part, and the densities behind them.
     Weights,
     /// Change how heavy a material is. None puts the real value back.
-    SetDensity { material: String, kg_m3: Option<f64> },
-    Report { build: Build },
-    Estimate { build: Build, site: Site, azimuth_deg: f64, goal: Goal, limit_g: Option<f64> },
-    Curve { path: Path },
+    SetDensity {
+        material: String,
+        kg_m3: Option<f64>,
+    },
+    Report {
+        build: Build,
+    },
+    Estimate {
+        build: Build,
+        site: Site,
+        azimuth_deg: f64,
+        goal: Goal,
+        limit_g: Option<f64>,
+    },
+    Curve {
+        path: Path,
+    },
     Launch {
         slot: Slot,
         build: Build,
@@ -51,8 +64,14 @@ enum Question {
         elevation_deg: f64,
         azimuth_deg: f64,
     },
-    Run { slot: Slot, seconds: f64 },
-    Command { slot: Slot, command: Command },
+    Run {
+        slot: Slot,
+        seconds: f64,
+    },
+    Command {
+        slot: Slot,
+        command: Command,
+    },
 }
 
 pub struct Bridge {
@@ -119,10 +138,22 @@ impl Bridge {
                 let points: Vec<[f64; 2]> = path.curve()?.points.iter().map(|p| p.at).collect();
                 to_json(points)
             }
-            Question::Launch { slot, build, site, path, limit_g, rail_length_m, elevation_deg, azimuth_deg } => {
+            Question::Launch {
+                slot,
+                build,
+                site,
+                path,
+                limit_g,
+                rail_length_m,
+                elevation_deg,
+                azimuth_deg,
+            } => {
                 let rocket = self.catalog.assemble(&build).map_err(|e| e.join("; "))?;
-                let mut world =
-                    World::new(rocket, environment(&site)?, pad(&site, rail_length_m, elevation_deg, azimuth_deg));
+                let mut world = World::new(
+                    rocket,
+                    environment(&site)?,
+                    pad(&site, rail_length_m, elevation_deg, azimuth_deg),
+                );
                 world.autopilot.limit_g = limit_g;
                 if let Some(p) = path {
                     world.follow(&p)?;

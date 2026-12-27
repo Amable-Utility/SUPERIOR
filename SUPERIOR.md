@@ -20,6 +20,8 @@ Core loop: Build -> Check -> Fly -> Read results -> Improve -> Share
 | What to develop first | **The build layer** (parts, snap rules, build files), then the flight core | delegated to Claude |
 | How physics is proven | World physics first, checked alone against textbook answers. Rockets are then flown only as a check against their sources. A mismatch means an error in the rocket system, the world physics or the source's own inputs: find it, **never tune to match** | owner, 27 Dec 2026 (the third cause added by Claude) |
 | Atmosphere | US76 below 86 km, NRLMSISE-00 above. Not MSIS 2.0: its licence restricts commercial use | model named by owner, version chosen by Claude |
+| Rocket weights | Volume x density for every piece, metric. Published weights are only a check. The volumes are added up once, when a rocket is finished; the inside of the rocket is what fills that sum | owner, 27 Dec 2026 |
+| Interiors | Basic, life size. They exist to get volume and weight right, not for show | owner, 27 Dec 2026 |
 | Tech stack | Rust core to WASM and native, Rapier contacts, TypeScript + Three.js | delegated to Claude, see `docs/TECH_STACK.md` |
 
 "Hyper-realistic" describes how faithful the physics is. It does not make a result safe to use for

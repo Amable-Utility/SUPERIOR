@@ -194,6 +194,79 @@
     "roughness": 0.6
    }
   },
+  "end_cap": {
+   "render": {
+    "color": [0.22, 0.27, 0.09],
+    "metallic": 0.1,
+    "roughness": 0.6
+   }
+  },
+  "tank_inside": {
+   "render": {
+    "color": [0.62, 0.63, 0.61],
+    "metallic": 0.75,
+    "roughness": 0.42,
+    "double_sided": true
+   }
+  },
+  "insulation": {
+   "render": {
+    "color": [0.62, 0.47, 0.22],
+    "metallic": 0.0,
+    "roughness": 0.8,
+    "double_sided": true
+   }
+  },
+  "titanium_grey": {
+   "render": {
+    "color": [0.34, 0.33, 0.32],
+    "metallic": 0.9,
+    "roughness": 0.4
+   }
+  },
+  "titanium_warm": {
+   "render": {
+    "color": [0.45, 0.34, 0.22],
+    "metallic": 0.9,
+    "roughness": 0.4
+   }
+  },
+  "solid_propellant": {
+   "render": {
+    "color": [0.2, 0.19, 0.18],
+    "metallic": 0.0,
+    "roughness": 0.85
+   }
+  },
+  "cabin_wall": {
+   "render": {
+    "color": [0.42, 0.45, 0.43],
+    "metallic": 0.2,
+    "roughness": 0.6,
+    "double_sided": true
+   }
+  },
+  "suit_white": {
+   "render": {
+    "color": [0.62, 0.64, 0.64],
+    "metallic": 0.0,
+    "roughness": 0.75
+   }
+  },
+  "box_grey": {
+   "render": {
+    "color": [0.3, 0.32, 0.34],
+    "metallic": 0.2,
+    "roughness": 0.55
+   }
+  },
+  "box_black": {
+   "render": {
+    "color": [0.03, 0.032, 0.036],
+    "metallic": 0.1,
+    "roughness": 0.5
+   }
+  },
   "bare_metal": {
    "render": {
     "color": [0.6, 0.61, 0.63],

@@ -9,6 +9,7 @@ from pathlib import Path
 import assembly
 import environment as env
 import physical as ph
+import interiors
 import realparts
 import shapes as sh
 import weights as wt
@@ -351,6 +352,10 @@ def parts():
         if not surface:
             # Body radius down the part, measured from its front face.
             entry["outline_m"] = [list(p) for p in outline or [[0.0, r_top], [length, r]]]
+        pieces = interiors.inside(entry)
+        if pieces:
+            entry["interior"] = f"models/interior/{pid}.glb"
+            save_glb(entry["interior"], [(what, m, (0, 0, 0), {"cut": True} if getattr(m, "cut", False) else None) for what, m in pieces])
         catalogue.append(entry)
         if mesh is not None:
             save_glb(f"models/parts/{pid}.glb", [(pid, mesh, (0, 0, 0), {"part": pid})])
@@ -407,6 +412,8 @@ def small_kit(part):
         b = wt.Bill(length).shell("wall", AL, r - .0016, length, 0.003175)
         for at in (0.05, length - 0.05):
             b.dome("dome", AL, r - .003, 0.35 * r, 0.006, at)
+        b.baffles(AL, 0.14, [0.3 * k for k in range(1, 6) if 0.3 * k < length - 0.2], 0.025, 0.8e-3)
+        b.add("anti-swirl plates", AL, 2 * 0.10 * 0.09 * 0.8e-3, 0.075)
         rings(b)
         p(pid, name, "tank", b, sh.tank(length, r, w, colour), p4, max_pressure_pa=1966743, **joint,
           published={"mass_kg": real, "source": ph.PSAS4 if holds == "fuel" else est},

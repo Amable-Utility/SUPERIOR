@@ -38,6 +38,11 @@ fn builds_match_the_reference_assembler() {
         );
         let (a, b) = (got["firing_order"].as_array().unwrap(), want["firing_order"].as_array().unwrap());
         assert_eq!(a.len(), b.len());
+        for (key, want) in want["volume"].as_object().unwrap() {
+            let want = want.as_f64().unwrap();
+            let diff = (got["volume"][key].as_f64().unwrap() - want).abs();
+            assert!(diff < 0.0051 + 1e-6 * want.abs(), "{id} {key}: {} vs {want}", got["volume"][key]);
+        }
         for (a, b) in a.iter().zip(b) {
             for (key, want) in b.as_object().unwrap() {
                 let want = want.as_f64().unwrap();
@@ -45,6 +50,21 @@ fn builds_match_the_reference_assembler() {
                 assert!(diff < 0.0051 + 1e-6 * want.abs(), "{id} {key}: {} vs {want}", a[key]);
             }
         }
+    }
+}
+
+/// The volumes are added up once, and every weight the flight uses comes from that sum.
+#[test]
+fn volumes_give_the_weight_that_flies() {
+    let catalog = Catalog::bundled();
+    for id in BUILDS.into_iter().chain(FULL_SIZE) {
+        let build = Build::from_json(&read(&format!("builds/{id}.json"))).unwrap();
+        let rocket = catalog.assemble(&build).unwrap();
+        let v = rocket.volume.clone().unwrap();
+        let flown = rocket.mass(0..rocket.stages.len(), &rocket.full_tanks()).mass;
+        close(id, v.total_kg, flown, 1e-9);
+        close(id, v.materials.values().map(|a| a.kg).sum(), flown, 1e-9);
+        assert!(v.empty_m3 > 0.0, "{id} holds more than its outside: {v:?}");
     }
 }
 

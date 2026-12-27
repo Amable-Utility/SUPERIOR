@@ -17,14 +17,16 @@ const [clone, ...only] = process.argv.slice(2);
 if (!clone) throw new Error('usage: node import.mjs /path/to/nasa-3d-resources [name ...]');
 
 // up: source axis that points to the nose. size: real extent in metres along a (rotated) axis.
+// crewed: turned so the crew's heads point to -x and their right side to +z, which is the side a cutaway opens.
 // clip: keep only this range above the base, in source units.
 const MODELS = {
-  capsule_mercury: { src: 'Redstone 3 (Freedom 7)', up: '+y', width: 1.89, triangles: 40000, error: 0.01, colour: [0.07, 0.07, 0.075, 1] },
-  capsule_gemini: { src: 'Gemini', up: '+y', width: 3.05, triangles: 16000, error: 0.02 },
-  // Cut from the Apollo-Soyuz model at the joint between the two modules.
-  apollo_command_module: { src: 'Apollo Soyuz', up: '+x', clip: [8.62, 11.75], width: 3.91, triangles: 9000 },
+  capsule_mercury: { crewed: true, src: 'Redstone 3 (Freedom 7)', up: '+y', width: 1.89, triangles: 40000, error: 0.01, colour: [0.07, 0.07, 0.075, 1] },
+  capsule_gemini: { crewed: true, src: 'Gemini', up: '+y', width: 3.05, triangles: 16000, error: 0.02 },
+  // Cut from the Apollo-Soyuz model below the joint. Its command module has the wrong cone angle, so we make our own.
   apollo_service_module: { src: 'Apollo Soyuz', up: '+x', clip: [0, 8.62], scale: 0.787, triangles: 9000 },
   lunar_module: { src: 'Apollo Lunar Module', up: '+y', height: 7.04, triangles: 24000, error: 0.02 },
+  // For flight inside its adapter: without the spread legs, antennas and nozzle-high gap. Folded legs come from interiors.py.
+  lunar_module_folded: { src: 'Apollo Lunar Module', up: '+y', height: 7.04, triangles: 20000, error: 0.02, within: { radius: 2.3, from: 0.45, to: 6.35 } },
   agena: { src: 'Agena Target Vehicle', up: '-z', height: 7.93, triangles: 12000, error: 0.02 },
   // Without its nose cone, so other stages can sit on it.
   solid_booster: { src: 'Space Shuttle Parts/Solid Rocket Booster', up: '+x', clip: [0, 1576], height: 40.23, triangles: 4200 },
@@ -71,13 +73,13 @@ function extent(doc) {
 }
 
 /** Keep triangles whose middle lies in the range. */
-function clip(doc, base, [from, to]) {
+function clip(doc, base, [from, to], radius = Infinity) {
   for (const mesh of doc.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
     const a = p.getAttribute('POSITION'), ix = p.getIndices(), kept = [], v = [0, 0, 0];
     for (let i = 0; i < ix.getCount(); i += 3) {
       const t = [0, 1, 2].map(k => ix.getScalar(i + k));
-      const y = t.reduce((sum, k) => sum + a.getElement(k, v)[1], 0) / 3 - base;
-      if (y >= from && y < to) kept.push(...t);
+      const [x, y, z] = [0, 1, 2].map(axis => t.reduce((sum, k) => sum + a.getElement(k, v)[axis], 0) / 3);
+      if (y - base >= from && y - base < to && Math.hypot(x, z) < radius) kept.push(...t);
     }
     if (kept.length) ix.setArray(new Uint32Array(kept)); else p.dispose();
   }
@@ -112,11 +114,13 @@ for (const [name, m] of Object.entries(MODELS)) {
     n.setMatrix([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   }
   bake(doc, TURN[m.up]);
+  if (m.crewed) bake(doc, (x, y, z) => [-z, y, x]);
   if (m.clip) clip(doc, extent(doc).lo[1], m.clip);
   const raw = extent(doc);
   const s = m.scale ?? (m.height ? m.height / raw.size[1] : m.width ? m.width / Math.max(raw.size[0], raw.size[2]) : m.length ? m.length / Math.max(raw.size[0], raw.size[2]) : 1);
   const mid = [(raw.lo[0] + raw.hi[0]) / 2, raw.lo[1], (raw.lo[2] + raw.hi[2]) / 2];
   bakePositions(doc, v => v.map((x, k) => (x - mid[k]) * s));
+  if (m.within) clip(doc, m.within.from, [0, m.within.to - m.within.from], m.within.radius);
   const before = triangles(doc);
   if (m.plain) for (const mesh of root.listMeshes()) for (const p of mesh.listPrimitives()) {
     // Without normals and texture seams the triangles join up, so far more of them can go.

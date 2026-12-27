@@ -123,8 +123,17 @@ impl Path {
                 let mix = |a: f64, b: f64, c: f64, d: f64, k: usize| {
                     a * p[i][k] + b * h * m0[k] + c * p[i + 1][k] + d * h * m1[k]
                 };
-                let at = |k| mix(2.0 * u3 - 3.0 * u2 + 1.0, u3 - 2.0 * u2 + u, 3.0 * u2 - 2.0 * u3, u3 - u2, k);
-                let d1 = |k| mix(6.0 * u2 - 6.0 * u, 3.0 * u2 - 4.0 * u + 1.0, 6.0 * u - 6.0 * u2, 3.0 * u2 - 2.0 * u, k);
+                let at =
+                    |k| mix(2.0 * u3 - 3.0 * u2 + 1.0, u3 - 2.0 * u2 + u, 3.0 * u2 - 2.0 * u3, u3 - u2, k);
+                let d1 = |k| {
+                    mix(
+                        6.0 * u2 - 6.0 * u,
+                        3.0 * u2 - 4.0 * u + 1.0,
+                        6.0 * u - 6.0 * u2,
+                        3.0 * u2 - 2.0 * u,
+                        k,
+                    )
+                };
                 let d2 = |k| mix(12.0 * u - 6.0, 6.0 * u - 4.0, 6.0 - 12.0 * u, 6.0 * u - 2.0, k);
                 let (v, a) = ([d1(0), d1(1)], [d2(0), d2(1)]);
                 let speed = norm(v).max(1e-9);
@@ -316,11 +325,7 @@ impl Planner<'_> {
                     let a = s.across - self.ground_speed * s.radius / self.ground_r;
                     let speed = sqrt(a * a + s.up * s.up);
                     let push = if lit { engines * e.thrust(burn, 1.0, air.pressure_pa) } else { 0.0 };
-                    let drag = 0.5
-                        * air.density_kg_m3
-                        * speed
-                        * area
-                        * k.drag_coefficient(air.mach(speed));
+                    let drag = 0.5 * air.density_kg_m3 * speed * area * k.drag_coefficient(air.mach(speed));
                     let d = direction(s, time);
                     felt = (push - drag * speed).abs() / mass;
                     let mut up = (push * d[1] - drag * s.up) / mass - self.mu / (s.radius * s.radius)
@@ -373,12 +378,7 @@ impl Planner<'_> {
                     let x = s.turn * self.ground_r - self.ground_speed * t;
                     let v = s.across - self.ground_speed * s.radius / self.ground_r;
                     out.points.push([x, s.radius - self.ground_r]);
-                    out.track.push([
-                        t,
-                        s.radius - self.ground_r,
-                        sqrt(v * v + s.up * s.up),
-                        felt / 9.80665,
-                    ]);
+                    out.track.push([t, s.radius - self.ground_r, sqrt(v * v + s.up * s.up), felt / 9.80665]);
                 }
                 let v = s.across - self.ground_speed * s.radius / self.ground_r;
                 if !solid && self.stop_speed.is_some_and(|x| v * v + s.up * s.up >= x * x) {
@@ -568,7 +568,12 @@ fn thin(all: &[[f64; 2]], azimuth_deg: f64, end: End, stop_speed_m_s: Option<f64
     let high = all.iter().map(|p| p[1]).fold(1.0, f64::max);
     let start = all.iter().position(|p| p[1] > 0.004 * high).unwrap_or(1).max(1);
     let mut keep = vec![0, start, all.len() - 1];
-    let path = |keep: &[usize]| Path { azimuth_deg, points: keep.iter().map(|&i| all[i]).collect(), end, stop_speed_m_s };
+    let path = |keep: &[usize]| Path {
+        azimuth_deg,
+        points: keep.iter().map(|&i| all[i]).collect(),
+        end,
+        stop_speed_m_s,
+    };
     while keep.len() < 14 {
         let Ok(curve) = path(&keep).curve() else { break };
         let mut table: Vec<(f64, f64)> = vec![];

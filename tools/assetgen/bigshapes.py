@@ -38,8 +38,9 @@ def ring(m, r, y, h, mat="bare_metal", out=1.004):
     return lathe(m, mat, [(r * 0.985, y), (r * out, y), (r * out, y + h), (r * 0.985, y + h)], SEG)
 
 
-def closed(m, r0, r1, length, mat="primer_green"):
-    """Domes just inside both ends, so an open stage never looks like a hollow tube."""
+def closed(m, r0, r1, length, mat="end_cap"):
+    """Domes just inside both ends, so an open stage never looks like a hollow tube. Hide this material
+    when the real inside is on show."""
     up = [(r1 * 0.985 * math.sin(t), length - r1 * 0.3 * (1 - math.cos(t))) for t in np.linspace(0, math.pi / 2, 7)]
     lathe(m, mat, up[::-1], 48)
     lathe(m, mat, [(r1 * 0.985, length), (r1 * 0.985, length - r1 * 0.3)], 48)
@@ -121,7 +122,7 @@ def end_plate(m, r, y, mat="engine_metal"):
 
 
 def escape_tower(length, foot_r, rocket_r, rocket_l, cover=None, red=False):
-    """Solid escape rocket on a truss. cover: (radius at the base, height) of a cone over the capsule."""
+    """Solid escape rocket on a truss. cover: (radius at the base, height) of a cone that hangs down over the capsule."""
     m = Mesh()
     body = "tank_red" if red else "tank_white"
     top = length
@@ -133,8 +134,7 @@ def escape_tower(length, foot_r, rocket_r, rocket_l, cover=None, red=False):
     foot = 0.0
     if cover:
         r, h = cover
-        lathe(m, "tank_white", [(r * 1.01, 0), (r * 1.01, 0.04), (foot_r * 1.05, h)], SEG)
-        foot = h
+        lathe(m, "tank_white", [(r * 1.01, -h), (r * 1.01, -h + 0.04), (foot_r * 1.05, 0)], SEG)
     n = 3 if red else 4
     legs = [(math.cos(2 * math.pi * i / n + 0.4), math.sin(2 * math.pi * i / n + 0.4)) for i in range(n)]
     hi, steps = top - rocket_l, 4
@@ -158,6 +158,18 @@ def heat_shield(r, depth):
     """Blunt end of a capsule, hanging below y = 0."""
     pts = [(r * math.sin(t), -depth * math.cos(t)) for t in np.linspace(0, math.pi / 2, 9)]
     return lathe(Mesh(), "heat_shield", pts, SEG)
+
+
+def command_module():
+    """Apollo command module: 3.91 m wide, 33 degree cone, rounded edge and heat shield. Heads point to -x."""
+    side = lambda y: 1.925 - (y - 0.265) * 0.637
+    m = docking_probe(3.0, heat_shield(1.955, 0.4))
+    lathe(m, "bare_metal", [(1.955, 0), (1.955, 0.16), (1.925, 0.265), (side(2.2), 2.2), (0.55, 2.36), (0.42, 2.42), (0.42, 2.6)], SEG)
+    for a, y0, y1, half in ((-1.15, 0.95, 1.3, 0.17), (1.15, 0.95, 1.3, 0.17), (-0.36, 1.45, 1.75, 0.12), (0.36, 1.45, 1.75, 0.12), (0, 1.0, 1.24, 0.12)):
+        a += math.pi  # two side windows, two docking windows, one in the hatch
+        corner = lambda y, s: ((side(y) + 0.012) * math.cos(a + s * half / side(y)), y, (side(y) + 0.012) * math.sin(a + s * half / side(y)))
+        quads(m, "camera_glass", [[corner(y0, 1), corner(y0, -1), corner(y1, -1), corner(y1, 1)]])
+    return m
 
 
 def docking_probe(top, m):

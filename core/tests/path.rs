@@ -10,8 +10,13 @@ fn rocket(id: &str) -> Rocket {
     Catalog::bundled().assemble(&Build::from_json(&std::fs::read_to_string(file).unwrap()).unwrap()).unwrap()
 }
 
-const FLORIDA: LaunchPad =
-    LaunchPad { latitude_deg: 28.6082, longitude_deg: -80.6041, rail_length_m: 1.0, elevation_deg: 90.0, azimuth_deg: 0.0 };
+const FLORIDA: LaunchPad = LaunchPad {
+    latitude_deg: 28.6082,
+    longitude_deg: -80.6041,
+    rail_length_m: 1.0,
+    elevation_deg: 90.0,
+    azimuth_deg: 0.0,
+};
 
 struct Flight {
     events: Vec<(f64, usize, EventKind)>,
@@ -58,7 +63,8 @@ fn fly(id: &str, path: &Path, limit_g: Option<f64>, wind: &str) -> Flight {
 }
 
 fn plan(id: &str, azimuth: f64, goal: Goal, limit_g: Option<f64>) -> Estimate {
-    estimate(&rocket(id), &Environment::earth("calm", 3.0).unwrap(), &FLORIDA, azimuth, goal, limit_g).unwrap()
+    estimate(&rocket(id), &Environment::earth("calm", 3.0).unwrap(), &FLORIDA, azimuth, goal, limit_g)
+        .unwrap()
 }
 
 fn close(what: &str, ours: f64, real: f64, share: f64) {

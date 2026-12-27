@@ -112,6 +112,17 @@ class Bill:
     def pipe(self, what, material, bore, run, wall, at=None):
         return self.add(what, material, math.pi * bore * run * wall, at)
 
+    def baffles(self, material, r, heights, width, sheet):
+        """Flat rings around the inside of a tank that stop the liquid sloshing."""
+        for at in heights:
+            self.add("slosh baffle", material, math.pi * (r * r - (r - width) ** 2) * sheet, at)
+        return self
+
+    def bottles(self, what, material, count, r, pressure, at):
+        """Round high-pressure bottles."""
+        wall = max(THINNEST, SAFETY * pressure * r / (2 * STRENGTH[material]))
+        return self.add(what, material, count * 4 * math.pi * r * r * wall, at)
+
     # -- walls sized by what they carry --
     def structure(self, what, material, r0, r1, height, carries_kg, g, at=None):
         """A skirt or interstage holding up `carries_kg` at `g` times normal weight."""

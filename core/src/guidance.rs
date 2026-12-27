@@ -80,7 +80,8 @@ impl Guide {
         let pull = s.here.gravity - w.cross(w.cross(s.position)) - w.cross(v) * 2.0
             + up * (level.dot(level) / s.position.norm());
 
-        let closing = |miss: f64| (-0.35 * PULL_IN * miss).clamp(-0.2 * speed.abs() - 1.0, 0.2 * speed.abs() + 1.0);
+        let closing =
+            |miss: f64| (-0.35 * PULL_IN * miss).clamp(-0.2 * speed.abs() - 1.0, 0.2 * speed.abs() + 1.0);
         let want_n = c.bend * speed * speed + PULL_IN * (closing(miss) - v.dot(normal)) - pull.dot(normal);
         let want_s = PULL_IN * (closing(z) - v.dot(side)) - pull.dot(side);
         let power = (s.push + s.lift).max(0.1);
@@ -118,13 +119,7 @@ impl Guide {
 }
 
 /// How the engine must swivel, as sideways shares of thrust in body x and z.
-pub fn swivel(
-    aim_body: Vec3,
-    spin: Vec3,
-    limit_deg: f64,
-    torque_per_share: f64,
-    inertia: f64,
-) -> [f64; 2] {
+pub fn swivel(aim_body: Vec3, spin: Vec3, limit_deg: f64, torque_per_share: f64, inertia: f64) -> [f64; 2] {
     let limit = sin(limit_deg.to_radians());
     if torque_per_share <= 0.0 || limit <= 0.0 {
         return [0.0, 0.0];

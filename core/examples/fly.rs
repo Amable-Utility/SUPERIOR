@@ -22,13 +22,23 @@ fn main() {
     };
     let env = Environment::earth(a.get(5).map_or("calm", |s| s), 3.0).unwrap();
     let height_m = num(3, 185_000.0);
-    let goal = if a[2] == "orbit" { Goal::Orbit { height_m } } else { Goal::Height { height_m, stop_speed_m_s: a.get(7).and_then(|x| x.parse().ok()) } };
+    let goal = if a[2] == "orbit" {
+        Goal::Orbit { height_m }
+    } else {
+        Goal::Height { height_m, stop_speed_m_s: a.get(7).and_then(|x| x.parse().ok()) }
+    };
     let limit = Some(num(4, 4.0));
     let t = std::time::Instant::now();
     let e = estimate(&rocket, &env, &pad, num(1, 90.0), goal, limit).unwrap();
     println!(
         "estimate in {:.0?}: reaches {} apogee {:.1} km range {:.1} km stop {:.1} s spare {:.0} m/s, {} points",
-        t.elapsed(), e.reaches, e.apogee_m / 1e3, e.range_m / 1e3, e.engine_stop_s, e.spare_delta_v_m_s, e.path.points.len()
+        t.elapsed(),
+        e.reaches,
+        e.apogee_m / 1e3,
+        e.range_m / 1e3,
+        e.engine_stop_s,
+        e.spare_delta_v_m_s,
+        e.path.points.len()
     );
     println!("{:?}", e.path.points.iter().map(|p| [p[0].round(), p[1].round()]).collect::<Vec<_>>());
     let curve = e.path.curve().unwrap();
@@ -52,8 +62,18 @@ fn main() {
                 let miss = (y - c.at[1]) * c.along[0] - (x - c.at[0]) * c.along[1];
                 println!(
                     "{:7.1} {:8.2} {:10.1} {:12.1} {:10.0} {:10.0} {:6.2} {:7.2} {:6.2} {:8.1}  sw {:.3} {:.3}",
-                    s.time_s, y / 1e3, t.speed_m_s, x / 1e3, miss, z, t.felt_g, t.dynamic_pressure_pa / 1e3,
-                    t.angle_of_attack_deg, s.bodies[0].mass_kg / 1e3, s.bodies[0].swivel[0], s.bodies[0].swivel[1]
+                    s.time_s,
+                    y / 1e3,
+                    t.speed_m_s,
+                    x / 1e3,
+                    miss,
+                    z,
+                    t.felt_g,
+                    t.dynamic_pressure_pa / 1e3,
+                    t.angle_of_attack_deg,
+                    s.bodies[0].mass_kg / 1e3,
+                    s.bodies[0].swivel[0],
+                    s.bodies[0].swivel[1]
                 );
             }
         }

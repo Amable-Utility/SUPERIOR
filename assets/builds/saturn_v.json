@@ -57,57 +57,66 @@
  "expected": {
   "provenance": "derived: tools/assetgen/assembly.py",
   "length_m": 110.63,
-  "ideal_delta_v_m_s": 16986.0,
+  "ideal_delta_v_m_s": 16916.2,
   "firing_order": [
    {
     "stage": 3,
-    "ignition_mass_kg": 2893500.44,
-    "burnout_mass_kg": 766738.93,
+    "ignition_mass_kg": 2895481.14,
+    "burnout_mass_kg": 768719.63,
     "twr": 1.19,
-    "cg_from_nose_m": 76.123,
-    "cp_from_nose_m": 47.886,
-    "static_margin_cal": -2.81,
-    "static_margin_cal_burnout": -1.02,
-    "inertia_transverse_kg_m2": 861349561.04,
-    "burnout_g": 5.21
+    "cg_from_nose_m": 76.121,
+    "cp_from_nose_m": 47.976,
+    "static_margin_cal": -2.8,
+    "static_margin_cal_burnout": -1.01,
+    "inertia_transverse_kg_m2": 862776726.42,
+    "burnout_g": 5.19
    },
    {
     "stage": 2,
-    "ignition_mass_kg": 636977.11,
-    "burnout_mass_kg": 191812.91,
+    "ignition_mass_kg": 637647.32,
+    "burnout_mass_kg": 192483.12,
     "twr": 0.83,
-    "cg_from_nose_m": 51.204,
-    "cp_from_nose_m": 30.666,
-    "static_margin_cal": -2.04,
-    "static_margin_cal_burnout": -0.34,
-    "inertia_transverse_kg_m2": 123720441.54,
-    "burnout_g": 2.75
+    "cg_from_nose_m": 51.188,
+    "cp_from_nose_m": 30.783,
+    "static_margin_cal": -2.03,
+    "static_margin_cal_burnout": -0.33,
+    "inertia_transverse_kg_m2": 123996015.81,
+    "burnout_g": 2.74
    },
    {
     "stage": 1,
-    "ignition_mass_kg": 159113.72,
-    "burnout_mass_kg": 51800.75,
+    "ignition_mass_kg": 159601.14,
+    "burnout_mass_kg": 52288.16,
     "twr": 0.66,
-    "cg_from_nose_m": 29.404,
-    "cp_from_nose_m": 16.991,
-    "static_margin_cal": -1.23,
-    "static_margin_cal_burnout": -0.25,
-    "inertia_transverse_kg_m2": 11575474.02,
-    "burnout_g": 2.03
+    "cg_from_nose_m": 29.406,
+    "cp_from_nose_m": 17.263,
+    "static_margin_cal": -1.21,
+    "static_margin_cal_burnout": -0.23,
+    "inertia_transverse_kg_m2": 11627119.53,
+    "burnout_g": 2.01
    },
    {
     "stage": 0,
-    "ignition_mass_kg": 27622.65,
-    "burnout_mass_kg": 9059.35,
+    "ignition_mass_kg": 27746.54,
+    "burnout_mass_kg": 9183.24,
     "twr": 0.34,
-    "cg_from_nose_m": 13.715,
-    "cp_from_nose_m": 9.523,
-    "static_margin_cal": -0.42,
-    "static_margin_cal_burnout": -0.29,
-    "inertia_transverse_kg_m2": 106283.56,
-    "burnout_g": 1.03
+    "cg_from_nose_m": 13.717,
+    "cp_from_nose_m": 10.298,
+    "static_margin_cal": -0.34,
+    "static_margin_cal_burnout": -0.21,
+    "inertia_transverse_kg_m2": 106780.92,
+    "burnout_g": 1.01
    }
   ],
+  "volume": {
+   "outside_m3": 6346.618,
+   "hardware_m3": 84.6733,
+   "propellant_m3": 3822.925,
+   "empty_m3": 2439.146,
+   "dry_kg": 184122.36,
+   "propellant_kg": 2711358.78,
+   "total_kg": 2895481.14
+  },
   "placements": [
    {
     "part": "escape_apollo",

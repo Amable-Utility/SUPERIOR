@@ -5,10 +5,19 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 const loader = new GLTFLoader();
-const load = p => loader.loadAsync('/assets/models/' + p + '.glb').then(g => g.scene);
+const load = p => loader.loadAsync('/assets/' + (p.endsWith('.glb') ? p : 'models/' + p + '.glb')).then(g => g.scene);
+// Cutaways: the near half (z > 0) of skins and tank walls is not drawn. Pieces inside stay whole.
+const open = [new THREE.Plane(new THREE.Vector3(0, 0, -1), 0)];
+const whole = /engine_metal|nozzle|copper|tank_red/;
+const slice = (m, all) => m.traverse(o => {
+  let wraps = all; for (let n = o; n && !wraps; n = n.parent) wraps = n.userData.cut;
+  if (!o.isMesh || whole.test(o.material.name)) return;
+  if (o.material.name === 'end_cap') o.visible = false;
+  if (wraps) { o.material = o.material.clone(); o.material.side = THREE.DoubleSide; o.material.clippingPlanes = open; }
+});
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 r.setPixelRatio(devicePixelRatio); r.setSize(innerWidth, innerHeight);
-r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true;
+r.localClippingEnabled = true; r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true;
 document.body.append(r.domElement);
 
 window.draw = async view => {
@@ -28,6 +37,7 @@ window.draw = async view => {
   for (const o of view.items) {
     const m = await load(o.model);
     m.position.set(...(o.at ?? [0, 0, 0])); m.rotation.set(...(o.rot ?? [0, 0, 0])); m.scale.setScalar(o.scale ?? 1);
+    if (o.cut) slice(m, o.cut === 'all');
     if (o.hide) m.traverse(n => { if (o.hide.includes(n.name)) n.visible = false; });
     if (o.explode) { const kids = m.children[0].children, can = kids.findIndex(n => n.name === 'fin_can'); kids.forEach((n, i) => { n.position.y -= o.explode * ({ fins: can, engine: can + 3 }[n.name] ?? i); }); }
     m.traverse(n => { if (n.isMesh && !n.material.transparent) n.castShadow = n.receiveShadow = true; });

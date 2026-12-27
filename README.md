@@ -37,6 +37,18 @@ Fly the reference rockets and compare them with their sources:
 cargo run --release --example compare
 ```
 
+Plan a path for one of the big rockets and fly it:
+
+```bash
+cargo run --release --example fly -- saturn_v 72.058 orbit 185000 4.0
+```
+
+Compare our weights with the real ones:
+
+```bash
+python3 tools/assetgen/compare_weights.py
+```
+
 Check that the browser and native builds agree bit for bit (needs the `wasm32-unknown-unknown` target and Node):
 
 ```bash

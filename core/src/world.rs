@@ -273,7 +273,9 @@ impl World {
     pub fn follow(&mut self, path: &Path) -> Result<(), String> {
         let first = &self.rocket.stages[self.rocket.stages.len() - 1].engine;
         if first.gimbal_deg <= 0.0 {
-            return Err("this rocket cannot steer: its first engine is fixed, so only the launch rail aims it".into());
+            return Err(
+                "this rocket cannot steer: its first engine is fixed, so only the launch rail aims it".into(),
+            );
         }
         let c = self.pad_compass;
         self.guide = Some(Guide::new(path.curve()?, self.foot, c.east, c.north));
@@ -908,7 +910,8 @@ impl World {
         let burn = Burn { share: 1.0, running: b.ignition == Ignition::Burning };
         let thrust = self.thrust(0, &burn, 0.0, here.air.pressure_pa);
         let wind = b.state.attitude.conj().rotate(through_air);
-        let mut drag = aero::air_load(&self.rocket, b.stages.clone(), m.station, &here.air, wind, b.state.spin).force;
+        let mut drag =
+            aero::air_load(&self.rocket, b.stages.clone(), m.station, &here.air, wind, b.state.spin).force;
         drag.y += thrust;
         let (low, high, _) = self.orbit(&b.state);
         Telemetry {

@@ -105,13 +105,39 @@ def weigh(part):
     return m, sum(a * y for a, y in items) / m
 
 
+def add_volumes(a, build, parts):
+    """What a finished rocket is filled with, in cubic metres and kg. Must agree with core/src/rocket.rs."""
+    out = math.pi / 3 * sum((x1 - x0) * (r0 * r0 + r0 * r1 + r1 * r1) for (x0, r0), (x1, r1) in zip(a["outline"], a["outline"][1:]) if x1 > x0)
+    sums = {}
+
+    def add(material, m3):
+        sums[material] = sums.get(material, 0.0) + m3
+
+    fins = 0.0
+    for st in build["stages"]:
+        for p in st["stack"] + [s["part"] for s in st.get("surface", [])]:
+            for i in parts[p]["made_of"]:
+                add(i["material"], i["volume_m3"])
+        fins += sum(i["volume_m3"] for s in st.get("surface", []) for i in parts[s["part"]]["made_of"])
+    hardware = sum(sums.values())
+    liquid = 0.0
+    for material, kg in ((m, k) for s in a["stages"] for m, k in s["held"]):
+        add(material, kg / DENSITY[material])
+        liquid += kg / DENSITY[material]
+    kg = sum(DENSITY[m] * v for m, v in sums.items())
+    held = sum(s["propellant"] for s in a["stages"])
+    return {"outside_m3": round(out, 3), "hardware_m3": round(hardware, 4), "propellant_m3": round(liquid, 3),
+            "empty_m3": round(out - liquid - hardware + fins, 3), "dry_kg": round(kg - held, 2),
+            "propellant_kg": round(held, 2), "total_kg": round(kg, 2)}
+
+
 def assemble(build, parts, engines):
     """Stations run from the nose tip. Stages are listed top first and fire bottom first."""
     total = sum(parts[p]["length_m"] for st in build["stages"] for p in st["stack"])
     x, placements, stages, fins, body, escape = 0.0, [], [], [], [], None
     outline = [(0.0, 0.0)]
     for si, st in enumerate(build["stages"]):
-        dry, loads, front, fronts = [], [], x, []
+        dry, loads, kinds, front, fronts = [], [], [], x, []
         engine, count, limit = NO_ENGINE, 1, math.inf
         for p in st["stack"]:
             if "engine" in parts[p]:
@@ -130,14 +156,19 @@ def assemble(build, parts, engines):
                 dry.append(lump)
             placements.append({"part": p, "stage": si, "base_y_m": round(total - x - length, 5)})
             for t in d.get("tanks", []):
+                kinds.append(t["material"])
                 loads.append([DENSITY[t["material"]] * t["volume_m3"] * fill,
                               x + length - t["base_m"] - t["length_m"] * fill / 2, t["length_m"] * fill, t["radius_m"], False])
             if d["category"] == "engine" and engine["type"] in ("solid", "hybrid"):
                 g = d["grain"]
+                kinds.append("solid_propellant")
                 loads.append([limit, x + length - g["base_m"] - g["length_m"] / 2, g["length_m"], g["radius_m"], False])
             for s, r1 in d["outline_m"]:
                 (x0, r0), x1 = outline[-1], x + s
-                outline.append((x1, r1))
+                if d.get("pointed") and r1 > r0:  # a rounded nose, not a cone
+                    outline += [(x0 + (x1 - x0) * k / 16, r1 * math.sqrt(k / 16)) for k in range(1, 17)]
+                else:
+                    outline.append((x1, r1))
                 if r1 != r0:
                     if d.get("pointed"):
                         body.append((si, r1 * r1 - r0 * r0, x0 + (x1 - x0) / 2))
@@ -160,9 +191,10 @@ def assemble(build, parts, engines):
                                "base_y_m": round(total - le - d["length_m"], 5)})
         stages.append({"usable": 1 - engine.get("residual_fraction", 0.0), "engine": engine, "count": count,
                        "dry": dry, "loads": [tuple(l) for l in loads],
+                       "held": [(k, l[0]) for k, l in zip(kinds, loads)],
                        "propellant": sum(l[0] for l in loads), "front": front})
     return {"length": total, "radius": max(r for _, r in outline), "placements": placements, "stages": stages,
-            "fins": fins, "body": body, "escape": escape}
+            "fins": fins, "body": body, "escape": escape, "outline": outline}
 
 
 def thrust(engine, t, pa):
@@ -254,7 +286,7 @@ def summarise(build, parts, engines, drag):
             report["burnout_g"] = round(f1 / (m1 * env.G0), 2)
         out.append(report)
     result = {"length_m": round(a["length"], 4), "ideal_delta_v_m_s": round(dv, 1), "firing_order": out,
-              "placements": a["placements"]}
+              "volume": add_volumes(a, build, parts), "placements": a["placements"]}
     if drag:
         flight = ascend(burns, math.pi * r * r, drag, 0.0)
         result["vertical_flight"] = {k: round(v, 2) for k, v in flight.items()}

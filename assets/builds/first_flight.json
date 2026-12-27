@@ -39,6 +39,15 @@
     "inertia_transverse_kg_m2": 31.66
    }
   ],
+  "volume": {
+   "outside_m3": 0.2,
+   "hardware_m3": 0.033,
+   "propellant_m3": 0.005,
+   "empty_m3": 0.164,
+   "dry_kg": 37.16,
+   "propellant_kg": 8.7,
+   "total_kg": 45.86
+  },
   "placements": [
    {
     "part": "nose_von_karman",

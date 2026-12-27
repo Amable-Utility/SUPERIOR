@@ -4,7 +4,9 @@ Update this file whenever something is finished, decided or found broken.
 Status: `done`, `next`, `todo`, `blocked`.
 
 ## Now
-**Phase 2, the Rust flight core: flies launch to landing.** Next: ground contacts (Rapier) and gusts.
+**The parts, weights, paths and flight all work, but there is no game to open yet.** Next: the app, one
+screen at a time: build, path, flight. Only its setup and shared types exist (`app/`). After that:
+ground contacts and gusts.
 Rule for this phase (owner): prove the world physics alone, then compare rockets with their sources and
 trace every mismatch. Never tune to match.
 
@@ -23,6 +25,10 @@ trace every mismatch. Never tune to match.
 | 4 engine presets, propellant cards | done | `assets/propulsion/` |
 | Drag tables, materials, parachutes | done | `assets/aero/`, `assets/materials/`, `assets/models/recovery/` |
 | Build file format, snap rules, 4 starter rockets | done | `assets/builds/`, `tools/assetgen/assembly.py` |
+| Real rocket parts: 69 parts for Mercury-Redstone, Saturn V, Shuttle, Gemini, Agena, Centaur | done | `tools/assetgen/realparts.py` |
+| Weight of every part from volume x density | done, still too light | `tools/assetgen/weights.py`, `assets/materials/densities.json` |
+| Insides of 55 parts, basic and life size | done | `tools/assetgen/interiors.py`, `cabins.py`, `docs/ROCKET_INTERIOR.txt` |
+| Lunar module cabin, ribs in fins and wings | todo, low priority | |
 | Sounds, exhaust plumes, UI art | todo | |
 
 ## Flight core (phase 2)
@@ -37,6 +43,9 @@ trace every mismatch. Never tune to match.
 | Air forces at any angle, spin damping, parachutes | done, `core/src/aero.rs` |
 | `World`: commands, fixed step, rail, staging, events, snapshot | done, `core/src/world.rs` |
 | Comparison with the sources | done, `cargo run --release --example compare` |
+| Volume and weight of a finished rocket, added up once | done, `Volume` in `core/src/rocket.rs` |
+| Path planning, hand-edited curves and steering | done, `path.rs`, `guidance.rs` |
+| Calls from the app to the core | done, `bridge/` |
 | Rapier contacts: pad, ground, stage separation, tip-over | next. For now a body stops where it touches down |
 | Seeded Dryden turbulence | todo |
 | Free-molecular drag for thin air (`Air::flow_regime` already says when) | todo |
@@ -80,6 +89,15 @@ flights.
 | | maximum speed | 649 m/s | 618 m/s | **+5%, open** |
 | | stability, loaded / burnout | 2.15 / 4.65 cal | 2.3 / 4.85 cal | close |
 
+### Real rockets
+Weights are ours, paths are planned by the core and flown in calm air.
+
+| Rocket | Asked for | Flown |
+|---|---|---|
+| Saturn V | 185 km orbit | 182.7 x 187.4 km, inclination 33.1 deg |
+| Mercury-Redstone | 187 km high | 189.0 km, lands at 10.2 m/s |
+| Gemini booster | 185 km orbit | 173.7 x 196.4 km |
+
 ### What caused each mismatch
 | Found | Where the fault was | Fixed |
 |---|---|---|
@@ -106,7 +124,10 @@ flights.
 6. **The atmosphere is an average.** Below 86 km there is no weather, season or latitude. Above it, solar
    activity is modelled, but day and night, season and latitude are averaged out. Matters for orbits,
    not for suborbital flights.
-7. **The ground is a level surface** at the launch site's height. Terrain is not used yet.
+7. **Rocket weights are too light**: S-IVB dry -33%, service module -34%, Redstone and S-II about -24%.
+   Propellant is within 2%. See `docs/ROCKET_INTERIOR.txt`.
+8. **The Mercury capsule comes back at 14.9 g.** Shepard's flight was about 11 g (not checked against a source).
+9. **The ground is a level surface** at the launch site's height. Terrain is not used yet.
 
 ## Log
 - **2026-12-27** Read the handoff and idea files. Studied PSAS and OpenRocket sources. Chose the
@@ -121,3 +142,7 @@ flights.
   assembler, engines, air forces, parachutes, staging and `World`. Compared all four reference rockets
   with their sources and traced the mismatches. LV4's error fell from 28% to 8%, all from wrong source
   data. An earlier guess, that tilted launches explain the high altitudes, was wrong.
+- **2026-12-27** Added real rocket parts weighed from material densities, path planning, steering and the
+  bridge to the app. Studied the insides of the rockets, which showed tanks overlapping and pieces that
+  were never weighed; fixed both. The finished rocket's volume is now added up once and gives its weight.
+  NASA's Apollo capsule model turned out to have the wrong shape, so we make our own.

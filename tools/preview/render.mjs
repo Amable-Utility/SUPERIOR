@@ -25,7 +25,22 @@ const grid = [['nose_von_karman', 'payload_bay', 'avionics_bay', 'recovery_bay',
 const starters = ['first_flight', 'hybrid_hauler', 'two_step', 'space_shot'].flatMap((id, i) =>
   JSON.parse(readFileSync(join(repo, 'assets/builds', id + '.json'))).expected.placements.map(p =>
     ({ model: P(p.part), at: [(i - 1.5) * 1.5, p.base_y_m, 0], rot: [0, .5, 0] })));
+// A rocket cut open: outside models lose their near half, insides stay. `to` picks a range of heights.
+const parts = Object.fromEntries(JSON.parse(readFileSync(join(repo, 'assets/parts/catalogue.json'))).parts.map(p => [p.id, p]));
+const opened = (id, at = 0, only) => JSON.parse(readFileSync(join(repo, 'assets/builds', id + '.json'))).expected.placements
+  .filter(p => !only || only.includes(p.part)).flatMap(({ part, base_y_m: y }) => {
+    const p = parts[part], out = [p.model, ...(p.extra_models ?? [])].map((model, i) =>
+      ({ model, at: [at, y + (i ? 0 : p.model_base_m ?? 0), 0], scale: i ? 1 : p.model_scale ?? 1, cut: model.includes('lunar') || p.category === 'escape' ? undefined : 'all' }));
+    return p.interior ? [...out, { model: p.interior, at: [at, y, 0], cut: 'marked' }] : out;
+  });
+const base = (id, part) => JSON.parse(readFileSync(join(repo, 'assets/builds', id + '.json'))).expected.placements.find(p => p.part === part).base_y_m;
 const views = {
+  inside_saturn: { size: [760, 1500], camera: [40, 62, 240], target: [0, 55, 0], fov: 27, near: 20, far: 900, shadow: 70, items: opened('saturn_v') },
+  inside_apollo: { size: [900, 1100], camera: [8, 91.5, 34], target: [0, 90, 0], fov: 30, near: 2, far: 200, shadow: 14, items: opened('saturn_v', 0, ['capsule_apollo', 'service_module', 'adapter_apollo_lander', 'saturn_instrument_unit', 'sivb_tank_fuel']) },
+  inside_cabins: { size: [1500, 640], camera: [0, 1.9, 24], target: [0, 1.75, 0], fov: 18, near: 2, far: 80, shadow: 8, items: ['mercury_redstone:capsule_mercury', 'gemini_booster:capsule_gemini', 'saturn_v:capsule_apollo'].flatMap((k, i) => {
+    const [id, part] = k.split(':'); return opened(id, 0, [part]).map(o => ({ ...o, at: [[-4.6, -0.6, 4.4][i], o.at[1] - base(id, part), 0] })); }) },
+  inside_redstone: { size: [500, 1100], camera: [8, 14, 52], target: [0, 12.6, 0], fov: 29, near: 5, far: 200, shadow: 16, items: opened('mercury_redstone') },
+  inside_gemini: { size: [500, 1100], camera: [16, 32, 120], target: [0, 29, 0], fov: 29, near: 10, far: 400, shadow: 34, items: opened('gemini_booster') },
   builds: { size: [1000, 1100], camera: [0, 4.4, 18], target: [0, 4.2, 0], items: starters },
   vehicles: { size: [900, 1100], camera: [0, 4.4, 18], target: [0, 4.2, 0], items: [
     { model: V('solid_matterhorn'), at: [-2.6, 0, 0], rot: [0, .5, 0] }, { model: V('solid_hyak1'), at: [-1.4, 0, 0], rot: [0, .5, 0] }, { model: V('sounding_lv31'), at: [-.1, 0, 0], rot: [0, .5, 0] },

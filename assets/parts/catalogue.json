@@ -51,7 +51,8 @@
    "outline_m": [
     [0.0, 0.0],
     [1.13548, 0.1524]
-   ]
+   ],
+   "interior": "models/interior/nose_von_karman.glb"
   },
   {
    "id": "payload_bay",
@@ -105,7 +106,8 @@
    "outline_m": [
     [0.0, 0.1524],
     [0.6, 0.1524]
-   ]
+   ],
+   "interior": "models/interior/payload_bay.glb"
   },
   {
    "id": "avionics_bay",
@@ -153,7 +155,8 @@
    "outline_m": [
     [0.0, 0.1524],
     [0.3048, 0.1524]
-   ]
+   ],
+   "interior": "models/interior/avionics_bay.glb"
   },
   {
    "id": "recovery_bay",
@@ -232,7 +235,8 @@
    "outline_m": [
     [0.0, 0.1524],
     [0.82542, 0.1524]
-   ]
+   ],
+   "interior": "models/interior/recovery_bay.glb"
   },
   {
    "id": "rcs_module",
@@ -291,7 +295,8 @@
    "outline_m": [
     [0.0, 0.1524],
     [0.1524, 0.1524]
-   ]
+   ],
+   "interior": "models/interior/rcs_module.glb"
   },
   {
    "id": "body_short",
@@ -453,6 +458,42 @@
      "at_m": 1.877
     },
     {
+     "what": "slosh baffle",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 1.6022e-05,
+     "at_m": 0.3
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 1.6022e-05,
+     "at_m": 0.6
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 1.6022e-05,
+     "at_m": 0.9
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 1.6022e-05,
+     "at_m": 1.2
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 1.6022e-05,
+     "at_m": 1.5
+    },
+    {
+     "what": "anti-swirl plates",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 1.44e-05,
+     "at_m": 0.075
+    },
+    {
      "what": "coupling rings",
      "material": "aluminum_6061_t6",
      "volume_m3": 0.00028047,
@@ -493,7 +534,8 @@
    "outline_m": [
     [0.0, 0.1524],
     [1.92712, 0.1524]
-   ]
+   ],
+   "interior": "models/interior/tank_fuel.glb"
   },
   {
    "id": "tank_oxidizer",
@@ -520,6 +562,42 @@
      "material": "aluminum_6061_t6",
      "volume_m3": 0.00051773,
      "at_m": 2.104
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 1.6022e-05,
+     "at_m": 0.3
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 1.6022e-05,
+     "at_m": 0.6
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 1.6022e-05,
+     "at_m": 0.9
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 1.6022e-05,
+     "at_m": 1.2
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 1.6022e-05,
+     "at_m": 1.5
+    },
+    {
+     "what": "anti-swirl plates",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 1.44e-05,
+     "at_m": 0.075
     },
     {
      "what": "coupling rings",
@@ -562,7 +640,8 @@
    "outline_m": [
     [0.0, 0.1524],
     [2.15428, 0.1524]
-   ]
+   ],
+   "interior": "models/interior/tank_oxidizer.glb"
   },
   {
    "id": "engine_liquid",
@@ -627,7 +706,8 @@
    "outline_m": [
     [0.0, 0.1524],
     [1.0801, 0.1524]
-   ]
+   ],
+   "interior": "models/interior/engine_liquid.glb"
   },
   {
    "id": "engine_solid",
@@ -784,7 +864,8 @@
    "outline_m": [
     [0.0, 0.1524],
     [0.12, 0.1524]
-   ]
+   ],
+   "interior": "models/interior/engine_electric.glb"
   },
   {
    "id": "fins_large",
@@ -1049,7 +1130,8 @@
     [0.5, 0.41],
     [1.0, 0.41],
     [2.49, 0.945]
-   ]
+   ],
+   "interior": "models/interior/capsule_mercury.glb"
   },
   {
    "id": "redstone_instruments",
@@ -1082,6 +1164,12 @@
      "material": "carbon_steel",
      "volume_m3": 0.04,
      "at_m": 2.7
+    },
+    {
+     "what": "shelves",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 0.014339,
+     "at_m": 1.7
     }
    ],
    "model": "models/parts/redstone_instruments.glb",
@@ -1104,7 +1192,8 @@
    "outline_m": [
     [0.0, 0.89],
     [3.24, 0.89]
-   ]
+   ],
+   "interior": "models/interior/redstone_instruments.glb"
   },
   {
    "id": "redstone_tank_fuel",
@@ -1181,7 +1270,8 @@
    "outline_m": [
     [0.0, 0.89],
     [5.3, 0.89]
-   ]
+   ],
+   "interior": "models/interior/redstone_tank_fuel.glb"
   },
   {
    "id": "redstone_tank_oxidizer",
@@ -1258,7 +1348,8 @@
    "outline_m": [
     [0.0, 0.89],
     [5.1, 0.89]
-   ]
+   ],
+   "interior": "models/interior/redstone_tank_oxidizer.glb"
   },
   {
    "id": "engine_a7",
@@ -1279,6 +1370,12 @@
      "material": "carbon_steel",
      "volume_m3": 0.0024609,
      "at_m": 2.6
+    },
+    {
+     "what": "peroxide tanks",
+     "material": "aluminum_5052",
+     "volume_m3": 0.01104,
+     "at_m": 2.36
     },
     {
      "what": "pressure bottles",
@@ -1385,7 +1482,8 @@
    "outline_m": [
     [0.0, 0.89],
     [3.65, 0.89]
-   ]
+   ],
+   "interior": "models/interior/engine_a7.glb"
   },
   {
    "id": "fins_redstone",
@@ -1463,13 +1561,13 @@
      "what": "cover over the capsule",
      "material": "fiberglass_panel",
      "volume_m3": 0.088504,
-     "at_m": 0.9
+     "at_m": -1.9
     },
     {
      "what": "cork on the cover",
      "material": "cork",
      "volume_m3": 0.26551,
-     "at_m": 0.9
+     "at_m": -1.9
     },
     {
      "what": "nose weight",
@@ -1495,8 +1593,8 @@
    "outline_m": [
     [0.0, 0.02],
     [0.9, 0.33],
-    [6.28, 0.33],
-    [8.8, 1.955]
+    [5.1, 0.33],
+    [8.8, 0.42]
    ]
   },
   {
@@ -1574,7 +1672,7 @@
      "at_m": 0.6
     }
    ],
-   "model": "nasa/apollo_command_module.glb",
+   "model": "models/parts/capsule_apollo.glb",
    "attach_nodes": [
     {
      "id": "top",
@@ -1590,9 +1688,6 @@
     }
    ],
    "provenance": "diameter 3.91 m published: engine data sheet or encyclopedia figures, read through search summaries; three 83.5 ft parachutes commonly quoted figure, not checked against a source this time",
-   "extra_models": [
-    "models/parts/capsule_apollo.glb"
-   ],
    "crew": 3,
    "crew_limit_g": 6.0,
    "published": {
@@ -1622,10 +1717,13 @@
     }
    ],
    "outline_m": [
-    [0.0, 0.33],
-    [0.45, 0.45],
+    [0.0, 0.42],
+    [0.55, 0.42],
+    [0.8, 0.69],
+    [2.735, 1.925],
     [3.0, 1.955]
-   ]
+   ],
+   "interior": "models/interior/capsule_apollo.glb"
   },
   {
    "id": "service_module",
@@ -1724,6 +1822,12 @@
      "material": "titanium",
      "volume_m3": 0.18,
      "at_m": 2.0
+    },
+    {
+     "what": "end bulkheads",
+     "material": "aluminum_7075",
+     "volume_m3": 0.044088,
+     "at_m": 2.1
     },
     {
      "what": "fuel cells, tanks and radios",
@@ -1854,7 +1958,8 @@
    "outline_m": [
     [0.0, 1.955],
     [4.6, 1.955]
-   ]
+   ],
+   "interior": "models/interior/service_module.glb"
   },
   {
    "id": "adapter_apollo_lander",
@@ -1875,6 +1980,12 @@
      "material": "cork",
      "volume_m3": 0.11405,
      "at_m": 4.265
+    },
+    {
+     "what": "arms that hold the lander",
+     "material": "aluminum_7075",
+     "volume_m3": 0.011058,
+     "at_m": 2.3
     },
     {
      "what": "lander skins and beams",
@@ -2009,7 +2120,7 @@
    "provenance": "length and diameters: commonly quoted figure, not checked against a source this time",
    "separates": true,
    "extra_models": [
-    "nasa/lunar_module.glb"
+    "nasa/lunar_module_folded.glb"
    ],
    "published": {
     "mass_kg": 16940,
@@ -2018,7 +2129,8 @@
    "outline_m": [
     [0.0, 1.955],
     [8.53, 3.3]
-   ]
+   ],
+   "interior": "models/interior/adapter_apollo_lander.glb"
   },
   {
    "id": "adapter_apollo",
@@ -2061,7 +2173,8 @@
    "outline_m": [
     [0.0, 1.955],
     [8.53, 3.3]
-   ]
+   ],
+   "interior": "models/interior/adapter_apollo.glb"
   },
   {
    "id": "saturn_instrument_unit",
@@ -2113,7 +2226,8 @@
    "outline_m": [
     [0.0, 3.3],
     [0.91, 3.3]
-   ]
+   ],
+   "interior": "models/interior/saturn_instrument_unit.glb"
   },
   {
    "id": "sivb_tank_fuel",
@@ -2158,6 +2272,12 @@
      "material": "wiring",
      "volume_m3": 0.05,
      "at_m": 4.75
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_2014",
+     "volume_m3": 0.010996,
+     "at_m": 5.2
     }
    ],
    "model": "models/parts/sivb_tank_fuel.glb",
@@ -2190,7 +2310,8 @@
    "outline_m": [
     [0.0, 3.3],
     [9.5, 3.3]
-   ]
+   ],
+   "interior": "models/interior/sivb_tank_fuel.glb"
   },
   {
    "id": "sivb_tank_oxidizer",
@@ -2229,6 +2350,24 @@
      "material": "electronics",
      "volume_m3": 0.6,
      "at_m": 0.8
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_2014",
+     "volume_m3": 0.010996,
+     "at_m": 0.8
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_2014",
+     "volume_m3": 0.010996,
+     "at_m": 1.3
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_2014",
+     "volume_m3": 0.010996,
+     "at_m": 1.75
     }
    ],
    "model": "models/parts/sivb_tank_oxidizer.glb",
@@ -2261,7 +2400,8 @@
    "outline_m": [
     [0.0, 3.3],
     [1.6, 3.3]
-   ]
+   ],
+   "interior": "models/interior/sivb_tank_oxidizer.glb"
   },
   {
    "id": "engine_j2",
@@ -2360,6 +2500,12 @@
      "material": "stainless_304",
      "volume_m3": 0.0080425,
      "at_m": 0.6
+    },
+    {
+     "what": "helium bottles",
+     "material": "titanium",
+     "volume_m3": 0.047245,
+     "at_m": -0.1
     }
    ],
    "model": "models/parts/engine_j2.glb",
@@ -2387,7 +2533,8 @@
    "outline_m": [
     [0.0, 3.3],
     [0.96, 3.3]
-   ]
+   ],
+   "interior": "models/interior/engine_j2.glb"
   },
   {
    "id": "interstage_sivb",
@@ -2440,7 +2587,8 @@
    "outline_m": [
     [0.0, 3.3],
     [5.8, 5.03]
-   ]
+   ],
+   "interior": "models/interior/interstage_sivb.glb"
   },
   {
    "id": "sii_tank_fuel",
@@ -2485,6 +2633,42 @@
      "material": "electronics",
      "volume_m3": 0.6,
      "at_m": 14.5
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_2014",
+     "volume_m3": 0.010881,
+     "at_m": 2.2
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_2014",
+     "volume_m3": 0.010881,
+     "at_m": 4.1
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_2014",
+     "volume_m3": 0.010881,
+     "at_m": 6.0
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_2014",
+     "volume_m3": 0.010881,
+     "at_m": 7.9
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_2014",
+     "volume_m3": 0.010881,
+     "at_m": 9.8
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_2014",
+     "volume_m3": 0.010881,
+     "at_m": 11.7
     }
    ],
    "model": "models/parts/sii_tank_fuel.glb",
@@ -2517,7 +2701,8 @@
    "outline_m": [
     [0.0, 5.03],
     [16.5, 5.03]
-   ]
+   ],
+   "interior": "models/interior/sii_tank_fuel.glb"
   },
   {
    "id": "sii_tank_oxidizer",
@@ -2588,7 +2773,8 @@
    "outline_m": [
     [0.0, 5.03],
     [1.6, 5.03]
-   ]
+   ],
+   "interior": "models/interior/sii_tank_oxidizer.glb"
   },
   {
    "id": "engine_j2_cluster",
@@ -2718,7 +2904,8 @@
    "outline_m": [
     [0.0, 5.03],
     [1.3, 5.03]
-   ]
+   ],
+   "interior": "models/interior/engine_j2_cluster.glb"
   },
   {
    "id": "interstage_sii",
@@ -2771,7 +2958,8 @@
    "outline_m": [
     [0.0, 5.03],
     [5.47, 5.03]
-   ]
+   ],
+   "interior": "models/interior/interstage_sii.glb"
   },
   {
    "id": "sic_tank_oxidizer",
@@ -2854,7 +3042,8 @@
    "outline_m": [
     [0.0, 5.03],
     [15.47, 5.03]
-   ]
+   ],
+   "interior": "models/interior/sic_tank_oxidizer.glb"
   },
   {
    "id": "sic_intertank",
@@ -2868,6 +3057,12 @@
      "what": "ribbed skin",
      "material": "aluminum_7075",
      "volume_m3": 2.2078,
+     "at_m": 3.325
+    },
+    {
+     "what": "oxygen lines to the engines",
+     "material": "aluminum_2219",
+     "volume_m3": 0.13572,
      "at_m": 3.325
     },
     {
@@ -2896,7 +3091,8 @@
    "outline_m": [
     [0.0, 5.03],
     [6.65, 5.03]
-   ]
+   ],
+   "interior": "models/interior/sic_intertank.glb"
   },
   {
    "id": "sic_tank_fuel",
@@ -2931,9 +3127,15 @@
      "at_m": 3.1
     },
     {
-     "what": "oxygen lines through the tank",
+     "what": "tunnels for the oxygen lines",
      "material": "aluminum_2219",
      "volume_m3": 0.51459,
+     "at_m": 3.1
+    },
+    {
+     "what": "oxygen lines",
+     "material": "aluminum_2219",
+     "volume_m3": 0.32572,
      "at_m": 3.1
     }
    ],
@@ -2967,7 +3169,8 @@
    "outline_m": [
     [0.0, 5.03],
     [6.2, 5.03]
-   ]
+   ],
+   "interior": "models/interior/sic_tank_fuel.glb"
   },
   {
    "id": "engine_f1_cluster",
@@ -3126,7 +3329,8 @@
    "outline_m": [
     [0.0, 5.03],
     [13.74, 5.03]
-   ]
+   ],
+   "interior": "models/interior/engine_f1_cluster.glb"
   },
   {
    "id": "fins_saturn",
@@ -3251,7 +3455,8 @@
    "outline_m": [
     [0.0, 1.855],
     [40.23, 1.855]
-   ]
+   ],
+   "interior": "models/interior/booster_srb.glb"
   },
   {
    "id": "et_tank_oxidizer",
@@ -3302,6 +3507,30 @@
      "material": "wiring",
      "volume_m3": 0.03,
      "at_m": 4.55
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_lithium",
+     "volume_m3": 0.02173,
+     "at_m": 0.8
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_lithium",
+     "volume_m3": 0.02173,
+     "at_m": 1.7
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_lithium",
+     "volume_m3": 0.02173,
+     "at_m": 2.6
+    },
+    {
+     "what": "slosh baffle",
+     "material": "aluminum_lithium",
+     "volume_m3": 0.02173,
+     "at_m": 3.5
     }
    ],
    "model": "models/parts/et_tank_oxidizer.glb",
@@ -3334,7 +3563,8 @@
    "outline_m": [
     [0.0, 4.205],
     [9.1, 4.205]
-   ]
+   ],
+   "interior": "models/interior/et_tank_oxidizer.glb"
   },
   {
    "id": "et_tank_fuel",
@@ -3417,7 +3647,8 @@
    "outline_m": [
     [0.0, 4.205],
     [26.4, 4.205]
-   ]
+   ],
+   "interior": "models/interior/et_tank_fuel.glb"
   },
   {
    "id": "et_intertank",
@@ -3482,7 +3713,8 @@
    "outline_m": [
     [0.0, 4.205],
     [6.86, 4.205]
-   ]
+   ],
+   "interior": "models/interior/et_intertank.glb"
   },
   {
    "id": "engine_rs25_cluster",
@@ -3622,7 +3854,8 @@
    "outline_m": [
     [0.0, 4.205],
     [6.6, 4.205]
-   ]
+   ],
+   "interior": "models/interior/engine_rs25_cluster.glb"
   },
   {
    "id": "wing_shuttle",
@@ -3740,6 +3973,30 @@
      "at_m": 1.0
     },
     {
+     "what": "braking rockets",
+     "material": "solid_propellant",
+     "volume_m3": 0.056549,
+     "at_m": 1.95
+    },
+    {
+     "what": "braking rocket cases",
+     "material": "titanium",
+     "volume_m3": 0.0022619,
+     "at_m": 1.95
+    },
+    {
+     "what": "thruster tanks",
+     "material": "titanium",
+     "volume_m3": 0.0028882,
+     "at_m": 0.75
+    },
+    {
+     "what": "helium bottle",
+     "material": "titanium",
+     "volume_m3": 0.0016998,
+     "at_m": 0.75
+    },
+    {
      "what": "parachute cloth",
      "material": "ripstop_nylon",
      "volume_m3": 0.042019,
@@ -3796,7 +4053,8 @@
     [1.45, 0.45],
     [3.35, 1.2],
     [5.78, 1.525]
-   ]
+   ],
+   "interior": "models/interior/capsule_gemini.glb"
   },
   {
    "id": "centaur_tank_fuel",
@@ -3835,6 +4093,12 @@
      "material": "electronics",
      "volume_m3": 0.12,
      "at_m": 3.0
+    },
+    {
+     "what": "slosh baffle",
+     "material": "stainless_304",
+     "volume_m3": 0.00088367,
+     "at_m": 3.4
     }
    ],
    "model": "models/parts/centaur_tank_fuel.glb",
@@ -3867,7 +4131,8 @@
    "outline_m": [
     [0.0, 1.525],
     [6.0, 1.525]
-   ]
+   ],
+   "interior": "models/interior/centaur_tank_fuel.glb"
   },
   {
    "id": "centaur_tank_oxidizer",
@@ -3912,6 +4177,18 @@
      "material": "electronics",
      "volume_m3": 0.02,
      "at_m": 0.85
+    },
+    {
+     "what": "slosh baffle",
+     "material": "stainless_304",
+     "volume_m3": 0.0010933,
+     "at_m": 0.9
+    },
+    {
+     "what": "slosh baffle",
+     "material": "stainless_304",
+     "volume_m3": 0.0010933,
+     "at_m": 1.3
     }
    ],
    "model": "models/parts/centaur_tank_oxidizer.glb",
@@ -3944,7 +4221,8 @@
    "outline_m": [
     [0.0, 1.525],
     [1.7, 1.525]
-   ]
+   ],
+   "interior": "models/interior/centaur_tank_oxidizer.glb"
   },
   {
    "id": "engine_rl10",
@@ -3965,6 +4243,12 @@
      "material": "aluminum_7075",
      "volume_m3": 0.0087368,
      "at_m": 0.35
+    },
+    {
+     "what": "helium and steering fuel bottles",
+     "material": "titanium",
+     "volume_m3": 0.0054024,
+     "at_m": 0.42
     },
     {
      "what": "engine chamber",
@@ -4060,7 +4344,8 @@
    "outline_m": [
     [0.0, 1.525],
     [0.7, 1.525]
-   ]
+   ],
+   "interior": "models/interior/engine_rl10.glb"
   },
   {
    "id": "tank_storable",
@@ -4228,7 +4513,8 @@
    "outline_m": [
     [0.0, 1.525],
     [1.6, 1.525]
-   ]
+   ],
+   "interior": "models/interior/tank_storable.glb"
   },
   {
    "id": "engine_lmde",
@@ -4338,7 +4624,8 @@
    "outline_m": [
     [0.0, 1.525],
     [0.5, 1.525]
-   ]
+   ],
+   "interior": "models/interior/engine_lmde.glb"
   },
   {
    "id": "engine_oms",
@@ -4448,7 +4735,8 @@
    "outline_m": [
     [0.0, 1.525],
     [0.5, 1.525]
-   ]
+   ],
+   "interior": "models/interior/engine_oms.glb"
   },
   {
    "id": "stage_agena",
@@ -4623,7 +4911,8 @@
    "outline_m": [
     [0.0, 0.762],
     [6.7, 0.762]
-   ]
+   ],
+   "interior": "models/interior/stage_agena.glb"
   },
   {
    "id": "engine_nstar",
@@ -4680,7 +4969,8 @@
    "outline_m": [
     [0.0, 0.762],
     [0.6, 0.762]
-   ]
+   ],
+   "interior": "models/interior/engine_nstar.glb"
   },
   {
    "id": "wing_x15",
@@ -4812,7 +5102,8 @@
    "outline_m": [
     [0.0, 0.762],
     [2.6, 0.89]
-   ]
+   ],
+   "interior": "models/interior/adapter_152_178.glb"
   },
   {
    "id": "adapter_178_305",
@@ -4849,7 +5140,8 @@
    "outline_m": [
     [0.0, 0.89],
     [2.2, 1.525]
-   ]
+   ],
+   "interior": "models/interior/adapter_178_305.glb"
   },
   {
    "id": "adapter_152_305",
@@ -4886,7 +5178,8 @@
    "outline_m": [
     [0.0, 0.762],
     [2.6, 1.525]
-   ]
+   ],
+   "interior": "models/interior/adapter_152_305.glb"
   },
   {
    "id": "adapter_305_371",
@@ -4923,7 +5216,8 @@
    "outline_m": [
     [0.0, 1.525],
     [4.4, 1.855]
-   ]
+   ],
+   "interior": "models/interior/adapter_305_371.glb"
   },
   {
    "id": "adapter_305_305",
@@ -4960,7 +5254,8 @@
    "outline_m": [
     [0.0, 1.525],
     [1.2, 1.525]
-   ]
+   ],
+   "interior": "models/interior/adapter_305_305.glb"
   },
   {
    "id": "adapter_305_391",
@@ -4997,7 +5292,8 @@
    "outline_m": [
     [0.0, 1.525],
     [4.4, 1.955]
-   ]
+   ],
+   "interior": "models/interior/adapter_305_391.glb"
   },
   {
    "id": "adapter_391_371",
@@ -5034,7 +5330,8 @@
    "outline_m": [
     [0.0, 1.955],
     [4.0, 1.855]
-   ]
+   ],
+   "interior": "models/interior/adapter_391_371.glb"
   },
   {
    "id": "adapter_305_660",
@@ -5071,7 +5368,8 @@
    "outline_m": [
     [0.0, 1.525],
     [5.0, 3.3]
-   ]
+   ],
+   "interior": "models/interior/adapter_305_660.glb"
   },
   {
    "id": "adapter_660_841",
@@ -5108,7 +5406,8 @@
    "outline_m": [
     [0.0, 3.3],
     [5.0, 4.205]
-   ]
+   ],
+   "interior": "models/interior/adapter_660_841.glb"
   },
   {
    "id": "adapter_660_371",
@@ -5145,7 +5444,8 @@
    "outline_m": [
     [0.0, 3.3],
     [5.0, 1.855]
-   ]
+   ],
+   "interior": "models/interior/adapter_660_371.glb"
   }
  ]
 }

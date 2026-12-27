@@ -39,21 +39,30 @@
  "expected": {
   "provenance": "derived: tools/assetgen/assembly.py",
   "length_m": 24.96,
-  "ideal_delta_v_m_s": 4570.8,
+  "ideal_delta_v_m_s": 4538.9,
   "firing_order": [
    {
     "stage": 1,
-    "ignition_mass_kg": 29473.86,
-    "burnout_mass_kg": 4310.55,
+    "ignition_mass_kg": 29542.16,
+    "burnout_mass_kg": 4378.85,
     "twr": 1.21,
-    "cg_from_nose_m": 15.833,
+    "cg_from_nose_m": 15.831,
     "cp_from_nose_m": 17.266,
     "static_margin_cal": 0.76,
-    "static_margin_cal_burnout": 2.76,
-    "inertia_transverse_kg_m2": 571980.05,
-    "burnout_g": 9.34
+    "static_margin_cal_burnout": 2.74,
+    "inertia_transverse_kg_m2": 575107.36,
+    "burnout_g": 9.19
    }
   ],
+  "volume": {
+   "outside_m3": 46.269,
+   "hardware_m3": 2.394,
+   "propellant_m3": 25.345,
+   "empty_m3": 18.57,
+   "dry_kg": 4252.41,
+   "propellant_kg": 25289.75,
+   "total_kg": 29542.16
+  },
   "placements": [
    {
     "part": "escape_mercury",
