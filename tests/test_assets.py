@@ -35,6 +35,30 @@ def glb_json(rel):
     return json.loads(raw[20:20 + n])
 
 
+def extent(rel):
+    """Lowest and highest corner of a model, m, read from the model file itself."""
+    g, lo, hi = glb_json(rel), [math.inf] * 3, [-math.inf] * 3
+    whole = {5120: 127, 5121: 255, 5122: 32767, 5123: 65535}  # what 1.0 is stored as, by number type
+
+    def walk(i, at, size):
+        n = g["nodes"][i]
+        assert not {"matrix", "rotation"} & n.keys(), rel
+        at = [a + s * t for a, s, t in zip(at, size, n.get("translation", (0, 0, 0)))]
+        size = [s * t for s, t in zip(size, n.get("scale", (1, 1, 1)))]
+        for q in g["meshes"][n["mesh"]]["primitives"] if "mesh" in n else ():
+            a = g["accessors"][q["attributes"]["POSITION"]]
+            k = whole[a["componentType"]] if a.get("normalized") else 1
+            for j in range(3):
+                ends = [at[j] + size[j] * v / k for v in (a["min"][j], a["max"][j])]
+                lo[j], hi[j] = min(lo[j], *ends), max(hi[j], *ends)
+        for c in n.get("children", ()):
+            walk(c, at, size)
+
+    for i in g["scenes"][g.get("scene", 0)]["nodes"]:
+        walk(i, (0, 0, 0), (1, 1, 1))
+    return lo, hi
+
+
 def test_manifest_matches_files():
     on_disk = {p.relative_to(A).as_posix() for p in A.rglob("*")
                if p.is_file() and p.name not in ("manifest.json", "README.md")}
@@ -197,19 +221,38 @@ def test_matterhorn_against_epfl():
 
 @pytest.mark.parametrize("p", PARTS.values(), ids=lambda p: p["id"])
 def test_part(p):
-    m = next(f for f in MANIFEST if f["path"] == p["model"])
-    assert m["bounds_max"][1] == pytest.approx(p["length_m"], abs=1e-3)
-    assert p["dry_mass_kg"] > 0 and p["attach_nodes"]
+    extra = [m for m in p.get("extra_models", ()) if m.startswith("models/")]
+    assert {p["model"], *p.get("extra_models", ())} <= {f["path"] for f in MANIFEST}
+    top = max([extent(p["model"])[1][1] * p.get("model_scale", 1) + p.get("model_base_m", 0)]
+              + [extent(m)[1][1] for m in extra])
+    near = 0.005 if p["model"].startswith("nasa/") else 0.001
+    assert top == pytest.approx(p["length_m"], abs=near)
+    assert assembly.weigh(p)[0] > 0 and p["attach_nodes"]
     assert "engine" not in p or p["engine"] in ENGINES
 
 
 @pytest.mark.parametrize("b", BUILDS, ids=lambda b: b["id"])
 def test_starter_build_flies(b):
     assert assembly.check(b, PARTS) == []
-    e = assembly.summarise(b, PARTS, ENGINES, DRAG["hyak1"])
-    assert e["vertical_flight"] == {k: v for k, v in b["expected"]["vertical_flight"].items()}
-    for s in e["firing_order"]:
-        assert s["twr"] > 1.5 and s["static_margin_cal"] >= 1
+    steered = "flight" in b
+    e = assembly.summarise(b, PARTS, ENGINES, None if steered else DRAG["hyak1"])
+    assert e == {k: v for k, v in b["expected"].items() if k != "provenance"}
+    if not steered:
+        for s in e["firing_order"]:
+            assert s["twr"] > 1.5 and s["static_margin_cal"] >= 1
+        return
+    # Full-size rockets swivel their engines, so they may be unstable without steering, and only the
+    # first stage has to lift the whole rocket.
+    assert e["firing_order"][0]["twr"] > 1.1
+    used = [PARTS[p]["engine"] for st in b["stages"] for p in st["stack"] if "engine" in PARTS[p]]
+    assert all(ENGINES[i]["gimbal_deg"] > 0 for i in used)
+    # Enough speed for the flight's aim, before any loss to air or gravity.
+    earth, aim = load("environment/earth.json"), b["flight"]
+    ground = earth["equatorial_radius_m"]
+    high = ground + aim["height_m"]
+    least = (math.sqrt(earth["mu_m3_s2"] / high) if aim["aim"] == "orbit" else
+             math.sqrt(2 * earth["mu_m3_s2"] * (1 / ground - 1 / high)))
+    assert e["ideal_delta_v_m_s"] > least
 
 
 @pytest.mark.parametrize("stack,expect", [
@@ -222,3 +265,14 @@ def test_starter_build_flies(b):
 def test_bad_builds_are_explained(stack, expect):
     errors = assembly.check({"stages": [{"stack": stack}]}, PARTS)
     assert any(expect in e for e in errors), errors
+
+
+@pytest.mark.parametrize("stack,upper,lower", [
+    (["redstone_tank_fuel", "redstone_tank_oxidizer"], None, None),
+    (["et_tank_oxidizer", "et_tank_fuel"], "et_tank_oxidizer", "et_tank_fuel"),
+    (["et_tank_oxidizer", "et_intertank", "et_tank_fuel"], None, None),
+    (["sic_tank_oxidizer", "sic_tank_fuel", "engine_f1_cluster"], "sic_tank_oxidizer", "sic_tank_fuel"),
+    (["sivb_tank_oxidizer", "sivb_tank_fuel"], "sivb_tank_oxidizer", "sivb_tank_fuel")])
+def test_insides_never_overlap(stack, upper, lower):
+    clash = [e for e in assembly.check({"stages": [{"stack": stack}]}, PARTS) if "inside" in e]
+    assert clash == ([f"{upper} and {lower} run into each other inside; put a longer hollow part between them"] if upper else [])

@@ -57,55 +57,55 @@
  "expected": {
   "provenance": "derived: tools/assetgen/assembly.py",
   "length_m": 110.63,
-  "ideal_delta_v_m_s": 17092.3,
+  "ideal_delta_v_m_s": 16986.0,
   "firing_order": [
    {
     "stage": 3,
-    "ignition_mass_kg": 2946724.64,
-    "burnout_mass_kg": 767623.03,
-    "twr": 1.17,
-    "cg_from_nose_m": 76.703,
+    "ignition_mass_kg": 2893500.44,
+    "burnout_mass_kg": 766738.93,
+    "twr": 1.19,
+    "cg_from_nose_m": 76.123,
     "cp_from_nose_m": 47.886,
-    "static_margin_cal": -2.86,
-    "static_margin_cal_burnout": -1.15,
-    "inertia_transverse_kg_m2": 832658310.33,
-    "burnout_g": 5.2
+    "static_margin_cal": -2.81,
+    "static_margin_cal_burnout": -1.02,
+    "inertia_transverse_kg_m2": 861349561.04,
+    "burnout_g": 5.21
    },
    {
     "stage": 2,
-    "ignition_mass_kg": 637129.37,
-    "burnout_mass_kg": 191965.17,
+    "ignition_mass_kg": 636977.11,
+    "burnout_mass_kg": 191812.91,
     "twr": 0.83,
-    "cg_from_nose_m": 52.776,
+    "cg_from_nose_m": 51.204,
     "cp_from_nose_m": 30.666,
-    "static_margin_cal": -2.2,
-    "static_margin_cal_burnout": -0.43,
-    "inertia_transverse_kg_m2": 131631044.64,
-    "burnout_g": 2.74
+    "static_margin_cal": -2.04,
+    "static_margin_cal_burnout": -0.34,
+    "inertia_transverse_kg_m2": 123720441.54,
+    "burnout_g": 2.75
    },
    {
     "stage": 1,
-    "ignition_mass_kg": 159265.98,
-    "burnout_mass_kg": 51953.01,
+    "ignition_mass_kg": 159113.72,
+    "burnout_mass_kg": 51800.75,
     "twr": 0.66,
-    "cg_from_nose_m": 30.295,
+    "cg_from_nose_m": 29.404,
     "cp_from_nose_m": 16.991,
-    "static_margin_cal": -1.32,
+    "static_margin_cal": -1.23,
     "static_margin_cal_burnout": -0.25,
-    "inertia_transverse_kg_m2": 13285205.02,
+    "inertia_transverse_kg_m2": 11575474.02,
     "burnout_g": 2.03
    },
    {
     "stage": 0,
-    "ignition_mass_kg": 27774.91,
-    "burnout_mass_kg": 8916.84,
-    "twr": 0.33,
-    "cg_from_nose_m": 13.557,
+    "ignition_mass_kg": 27622.65,
+    "burnout_mass_kg": 9059.35,
+    "twr": 0.34,
+    "cg_from_nose_m": 13.715,
     "cp_from_nose_m": 9.523,
-    "static_margin_cal": -0.4,
+    "static_margin_cal": -0.42,
     "static_margin_cal_burnout": -0.29,
-    "inertia_transverse_kg_m2": 99939.4,
-    "burnout_g": 1.04
+    "inertia_transverse_kg_m2": 106283.56,
+    "burnout_g": 1.03
    }
   ],
   "placements": [

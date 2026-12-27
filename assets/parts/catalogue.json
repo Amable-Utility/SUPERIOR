@@ -1043,6 +1043,7 @@
      }
     }
    ],
+   "clear_m": [-0.45, 0.0],
    "outline_m": [
     [0.0, 0.25],
     [0.5, 0.41],
@@ -1117,19 +1118,19 @@
      "what": "tank wall",
      "material": "aluminum_5052",
      "volume_m3": 0.062128,
-     "at_m": 2.655
+     "at_m": 2.855
     },
     {
      "what": "tank dome",
      "material": "aluminum_5052",
      "volume_m3": 0.0049084,
-     "at_m": 5.03
+     "at_m": 5.23
     },
     {
      "what": "tank dome",
      "material": "aluminum_5052",
      "volume_m3": 0.0049084,
-     "at_m": 0.28
+     "at_m": 0.48
     },
     {
      "what": "skirts",
@@ -1171,11 +1172,12 @@
      "holds": "fuel",
      "material": "alcohol",
      "volume_m3": 12.9138,
-     "base_m": -0.02,
+     "base_m": 0.18,
      "length_m": 5.35,
      "radius_m": 0.89
     }
    ],
+   "clear_m": [0.03, -0.38],
    "outline_m": [
     [0.0, 0.89],
     [5.3, 0.89]
@@ -1193,19 +1195,19 @@
      "what": "tank wall",
      "material": "aluminum_5052",
      "volume_m3": 0.059512,
-     "at_m": 2.555
+     "at_m": 2.355
     },
     {
      "what": "tank dome",
      "material": "aluminum_5052",
      "volume_m3": 0.0053713,
-     "at_m": 4.83
+     "at_m": 4.63
     },
     {
      "what": "tank dome",
      "material": "aluminum_5052",
      "volume_m3": 0.0053713,
-     "at_m": 0.28
+     "at_m": 0.08
     },
     {
      "what": "skirts",
@@ -1247,11 +1249,12 @@
      "holds": "oxidizer",
      "material": "liquid_oxygen",
      "volume_m3": 12.4311,
-     "base_m": -0.02,
+     "base_m": -0.22,
      "length_m": 5.15,
      "radius_m": 0.89
     }
    ],
+   "clear_m": [-0.37, 0.02],
    "outline_m": [
     [0.0, 0.89],
     [5.1, 0.89]
@@ -1378,6 +1381,7 @@
     "shapes_alone_kg": 134.1,
     "source": "engine data sheet or encyclopedia figures, read through search summaries"
    },
+   "clear_m": [0.0, 0.9],
    "outline_m": [
     [0.0, 0.89],
     [3.65, 0.89]
@@ -1644,64 +1648,76 @@
      "at_m": 2.3
     },
     {
-     "what": "oxidizer tanks wall",
+     "what": "oxidizer sump tank wall",
      "material": "titanium",
-     "volume_m3": 0.017187,
-     "at_m": 2.229
+     "volume_m3": 0.017156,
+     "at_m": 2.053
     },
     {
-     "what": "oxidizer tanks dome",
+     "what": "oxidizer sump tank dome",
      "material": "titanium",
-     "volume_m3": 0.0030699,
-     "at_m": 3.657
+     "volume_m3": 0.0042551,
+     "at_m": 3.359
     },
     {
-     "what": "oxidizer tanks dome",
+     "what": "oxidizer sump tank dome",
      "material": "titanium",
-     "volume_m3": 0.0030699,
-     "at_m": 0.8
+     "volume_m3": 0.0042551,
+     "at_m": 0.748
     },
     {
-     "what": "oxidizer tanks dome",
+     "what": "oxidizer storage tank wall",
      "material": "titanium",
-     "volume_m3": 0.0030699,
-     "at_m": -2.057
+     "volume_m3": 0.014214,
+     "at_m": 2.062
     },
     {
-     "what": "oxidizer tanks dome",
+     "what": "oxidizer storage tank dome",
      "material": "titanium",
-     "volume_m3": 0.0030699,
-     "at_m": -4.914
+     "volume_m3": 0.002919,
+     "at_m": 3.452
     },
     {
-     "what": "fuel tanks wall",
+     "what": "oxidizer storage tank dome",
      "material": "titanium",
-     "volume_m3": 0.017187,
-     "at_m": 2.229
+     "volume_m3": 0.002919,
+     "at_m": 0.671
     },
     {
-     "what": "fuel tanks dome",
+     "what": "fuel sump tank wall",
      "material": "titanium",
-     "volume_m3": 0.0030699,
-     "at_m": 3.657
+     "volume_m3": 0.017156,
+     "at_m": 2.053
     },
     {
-     "what": "fuel tanks dome",
+     "what": "fuel sump tank dome",
      "material": "titanium",
-     "volume_m3": 0.0030699,
-     "at_m": 0.8
+     "volume_m3": 0.0042551,
+     "at_m": 3.359
     },
     {
-     "what": "fuel tanks dome",
+     "what": "fuel sump tank dome",
      "material": "titanium",
-     "volume_m3": 0.0030699,
-     "at_m": -2.057
+     "volume_m3": 0.0042551,
+     "at_m": 0.748
     },
     {
-     "what": "fuel tanks dome",
+     "what": "fuel storage tank wall",
      "material": "titanium",
-     "volume_m3": 0.0030699,
-     "at_m": -4.914
+     "volume_m3": 0.014214,
+     "at_m": 2.062
+    },
+    {
+     "what": "fuel storage tank dome",
+     "material": "titanium",
+     "volume_m3": 0.002919,
+     "at_m": 3.452
+    },
+    {
+     "what": "fuel storage tank dome",
+     "material": "titanium",
+     "volume_m3": 0.002919,
+     "at_m": 0.671
     },
     {
      "what": "helium bottles",
@@ -1797,7 +1813,7 @@
      "size_m": 3.91
     }
    ],
-   "provenance": "diameter, engine published: NASA key figures and Apollo by the Numbers (SP-4029), read through search summaries; tank volumes commonly quoted figure, not checked against a source this time",
+   "provenance": "diameter, engine published: NASA key figures and Apollo by the Numbers (SP-4029), read through search summaries; tank sizes published: Apollo Operations Handbook, read through search summaries",
    "engine": "sps",
    "overhang_m": 2.32,
    "engine_check": {
@@ -1814,17 +1830,17 @@
     {
      "holds": "oxidizer",
      "material": "nitrogen_tetroxide",
-     "volume_m3": 8.099499999999999,
-     "base_m": 0.5,
-     "length_m": 3.6,
+     "volume_m3": 7.9729,
+     "base_m": 0.2,
+     "length_m": 3.7,
      "radius_m": 1.4
     },
     {
      "holds": "fuel",
      "material": "hydrazine_fuel",
-     "volume_m3": 8.099499999999999,
-     "base_m": 0.5,
-     "length_m": 3.6,
+     "volume_m3": 7.9729,
+     "base_m": 0.2,
+     "length_m": 3.7,
      "radius_m": 1.4
     }
    ],
@@ -1834,6 +1850,7 @@
     "kind": "R-4D",
     "provenance": "commonly quoted figure, not checked against a source this time"
    },
+   "clear_m": [-2.32, 0.0],
    "outline_m": [
     [0.0, 1.955],
     [4.6, 1.955]
@@ -2164,11 +2181,12 @@
      "holds": "fuel",
      "material": "liquid_hydrogen",
      "volume_m3": 275.4404,
-     "base_m": 0.2,
+     "base_m": 1.367,
      "length_m": 8.3,
      "radius_m": 3.3
     }
    ],
+   "clear_m": [1.95, -0.75],
    "outline_m": [
     [0.0, 3.3],
     [9.5, 3.3]
@@ -2186,19 +2204,19 @@
      "what": "oxygen tank dome",
      "material": "aluminum_2014",
      "volume_m3": 0.25666,
-     "at_m": 0.4
+     "at_m": 1.8
     },
     {
      "what": "oxygen tank dome",
      "material": "aluminum_2014",
      "volume_m3": 0.25666,
-     "at_m": 0.4
+     "at_m": 1.8
     },
     {
      "what": "shared bulkhead core",
      "material": "fiberglass_panel",
      "volume_m3": 0.099526,
-     "at_m": 1.4
+     "at_m": 2.7
     },
     {
      "what": "aft skirt",
@@ -2234,11 +2252,12 @@
      "holds": "oxidizer",
      "material": "liquid_oxygen",
      "volume_m3": 77.433,
-     "base_m": -0.767,
+     "base_m": 0.633,
      "length_m": 2.333,
      "radius_m": 3.3
     }
    ],
+   "clear_m": [0.05, -1.95],
    "outline_m": [
     [0.0, 3.3],
     [1.6, 3.3]
@@ -2364,6 +2383,7 @@
    "nozzles_m": [
     [0, 0]
    ],
+   "clear_m": [-3.35, 0.8],
    "outline_m": [
     [0.0, 3.3],
     [0.96, 3.3]
@@ -2434,13 +2454,13 @@
      "what": "hydrogen tank wall",
      "material": "aluminum_2014",
      "volume_m3": 1.7988,
-     "at_m": 6.6
+     "at_m": 6.8
     },
     {
      "what": "hydrogen tank dome",
      "material": "aluminum_2014",
      "volume_m3": 0.53502,
-     "at_m": 13.2
+     "at_m": 13.4
     },
     {
      "what": "hydrogen insulation",
@@ -2488,11 +2508,12 @@
      "holds": "fuel",
      "material": "liquid_hydrogen",
      "volume_m3": 1017.7275,
-     "base_m": 0.0,
+     "base_m": 2.4,
      "length_m": 13.2,
      "radius_m": 5.03
     }
    ],
+   "clear_m": [3.5, -0.2],
    "outline_m": [
     [0.0, 5.03],
     [16.5, 5.03]
@@ -2510,25 +2531,25 @@
      "what": "oxygen tank dome",
      "material": "aluminum_2014",
      "volume_m3": 1.1228,
-     "at_m": 0.0
+     "at_m": 1.8
     },
     {
      "what": "oxygen tank dome",
      "material": "aluminum_2014",
      "volume_m3": 1.1228,
-     "at_m": 0.0
+     "at_m": 1.8
     },
     {
      "what": "shared bulkhead core",
      "material": "fiberglass_panel",
      "volume_m3": 0.36408,
-     "at_m": 1.6
+     "at_m": 3.4
     },
     {
      "what": "slosh baffles",
      "material": "aluminum_7075",
      "volume_m3": 0.1024,
-     "at_m": 0.0
+     "at_m": 1.8
     },
     {
      "what": "aft skirt",
@@ -2558,11 +2579,12 @@
      "holds": "oxidizer",
      "material": "liquid_oxygen",
      "volume_m3": 328.9624,
-     "base_m": -2.133,
+     "base_m": -0.333,
      "length_m": 4.267,
      "radius_m": 5.03
     }
    ],
+   "clear_m": [-1.4, -3.4],
    "outline_m": [
     [0.0, 5.03],
     [1.6, 5.03]
@@ -2692,6 +2714,7 @@
     [-1.8879751057680823, -1.8879751057680816],
     [1.8879751057680814, -1.8879751057680823]
    ],
+   "clear_m": [-3.35, 1.4],
    "outline_m": [
     [0.0, 5.03],
     [1.3, 5.03]
@@ -2761,32 +2784,32 @@
     {
      "what": "oxygen tank wall",
      "material": "aluminum_2219",
-     "volume_m3": 5.1754,
-     "at_m": 6.2
+     "volume_m3": 5.2589,
+     "at_m": 6.3
     },
     {
      "what": "oxygen tank dome",
      "material": "aluminum_2219",
-     "volume_m3": 0.96753,
-     "at_m": 12.4
+     "volume_m3": 0.91204,
+     "at_m": 12.6
     },
     {
      "what": "oxygen tank dome",
      "material": "aluminum_2219",
-     "volume_m3": 0.96753,
+     "volume_m3": 0.91204,
      "at_m": 0.0
     },
     {
      "what": "slosh baffles",
      "material": "aluminum_2219",
-     "volume_m3": 0.7446,
+     "volume_m3": 0.75661,
      "at_m": 7.735
     },
     {
      "what": "forward skirt",
      "material": "aluminum_7075",
-     "volume_m3": 1.0192,
-     "at_m": 13.9
+     "volume_m3": 0.95284,
+     "at_m": 14.0
     },
     {
      "what": "helium bottles",
@@ -2821,12 +2844,13 @@
     {
      "holds": "oxidizer",
      "material": "liquid_oxygen",
-     "volume_m3": 1320.9897,
-     "base_m": -2.367,
-     "length_m": 17.133,
+     "volume_m3": 1300.4296,
+     "base_m": -2.133,
+     "length_m": 16.867,
      "radius_m": 5.03
     }
    ],
+   "clear_m": [-3.2, -0.33],
    "outline_m": [
     [0.0, 5.03],
     [15.47, 5.03]
@@ -2891,13 +2915,13 @@
     {
      "what": "kerosene tank dome",
      "material": "aluminum_2219",
-     "volume_m3": 0.64005,
+     "volume_m3": 0.59821,
      "at_m": 6.2
     },
     {
      "what": "kerosene tank dome",
      "material": "aluminum_2219",
-     "volume_m3": 0.64005,
+     "volume_m3": 0.59821,
      "at_m": 0.0
     },
     {
@@ -2933,12 +2957,13 @@
     {
      "holds": "fuel",
      "material": "kerosene",
-     "volume_m3": 842.9662,
-     "base_m": -2.367,
-     "length_m": 10.933,
+     "volume_m3": 806.9859,
+     "base_m": -2.133,
+     "length_m": 10.467,
      "radius_m": 5.03
     }
    ],
+   "clear_m": [-3.2, -3.2],
    "outline_m": [
     [0.0, 5.03],
     [6.2, 5.03]
@@ -3033,31 +3058,31 @@
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.23536,
+     "volume_m3": 0.23714,
      "at_m": 3.6
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 0.6495,
+     "volume_m3": 0.65795,
      "at_m": 3.6
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.1596,
+     "volume_m3": 0.157,
      "at_m": 3.6
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 0.33109,
+     "volume_m3": 0.32164,
      "at_m": 3.6
     },
     {
      "what": "engine turbopump",
      "material": "nickel_alloy",
-     "volume_m3": 0.89285,
+     "volume_m3": 0.8909,
      "at_m": 3.6
     },
     {
@@ -3069,7 +3094,7 @@
     {
      "what": "engine fittings: frame, manifolds, actuators",
      "material": "nickel_alloy",
-     "volume_m3": 2.4949,
+     "volume_m3": 2.4979,
      "at_m": 3.6
     }
    ],
@@ -3087,9 +3112,10 @@
    "count": 5,
    "engine_check": {
     "mass_kg": 8391,
-    "shapes_alone_kg": 4304.4,
+    "shapes_alone_kg": 4299.3,
     "source": "engine data sheet or encyclopedia figures, read through search summaries"
    },
+   "clear_m": [0.0, 4.4],
    "nozzles_m": [
     [0.0, 0.0],
     [3.26683332908185, 3.2668333290818494],
@@ -3239,19 +3265,19 @@
      "what": "tank wall",
      "material": "aluminum_lithium",
      "volume_m3": 0.94079,
-     "at_m": 4.55
+     "at_m": 3.05
     },
     {
      "what": "tank dome",
      "material": "aluminum_lithium",
      "volume_m3": 0.52603,
-     "at_m": 7.6
+     "at_m": 6.1
     },
     {
      "what": "tank dome",
      "material": "aluminum_lithium",
      "volume_m3": 0.52603,
-     "at_m": 1.5
+     "at_m": 0.0
     },
     {
      "what": "foam",
@@ -3299,11 +3325,12 @@
      "holds": "oxidizer",
      "material": "liquid_oxygen",
      "volume_m3": 542.0653,
-     "base_m": -0.48,
+     "base_m": -1.98,
      "length_m": 10.06,
      "radius_m": 4.205
     }
    ],
+   "clear_m": [-2.97, 0.03],
    "outline_m": [
     [0.0, 4.205],
     [9.1, 4.205]
@@ -3314,57 +3341,57 @@
    "display": "Shuttle hydrogen tank",
    "family": "Space Shuttle",
    "category": "tank",
-   "length_m": 28.9,
+   "length_m": 26.4,
    "diameter_m": 8.41,
    "made_of": [
     {
      "what": "tank wall",
      "material": "aluminum_lithium",
-     "volume_m3": 3.3868,
-     "at_m": 14.5
+     "volume_m3": 3.0351,
+     "at_m": 14.75
     },
     {
      "what": "tank dome",
      "material": "aluminum_lithium",
-     "volume_m3": 0.34381,
-     "at_m": 27.5
+     "volume_m3": 0.337,
+     "at_m": 26.4
     },
     {
      "what": "tank dome",
      "material": "aluminum_lithium",
-     "volume_m3": 0.34381,
-     "at_m": 1.5
+     "volume_m3": 0.337,
+     "at_m": 3.1
     },
     {
      "what": "foam",
      "material": "foam",
-     "volume_m3": 22.907,
-     "at_m": 14.45
+     "volume_m3": 20.925,
+     "at_m": 13.2
     },
     {
      "what": "joint rings",
      "material": "aluminum_lithium",
-     "volume_m3": 0.37775,
-     "at_m": 14.45
+     "volume_m3": 0.40381,
+     "at_m": 13.2
     },
     {
      "what": "feed line",
      "material": "aluminum_2219",
-     "volume_m3": 0.11712,
-     "at_m": 14.45
+     "volume_m3": 0.10699,
+     "at_m": 13.2
     },
     {
      "what": "wiring",
      "material": "wiring",
      "volume_m3": 0.03,
-     "at_m": 14.45
+     "at_m": 13.2
     }
    ],
    "model": "models/parts/et_tank_fuel.glb",
    "attach_nodes": [
     {
      "id": "top",
-     "position_m": [0, 28.9, 0],
+     "position_m": [0, 26.4, 0],
      "direction": [0, 1, 0],
      "size_m": 8.41
     },
@@ -3380,15 +3407,81 @@
     {
      "holds": "fuel",
      "material": "liquid_hydrogen",
-     "volume_m3": 1614.3415,
-     "base_m": -0.48,
-     "length_m": 29.96,
+     "volume_m3": 1468.8568,
+     "base_m": 1.12,
+     "length_m": 27.26,
      "radius_m": 4.205
     }
    ],
+   "clear_m": [0.13, -2.97],
    "outline_m": [
     [0.0, 4.205],
-    [28.9, 4.205]
+    [26.4, 4.205]
+   ]
+  },
+  {
+   "id": "et_intertank",
+   "display": "Shuttle intertank",
+   "family": "Space Shuttle",
+   "category": "structure",
+   "length_m": 6.86,
+   "diameter_m": 8.41,
+   "made_of": [
+    {
+     "what": "ribbed skin",
+     "material": "aluminum_7075",
+     "volume_m3": 0.89046,
+     "at_m": 3.43
+    },
+    {
+     "what": "foam",
+     "material": "foam",
+     "volume_m3": 5.4374,
+     "at_m": 3.43
+    },
+    {
+     "what": "cross beam",
+     "material": "aluminum_2219",
+     "volume_m3": 0.3,
+     "at_m": 3.4
+    },
+    {
+     "what": "wiring",
+     "material": "wiring",
+     "volume_m3": 0.03,
+     "at_m": 3.43
+    },
+    {
+     "what": "electronics",
+     "material": "electronics",
+     "volume_m3": 0.3,
+     "at_m": 3.4
+    }
+   ],
+   "model": "models/parts/et_intertank.glb",
+   "attach_nodes": [
+    {
+     "id": "top",
+     "position_m": [0, 6.86, 0],
+     "direction": [0, 1, 0],
+     "size_m": 8.41
+    },
+    {
+     "id": "bottom",
+     "position_m": [0, 0, 0],
+     "direction": [0, -1, 0],
+     "size_m": 8.41
+    }
+   ],
+   "provenance": "length 22.5 ft, diameter and weight published: NASA HAER TX-116, read through search summaries",
+   "published": {
+    "mass_kg": 5489,
+    "note": "built for the pull of two side boosters, which this one does not carry",
+    "source": "NASA HAER TX-116"
+   },
+   "outline_m": [
+    [0.0, 4.205],
+    [6.86, 4.205]
    ]
   },
   {
@@ -3468,31 +3561,31 @@
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.082904,
+     "volume_m3": 0.083976,
      "at_m": 2.4
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 0.06106,
+     "volume_m3": 0.062372,
      "at_m": 2.4
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.22793,
+     "volume_m3": 0.21133,
      "at_m": 2.4
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 0.31381,
+     "volume_m3": 0.27821,
      "at_m": 2.4
     },
     {
      "what": "engine turbopump",
      "material": "nickel_alloy",
-     "volume_m3": 0.94664,
+     "volume_m3": 0.97356,
      "at_m": 2.4
     },
     {
@@ -3516,7 +3609,7 @@
    "count": 4,
    "engine_check": {
     "mass_kg": 3177,
-    "shapes_alone_kg": 3820.1,
+    "shapes_alone_kg": 3625.1,
     "source": "engine data sheet or encyclopedia figures, read through search summaries"
    },
    "nozzles_m": [
@@ -3525,6 +3618,7 @@
     [-1.6263455967290597, -1.626345596729059],
     [1.6263455967290588, -1.6263455967290597]
    ],
+   "clear_m": [0.0, 1.0],
    "outline_m": [
     [0.0, 4.205],
     [6.6, 4.205]
@@ -3588,20 +3682,20 @@
    "display": "Gemini spacecraft",
    "family": "Gemini, Agena and Centaur",
    "category": "capsule",
-   "length_m": 5.33,
+   "length_m": 5.78,
    "diameter_m": 3.05,
    "made_of": [
     {
      "what": "pressure shell",
      "material": "titanium",
-     "volume_m3": 0.037547,
-     "at_m": 2.132
+     "volume_m3": 0.04067,
+     "at_m": 2.312
     },
     {
      "what": "outer skin",
      "material": "nickel_alloy",
-     "volume_m3": 0.014105999999999999,
-     "at_m": 2.132
+     "volume_m3": 0.0152748,
+     "at_m": 2.312
     },
     {
      "what": "heat shield",
@@ -3619,19 +3713,19 @@
      "what": "instruments and life support",
      "material": "electronics",
      "volume_m3": 1.62,
-     "at_m": 1.492
+     "at_m": 1.618
     },
     {
      "what": "crew in suits",
      "material": "people",
      "volume_m3": 0.2,
-     "at_m": 1.599
+     "at_m": 1.734
     },
     {
      "what": "windows",
      "material": "glass",
      "volume_m3": 0.012,
-     "at_m": 2.665
+     "at_m": 2.89
     },
     {
      "what": "adapter section",
@@ -3764,11 +3858,12 @@
      "holds": "fuel",
      "material": "liquid_hydrogen",
      "volume_m3": 38.2697,
-     "base_m": 0.2,
+     "base_m": 0.92,
      "length_m": 5.4,
      "radius_m": 1.525
     }
    ],
+   "clear_m": [1.28, -0.68],
    "outline_m": [
     [0.0, 1.525],
     [6.0, 1.525]
@@ -3786,19 +3881,19 @@
      "what": "steel balloon tank wall",
      "material": "stainless_304",
      "volume_m3": 0.0059791,
-     "at_m": 0.5
+     "at_m": 1.6
     },
     {
      "what": "steel balloon tank dome",
      "material": "stainless_304",
      "volume_m3": 0.012344,
-     "at_m": 0.8
+     "at_m": 1.9
     },
     {
      "what": "steel balloon tank dome",
      "material": "stainless_304",
      "volume_m3": 0.012344,
-     "at_m": 0.2
+     "at_m": 1.3
     },
     {
      "what": "insulation panels",
@@ -3840,11 +3935,12 @@
      "holds": "oxidizer",
      "material": "liquid_oxygen",
      "volume_m3": 14.4574,
-     "base_m": -0.52,
+     "base_m": 0.58,
      "length_m": 2.04,
      "radius_m": 1.525
     }
    ],
+   "clear_m": [0.22, -1.28],
    "outline_m": [
     [0.0, 1.525],
     [1.7, 1.525]
@@ -3960,6 +4056,7 @@
     "shapes_alone_kg": 207.2,
     "source": "engine data sheet or encyclopedia figures, read through search summaries"
    },
+   "clear_m": [-3.4, 0.0],
    "outline_m": [
     [0.0, 1.525],
     [0.7, 1.525]
@@ -3976,110 +4073,110 @@
     {
      "what": "oxidizer tanks wall",
      "material": "titanium",
-     "volume_m3": 0.0014503,
-     "at_m": 0.475
+     "volume_m3": 0.0018301,
+     "at_m": 0.804
     },
     {
      "what": "oxidizer tanks dome",
      "material": "titanium",
-     "volume_m3": 0.0017282,
-     "at_m": 0.65
+     "volume_m3": 0.0014208,
+     "at_m": 1.057
     },
     {
      "what": "oxidizer tanks dome",
      "material": "titanium",
-     "volume_m3": 0.0017282,
-     "at_m": 0.3
+     "volume_m3": 0.0014208,
+     "at_m": 0.55
     },
     {
      "what": "oxidizer tanks dome",
      "material": "titanium",
-     "volume_m3": 0.0017282,
-     "at_m": -0.05
+     "volume_m3": 0.0014208,
+     "at_m": 0.043
     },
     {
      "what": "oxidizer tanks dome",
      "material": "titanium",
-     "volume_m3": 0.0017282,
-     "at_m": -0.4
+     "volume_m3": 0.0014208,
+     "at_m": -0.464
     },
     {
      "what": "oxidizer tanks dome",
      "material": "titanium",
-     "volume_m3": 0.0017282,
-     "at_m": -0.75
+     "volume_m3": 0.0014208,
+     "at_m": -0.971
     },
     {
      "what": "oxidizer tanks dome",
      "material": "titanium",
-     "volume_m3": 0.0017282,
-     "at_m": -1.1
+     "volume_m3": 0.0014208,
+     "at_m": -1.478
     },
     {
      "what": "oxidizer tanks dome",
      "material": "titanium",
-     "volume_m3": 0.0017282,
-     "at_m": -1.45
+     "volume_m3": 0.0014208,
+     "at_m": -1.985
     },
     {
      "what": "oxidizer tanks dome",
      "material": "titanium",
-     "volume_m3": 0.0017282,
-     "at_m": -1.8
+     "volume_m3": 0.0014208,
+     "at_m": -2.492
     },
     {
      "what": "fuel tanks wall",
      "material": "titanium",
-     "volume_m3": 0.0014503,
-     "at_m": 0.475
+     "volume_m3": 0.0018301,
+     "at_m": 0.804
     },
     {
      "what": "fuel tanks dome",
      "material": "titanium",
-     "volume_m3": 0.0017282,
-     "at_m": 0.65
+     "volume_m3": 0.0014208,
+     "at_m": 1.057
     },
     {
      "what": "fuel tanks dome",
      "material": "titanium",
-     "volume_m3": 0.0017282,
-     "at_m": 0.3
+     "volume_m3": 0.0014208,
+     "at_m": 0.55
     },
     {
      "what": "fuel tanks dome",
      "material": "titanium",
-     "volume_m3": 0.0017282,
-     "at_m": -0.05
+     "volume_m3": 0.0014208,
+     "at_m": 0.043
     },
     {
      "what": "fuel tanks dome",
      "material": "titanium",
-     "volume_m3": 0.0017282,
-     "at_m": -0.4
+     "volume_m3": 0.0014208,
+     "at_m": -0.464
     },
     {
      "what": "fuel tanks dome",
      "material": "titanium",
-     "volume_m3": 0.0017282,
-     "at_m": -0.75
+     "volume_m3": 0.0014208,
+     "at_m": -0.971
     },
     {
      "what": "fuel tanks dome",
      "material": "titanium",
-     "volume_m3": 0.0017282,
-     "at_m": -1.1
+     "volume_m3": 0.0014208,
+     "at_m": -1.478
     },
     {
      "what": "fuel tanks dome",
      "material": "titanium",
-     "volume_m3": 0.0017282,
-     "at_m": -1.45
+     "volume_m3": 0.0014208,
+     "at_m": -1.985
     },
     {
      "what": "fuel tanks dome",
      "material": "titanium",
-     "volume_m3": 0.0017282,
-     "at_m": -1.8
+     "volume_m3": 0.0014208,
+     "at_m": -2.492
     },
     {
      "what": "shell",
@@ -4114,7 +4211,7 @@
     {
      "holds": "oxidizer",
      "material": "nitrogen_tetroxide",
-     "volume_m3": 1.0902,
+     "volume_m3": 1.0898,
      "base_m": 0.2,
      "length_m": 1.2,
      "radius_m": 1.2
@@ -4122,7 +4219,7 @@
     {
      "holds": "fuel",
      "material": "hydrazine_fuel",
-     "volume_m3": 1.0902,
+     "volume_m3": 1.0898,
      "base_m": 0.2,
      "length_m": 1.2,
      "radius_m": 1.2
@@ -4237,6 +4334,7 @@
     "shapes_alone_kg": 83.1,
     "source": "engine data sheet or encyclopedia figures, read through search summaries"
    },
+   "clear_m": [-2.3, 0.0],
    "outline_m": [
     [0.0, 1.525],
     [0.5, 1.525]
@@ -4346,6 +4444,7 @@
     "shapes_alone_kg": 44.9,
     "source": "engine data sheet or encyclopedia figures, read through search summaries"
    },
+   "clear_m": [-1.96, 0.0],
    "outline_m": [
     [0.0, 1.525],
     [0.5, 1.525]
@@ -4381,19 +4480,19 @@
      "what": "fuel tank wall",
      "material": "aluminum_6061_t6",
      "volume_m3": 0.0059665,
-     "at_m": 3.548
+     "at_m": 3.848
     },
     {
      "what": "fuel tank dome",
      "material": "aluminum_6061_t6",
      "volume_m3": 0.0041362,
-     "at_m": 3.896
+     "at_m": 4.196
     },
     {
      "what": "fuel tank dome",
      "material": "aluminum_6061_t6",
      "volume_m3": 0.0041362,
-     "at_m": 3.2
+     "at_m": 3.5
     },
     {
      "what": "skirts",
@@ -4516,7 +4615,7 @@
      "holds": "fuel",
      "material": "udmh",
      "volume_m3": 1.94,
-     "base_m": 3.2,
+     "base_m": 3.3,
      "length_m": 1.0964912280701753,
      "radius_m": 0.762
     }
@@ -4577,6 +4676,7 @@
    "provenance": "engine published: engine data sheet or encyclopedia figures, read through search summaries; mass 8.2 kg commonly quoted figure, not checked against a source this time",
    "engine": "nstar",
    "overhang_m": 0.12,
+   "clear_m": [-0.12, 0.0],
    "outline_m": [
     [0.0, 0.762],
     [0.6, 0.762]

@@ -160,6 +160,16 @@ def heat_shield(r, depth):
     return lathe(Mesh(), "heat_shield", pts, SEG)
 
 
+def docking_probe(top, m):
+    """Ring at the end of the Apollo tunnel and the probe that caught the lunar module."""
+    lathe(m, "bare_metal", [(0.36, top - 0.72), (0.42, top - 0.72), (0.42, top - 0.5), (0.36, top - 0.5)], 40)
+    lathe(m, "engine_metal", [(0.05, top - 0.62), (0.05, top - 0.12), (0.075, top - 0.08), (0.05, top), (0, top)], 20)
+    for i in range(3):
+        a = 2 * math.pi * i / 3
+        strut(m, "engine_metal", (0.38 * math.cos(a), top - 0.52, 0.38 * math.sin(a)), (0.05, top - 0.3, 0), 0.02, 8)
+    return m
+
+
 def tank_with_dome(length, r, dome, mat, both=True):
     pts = [(r * math.sin(t), dome * (1 - math.cos(t))) for t in np.linspace(0, math.pi / 2, 8)]
     top = [(a, length - b) for a, b in pts[::-1]]

@@ -35,31 +35,31 @@
  },
  "expected": {
   "provenance": "derived: tools/assetgen/assembly.py",
-  "length_m": 59.56,
-  "ideal_delta_v_m_s": 12708.6,
+  "length_m": 60.01,
+  "ideal_delta_v_m_s": 12687.1,
   "firing_order": [
    {
     "stage": 2,
-    "ignition_mass_kg": 596699.74,
-    "burnout_mass_kg": 97699.74,
+    "ignition_mass_kg": 596723.15,
+    "burnout_mass_kg": 97723.15,
     "twr": 2.09,
-    "cg_from_nose_m": 38.571,
-    "cp_from_nose_m": 7.691,
-    "static_margin_cal": -8.32,
-    "static_margin_cal_burnout": -7.31,
-    "inertia_transverse_kg_m2": 80800209.88
+    "cg_from_nose_m": 38.985,
+    "cp_from_nose_m": 7.837,
+    "static_margin_cal": -8.4,
+    "static_margin_cal_burnout": -7.33,
+    "inertia_transverse_kg_m2": 81896883.92
    },
    {
     "stage": 1,
-    "ignition_mass_kg": 23280.16,
-    "burnout_mass_kg": 4170.8,
+    "ignition_mass_kg": 23303.57,
+    "burnout_mass_kg": 4194.2,
     "twr": 0.48,
-    "cg_from_nose_m": 12.014,
+    "cg_from_nose_m": 11.57,
     "cp_from_nose_m": 3.129,
-    "static_margin_cal": -2.39,
-    "static_margin_cal_burnout": -1.0,
-    "inertia_transverse_kg_m2": 289433.3,
-    "burnout_g": 2.69
+    "static_margin_cal": -2.28,
+    "static_margin_cal_burnout": -1.07,
+    "inertia_transverse_kg_m2": 245688.37,
+    "burnout_g": 2.68
    }
   ],
   "placements": [

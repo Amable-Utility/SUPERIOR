@@ -82,14 +82,26 @@ LIQUIDS = {"lox_kerosene": ("liquid_oxygen", "kerosene"), "lox_hydrogen": ("liqu
            "lox_alcohol": ("liquid_oxygen", "alcohol"), "storable": ("nitrogen_tetroxide", "hydrazine_fuel")}
 
 # ---- tank shapes: (radius, cylinder height, dome height, end domes) ----
+# End domes 0: the lower dome is shared with the tank below and bulges up into this one, so what it takes
+# away the upper dome gives back. Sizes agree with the published tank volumes (docs/ROCKET_INTERIOR.txt).
 T = {
-    "sic_ox": (SATURN, 12.4, 3.55, 2), "sic_fuel": (SATURN, 6.2, 3.55, 2),
+    "sic_ox": (SATURN, 12.6, 3.2, 2), "sic_fuel": (SATURN, 6.2, 3.2, 2),
     "sii_fuel": (SATURN, 13.2, 3.3, 0), "sii_ox": (SATURN, 0.0, 3.2, 2),
     "sivb_fuel": (SIVB, 8.3, 1.75, 0), "sivb_ox": (SIVB, 0.0, 1.75, 2),
-    "et_fuel": (SHUTTLE, 26.0, 2.97, 2), "et_ox": (SHUTTLE, 6.1, 2.97, 2),
+    "et_fuel": (SHUTTLE, 23.3, 2.97, 2), "et_ox": (SHUTTLE, 6.1, 2.97, 2),
     "centaur_fuel": (CENTAUR, 5.4, 1.08, 0), "centaur_ox": (CENTAUR, 0.6, 1.08, 2),
     "redstone_fuel": (REDSTONE, 4.75, 0.45, 2), "redstone_ox": (REDSTONE, 4.55, 0.45, 2),
 }
+# Height of the bottom of each tank's straight wall above the lower face of its part.
+BASE = {"sic_ox": 0.0, "sic_fuel": 0.0, "sii_fuel": 0.2, "sii_ox": 1.8, "sivb_fuel": 0.2, "sivb_ox": 1.8,
+        "et_fuel": 3.1, "et_ox": 0.0, "centaur_fuel": 0.2, "centaur_ox": 1.3, "redstone_fuel": 0.48, "redstone_ox": 0.08}
+
+
+def clear(key, length):
+    """Free height inside the part below and above its tank, on the centre line. Negative: it sticks out."""
+    _, h, dome, domes = T[key]
+    base = BASE[key]
+    return {"clear_m": [round(base - dome if domes else base + dome, 3), round(length - base - h - dome, 3)]}
 
 
 def volume(key):
@@ -111,10 +123,11 @@ def add_engine(b, eid, count, at, tanks):
     return {"mass_kg": published, "shapes_alone_kg": round(found, 1), "source": source}
 
 
-def tank(holds, material, key, base, fill=FILL, load=None):
-    r, h, dome, domes = T[key] if isinstance(key, str) else key
-    v = (load if load else tank_volume(r, h, dome, domes)) * fill
-    low = base - (dome * 2 / 3 if domes else 0)
+def tank(holds, material, key, fill=FILL):
+    """The liquid, as a plain cylinder of the same volume and balance point."""
+    r, h, dome, domes = T[key]
+    v = tank_volume(r, h, dome, domes) * fill
+    low = BASE[key] + dome * 2 / 3 * (-1 if domes else 1)
     return {"holds": holds, "material": material, "volume_m3": round(v, 4), "base_m": round(low, 3),
             "length_m": round(v / fill / (math.pi * r * r), 3), "radius_m": r}
 
@@ -148,6 +161,8 @@ def add(part, save_model):
     quad = [black, white]
 
     def p(pid, name, cat, bill, r, mesh, prov, family, top=None, bottom=None, r_top=None, **kw):
+        if "overhang_m" in kw:  # a nozzle or retro pack needs room in the part below
+            kw["clear_m"] = [-kw["overhang_m"], kw.pop("clear_top", 0.0)]
         part(pid, name, cat, bill, r, mesh, prov, top=top, bottom=bottom, family=family, r_top=r_top, **kw)
 
     def stack(r_top, r_bottom=None):
@@ -194,13 +209,13 @@ def add(part, save_model):
              [(0, .04, K), (.04, 1, W)])):
         r, h, dome, n = T[key]
         b = Bill(length)
-        b.tank("tank", "aluminum_5052", r, h, dome, tank_pressure(mat, h, 2.0), 0.28, carries_kg=16000, g=3.0)
+        b.tank("tank", "aluminum_5052", r, h, dome, tank_pressure(mat, h, 2.0), BASE[key], carries_kg=16000, g=3.0)
         b.structure("skirts", "aluminum_5052", R, R, length - h, 16000, 3.0)
         b.shell("slosh baffles", "aluminum_5052", R, h, 0.4e-3)
         b.pipe("feed line", "aluminum_6061_t6", 0.25, length, 2.0e-3)
         p(pid, name, "tank", b, R, bs.section(length, R, R, rows, (0.6, 0.6 + math.pi)),
           f"diameter published: {WIKI}; length shared out from the 25.41 m vehicle, estimated", fam,
-          tanks=[tank(holds, mat, key, 0.28)], **stack(R))
+          tanks=[tank(holds, mat, key)], **clear(key, length), **stack(R))
 
     L = 3.65
     b = Bill(L)
@@ -215,7 +230,7 @@ def add(part, save_model):
     bs.end_plate(m, R, 0.9)
     m.merge(cylinder(Mesh(), "primer_green", R * 0.98, L - 0.05, L - 0.03, 48))
     p("engine_a7", "Rocketdyne A-7 and tail", "engine", b, R, m, f"engine published: {WIKI}; tail length estimated",
-      fam, top=2 * R, engine="a7", engine_check=check)
+      fam, top=2 * R, engine="a7", engine_check=check, clear_m=[0.0, 0.9])
 
     spec = (4, 1.9, 0.75, 1.02, 1.15, 0.12)
     b = Bill(spec[1])
@@ -244,29 +259,32 @@ def add(part, save_model):
     b.cone("ablator on the sides", "ablator", A, 0.4, 3.0, 0.018, 1.2)
     canopy(b, 3, 25.45, 2.3)
     b.add("landing water ballast and wiring", "wiring", 0.05, 0.6)
-    save_model("models/parts/capsule_apollo.glb", "heat_shield", bs.heat_shield(A, 0.5))
+    save_model("models/parts/capsule_apollo.glb", "heat_shield", bs.docking_probe(3.0, bs.heat_shield(A, 0.5)))
     p("capsule_apollo", "Apollo command module", "capsule", b, A, None,
       f"diameter 3.91 m published: {WIKI}; three 83.5 ft parachutes {RECALL}", fam, top=0.8, bottom=2 * A,
       model="nasa/apollo_command_module.glb", extra_models=["models/parts/capsule_apollo.glb"], crew=3, crew_limit_g=6.0,
       outline=[[0.0, 0.33], [0.45, 0.45], [3.0, A]], published={"mass_kg": 5560, "source": RECALL},
       recovery=[chute("drogues", 2, 5.03, 0.7, 7300.0), chute("mains", 3, 25.45, 0.75, 3048.0)])
 
-    L, v_ox, v_fuel = 4.6, 8.35, 8.35  # tank volumes, m3
+    # One sump tank and one storage tank for each liquid, with round ends: (radius, overall height).
+    SPS = ((0.648, 3.907), (0.5715, 3.924))
+    L = 4.6
+    v_ox = v_fuel = sum(math.pi * r * r * (tall - 2 * r / 3) for r, tall in SPS)
     b = Bill(L)
     b.structure("outer panels", "aluminum_7075", A, A, L, 9700, 6.0)
     b.add("honeycomb filling and inner walls", "aluminum_5052", 6 * A * L * 1.6e-3, 2.3)
-    for name, v in (("oxidizer", v_ox), ("fuel", v_fuel)):
-        r = 0.62
-        b.tank(f"{name} tanks", "titanium", r, v / (2 * math.pi * r * r) - 0.6, 0.45, 1.3e6, 0.8, domes=4)
+    for name in ("oxidizer", "fuel"):
+        for (r, tall), which in zip(SPS, ("sump", "storage")):
+            b.tank(f"{name} {which} tank", "titanium", r, tall - 2 * r, r * 0.999, 1.3e6, 0.1 + r)
     b.add("helium bottles", "titanium", 0.18, 2.0)
     b.add("fuel cells, tanks and radios", "electronics", 2.1, 2.6)
     b.add("wiring", "wiring", 0.08, 2.3)
     check = add_engine(b, "sps", 1, 0.2, (v_ox, v_fuel))
     p("service_module", "Apollo service module", "engine", b, A, None,
-      f"diameter, engine published: {NASA_KEY}; tank volumes {RECALL}", fam, top=2 * A, engine="sps", overhang_m=2.32,
+      f"diameter, engine published: {NASA_KEY}; tank sizes published: Apollo Operations Handbook, read through search summaries", fam, top=2 * A, engine="sps", overhang_m=2.32,
       engine_check=check, model="nasa/apollo_service_module.glb", model_base_m=-2.32, published={"mass_kg": 6110, "source": RECALL},
-      tanks=[{"holds": "oxidizer", "material": "nitrogen_tetroxide", "volume_m3": v_ox * FILL, "base_m": 0.5, "length_m": 3.6, "radius_m": 1.4},
-             {"holds": "fuel", "material": "hydrazine_fuel", "volume_m3": v_fuel * FILL, "base_m": 0.5, "length_m": 3.6, "radius_m": 1.4}],
+      tanks=[{"holds": "oxidizer", "material": "nitrogen_tetroxide", "volume_m3": round(v_ox * FILL, 4), "base_m": 0.2, "length_m": 3.7, "radius_m": 1.4},
+             {"holds": "fuel", "material": "hydrazine_fuel", "volume_m3": round(v_fuel * FILL, 4), "base_m": 0.2, "length_m": 3.7, "radius_m": 1.4}],
       thrusters={"count": 16, "thrust_N": 490, "kind": "R-4D", "provenance": RECALL})
 
     def lander(b):
@@ -297,7 +315,7 @@ def add(part, save_model):
     b.structure("ring", "aluminum_7075", S4, S4, 0.91, 48000, 4.5)
     b.add("computer, gyros and cooling plates", "electronics", 1.6, .45).add("wiring", "wiring", 0.06, .45)
     p("saturn_instrument_unit", "Saturn instrument unit", "avionics", b, S4,
-      bs.section(0.91, S4, S4, [(0, 1, [sw])]), f"{RECALL}", fam, published={"mass_kg": 1950, "source": RECALL}, **stack(S4))
+      bs.section(0.91, S4, S4, [(0, 1, [sw])], ends=False), f"{RECALL}", fam, published={"mass_kg": 1950, "source": RECALL}, **stack(S4))
 
     # --- S-IVB ---
     r, h, dome, _ = T["sivb_fuel"]
@@ -308,15 +326,15 @@ def add(part, save_model):
     b.add("helium bottles", "titanium", 0.10, 2.0).add("wiring", "wiring", 0.05)
     p("sivb_tank_fuel", "S-IVB hydrogen tank", "tank", b, S4,
       bs.section(9.5, S4, S4, [(0, .80, W), (.80, .96, [sb]), (.96, 1, [sw])], (0.3, 2.4)), f"diameter 6.6 m, stage 17.8 m: {RECALL}",
-      fam, tanks=[tank("fuel", "liquid_hydrogen", "sivb_fuel", 0.2)], **stack(S4))
+      fam, tanks=[tank("fuel", "liquid_hydrogen", "sivb_fuel")], **clear("sivb_fuel", 9.5), **stack(S4))
     r, h, dome, _ = T["sivb_ox"]
     b = Bill(1.6)
-    b.tank("oxygen tank", "aluminum_2014", r, 0, dome, tank_pressure("liquid_oxygen", 2 * dome, 4, 2.7e5), 0.4)
-    b.shell("shared bulkhead core", "fiberglass_panel", r * .8, 1.5, 0.004, 1.4)
+    b.tank("oxygen tank", "aluminum_2014", r, 0, dome, tank_pressure("liquid_oxygen", 2 * dome, 4, 2.7e5), 1.8)
+    b.shell("shared bulkhead core", "fiberglass_panel", r * .8, 1.5, 0.004, 2.7)
     b.structure("aft skirt", "aluminum_7075", r, r, 1.6, 135000, 4.5)
     b.add("steering units and ullage rockets", "electronics", 0.6, .8)
     p("sivb_tank_oxidizer", "S-IVB oxygen tank", "tank", b, S4, bs.section(1.6, S4, S4, [(0, 1, [sw])]), f"{RECALL}", fam,
-      tanks=[tank("oxidizer", "liquid_oxygen", "sivb_ox", 0.4)], **stack(S4))
+      tanks=[tank("oxidizer", "liquid_oxygen", "sivb_ox")], **clear("sivb_ox", 1.6), **stack(S4))
 
     def j2_cluster(pid, name, count, r, length, spots, overhang, **kw):
         b = Bill(length)
@@ -337,7 +355,7 @@ def add(part, save_model):
     def STIFF(thrust, r):
         return w.compression_wall("aluminum_7075", r, thrust) * w.STIFFENING
 
-    j2_cluster("engine_j2", "J-2 engine", 1, S4, 0.96, [(0, 0)], 3.35, carries=135000)
+    j2_cluster("engine_j2", "J-2 engine", 1, S4, 0.96, [(0, 0)], 3.35, carries=135000, clear_top=0.8)
 
     b = Bill(5.8)
     b.structure("skin", "aluminum_7075", S5, S4, 5.8, 170000, 4.5)
@@ -349,21 +367,21 @@ def add(part, save_model):
     # --- S-II ---
     r, h, dome, _ = T["sii_fuel"]
     b = Bill(16.5)
-    b.tank("hydrogen tank", "aluminum_2014", r, h, dome, tank_pressure("liquid_hydrogen", h, 3, 2.0e5), 0.0, domes=1, carries_kg=172000, g=4.0)
+    b.tank("hydrogen tank", "aluminum_2014", r, h, dome, tank_pressure("liquid_hydrogen", h, 3, 2.0e5), 0.2, domes=1, carries_kg=172000, g=4.0)
     b.shell("hydrogen insulation", "foam", r, h, 0.032)
     b.structure("forward skirt", "aluminum_7075", r, r, 3.3, 172000, 4.0, 14.8)
     b.add("wiring", "wiring", 0.12).add("electronics", "electronics", 0.6, 14.5)
     p("sii_tank_fuel", "S-II hydrogen tank", "tank", b, S5, bs.section(16.5, S5, S5, [(0, .8, W), (.8, 1, [sw])], (0.3, 2.4, 4.4)),
-      f"diameter 10.06 m, stage 24.87 m: {RECALL}", fam, tanks=[tank("fuel", "liquid_hydrogen", "sii_fuel", 0.0)], **stack(S5))
+      f"diameter 10.06 m, stage 24.87 m: {RECALL}", fam, tanks=[tank("fuel", "liquid_hydrogen", "sii_fuel")], **clear("sii_fuel", 16.5), **stack(S5))
     r, h, dome, _ = T["sii_ox"]
     b = Bill(1.6)
-    b.tank("oxygen tank", "aluminum_2014", r, 0, dome, tank_pressure("liquid_oxygen", 2 * dome, 3, 2.7e5), 0.0)
-    b.shell("shared bulkhead core", "fiberglass_panel", r * .8, 2.4, 0.006, 1.6)
-    b.shell("slosh baffles", "aluminum_7075", r * .9, 3.0, 1.2e-3, 0.0)
+    b.tank("oxygen tank", "aluminum_2014", r, 0, dome, tank_pressure("liquid_oxygen", 2 * dome, 3, 2.7e5), 1.8)
+    b.shell("shared bulkhead core", "fiberglass_panel", r * .8, 2.4, 0.006, 3.4)
+    b.shell("slosh baffles", "aluminum_7075", r * .9, 3.0, 1.2e-3, 1.8)
     b.structure("aft skirt", "aluminum_7075", r, r, 1.6, 640000, 4.0)
     p("sii_tank_oxidizer", "S-II oxygen tank", "tank", b, S5, bs.section(1.6, S5, S5, [(0, 1, [sw])]), f"{RECALL}", fam,
-      tanks=[tank("oxidizer", "liquid_oxygen", "sii_ox", 0.0)], **stack(S5))
-    j2_cluster("engine_j2_cluster", "Five J-2 engines", 5, S5, 1.3, bs.ring_of(4, 2.67, True), 3.35, carries=640000)
+      tanks=[tank("oxidizer", "liquid_oxygen", "sii_ox")], **clear("sii_ox", 1.6), **stack(S5))
+    j2_cluster("engine_j2_cluster", "Five J-2 engines", 5, S5, 1.3, bs.ring_of(4, 2.67, True), 3.35, carries=640000, clear_top=1.4)
 
     b = Bill(5.47)
     b.structure("skin", "aluminum_7075", S5, S5, 5.47, 665000, 4.0)
@@ -376,10 +394,10 @@ def add(part, save_model):
     b = Bill(15.47)
     b.tank("oxygen tank", "aluminum_2219", r, h, dome, tank_pressure("liquid_oxygen", h + dome, 1.25), 0.0, carries_kg=665000, g=4.0)
     b.shell("slosh baffles", "aluminum_2219", r * .95, h, 2.0e-3)
-    b.structure("forward skirt", "aluminum_7075", r, r, 3.07, 665000, 4.0, 13.9)
+    b.structure("forward skirt", "aluminum_7075", r, r, 2.87, 665000, 4.0, 14.0)
     b.add("helium bottles", "aluminum_2014", 0.45, 6.0).add("wiring", "wiring", 0.1)
     p("sic_tank_oxidizer", "S-IC oxygen tank", "tank", b, S5, bs.section(15.47, S5, S5, [(0, .80, W), (.80, 1, [sb, sw] * 2)], (0.3, 3.4)),
-      f"diameter 10.06 m, stage 42.06 m: {RECALL}", fam, tanks=[tank("oxidizer", "liquid_oxygen", "sic_ox", 0.0)], **stack(S5))
+      f"diameter 10.06 m, stage 42.06 m: {RECALL}", fam, tanks=[tank("oxidizer", "liquid_oxygen", "sic_ox")], **clear("sic_ox", 15.47), **stack(S5))
     b = Bill(6.65)
     b.structure("ribbed skin", "aluminum_7075", S5, S5, 6.65, 665000, 4.0)
     b.add("wiring", "wiring", 0.06)
@@ -391,7 +409,7 @@ def add(part, save_model):
     b.shell("slosh baffles", "aluminum_2219", r * .95, h, 2.0e-3)
     b.pipe("oxygen lines through the tank", "aluminum_2219", 0.63, 5 * 13, 4.0e-3)
     p("sic_tank_fuel", "S-IC kerosene tank", "tank", b, S5, bs.section(6.2, S5, S5, [(0, .25, quad * 2), (.25, 1, W)], (0.3, 3.4)),
-      f"diameter 10.06 m: {RECALL}", fam, tanks=[tank("fuel", "kerosene", "sic_fuel", 0.0)], **stack(S5))
+      f"diameter 10.06 m: {RECALL}", fam, tanks=[tank("fuel", "kerosene", "sic_fuel")], **clear("sic_fuel", 6.2), **stack(S5))
 
     L = 13.74
     b = Bill(L)
@@ -412,7 +430,8 @@ def add(part, save_model):
     bs.cluster(e, bs.ring_of(4, 4.62, True), 5.6, m)
     m.merge(bs.fairings(4, 6.8, S5, 1.7, white), (0, 3.3, 0))
     p("engine_f1_cluster", "Five F-1 engines", "engine", b, S5, m, f"engine published: {WIKI}; thrust frame length estimated", fam,
-      top=2 * S5, engine="f1", count=5, engine_check=check, nozzles_m=bs.ring_of(4, 4.62, True))
+      top=2 * S5, engine="f1", count=5, engine_check=check, clear_m=[0.0, 4.4],
+      nozzles_m=bs.ring_of(4, 4.62, True))
     spec = (4, 3.6, 1.5, 2.3, 2.1, 0.35)
     b = Bill(spec[1])
     b.add("titanium skins", "titanium", 4 * 2 * 2.3 * (3.6 + 1.5) / 2 * 1.8e-3 * 1.5, 1.3)
@@ -442,16 +461,22 @@ def add(part, save_model):
     r = SHUTTLE
     for key, holds, liquid_name, pid, name, L, rows, g, published in (
             ("et_ox", "oxidizer", "liquid_oxygen", "et_tank_oxidizer", "Shuttle oxygen tank (straight-sided)", 9.1, [(0, 1, ["foam_orange"])], 3.0, None),
-            ("et_fuel", "fuel", "liquid_hydrogen", "et_tank_fuel", "Shuttle hydrogen tank", 28.9, [(0, 1, ["foam_orange"])], 3.0, None)):
+            ("et_fuel", "fuel", "liquid_hydrogen", "et_tank_fuel", "Shuttle hydrogen tank", 26.4, [(0, 1, ["foam_orange"])], 3.0, None)):
         r, h, dome, _ = T[key]
         b = Bill(L)
-        b.tank("tank", "aluminum_lithium", r, h, dome, tank_pressure(liquid_name, h, g, 2.3e5), 1.5, carries_kg=100000 if holds == "oxidizer" else 650000, g=1.6)
+        b.tank("tank", "aluminum_lithium", r, h, dome, tank_pressure(liquid_name, h, g, 2.3e5), BASE[key], carries_kg=100000 if holds == "oxidizer" else 650000, g=1.6)
         b.shell("foam", "foam", r, L, 0.030)
         b.structure("joint rings", "aluminum_lithium", r, r, L - h, 650000, 1.6)
         b.pipe("feed line", "aluminum_2219", 0.43, L, 3.0e-3).add("wiring", "wiring", 0.03)
         p(pid, name, "tank", b, r, bs.section(L, r, r, rows, (0.4,)), f"diameter 8.4 m published: {WIKI}; "
           "tank volumes " + RECALL + ". The real oxygen tank has a pointed nose; this one is straight so parts can sit on it", fam,
-          tanks=[tank(holds, liquid_name, key, 1.5)], **stack(r))
+          tanks=[tank(holds, liquid_name, key)], **clear(key, L), **stack(r))
+    b = Bill(6.86)
+    b.structure("ribbed skin", "aluminum_7075", r, r, 6.86, 650000, 1.6).shell("foam", "foam", r, 6.86, 0.030)
+    b.add("cross beam", "aluminum_2219", 0.30, 3.4).add("wiring", "wiring", 0.03).add("electronics", "electronics", 0.3, 3.4)
+    p("et_intertank", "Shuttle intertank", "structure", b, r, bs.section(6.86, r, r, [(0, 1, ["foam_orange"])], (0.4,), ends=False),
+      "length 22.5 ft, diameter and weight published: NASA HAER TX-116, read through search summaries", fam, **stack(r),
+      published={"mass_kg": 5489, "note": "built for the pull of two side boosters, which this one does not carry", "source": "NASA HAER TX-116"})
     for pid, name, count, spots in (("engine_rs25_cluster", "Four RS-25 engines", 4, bs.ring_of(4, 2.3)),):
         L = 6.6
         b = Bill(L)
@@ -466,7 +491,7 @@ def add(part, save_model):
         bs.end_plate(m, r, 3.5, "base_shield")
         bs.cluster(e, spots, 4.2, m)
         p(pid, name, "engine", b, r, m, f"engine published: {WIKI}; engine bay estimated", fam, top=2 * r, engine="rs25", count=count,
-          engine_check=check, nozzles_m=spots)
+          engine_check=check, nozzles_m=spots, clear_m=[0.0, 1.0])
     # Wing: each side has root 13.3 m, tip 3.6 m, reach 9.2 m from a body 5.4 m wide. Here on an 8.4 m body.
     spec = (2, 13.3, 3.6, 7.7, 9.2, 1.5)
     area = 2 * 7.7 * (13.3 + 3.6) / 2
@@ -479,7 +504,7 @@ def add(part, save_model):
     # ================= Upper stages and spacecraft =================
     fam = "Gemini, Agena and Centaur"
     r = CENTAUR
-    L = 5.33
+    L = 5.78  # as tall as NASA's model when that is 3.05 m wide
     b = capsule(L, 1.145, 0.4, 5.4, 2, "ablator", 0.030)
     b.items[1]["volume_m3"] *= 0.6
     b.structure("adapter section", "magnesium", r, 1.2, 2.3, 3300, 7.5, 1.1)
@@ -487,19 +512,19 @@ def add(part, save_model):
     canopy(b, 1, 25.7, 4.8)
     p("capsule_gemini", "Gemini spacecraft", "capsule", b, r, None, f"base diameter and parachute published: {WIKI}; "
       "shape from NASA's 3D model", fam, bottom=2 * r, r_top=0.4, model="nasa/capsule_gemini.glb", crew=2, crew_limit_g=8.0,
-      outline=[[0.0, 0.38], [1.45, 0.45], [3.35, 1.2], [L + 0.45, r]], published={"mass_kg": 3500, "note": "3,220 to 3,790 kg", "source": WIKI},
+      outline=[[0.0, 0.38], [1.45, 0.45], [3.35, 1.2], [L, r]], published={"mass_kg": 3500, "note": "3,220 to 3,790 kg", "source": WIKI},
       recovery=[chute("drogue", 1, 2.5, 0.7, 15200.0), chute("main", 1, 25.7, 0.75, 3230.0)])
     for key, holds, liquid_name, pid, name, L, dom in (
             ("centaur_fuel", "fuel", "liquid_hydrogen", "centaur_tank_fuel", "Centaur hydrogen tank", 6.0, 1),
             ("centaur_ox", "oxidizer", "liquid_oxygen", "centaur_tank_oxidizer", "Centaur oxygen tank", 1.7, 2)):
         rr, h, dome, _ = T[key]
         b = Bill(L)
-        b.tank("steel balloon tank", "stainless_304", rr, h, dome, tank_pressure(liquid_name, h + dome, 5, 2.0e5), 0.2, domes=dom)
+        b.tank("steel balloon tank", "stainless_304", rr, h, dome, tank_pressure(liquid_name, h + dome, 5, 2.0e5), BASE[key], domes=dom)
         b.shell("insulation panels", "fiberglass_panel", rr, L, 1.0e-3)
         b.structure("joint rings", "aluminum_7075", rr, rr, 0.5, 12000, 5)
         b.add("electronics", "electronics", 0.12 if holds == "fuel" else 0.02)
         p(pid, name, "tank", b, r, bs.section(L, r, r, [(0, 1, [bare])] if holds == "oxidizer" else [(0, .08, [bare]), (.08, .92, W), (.92, 1, [bare])], (0.4,)),
-          f"diameter 3.05 m: {RECALL}; tank volumes estimated", fam, tanks=[tank(holds, liquid_name, key, 0.2)], **stack(r))
+          f"diameter 3.05 m: {RECALL}; tank volumes estimated", fam, tanks=[tank(holds, liquid_name, key)], **clear(key, L), **stack(r))
     b = Bill(0.7)
     b.cone("thrust cone", "aluminum_7075", r * .95, .3, 0.7, 2.0e-3).structure("skirt", "aluminum_7075", r, r, 0.7, 20000, 5)
     check = add_engine(b, "rl10", 1, -0.3, (volume("centaur_ox"), volume("centaur_fuel")))
@@ -513,9 +538,9 @@ def add(part, save_model):
 
     b = Bill(1.6)
     for name, x in (("oxidizer", 0.45), ("fuel", 1.05)):
-        b.tank(f"{name} tanks", "titanium", 0.45, 0.35, 0.4, 1.7e6, 0.3, domes=8)
+        b.tank(f"{name} tanks", "titanium", 0.42, 0.507, 0.38, 1.7e6, 0.55, domes=8)
     b.structure("shell", "aluminum_7075", r, r, 1.6, 12000, 5).add("helium bottles", "titanium", 0.012)
-    store = 4 * tank_volume(0.45, 0.35, 0.4) / 2
+    store = 4 * tank_volume(0.42, 0.507, 0.38) / 2
     p("tank_storable", "Storable propellant tanks", "tank", b, r, bs.section(1.6, r, r, [(0, .1, ["gold_foil"]), (.1, .9, ["gold_foil"]), (.9, 1, ["gold_foil"])]),
       "estimated: generic pressure-fed module", fam, **stack(r),
       tanks=[{"holds": "oxidizer", "material": "nitrogen_tetroxide", "volume_m3": round(store * FILL, 4), "base_m": 0.2, "length_m": 1.2, "radius_m": 1.2},
@@ -534,14 +559,14 @@ def add(part, save_model):
     ox, fuel = 2.95, 2.0  # m3; close to 6.1 t of propellant
     b = Bill(L)
     b.tank("oxidizer tank", "aluminum_6061_t6", r, ox / (math.pi * r * r) - .4, .3, 4.0e5, 1.5)
-    b.tank("fuel tank", "aluminum_6061_t6", r, fuel / (math.pi * r * r) - .4, .3, 4.0e5, 3.2)
+    b.tank("fuel tank", "aluminum_6061_t6", r, fuel / (math.pi * r * r) - .4, .3, 4.0e5, 3.5)
     b.structure("skirts", "magnesium", r, r, 3.2, 4000, 7).add("electronics and batteries", "electronics", 0.32, 5.8)
     b.add("helium bottle", "titanium", 0.006, 1.0)
     check = add_engine(b, "bell_8247", 1, 0.8, (ox, fuel))
     p("stage_agena", "Agena stage", "engine", b, r, None, f"diameter, thrust and propellant mass published: {WIKI}", fam, top=2 * r,
       engine="bell_8247", model="nasa/agena.glb", engine_check=check, model_scale=round(L / 7.93, 5),
       tanks=[{"holds": "oxidizer", "material": "nitric_acid", "volume_m3": round(ox * FILL, 4), "base_m": 1.5, "length_m": ox / 1.824, "radius_m": r},
-             {"holds": "fuel", "material": "udmh", "volume_m3": round(fuel * FILL, 4), "base_m": 3.2, "length_m": fuel / 1.824, "radius_m": r}])
+             {"holds": "fuel", "material": "udmh", "volume_m3": round(fuel * FILL, 4), "base_m": 3.3, "length_m": fuel / 1.824, "radius_m": r}])
 
     b = Bill(0.6)
     b.structure("frame", "aluminum_7075", r, r, 0.6, 2000, 5).add("thruster", "titanium", 8.2 / w.TITANIUM, 0.1)

@@ -412,6 +412,21 @@ impl Catalog {
                 _ => {}
             }
         }
+        // Tank domes and nozzles reach into hollow neighbours. Two that meet need something between them.
+        let (mut above, mut room) = (None, 0.0);
+        for p in &flat {
+            let Some([low, high]) = p.clear_m else {
+                room += p.length_m;
+                continue;
+            };
+            if let Some(a) = above.filter(|_| room + high < -1e-6) {
+                errors.push(format!(
+                    "{a} and {} run into each other inside; put a longer hollow part between them",
+                    p.id
+                ));
+            }
+            (above, room) = (Some(&p.id), low);
+        }
         if flat.first().is_none_or(|p| !["nose", "escape", "capsule"].contains(&p.category.as_str())) {
             errors.push("the first part must be a nose".into());
         }
@@ -734,6 +749,8 @@ struct Part {
     fits: Option<f64>,
     #[serde(default)]
     separates: bool,
+    /// Free height inside, below and above its contents. Negative: they stick out. Missing: hollow.
+    clear_m: Option<[f64; 2]>,
     #[serde(default)]
     recovery: Vec<Parachute>,
 }

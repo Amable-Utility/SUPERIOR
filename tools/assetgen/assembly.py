@@ -55,6 +55,16 @@ def check(build, parts):
             errors.append(f"{upper} has no bottom node; put an interstage under an engine")
         elif a is None and node(parts[upper], "top") != b:
             errors.append(f"{upper} and {lower} have different diameters")
+    # Tank domes and nozzles reach into hollow neighbours. Two that meet need an intertank or adapter between.
+    above, room = None, 0.0
+    for pid in flat:
+        if "clear_m" not in parts[pid]:
+            room += parts[pid]["length_m"]
+            continue
+        low, high = parts[pid]["clear_m"]
+        if above and room + high < -1e-6:
+            errors.append(f"{above} and {pid} run into each other inside; put a longer hollow part between them")
+        above, room = pid, low
     if not flat or parts[flat[0]]["category"] not in ("nose", "escape", "capsule"):
         errors.append("the first part must be a nose")
     for i, st in enumerate(build["stages"]):

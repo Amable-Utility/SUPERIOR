@@ -19,7 +19,7 @@
    "path": "builds/gemini_booster.json",
    "kind": "data",
    "bytes": 1923,
-   "sha256": "c79af636e6da941c7af36d919c948fd5d1529f250ccccf7ca39441b643695f32"
+   "sha256": "5ac74c26390afccad963681bec7f819d8166a1725b3a633f84918e8339f5fb69"
   },
   {
    "path": "builds/hybrid_hauler.json",
@@ -31,13 +31,13 @@
    "path": "builds/mercury_redstone.json",
    "kind": "data",
    "bytes": 1709,
-   "sha256": "7a46078384a8ed4d0556cb01c377185f1f0b7633214dd630be2f4468f855ad8b"
+   "sha256": "1d86c3eba710d4db126a29d394e366dccf263fdd90336097bb26087648c912b1"
   },
   {
    "path": "builds/saturn_v.json",
    "kind": "data",
-   "bytes": 3796,
-   "sha256": "1775975afafb05946c88804219a311b80a81973fb63eaa13ffe7f619e6ff60eb"
+   "bytes": 3801,
+   "sha256": "90941c0b5dd77408266110e291d7d4059960ebcace984d71acfb41d40d744df8"
   },
   {
    "path": "builds/space_shot.json",
@@ -300,14 +300,14 @@
   {
    "path": "models/parts/capsule_apollo.glb",
    "kind": "model",
-   "bytes": 23072,
-   "sha256": "d6952cbe278ddac0912fcf31679a689849ac0b22ac401351a2e471c265d041ea",
-   "triangles": 1080,
+   "bytes": 38452,
+   "sha256": "95faf6339f5da2169654d91ebe7a4746ce0a731cd38d34f087124371072c1408",
+   "triangles": 1556,
    "nodes": [
     "heat_shield"
    ],
    "bounds_min": [-1.955, -0.5, -1.955],
-   "bounds_max": [1.955, -0.0, 1.955]
+   "bounds_max": [1.955, 3.0, 1.955]
   },
   {
    "path": "models/parts/centaur_tank_fuel.glb",
@@ -514,16 +514,28 @@
    "bounds_max": [0.3908, 5.18, 0.2863]
   },
   {
+   "path": "models/parts/et_intertank.glb",
+   "kind": "model",
+   "bytes": 38368,
+   "sha256": "7af4302c31fc2ba13796ffd229d43773f5a49c750baede20610be53c34e19e9d",
+   "triangles": 1164,
+   "nodes": [
+    "et_intertank"
+   ],
+   "bounds_min": [-4.2218, 0.0, -4.2218],
+   "bounds_max": [4.2218, 6.86, 4.2218]
+  },
+  {
    "path": "models/parts/et_tank_fuel.glb",
    "kind": "model",
-   "bytes": 62280,
-   "sha256": "d023bcaf14d364d5ca6923e9b6f48ab42a53703b36bfed9b859b491fe1401ef9",
+   "bytes": 62284,
+   "sha256": "bd715bf0e9648ab025315f728e105f57799175aab1cae518ead5cbf8cc92ea25",
    "triangles": 2268,
    "nodes": [
     "et_tank_fuel"
    ],
    "bounds_min": [-4.2218, 0.0, -4.2218],
-   "bounds_max": [4.2218, 28.9, 4.2218]
+   "bounds_max": [4.2218, 26.4, 4.2218]
   },
   {
    "path": "models/parts/et_tank_oxidizer.glb",
@@ -720,14 +732,14 @@
   {
    "path": "models/parts/saturn_instrument_unit.glb",
    "kind": "model",
-   "bytes": 60984,
-   "sha256": "ada66616d8d3b95662a6383487d951c72697aa5a979a8e868c40ebe5787b5b6f",
-   "triangles": 2256,
+   "bytes": 37056,
+   "sha256": "359ca708b83b0fb2cd8d6493596308db5ef9c70e9df3f244f1bd749c5bc4de56",
+   "triangles": 1152,
    "nodes": [
     "saturn_instrument_unit"
    ],
-   "bounds_min": [-3.3132, -0.08, -3.3132],
-   "bounds_max": [3.3132, 0.99, 3.3132]
+   "bounds_min": [-3.3132, 0.0, -3.3132],
+   "bounds_max": [3.3132, 0.91, 3.3132]
   },
   {
    "path": "models/parts/sic_intertank.glb",
@@ -1177,8 +1189,8 @@
   {
    "path": "parts/catalogue.json",
    "kind": "data",
-   "bytes": 108131,
-   "sha256": "e544f7fe4ec1691cdf3903669c4470f60030b01c656aa23c5c93232c01521f9b"
+   "bytes": 110449,
+   "sha256": "4897f3c3645b576371a9cdecc6ec964035d32b5734354fc0a3cb65f55f4937c2"
   },
   {
    "path": "propulsion/engines.json",

@@ -46,11 +46,11 @@
     "ignition_mass_kg": 29473.86,
     "burnout_mass_kg": 4310.55,
     "twr": 1.21,
-    "cg_from_nose_m": 15.812,
+    "cg_from_nose_m": 15.833,
     "cp_from_nose_m": 17.266,
-    "static_margin_cal": 0.77,
+    "static_margin_cal": 0.76,
     "static_margin_cal_burnout": 2.76,
-    "inertia_transverse_kg_m2": 543851.09,
+    "inertia_transverse_kg_m2": 571980.05,
     "burnout_g": 9.34
    }
   ],

@@ -17,7 +17,7 @@ STAGES = [
     ("S-IVB propellant", ["sivb_tank_fuel", "sivb_tank_oxidizer"], 1, 119119 - 11273, "same, full minus dry"),
     ("Redstone booster, dry", ["redstone_instruments", "redstone_tank_fuel", "redstone_tank_oxidizer", "engine_a7", "fins_redstone"], 0, 3125, "Astronautix"),
     ("Redstone propellant", ["redstone_tank_fuel", "redstone_tank_oxidizer"], 1, 28440 - 3125, "same, full minus dry"),
-    ("Shuttle tank, dry", ["et_tank_oxidizer", "et_tank_fuel"], 0, 26535, "ESA"),
+    ("Shuttle tank, dry", ["et_tank_oxidizer", "et_intertank", "et_tank_fuel"], 0, 26535, "ESA"),
     ("Shuttle tank hydrogen", ["et_tank_fuel"], 1, 106261, "Wikipedia"),
     ("Agena propellant", ["stage_agena"], 1, 6112, "Spacerockets"),
 ]
