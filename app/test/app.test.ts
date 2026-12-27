@@ -63,6 +63,30 @@ test('a changed density changes the weight, and undo brings it back', async () =
   await s.undo();
 });
 
+test('an undo right after a change does not leave the core behind', async () => {
+  const s = new shop.Store(core, shop.fromPreset('first_flight')); await s.refresh();
+  const was = s.facts.report!.volume!.total_kg, ids = Object.keys(s.facts.report!.volume!.materials);
+  const edit = s.edit('test', d => { for (const id of ids) d.densities[id] = 20_000; });
+  await Promise.all([edit, s.undo()]);
+  await s.refresh();
+  assert.ok(Math.abs(s.facts.report!.volume!.total_kg - was) < 1e-6);
+});
+
+test('a weight typed in for one part stays with it', async () => {
+  const s = new shop.Store(core, shop.fromPreset('saturn_v')); await s.refresh();
+  const kg = () => s.facts.report!.volume!.dry_kg, was = kg(), at = s.items.findIndex(i => i.surface.length), it = s.items[at]!;
+  const own = (id: string) => s.facts.weights.parts[id]![0];
+  await s.restack('test', x => { x[at]!.dry_kg = own(it.part) + 1000; x[at]!.surface[0]!.dry_kg = own(it.surface[0]!.part) + 10; });
+  assert.ok(Math.abs(kg() - was - 1010) < 1e-6);
+  // Kept when saved and opened again, and when a part above it goes.
+  assert.deepEqual(shop.readDesign(JSON.stringify(s.design))!.build, s.design.build);
+  await s.restack('test', x => { x.splice(0, 1); });
+  assert.equal(s.items[at - 1]!.dry_kg, own(it.part) + 1000);
+  await s.undo(); await s.undo(); assert.ok(Math.abs(kg() - was) < 1e-6);
+  const bad = structuredClone(s.design); bad.build.stages[0]!.set_weights = [{ on: 0, dry_kg: -5 }, { on: 99, dry_kg: 5 }];
+  assert.deepEqual(shop.readDesign(bad)!.build.stages[0]!.set_weights, []);
+});
+
 test('damaged designs are refused or repaired', () => {
   for (const bad of ['', 'x', '{}', '[]', 'null', '{"build":{"stages":[]}}', '{"build":{"stages":[{"stack":["nonsense"]}]}}']) assert.equal(shop.readDesign(bad), null, bad);
   const d = { ...shop.fromPreset('saturn_v'), site: 'moon', wind: 3, path: { points: 'x' }, densities: { steel: 'heavy' }, goal: null };

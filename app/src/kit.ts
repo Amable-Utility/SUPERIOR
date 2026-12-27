@@ -33,11 +33,13 @@ export function assetUrl(path: string): string {
 
 // ---- a build as one list, nose to tail ----
 
-export interface Item { part: string; surface: { part: string; offset_y_m: number }[] }
+/** `dry_kg` is a weight the player typed in. Without one it is worked out from volume and density. */
+export interface Item { part: string; dry_kg?: number; surface: { part: string; offset_y_m: number; dry_kg?: number }[] }
 
-export const toItems = (b: Build): Item[] => b.stages.flatMap(s => s.stack.map((part, i) => ({
-  part, surface: (s.surface ?? []).filter(x => x.on === i).map(({ part, offset_y_m }) => ({ part, offset_y_m })),
-})));
+export const toItems = (b: Build): Item[] => b.stages.flatMap(s => s.stack.map((part, i) => {
+  const dry_kg = s.set_weights?.find(w => w.on === i)?.dry_kg;
+  return { part, ...(dry_kg !== undefined && { dry_kg }), surface: (s.surface ?? []).filter(x => x.on === i).map(({ on: _, ...x }) => x) };
+}));
 
 /** A new stage begins at every part that separates. */
 export function toBuild(items: Item[]): Build {
@@ -46,6 +48,7 @@ export function toBuild(items: Item[]): Build {
     if (!stages.length || parts.get(it.part)?.separates) stages.push({ stack: [], surface: [] });
     const s = stages[stages.length - 1]!;
     for (const x of it.surface) s.surface!.push({ ...x, on: s.stack.length });
+    if (it.dry_kg !== undefined) (s.set_weights ??= []).push({ on: s.stack.length, dry_kg: it.dry_kg });
     s.stack.push(it.part);
   }
   return { stages };
@@ -60,6 +63,10 @@ export function joins(upper: Part, lower: Part): boolean {
   if (a !== undefined) return a === b;
   return (upper.category === 'engine' && !!lower.separates) || face(upper, 'top') === b;
 }
+
+/** Lightest and heaviest a player may make a part, kg. The core checks it too. */
+export const weightLimits = [0.001, 10_000_000] as const;
+export const goodWeight = (kg: unknown): kg is number => typeof kg === 'number' && kg >= weightLimits[0] && kg <= weightLimits[1];
 
 export const isSurface = (p: Part) => p.category === 'fins' || p.category === 'wings';
 

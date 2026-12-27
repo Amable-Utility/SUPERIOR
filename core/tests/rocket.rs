@@ -250,3 +250,35 @@ fn bad_builds_are_explained() {
         ["stage 1 needs exactly one engine", "add a recovery bay, or the rocket cannot land"]
     );
 }
+
+#[test]
+fn a_weight_set_by_hand_replaces_volume_times_density() {
+    let mut catalog = Catalog::bundled();
+    let mut build = json(&read("builds/saturn_v.json"));
+    let made = |c: &Catalog, b: &Value| c.assemble(&serde_json::from_value(b.clone()).unwrap());
+    let before = made(&catalog, &build).unwrap().volume.unwrap();
+    // The second part of the lowest stage, and its fins.
+    let low = build["stages"].as_array().unwrap().len() - 1;
+    let own = catalog.weigh(build["stages"][low]["stack"][1].as_str().unwrap()).unwrap().0;
+    let fins = catalog.weigh(build["stages"][low]["surface"][0]["part"].as_str().unwrap()).unwrap().0;
+    build["stages"][low]["set_weights"] = serde_json::json!([{ "on": 1, "dry_kg": own + 5000.0 }]);
+    build["stages"][low]["surface"][0]["dry_kg"] = (fins + 700.0).into();
+    let rocket = made(&catalog, &build).unwrap();
+    let v = rocket.volume.clone().unwrap();
+    close("dry weight", v.dry_kg - before.dry_kg, 5700.0, 1e-9);
+    close("propellant", v.propellant_kg, before.propellant_kg, 1e-12);
+    close("volume", v.hardware_m3, before.hardware_m3, 1e-12);
+    let flown = rocket.mass(0..rocket.stages.len(), &rocket.full_tanks()).mass;
+    close("what flies is what is shown", flown, v.total_kg, 1e-9);
+    // Other densities change the other parts only.
+    catalog.densities.values_mut().for_each(|d| *d *= 2.0);
+    let heavy = made(&catalog, &build).unwrap().stages[low].dry[1].mass;
+    close("a set weight stays", heavy, own + 5000.0, 1e-12);
+
+    for (on, kg, words) in
+        [(1, 0.0, "must be between"), (1, 1e9, "must be between"), (99, 5.0, "does not exist")]
+    {
+        build["stages"][low]["set_weights"] = serde_json::json!([{ "on": on, "dry_kg": kg }]);
+        assert!(made(&catalog, &build).unwrap_err().join("; ").contains(words));
+    }
+}

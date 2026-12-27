@@ -360,6 +360,17 @@ pub struct BuildStage {
     /// Share of the liquid tanks that is filled.
     #[serde(default = "full")]
     pub fill: f64,
+    /// Weights typed in by the player, in place of volume times density.
+    #[serde(default)]
+    pub set_weights: Vec<SetWeight>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct SetWeight {
+    /// Index into `stack`.
+    pub on: usize,
+    /// Without propellant.
+    pub dry_kg: f64,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -368,7 +379,20 @@ pub struct SurfacePart {
     /// Index into `stack`.
     pub on: i64,
     pub offset_y_m: f64,
+    /// Typed in by the player, in place of volume times density.
+    #[serde(default)]
+    pub dry_kg: Option<f64>,
 }
+
+impl BuildStage {
+    /// The player's own weight for a part of the stack, if there is one.
+    fn set_weight(&self, on: usize) -> Option<f64> {
+        self.set_weights.iter().rfind(|w| w.on == on).map(|w| w.dry_kg)
+    }
+}
+
+/// Lightest and heaviest part a player may ask for, kg.
+const WEIGHT_LIMITS: std::ops::RangeInclusive<f64> = 0.001..=10_000_000.0;
 
 impl Build {
     pub fn from_json(text: &str) -> Result<Self, String> {
@@ -415,6 +439,17 @@ impl Catalog {
     /// Dry weight of a part and its centre of gravity above the part's aft face.
     pub fn weigh(&self, id: &str) -> Option<(f64, f64)> {
         self.part(id).map(|p| self.weigh_part(p))
+    }
+
+    /// Weight and balance point of a part as built, with its materials added to the rocket's sum. A weight set by
+    /// the player keeps the part's volume and balance point, and makes everything in it heavier or lighter alike.
+    fn put_in(&self, p: &Part, set: Option<f64>, volume: &mut Volume) -> (f64, f64) {
+        let (own, height) = self.weigh_part(p);
+        let mass = set.unwrap_or(own);
+        for m in &p.made_of {
+            volume.add(&m.material, m.volume_m3, self.densities[&m.material] * (mass / own));
+        }
+        (mass, height)
     }
 
     fn weigh_part(&self, p: &Part) -> (f64, f64) {
@@ -505,6 +540,17 @@ impl Catalog {
             if !(stage.fill > 0.0 && stage.fill <= 1.0) {
                 errors.push(format!("stage {} must be filled between 0 and 100%", i + 1));
             }
+            let hand_set = stage.set_weights.iter().map(|w| (stage.stack.get(w.on), w.dry_kg));
+            let on_sides = stage.surface.iter().filter_map(|s| Some((Some(&s.part), s.dry_kg?)));
+            for (id, kg) in hand_set.chain(on_sides) {
+                match id {
+                    None => errors.push("a weight is set for a part that does not exist".into()),
+                    Some(id) if !WEIGHT_LIMITS.contains(&kg) => {
+                        errors.push(format!("the weight of {id} must be between 1 g and 10,000 t"));
+                    }
+                    Some(_) => {}
+                }
+            }
             for s in &stage.surface {
                 let host = usize::try_from(s.on).ok().and_then(|k| parts.get(k));
                 let p = part(&s.part);
@@ -559,14 +605,11 @@ impl Catalog {
             }
             let mut widest = 0.0;
             let mut held_in = vec![]; // material of each load
-            for id in &bs.stack {
+            for (on, id) in bs.stack.iter().enumerate() {
                 let p = part(id)?;
-                p.made_of
-                    .iter()
-                    .for_each(|m| volume.add(&m.material, m.volume_m3, self.densities[&m.material]));
                 let (length, radius) = (p.length_m, p.diameter_m / 2.0);
                 fronts.push(station);
-                let (mass, height) = self.weigh_part(p);
+                let (mass, height) = self.put_in(p, bs.set_weight(on), &mut volume);
                 let lump = Lump { mass, station: station + length - height, length, radius, hollow: true };
                 if p.category == "escape" {
                     escape_tower = Some(lump);
@@ -632,10 +675,8 @@ impl Catalog {
             }
             for s in &bs.surface {
                 let p = part(&s.part)?;
-                for m in &p.made_of {
-                    fin_m3 += m.volume_m3;
-                    volume.add(&m.material, m.volume_m3, self.densities[&m.material]);
-                }
+                fin_m3 += p.made_of.iter().map(|m| m.volume_m3).sum::<f64>();
+                let (mass, _) = self.put_in(p, s.dry_kg, &mut volume);
                 let on = usize::try_from(s.on).map_err(|e| e.to_string())?;
                 let host = part(&bs.stack[on])?;
                 let mut f = p.fins.ok_or("only fins can be attached to a side")?;
@@ -643,7 +684,7 @@ impl Catalog {
                 if f.body_radius == 0.0 {
                     f.body_radius = p.diameter_m / 2.0;
                 }
-                dry.push(fin_lump(&f, self.weigh_part(p).0));
+                dry.push(fin_lump(&f, mass));
                 fins.push(f);
             }
             stages.push(Stage { engine, dry, loads, fins, front, back: station, radius: widest });

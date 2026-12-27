@@ -4,9 +4,9 @@ Update this file whenever something is finished, decided or found broken.
 Status: `done`, `next`, `todo`, `blocked`.
 
 ## Now
-**The parts, weights, paths and flight all work, but there is no game to open yet.** Next: the app, one
-screen at a time: build, path, flight. Only its setup and shared types exist (`app/`). After that:
-ground contacts and gusts.
+**The first playable version is online as a private page** (`app/`: Build, Path and Fly screens). Next: the
+rockets' too-light weights, then side boosters and flying on after reaching orbit. After that: ground
+contacts and gusts.
 Rule for this phase (owner): prove the world physics alone, then compare rockets with their sources and
 trace every mismatch. Never tune to match.
 
@@ -127,7 +127,11 @@ Weights are ours, paths are planned by the core and flown in calm air.
 7. **Rocket weights are too light**: S-IVB dry -33%, service module -34%, Redstone and S-II about -24%.
    Propellant is within 2%. See `docs/ROCKET_INTERIOR.txt`.
 8. **The Mercury capsule comes back at 14.9 g.** Shepard's flight was about 11 g (not checked against a source).
-9. **The ground is a level surface** at the launch site's height. Terrain is not used yet.
+9. **High orbits come out lopsided for the Saturn V**: asked for 800 km it gets 514 x 1,117 km, because the
+   engines stop at orbital speed while it is still climbing. Up to 400 km it is within about 15 km.
+10. **A few rivets float beside the Mercury capsule** in the game.
+11. Not tested in the game yet: sound, replays, dragging single path points, speed on a real graphics card.
+12. **The ground is a level surface** at the launch site's height. Terrain is not used yet.
 
 ## Log
 - **2026-12-27** Read the handoff and idea files. Studied PSAS and OpenRocket sources. Chose the
@@ -146,3 +150,10 @@ Weights are ours, paths are planned by the core and flown in calm air.
   bridge to the app. Studied the insides of the rockets, which showed tanks overlapping and pieces that
   were never weighed; fixed both. The finished rocket's volume is now added up once and gives its weight.
   NASA's Apollo capsule model turned out to have the wrong shape, so we make our own.
+- **2026-12-27** First playable app. Shadows come from plain outlines and are redrawn only when something
+  changes: the Saturn V on the pad went from 503,000 to 152,000 triangles.
+- **2026-12-27** Players can type in the empty weight of any part, one by one. It replaces volume times
+  density for that part; its volume and balance point stay. Fixed the planner: it stopped at the first path
+  that reached the orbit's height, for Gemini at 200 km a detour up to 583 km. Its end was also only checked
+  every quarter second, which threw the search off. "In orbit" now also needs a low point above 100 km. An
+  undo right after a change could leave the old density in the core; fixed.

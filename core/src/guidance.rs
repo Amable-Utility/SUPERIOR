@@ -109,7 +109,8 @@ impl Guide {
         self.curve.stop_speed
     }
 
-    /// Orbit wanted, level flight reached at the end of the path, and fast enough to stay up.
+    /// Orbit wanted, near the end of the path, and as fast as a circular orbit there. The caller also
+    /// checks that the whole orbit is clear of the air.
     pub fn in_orbit(&self, position: Vec3, velocity: Vec3, gravity: f64) -> bool {
         let r = position.norm();
         self.curve.end == End::Orbit

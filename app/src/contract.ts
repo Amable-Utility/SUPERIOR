@@ -12,6 +12,8 @@ export interface BuildStage {
   surface?: SurfacePart[];
   /** Share of the liquid tanks that is filled, 0 to 1. */
   fill?: number;
+  /** Weights the player typed in, in place of volume times density. Without propellant. */
+  set_weights?: { on: number; dry_kg: number }[];
 }
 export interface SurfacePart {
   part: string;
@@ -19,6 +21,8 @@ export interface SurfacePart {
   on: number;
   /** Height of its lower end above that part's lower end. */
   offset_y_m: number;
+  /** Typed in by the player, in place of volume times density. */
+  dry_kg?: number;
 }
 
 export type Wind = 'calm' | 'light' | 'jet_stream';

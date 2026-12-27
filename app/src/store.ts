@@ -1,7 +1,7 @@
 // The player's design, its undo history, and what follows from it.
 import type { Core } from './core.ts';
 import type { Design, Facts, Path } from './contract.ts';
-import { engines, inWords, layOut, parts, presets, sites, toBuild, toItems, type Item } from './kit.ts';
+import { engines, goodWeight, inWords, layOut, parts, presets, sites, toBuild, toItems, type Item } from './kit.ts';
 
 const KEY = 'superior.design.v1';
 const copy = <T>(v: T): T => structuredClone(v);
@@ -25,6 +25,10 @@ export function readDesign(raw: unknown): Design | null {
     if (!Array.isArray(stages) || !stages.length) return null;
     const ok = stages.every(s => Array.isArray(s.stack) && s.stack.every(p => parts.has(p)) && (s.surface ?? []).every(f => parts.has(f.part) && Number.isFinite(f.offset_y_m) && f.on >= 0 && f.on < s.stack.length));
     if (!ok) return null;
+    for (const s of stages) {
+      if (s.set_weights) s.set_weights = Array.isArray(s.set_weights) ? s.set_weights.filter(w => Number.isInteger(w?.on) && w.on >= 0 && w.on < s.stack.length && goodWeight(w.dry_kg)) : [];
+      for (const f of s.surface ?? []) if (!goodWeight(f.dry_kg)) delete f.dry_kg;
+    }
     const base = fromPreset(typeof d.from === 'string' ? d.from : 'saturn_v');
     const out = { ...base, ...d, name: String(d.name ?? base.name).slice(0, 60), build: { stages } } as Design & { stages?: unknown };
     delete out.stages;
@@ -77,13 +81,13 @@ export class Store {
     return this.edit(label, d => { const it = toItems(d.build); change(it); d.build = toBuild(it); d.path = null; });
   }
   setPath(label: string, path: Path, merge?: string) { return this.edit(label, d => { d.path = path; }, merge); }
-  undo() {
+  async undo() {
     const s = this.past.pop(); if (!s) return;
-    this.future.push({ label: s.label, after: this.design }); this.design = s.before; void this.refresh();
+    this.future.push({ label: s.label, after: this.design }); this.design = s.before; await this.refresh();
   }
-  redo() {
+  async redo() {
     const s = this.future.pop(); if (!s) return;
-    this.past.push({ label: s.label, before: this.design }); this.design = s.after; void this.refresh();
+    this.past.push({ label: s.label, before: this.design }); this.design = s.after; await this.refresh();
   }
 
   /** Volumes and weights are added up here, once per change to the rocket. */
@@ -92,8 +96,10 @@ export class Store {
     for (const m of new Set([...Object.keys(this.sent), ...Object.keys(d.densities)])) {
       const want = d.densities[m];
       if (want === this.sent[m]) continue;
-      await this.core.setDensity(m, want ?? null).catch(() => {});
+      // Noted before waiting: a quick undo must see what is already on its way to the core.
       if (want === undefined) delete this.sent[m]; else this.sent[m] = want;
+      await this.core.setDensity(m, want ?? null).catch(() => {});
+      if (turn !== this.turn) return;
     }
     const [weights, result] = await Promise.all([this.core.weights(),
       this.core.report(d.build).then(r => ({ r, problems: [] as string[] }), (e: Error) => ({ r: null, problems: e.message.split('; ').map(x => inWords(x, d.build.stages.length)) }))]);

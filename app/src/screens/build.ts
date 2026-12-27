@@ -1,7 +1,7 @@
 // Build: pick parts, stack them, look inside, change what they are made of.
-import type { Part } from '../contract.ts';
+import type { Design, Part } from '../contract.ts';
 import type { App } from '../main.ts';
-import { fitsAt, isSurface, partList, parts, placeFor } from '../kit.ts';
+import { fitsAt, goodWeight, isSurface, partList, parts, placeFor, toBuild, toItems, type Item } from '../kit.ts';
 import { h, icon, iconButton, mass, num, short, volume, choice } from '../ui.ts';
 
 const kinds: [string, string][] = [['', 'All kinds'], ['nose', 'Noses'], ['escape', 'Escape towers'], ['capsule', 'Capsules'], ['tank', 'Fuel tanks'], ['engine', 'Engines'],
@@ -91,6 +91,19 @@ export function buildScreen(app: App, root: HTMLElement) {
     if (!match.length) list.append(h('p', { class: 'hint' }, onlyFits ? 'Nothing fits here. Untick “Only parts that fit” to see everything; adapters join different widths.' : 'No part has that name.'));
   }
 
+  /** Type in a part's own weight. Volume times density is always one click away. */
+  function weightField(id: string, name: string, own: number, set: number | undefined, change: (d: Design, kg: number | undefined) => void) {
+    const save = (kg: number | undefined) => void store.edit(`the weight of ${name}`, d => { change(d, kg); d.path = null; });
+    return h('div', { class: 'weigh' }, h('label', { for: id }, 'Empty weight, kg'),
+      h('input', { type: 'number', id, min: 0.001, step: 'any', value: Number((set ?? own).toPrecision(6)), onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === 'Enter') (e.target as HTMLElement).blur(); }, onchange: (e: Event) => {
+        const x = (e.target as HTMLInputElement).valueAsNumber;
+        if (!goodWeight(x)) { app.say('A weight must be between 0.001 kg and 10,000,000 kg.'); drawStack(); return; }
+        save(Math.abs(x - own) < own * 1e-5 ? undefined : x);
+      } }), set !== undefined && h('button', { type: 'button', class: 'link', onclick: () => save(undefined) }, `Back to ${mass(own)}, from its materials`));
+  }
+  /** Change one item of the list inside the design. */
+  const reweigh = (d: Design, i: number, fn: (it: Item) => void) => { const it = toItems(d.build); fn(it[i]!); d.build = toBuild(it); };
+
   function drawStack() {
     const all = items(), w = store.facts.weights.parts;
     let stage = 0;
@@ -104,13 +117,15 @@ export function buildScreen(app: App, root: HTMLElement) {
         stage++;
       }
       rows.push(h('li', { class: i === picked ? 'on' : '' },
-        h('button', { type: 'button', class: 'row', 'aria-pressed': String(i === picked), onclick: () => select(i === picked ? null : i), ondblclick: () => select(i, true) }, h('b', {}, p.display), h('span', {}, mass(w[p.id]?.[0] ?? 0))),
+        h('button', { type: 'button', class: 'row', 'aria-pressed': String(i === picked), onclick: () => select(i === picked ? null : i), ondblclick: () => select(i, true) }, h('b', {}, p.display), h('span', {}, it.dry_kg !== undefined && h('i', {}, 'set '), mass(it.dry_kg ?? w[p.id]?.[0] ?? 0))),
+        i === picked && weightField(`weight-${i}`, p.display, w[p.id]?.[0] ?? 0, it.dry_kg, (d, kg) => reweigh(d, i, x => { if (kg === undefined) delete x.dry_kg; else x.dry_kg = kg; })),
         i === picked && h('div', { class: 'acts' },
           iconButton('up', 'Move up', () => move(i, -1), i === 0 ? { disabled: true } : {}), iconButton('down', 'Move down', () => move(i, 1), i === all.length - 1 ? { disabled: true } : {}),
           iconButton('look', 'Look closer', () => select(i, true)), iconButton('bin', 'Remove', () => { void store.restack(`removing ${p.display}`, x => { x.splice(i, 1); }).then(() => select(null)); }, all.length === 1 ? { disabled: true } : {})),
         it.surface.map((s, k) => {
           const f = parts.get(s.part)!, room = p.length_m - f.length_m;
-          return h('div', { class: 'fin' }, h('span', {}, `${f.display}, ${mass(w[f.id]?.[0] ?? 0)}`),
+          return h('div', { class: 'fin' }, h('span', {}, `${f.display}, ${mass(s.dry_kg ?? w[f.id]?.[0] ?? 0)}${s.dry_kg !== undefined ? ' set' : ''}`),
+            i === picked && weightField(`weight-${i}-${k}`, f.display, w[f.id]?.[0] ?? 0, s.dry_kg, (d, kg) => reweigh(d, i, x => { const y = x.surface[k]!; if (kg === undefined) delete y.dry_kg; else y.dry_kg = kg; })),
             i === picked && room > 0.05 && h('input', { type: 'range', id: `fin-${i}-${k}`, min: 0, max: room, step: room / 100, value: s.offset_y_m, 'aria-label': `Height of ${f.display}`, oninput: (e: Event) => {
               const y = Number((e.target as HTMLInputElement).value);
               void store.edit(`moving ${f.display}`, d => { const st = d.build.stages; let n = i; for (const g of st) { if (n < g.stack.length) { const mine = g.surface!.filter(x => x.on === n)[k]; if (mine) mine.offset_y_m = y; break; } n -= g.stack.length; } }, `fin-${i}-${k}`);
@@ -142,7 +157,7 @@ export function buildScreen(app: App, root: HTMLElement) {
   function drawStuff() {
     const { report: r, weights: w } = store.facts, used = Object.entries(r?.volume?.materials ?? {}).sort((a, b) => b[1].kg - a[1].kg);
     if (stuff.contains(document.activeElement)) return;
-    stuff.replaceChildren(h('p', { class: 'hint' }, 'Weight is volume times density. Change a density, in kg per cubic metre, and the whole rocket is weighed again.'),
+    stuff.replaceChildren(h('p', { class: 'hint' }, 'Weight is volume times density. Change a density, in kg per cubic metre, and the whole rocket is weighed again. Parts with a weight you typed in keep it.'),
       ...used.map(([id, a]) => {
         const real = w.real[id]!, now = w.densities[id]!, changed = store.design.densities[id] !== undefined;
         return h('div', { class: 'stuffrow' }, h('label', { for: 'density-' + id }, h('b', {}, materialName(id)), h('span', {}, `${volume(a.m3)}, ${mass(a.kg)}`)),

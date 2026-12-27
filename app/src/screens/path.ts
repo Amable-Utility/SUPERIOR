@@ -34,7 +34,9 @@ export function pathScreen(app: App, root: HTMLElement) {
     const i = h('input', { type: 'number', id, ...attrs, onchange: () => { const x = Number(i.value); if (i.value !== '' && Number.isFinite(x)) set(Math.min(Number(i.max), Math.max(Number(i.min), x))); refresh(); } });
     return { i, el: h('label', { class: 'field', for: id }, h('span', {}, label), i, h('em', {}, unit)) };
   };
-  const height = field('goal-height', 'Height', 'km', { min: 1, max: 2000, step: 5 }, x => void store.edit('the height', d => { d.goal = { aim: d.goal.aim, height_m: x * 1000 }; }).then(guess));
+  /** Any lower and the air drags it down within hours, or at once. */
+  const lowest = (km: number) => { if (km < 150) app.say('An orbit needs at least 150 km, to stay clear of the air.'); return Math.max(km, 150) * 1000; };
+  const height = field('goal-height', 'Height', 'km', { min: 1, max: 2000, step: 5 }, x => void store.edit('the height', d => { d.goal = { aim: d.goal.aim, height_m: d.goal.aim === 'orbit' ? lowest(x) : x * 1000 }; }).then(guess));
   const head = field('heading', 'Compass heading', '°', { min: 0, max: 360, step: 1 }, x => void store.edit('the heading', d => { d.azimuth_deg = x; }).then(guess));
   const limit = field('crew-limit', 'Most the crew may feel', 'g', { min: 1.5, max: 20, step: 0.5 }, x => void store.edit('the g limit', d => { d.limit_g = x; }).then(guess));
   const noLimit = h('input', { type: 'checkbox', id: 'no-limit', onchange: () => void store.edit('the g limit', d => { d.limit_g = noLimit.checked ? null : 4; }).then(guess) });

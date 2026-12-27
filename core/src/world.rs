@@ -22,6 +22,8 @@ use std::ops::Range;
 
 /// Length of one step. Fixed, so a flight always repeats exactly.
 pub const DT: f64 = 1.0 / 240.0;
+/// Below this the air is thick enough to pull a rocket down within one turn, however fast it goes.
+const LOWEST_ORBIT_M: f64 = 100e3;
 
 #[derive(Clone, Copy, Debug)]
 pub struct LaunchPad {
@@ -496,8 +498,9 @@ impl World {
         let Some(mut guide) = self.guide.take() else { return };
         if guide.in_orbit(b.state.position, b.state.velocity, here.gravity.norm())
             && !matches!(e.kind, Kind::Solid { .. })
+            && let (low_m, high_m, inclination_deg) = self.orbit(&self.bodies[0].state)
+            && low_m > LOWEST_ORBIT_M
         {
-            let (low_m, high_m, inclination_deg) = self.orbit(&self.bodies[0].state);
             self.bodies[0].ignition = Ignition::Stopped;
             self.in_orbit = true;
             self.emit(0, EventKind::Orbit { low_m, high_m, inclination_deg });

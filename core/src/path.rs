@@ -335,6 +335,7 @@ impl Planner<'_> {
                     }
                     [(push * d[0] - drag * a) / mass - s.across * s.up / s.radius, up]
                 };
+                let before = (s, left[i]);
                 let a1 = pull(&s, t);
                 let half = STEP / 2.0;
                 let mid = Flat {
@@ -386,8 +387,21 @@ impl Planner<'_> {
                     out.time = t;
                     return out;
                 }
-                if orbit && upper_start.is_some() && s.across >= self.circular(s.radius) {
-                    let m = dry + left[i];
+                let over = s.across - self.circular(s.radius);
+                if orbit && upper_start.is_some() && over >= 0.0 {
+                    // Go back to the exact moment within this step. Without this the end jumps about as the
+                    // steering changes, and the search for the right steering loses its way.
+                    let short = self.circular(before.0.radius) - before.0.across;
+                    let k = (short / (short + over).max(1e-9)).clamp(0.0, 1.0);
+                    let mix = |a: f64, b: f64| a + (b - a) * k;
+                    s = Flat {
+                        turn: mix(before.0.turn, s.turn),
+                        radius: mix(before.0.radius, s.radius),
+                        across: mix(before.0.across, s.across),
+                        up: mix(before.0.up, s.up),
+                    };
+                    t -= STEP * (1.0 - k);
+                    let m = dry + mix(before.1, left[i]);
                     out.spare = e.exhaust_speed() * log(m / (dry + reserve));
                     out.arrived = true;
                     out.end = s;
@@ -430,17 +444,16 @@ impl Planner<'_> {
     }
 
     /// Find the upper stages' pitch law that arrives level at the right height.
-    fn aim(&self, tilt: f64, height: f64, guess: &mut (f64, f64)) -> Option<Flown> {
+    fn aim(&self, tilt: f64, height: f64, guess: (f64, f64)) -> Option<(Flown, (f64, f64))> {
         let miss = |a: f64, b: f64| {
             let f = self.fly(tilt, &Steer::Tangent { a, b }, true, false);
             (f.end.radius - self.ground_r - height, f.end.up, f)
         };
-        let (mut a, mut b) = *guess;
+        let (mut a, mut b) = guess;
         for _ in 0..24 {
             let (h, v, f) = miss(a, b);
             if h.abs() < 60.0 && v.abs() < 1.0 {
-                *guess = (a, b);
-                return f.arrived.then_some(f);
+                return f.arrived.then_some((f, (a, b)));
             }
             let (da, db) = (1e-4, 1e-7);
             let (ha, va, _) = miss(a + da, b);
@@ -457,6 +470,40 @@ impl Planner<'_> {
             b = (b - step_b).clamp(-0.02, 0.03);
         }
         None
+    }
+}
+
+type Found = (f64, Flown, (f64, f64));
+
+impl Planner<'_> {
+    /// Walk from one path that arrives to the best one near it. The first find can be a wild one, far up and
+    /// back down again. Small steps matter: the right pitch law changes quickly with the tilt, and each
+    /// step starts from the last one's.
+    fn climb(&self, start: Found, height: f64) -> Found {
+        let mut best = start;
+        let mut step = 0.1;
+        // How the law changed over the last step, per unit of log tilt.
+        let mut trend = (0.0, 0.0);
+        for _ in 0..60 {
+            let (tilt, now, law) = &best;
+            let next = [step, -step].into_iter().find_map(|d: f64| {
+                let guess = (law.0 + trend.0 * d, law.1 + trend.1 * d);
+                let to = tilt * exp(d);
+                let (f, l) = self.aim(to, height, guess).or_else(|| self.aim(to, height, *law))?;
+                (f.spare > now.spare).then_some((d, (to, f, l)))
+            });
+            if let Some((d, better)) = next {
+                trend = ((better.2.0 - law.0) / d, (better.2.1 - law.1) / d);
+                // Keep going the same way first.
+                step = d;
+                best = better;
+            } else if step.abs() > 0.01 {
+                step /= 2.0;
+            } else {
+                break;
+            }
+        }
+        best
     }
 }
 
@@ -492,17 +539,12 @@ pub fn estimate(
     };
     match goal {
         Goal::Orbit { height_m } => {
-            let mut best: Option<(f64, Flown, (f64, f64))> = None;
-            // Try many tilts and keep the one that leaves most in the tanks.
-            for i in 0..56 {
+            // Try many tilts until one gets there at all, then move to the one that leaves most in the tanks.
+            let first = (0..56).find_map(|i| {
                 let tilt = (0.1 * exp(f64::from(i) * 0.1)).to_radians();
-                let mut guess = best.as_ref().map_or((0.35, 6e-4), |b| b.2);
-                if let Some(f) = plan.aim(tilt, height_m, &mut guess)
-                    && best.as_ref().is_none_or(|b| f.spare > b.1.spare)
-                {
-                    best = Some((tilt, f, guess));
-                }
-            }
+                plan.aim(tilt, height_m, (0.35, 6e-4)).map(|(f, law)| (tilt, f, law))
+            });
+            let best = first.map(|start| plan.climb(start, height_m));
             match best {
                 Some((tilt, _, (a, b))) => {
                     let f = plan.fly(tilt, &Steer::Tangent { a, b }, true, true);

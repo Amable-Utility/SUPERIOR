@@ -163,3 +163,44 @@ fn a_goal_out_of_reach_is_admitted() {
     let e = plan("mercury_redstone", 90.0, Goal::Orbit { height_m: 200e3 }, None);
     assert!(!e.reaches);
 }
+
+/// At these heights the planner used to settle on a detour that shot far up and fell back to the orbit's
+/// height. The rocket was then declared in orbit while on its way into the ground.
+#[test]
+fn the_planner_goes_to_orbit_without_a_detour() {
+    let mut spare = f64::INFINITY;
+    for km in [160.0, 185.0, 200.0, 300.0, 400.0, 600.0] {
+        let e = plan("gemini_booster", 90.0, Goal::Orbit { height_m: km * 1e3 }, Some(6.0));
+        assert!(e.reaches);
+        let top = e.track.iter().map(|t| t[1]).fold(0.0, f64::max);
+        assert!(top < (km + 40.0) * 1e3, "{km} km: it climbs to {top} m first");
+        // A higher orbit always costs more.
+        assert!(
+            e.spare_delta_v_m_s < spare,
+            "{km} km leaves {} m/s, a lower one {spare}",
+            e.spare_delta_v_m_s
+        );
+        spare = e.spare_delta_v_m_s;
+    }
+    let e = plan("gemini_booster", 90.0, Goal::Orbit { height_m: 200e3 }, Some(6.0));
+    let f = fly("gemini_booster", &e.path, Some(6.0), "light");
+    let orbit = f.events.iter().find_map(|e| match e.2 {
+        EventKind::Orbit { low_m, high_m, .. } => Some((low_m, high_m)),
+        _ => None,
+    });
+    let (low, high) = orbit.expect("it reaches orbit");
+    assert!(low > 185e3 && high < 215e3, "{low} to {high}");
+}
+
+/// As fast as an orbit but pointing up or down is not an orbit.
+#[test]
+fn an_orbit_that_dips_into_the_air_does_not_count() {
+    let points = vec![[0.0, 0.0], [2e3, 20e3], [150e3, 250e3], [500e3, 700e3], [900e3, 800e3]];
+    let path = Path { azimuth_deg: 90.0, points, end: End::Orbit, stop_speed_m_s: None };
+    let f = fly("gemini_booster", &path, Some(6.0), "calm");
+    for e in &f.events {
+        if let EventKind::Orbit { low_m, .. } = e.2 {
+            assert!(low_m > 100e3, "called an orbit with its low point at {low_m} m");
+        }
+    }
+}
