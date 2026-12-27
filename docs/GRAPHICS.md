@@ -101,6 +101,21 @@ surfaces and land. Volumetrics cost the most, so they get what is left of the bu
 - Seen from the ground, the roar arrives late, at 340 m/s, and its note drops as the rocket leaves. Near the ground it echoes.
 - How loud each sound is comes from one small function, `levels`, which has its own test. It all fades out where the air ends.
 
+## Performance after all six steps
+Milliseconds for one picture of 1000 x 640, before step 1 and after step 6. Measured without a graphics card, so only the
+ratios mean something. Repeated runs differ by up to a third. It has not been measured on a real graphics card.
+
+| Scene | Lowest | Middle | Highest | Triangles | Draw calls | Processor |
+|---|---|---|---|---|---|---|
+| Saturn V | 174, now 144 to 194 | 302, now 591 | 395, now 1077 | 150,442 | 140 | under 0.04 ms |
+| Drone field | 212, now 199 | 364, now 511 | 539, now 979 | 78,914 | 82 | under 0.03 ms |
+| Two Step | 106, now 108 | 248, now 575 | 340, now 907 | 59,538 | 69 | under 0.03 ms |
+
+- The lowest level costs about the same as before. The game steps down by itself when pictures take longer than 45 ms.
+- The highest level costs two to three times as much as before. Sun shafts were the worst part. Drawing them small
+  took the sky from 992 to 450 ms.
+- Triangles, draw calls and processor time are inside the limits above.
+
 ## Also in this round
 - The rivets that float beside the Mercury capsule: removed, along with doubled ones (`tools/nasa/tidy.mjs`).
 - Real speed can only be judged on a real graphics card. Checks here run without one, so frame rates need the owner's machine.

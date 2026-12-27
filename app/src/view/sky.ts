@@ -29,7 +29,7 @@ uniform bool uAll;               // seen as light for other things: without the 
 uniform sampler2D uMask;
 uniform highp sampler2DArray uSkin; uniform float uDetail;
 uniform int uLand, uSteps, uOct, uWalk;
-uniform sampler2D uClouds; uniform vec4 uPix2;
+uniform sampler2D uClouds, uShafts; uniform vec4 uPix2;
 const float R = ${EARTH_R}.0, HR = 8000.0, HM = 1200.0, TOP = 90000.0, DECK = 3200.0;
 const vec3 BR = vec3(5.8e-6, 13.5e-6, 33.1e-6);
 const float BM = 5.0e-6, SUN = 21.0;
@@ -156,7 +156,7 @@ void main() {
 
   // Light scattered by the air along the ray.
   if (air) {
-    float sr = 0.0, sm = 0.0, last = t0;
+    float sr = 0.0, sm = 0.0, last = t0, shaft = uVol > .5 && uSteps > 12 && uH < 60000.0 && !uAll ? texture2D(uShafts, gl_FragCoord.xy * uPix2.xy).r : 1.0;
     for (int i = 0; i < 24; i++) {
       if (i >= uSteps) break;
       float u = (float(i) + 1.0) / float(uSteps); if (uH < TOP) u *= u;
@@ -167,7 +167,7 @@ void main() {
       float mu = (muS * (R + uH) + t * cs) / (R + h);
       vec3 L = sunlight(h, mu);
       // Shafts of light between the clouds.
-      if (uVol > .5 && uSteps > 12 && h < LOW_ && t < 40000.0) { vec3 g = uPad + d * t; g.y = h; L *= gaps_(g, uSun); }
+      if (h < LOW_ && t < 40000.0) L *= shaft;
       S += Ti * (L * (BR * r * .0597 * (1.0 + cs * cs) + BM * m * phaseM(cs)) + BR * r * .045 * smoothstep(-.1, .2, mu));
     }
     T = exp(-(BR * sr + BM * sm));
@@ -209,6 +209,17 @@ void main() {
   }
   if (uMist > 0.0 || uVol > .5) col = veil_(col, d * (hit ? t1 : 9000.0), uSun, uAirSun);
   gl_FragColor = vec4(min(col, vec3(300.0)), 1.0);
+}`;
+
+/** How much sunlight reaches the air along the way, below the clouds. It has no sharp edges, so it is drawn smaller still. */
+const shafts = groundGlsl + /* glsl */`
+void main() {
+  vec3 d = normalize(vRay); float b = dot(d, uUp) * (1.0 + uH / R), tg = b < 0.0 ? shell(b, 0.0, false) : -1.0, t0 = 0.0, t1;
+  if (uH < LOW_) t1 = tg > 0.0 ? tg : shell(b, LOW_, true); else { t0 = b < 0.0 ? shell(b, LOW_, false) : -1.0; t1 = tg > 0.0 ? tg : shell(b, LOW_, true); }
+  gl_FragColor = vec4(1.0); t1 = min(t1, 40000.0); if (t0 < 0.0 || t1 <= t0) return;
+  ivec2 at = ivec2(gl_FragCoord.xy) & 3; int k = at.x ^ at.y; float off = (float(((k & 1) << 3) | ((at.y & 1) << 2) | (k & 2) | ((at.y & 2) >> 1)) + .5) / 16.0, s = 0.0;
+  for (int i = 0; i < 8; i++) { float t = mix(t0, t1, (float(i) + off) / 8.0); vec3 g = uPad + d * t; g.y = heightAt(b, t); s += gaps_(g, uSun); }
+  gl_FragColor = vec4(s / 8.0);
 }`;
 
 /** The clouds near by, drawn small. A walk through them in steps, and at each a short walk towards the sun. */
@@ -255,13 +266,14 @@ export class Sky {
   /** Light of the clouds near by, and how much they hide. */
   private clouds = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }); private rough = this.clouds.clone();
   /** Adds up blocks of 4 x 4, which wipes out the grain of the coarse steps. */
+  private shafts = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }); private roughShafts = this.shafts.clone(); private rays = new THREE.Scene(); private sun = false;
   private wipe = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vU; void main() { vU = position.xy * .5 + .5; gl_Position = vec4(position.xy, 1.0, 1.0); }', depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { uT: { value: this.rough.texture }, uS: { value: new THREE.Vector2() } },
     fragmentShader: 'varying vec2 vU; uniform sampler2D uT; uniform vec2 uS; void main() { gl_FragColor = (texture2D(uT, vU + uS * vec2(-.5, -.5)) + texture2D(uT, vU + uS * vec2(1.5, -.5)) + texture2D(uT, vU + uS * vec2(-.5, 1.5)) + texture2D(uT, vU + uS * 1.5)) * .25; }' }); private sheet = new THREE.Scene();
   readonly u = {
     uUp: { value: new THREE.Vector3(0, 1, 0) }, uSun: { value: new THREE.Vector3() }, uPad: { value: new THREE.Vector3() },
     uH: { value: 10 }, uPix: { value: 0.001 }, uTime: { value: 0 }, uFlat: { value: 0 }, uPlanet: { value: new THREE.Matrix3() },
     uBlue: { value: new THREE.Vector3() }, uAll: { value: false },
-    uMask: { value: null as THREE.Texture | null }, uLand: { value: 0 }, uSteps: { value: 14 }, uOct: { value: 5 }, uWalk: { value: 24 }, uClouds: { value: this.clouds.texture as THREE.Texture }, uPix2: { value: new THREE.Vector4() }, uSkin: skin.uSkin, uDetail: skin.uDetail, ...air,
+    uMask: { value: null as THREE.Texture | null }, uLand: { value: 0 }, uSteps: { value: 14 }, uOct: { value: 5 }, uWalk: { value: 24 }, uClouds: { value: this.clouds.texture as THREE.Texture }, uShafts: { value: this.shafts.texture as THREE.Texture }, uPix2: { value: new THREE.Vector4() }, uSkin: skin.uSkin, uDetail: skin.uDetail, ...air,
   };
   constructor(redraw: () => void) {
     const g = new THREE.BufferGeometry();
@@ -270,6 +282,7 @@ export class Sky {
     full.frustumCulled = false;
     this.own.add(full);
     const c = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: clouds, uniforms: this.u, depthWrite: false, depthTest: false, blending: THREE.NoBlending })); c.frustumCulled = false; this.near.add(c);
+    const y = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: shafts, uniforms: this.u, depthWrite: false, depthTest: false, blending: THREE.NoBlending })); y.frustumCulled = false; this.rays.add(y);
     const s = new THREE.Mesh(g, this.wipe); s.frustumCulled = false; this.sheet.add(s);
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       vertexShader: 'varying vec2 vU; void main() { vU = position.xy * .5 + .5; gl_Position = vec4(position.xy, 1.0, 1.0); }',
@@ -283,7 +296,11 @@ export class Sky {
     this.u.uMask.value.minFilter = THREE.LinearFilter;
   }
   setSurface(surface: string) { this.u.uLand.value = lands[surface] ?? 3; }
-  quality(q: number) { this.u.uSteps.value = [8, 12, 16][q]!; this.u.uOct.value = [3, 4, 5][q]!; this.grain = [0.38, 0.7, 1][q]!; this.u.uWalk.value = [0, 14, 26][q]!; air.uVol.value = q ? 1 : 0; }
+  quality(q: number) { this.u.uSteps.value = [8, 12, 16][q]!; this.u.uOct.value = [3, 4, 5][q]!; this.grain = [0.38, 0.7, 1][q]!; this.u.uWalk.value = [0, 14, 26][q]!; air.uVol.value = q ? 1 : 0; this.sun = q > 1; }
+  /** Draw something small, and wipe out its grain. */
+  private small(r: THREE.WebGLRenderer, camera: THREE.Camera, what: THREE.Scene, rough: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget) {
+    r.setRenderTarget(rough); r.render(what, camera); const u = this.wipe.uniforms; u.uT!.value = rough.texture; (u.uS!.value as THREE.Vector2).set(1 / rough.width, 1 / rough.height); r.setRenderTarget(to); r.render(this.sheet, camera);
+  }
   private cube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, depthBuffer: false });
   private around = new THREE.CubeCamera(0.1, 10, this.cube);
   private soften: THREE.PMREMGenerator | null = null; private soft: THREE.WebGLCubeRenderTarget | null = null;
@@ -313,10 +330,10 @@ export class Sky {
     this.u.uPix.value = camera.fov * Math.PI / 180 / H;
     if (air.uVol.value) {
       drawPuffs(r); const a = Math.ceil(W * 0.42), b = Math.ceil(H * 0.42), high = this.u.uH.value;
-      if (this.clouds.width !== a || this.clouds.height !== b) { this.clouds.setSize(a, b); this.rough.setSize(a, b); (this.wipe.uniforms.uS!.value as THREE.Vector2).set(1 / a, 1 / b); }
+      if (this.clouds.width !== a || this.clouds.height !== b) { this.clouds.setSize(a, b); this.rough.setSize(a, b); this.shafts.setSize(a >> 1, b >> 1); this.roughShafts.setSize(a >> 1, b >> 1); }
       this.u.uPix2.value.set(1 / W, 1 / H, 1 / a, 1 / b);
       // From far above, the flat sheet does.
-      if (high < 60_000) { r.setRenderTarget(this.rough); r.render(this.near, camera); r.setRenderTarget(this.clouds); r.render(this.sheet, camera); this.clear = false; } else if (!this.clear) { r.setRenderTarget(this.clouds); r.clear(); this.clear = true; }
+      if (high < 60_000) { this.small(r, camera, this.near, this.rough, this.clouds); if (this.sun) this.small(r, camera, this.rays, this.roughShafts, this.shafts); this.clear = false; } else if (!this.clear) { r.setRenderTarget(this.clouds); r.clear(); this.clear = true; }
     }
     r.setRenderTarget(this.target); r.render(this.own, camera); r.setRenderTarget(null);
   }

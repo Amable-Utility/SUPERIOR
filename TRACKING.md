@@ -246,3 +246,5 @@ Weights are ours, paths are planned by the core and flown in calm air.
   flame lights up. Off at the lowest quality.
 - **2026-12-27** Graphics step 6, sound: wind, sea, birds, crickets, and a roar that arrives late and echoes. All worked out by our
   own code. The sound button now also silences the surroundings at once.
+- **2026-12-27** Performance check after all graphics steps: lowest level about as fast as before, highest two to three times
+  heavier, all limits kept. Numbers in `docs/GRAPHICS.md`. Not measured on a real graphics card.

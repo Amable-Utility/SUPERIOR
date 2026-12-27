@@ -60,7 +60,7 @@ vec3 veil_(vec3 col, vec3 way, vec3 sun, vec3 glow) {
   float t = length(way), dy = way.y, a = max(uAirAt.y, 0.0), b = max(a + dy, 0.0), cs = dot(way, sun) / t, thick = 0.0;
   if (uMist > 0.0 && min(a, b) < 160.0) {
     const float H = 14.0; float much = uMist * (abs(b - a) < .5 ? exp(-a / H) * t : H * (exp(-a / H) - exp(-b / H)) / (b - a) * t);
-    if (much > .002) { vec3 q = uAirAt + way * min(1.0, 160.0 / t); q.xz -= uDrift; thick += much * (.35 + 1.3 * textureLod(uPuff, q / vec3(420.0, 160.0, 420.0), 0.0).b); }
+    if (much > .002 && uMist < .0004) thick += much; else if (much > .002) { vec3 q = uAirAt + way * min(1.0, 160.0 / t); q.xz -= uDrift; thick += much * (.35 + 1.3 * textureLod(uPuff, q / vec3(420.0, 160.0, 420.0), 0.0).b); }
   }
   if (uVol > .5 && a > LOW_ - 400.0 && a < HIGH_ + 400.0) thick += THICK_ * .5 * min(t, 900.0) * (cloud_(uAirAt + way * min(.2, 60.0 / t), false) + cloud_(uAirAt + way * min(.7, 300.0 / t), false));
   if (thick <= 0.0) return col;
