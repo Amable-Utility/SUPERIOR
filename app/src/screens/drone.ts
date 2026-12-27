@@ -80,8 +80,8 @@ export function droneScreen(app: App, root: HTMLElement) {
   const cell = (k: string) => { const v = h('b', {}, '–'), u = h('small'); return { el: h('div', {}, h('span', {}, k), h('p', {}, v, u)), set(a: string, b: string) { if (v.textContent !== a) v.textContent = a; if (u.textContent !== b) u.textContent = b; } }; };
   const c = { height: cell('Height'), speed: cell('Speed'), climb: cell('Climb'), away: cell('From start') };
   const charge = h('b', {}, '100%'), level = h('u'), power = h('p', { class: 'hint' });
-  const read = h('section', { class: 'panel dread', 'aria-label': 'Instruments' }, h('div', { class: 'cells' }, c.height.el, c.speed.el, c.climb.el, c.away.el),
-    h('div', { class: 'charge' }, h('span', {}, 'Battery'), charge, h('i', {}, level)), power, map.el);
+  const read = h('div', { class: 'dread', 'aria-label': 'Instruments' }, h('div', { class: 'cells' }, c.height.el, c.speed.el, c.climb.el, c.away.el),
+    h('div', { class: 'charge' }, h('span', {}, 'Battery'), charge, h('i', {}, level), power));
 
   const batteries = choice<string>('Battery', machine.batteries.map(b => [b.id, b.name]), id => { setup.loading.battery = id; showLoad(); void weigh(true); });
   const cargoText = h('output'), cargo = h('input', { type: 'range', id: 'cargo', min: 0, max: machine.cargo.heaviest_kg, step: 0.1, oninput: () => { setup.loading.cargo_kg = Number(cargo.value); showLoad(); void weigh(false); }, onchange: () => void weigh(true) });
@@ -90,15 +90,15 @@ export function droneScreen(app: App, root: HTMLElement) {
   const day = timePick(view);
   const placePick = h('select', { id: 'dplace', onchange: () => { setup.site = placePick.value; void ready(); } }, places.map(p => h('option', { value: p.id }, `${p.name}, ${num(p.altitude_m)} m`)));
   const joints = h('dl', {}), facts = h('dl', { class: 'dfacts' }), wrong = h('div', { class: 'problems', role: 'status' });
-  const load = h('section', { class: 'panel dload', 'aria-label': 'Load the drone' }, h('div', { class: 'group' }, h('span', {}, 'Battery'), batteries.el), h('label', { class: 'cargorow', for: 'cargo' }, h('span', {}, 'Cargo ', cargoText), cargo),
-    h('div', { class: 'balance' }, h('div', { class: 'nearbox' }, near.el), facts), h('p', { class: 'hint' }, 'Drag them. Fans near the weight work harder.'), even, wrong,
-    h('details', { class: 'joints' }, h('summary', {}, 'How much force breaks it'), h('p', { class: 'hint' }, 'The smallest push on the far end of each part that breaks its joint, and the weight that pushes as hard.'), joints),
-    h('div', { class: 'two' }, h('label', {}, 'Wind', windPick), h('label', {}, 'Place', placePick)), h('label', {}, 'Time of day', day), h('button', { type: 'button', class: 'primary big gofly', onclick: () => { packed = true; draw(true); } }, 'Go fly'));
+  const load = h('div', { class: 'dload' }, h('div', { class: 'nearbox' }, near.el),
+    h('div', { class: 'group' }, h('span', {}, 'Battery'), batteries.el, h('label', { class: 'cargorow', for: 'cargo' }, h('span', {}, 'Cargo ', cargoText), cargo), h('div', { class: 'row' }, even), h('p', { class: 'hint' }, 'Drag the battery and cargo. Fans near the weight work harder.')), h('div', { class: 'group' }, facts, wrong),
+    h('div', { class: 'group' }, h('label', {}, 'Place', placePick), h('div', { class: 'two' }, h('label', {}, 'Wind', windPick), h('label', {}, 'Time of day', day))),
+    h('div', { class: 'group go' }, h('button', { type: 'button', class: 'primary', onclick: () => { packed = true; draw(true); } }, 'Go fly'), h('details', { class: 'joints' }, h('summary', {}, 'What breaks it'), h('div', {}, h('p', { class: 'hint' }, 'The smallest push on the far end of each part that breaks its joint, and the weight that pushes as hard.'), joints))));
 
-  const broke = h('section', { class: 'panel dbroke', 'aria-label': 'What broke', hidden: true });
+  const broke = h('div', { class: 'dbroke', 'aria-label': 'What broke', hidden: true });
   const title = h('p', { class: 'headline', role: 'status' });
   const left = stick('Left stick', ['Up', 'Turn right', 'Down', 'Turn left'], (x, y) => { hand.yaw = x; hand.throttle = y; }), right = stick('Right stick', ['Forward', 'Right', 'Back', 'Left'], (x, y) => { hand.roll = x; hand.pitch = y; });
-  const fly = h('button', { type: 'button', class: 'primary big', onclick: () => upOrDown() }, 'Take off'), engines = h('button', { type: 'button', onclick: () => startStop() }, 'Start fans'), again = h('button', { type: 'button', onclick: () => void ready() }, 'Back to start');
+  const fly = h('button', { type: 'button', class: 'primary', onclick: () => upOrDown() }, 'Take off'), engines = h('button', { type: 'button', onclick: () => startStop() }, 'Start fans'), again = h('button', { type: 'button', onclick: () => void ready() }, 'Back to start');
   const modes = choice<FlyMode>('Flight mode', [['steady', 'Steady'], ['tilt', 'Tilt'], ['manual', 'Manual']], m => setMode(m)), cams = choice<CameraMode>('Camera', [['chase', 'Follow'], ['onboard', 'On board'], ['ground', 'Pilot']], m => setCam(m));
   const mute = iconButton('sound', 'Sound off', () => { sound.on = ambience.on = !sound.on; hear(0); mute.replaceChildren(icon(sound.on ? 'sound' : 'mute') as unknown as Node); mute.setAttribute('aria-label', sound.on ? 'Sound off' : 'Sound on'); mute.title = sound.on ? 'Sound off' : 'Sound on'; });
   const state = h('span', {}), modeHint = h('p', { class: 'hint' });
@@ -108,9 +108,9 @@ export function droneScreen(app: App, root: HTMLElement) {
     h('h2', {}, 'Flight modes'), h('dl', {}, h('dt', {}, 'Steady'), h('dd', {}, 'Holds its place and height when you let go. The right stick sets speed.'), h('dt', {}, 'Tilt'), h('dd', {}, 'Stays level and holds height, but drifts with the wind. The right stick sets the lean.'), h('dt', {}, 'Manual'), h('dd', {}, 'The left stick drives the fans directly and the right one sets how fast it rolls. It can flip, and nothing levels it for you.')),
     h('button', { type: 'button', onclick: () => helpBox.close() }, 'Close'));
   helpBox.addEventListener('click', e => { if (e.target === helpBox) helpBox.close(); });
-  const middle = h('div', { class: 'dmid' }, h('div', { class: 'row' }, engines, fly, again), h('div', { class: 'row' }, modes.el, cams.el), modeHint, h('div', { class: 'row padstate' }, state, h('button', { type: 'button', class: 'link', onclick: () => helpBox.showModal() }, 'Controls'), mute));
-  const controls = h('section', { class: 'panel dctl', 'aria-label': 'Drone controls' }, left.el, middle, right.el);
-  root.append(read, load, broke, title, controls, helpBox);
+  const middle = h('div', { class: 'dmid' }, read, h('div', { class: 'row' }, engines, fly, again), h('div', { class: 'row' }, modes.el, cams.el), modeHint, h('div', { class: 'row padstate' }, state, h('button', { type: 'button', class: 'link', onclick: () => helpBox.showModal() }, 'Controls'), mute));
+  const deck = h('div', { class: 'dctl' }, left.el, middle, right.el, h('div', { class: 'mapbox' }, map.el)), controls = h('section', { class: 'panel dock', 'aria-label': 'Drone' }, broke, load, deck);
+  root.append(title, controls, helpBox);
 
   const on = () => look?.phase !== undefined && look.phase !== 'off' && look.phase !== 'crashed';
   const order = (o: DroneOrder) => { sound.start(); touched = touched || o === 'start' || o === 'take_off'; view.setLive(true); return core.droneOrder(o); };
@@ -199,7 +199,7 @@ export function droneScreen(app: App, root: HTMLElement) {
     const p = l.phase;
     if (all) {
       const fresh = p === 'off' && l.battery.left === 1 && !touched;
-      root.dataset.phase = p; load.hidden = !fresh || packed; broke.hidden = p !== 'crashed' || !l.joints; seen = 0;
+      root.dataset.phase = p; load.hidden = !fresh || packed; deck.hidden = !load.hidden; broke.hidden = p !== 'crashed' || !l.joints; seen = 0;
       fly.textContent = p === 'crashed' ? 'Try again' : p === 'flying' ? 'Land' : p === 'landing' ? 'Stop landing' : 'Take off'; engines.textContent = p === 'off' ? 'Start fans' : 'Stop fans'; engines.disabled = p === 'flying' || p === 'landing' || p === 'crashed'; again.hidden = (fresh && !packed) || p === 'crashed'; fit();
     }
     if (l.joints && p === 'crashed') { const n = l.joints.filter(j => j.broke).length; if (n !== seen) { seen = n; broke.hidden = false; broke.replaceChildren(damage(l.joints)); } }
@@ -217,10 +217,7 @@ export function droneScreen(app: App, root: HTMLElement) {
   }
 
   function fit() {
-    const small = innerWidth <= 760, b = controls.getBoundingClientRect(), r = read.getBoundingClientRect(); title.style.bottom = `${innerHeight - b.top + 14}px`;
-    root.style.setProperty('--low', `${b.height}px`);
-    const low = load.hidden || !small ? innerHeight - b.top : innerHeight - load.getBoundingClientRect().top;
-    view.setInsets(small ? { left: 0, right: 0, top: r.bottom, bottom: low } : { left: r.right * 0.6, right: load.hidden ? 0 : innerWidth - load.getBoundingClientRect().left, top: 40, bottom: low * 0.8 });
+    view.setInsets({ left: 0, right: 0, top: innerWidth <= 640 ? 110 : 40, bottom: (innerHeight - controls.getBoundingClientRect().top) * 0.9 });
   }
   const keyDown = (e: KeyboardEvent) => { if (helpBox.open || /INPUT|SELECT|TEXTAREA/.test((e.target as HTMLElement).tagName) && (e.target as HTMLInputElement).type !== 'range' || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (k in keys || k === 'r' || k === 'v') { if ((e.target as HTMLElement).closest?.('.piece, input')) return; down.add(k); e.preventDefault(); } };
   const keyUp = (e: KeyboardEvent) => { down.delete(e.key.toLowerCase()); }, letGo = () => down.clear();

@@ -3,18 +3,19 @@
 <head>
 <meta charset="utf-8">
 <title>Superior rocket simulator</title>
-<meta name="claude:search" content="A 3D flight simulator with a rocket test and a drone test. Fly a four-fan drone with a PS4 controller, and see how each fan and the battery respond to the sticks and to where the weight sits. Or build a rocket: stack real rocket parts such as Saturn V stages, capsules, tanks and engines, weigh them by material density, estimate or hand-draw a flight path, then launch and watch from several cameras. A game like Kerbal Space Program with real parts and realistic physics. White instrument panels over a daylight launch site.">
+<meta name="claude:search" content="A 3D flight simulator with a rocket test and a drone test. Fly a four-fan drone with a PS4 controller, and see how each fan and the battery respond to the sticks and to where the weight sits. Or build a rocket: stack real rocket parts such as Saturn V stages, capsules, tanks and engines, weigh them by material density, estimate or hand-draw a flight path, then launch and watch from several cameras. A game like Kerbal Space Program with real parts and realistic physics. Quiet slate panels over a daylight launch site.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500&display=swap">
 </head>
 <body data-mode="menu">
 <canvas id="scene" aria-label="3D view. Drag to turn, scroll to zoom."></canvas>
 <header id="top">
   <h1>Superior</h1>
-  <button type="button" id="home">Main menu</button>
-  <div id="bar"></div>
+  <div class="panel title"><div id="bar-name"></div><p id="sub"></p></div>
+  <div class="panel quick"><div id="bar"></div>
   <nav aria-label="Steps"><button type="button" data-go="build">Build</button><button type="button" data-go="path">Path</button><button type="button" data-go="fly">Fly</button></nav>
+  <button type="button" id="home">Main menu</button></div>
 </header>
 <main>
   <div id="menu-screen" class="screen" hidden></div>

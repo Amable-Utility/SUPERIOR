@@ -10,7 +10,7 @@ import { flyScreen } from './screens/fly.ts';
 import { menuScreen } from './screens/menu.ts';
 import { pathScreen } from './screens/path.ts';
 import { Store, fromPreset, readDesign } from './store.ts';
-import { h, iconButton, toClipboard } from './ui.ts';
+import { h, iconButton, mass, short, toClipboard } from './ui.ts';
 import { blow } from './view/site.ts';
 import { View } from './view/view.ts';
 
@@ -60,7 +60,7 @@ async function start(given: unknown) {
         try { await openRocket(); } catch (e) { fail(e); return; }
         if (mode !== next) return;
       }
-      screens[next].enter();
+      title(); screens[next].enter();
     },
     say(text) { toast.textContent = text; toast.classList.add('on'); clearTimeout(sayTimer); sayTimer = window.setTimeout(() => toast.classList.remove('on'), 2600 + text.length * 45); },
     busy(text) { work.textContent = text ?? ''; work.classList.toggle('on', !!text); },
@@ -82,7 +82,12 @@ async function start(given: unknown) {
     h('div', { class: 'row' }, h('button', { type: 'button', onclick: async () => { code.value = JSON.stringify({ schema: 'superior/build@1', ...store.design }); code.select(); app.say(await toClipboard(code.value) ? 'Design copied.' : 'Copy the selected text to keep it.'); } }, 'Copy this design'),
       h('button', { type: 'button', onclick: () => { const d = readDesign(code.value); if (d) load(d); else app.say('That text is not a rocket design.'); } }, 'Open pasted design'), h('button', { type: 'button', onclick: () => menu.close() }, 'Close')));
   menu.addEventListener('click', e => { if (e.target === menu) menu.close(); });
-  at('bar').append(h('button', { type: 'button', class: 'rockets', onclick: () => { code.value = ''; menu.showModal(); } }, 'Rockets'), name, undo, redo);
+  at('bar').append(h('button', { type: 'button', class: 'rockets', onclick: () => { code.value = ''; menu.showModal(); } }, 'Rockets'), undo, redo);
+  const plainName = h('span', { hidden: true }, 'Drone test'), sub = at('sub'); at('bar-name').append(name, plainName);
+  const title = () => {
+    const drone = mode === 'drone', f = store.facts; name.hidden = drone; plainName.hidden = !drone;
+    sub.textContent = drone ? 'Four fans, one battery' : f ? `${f.report?.volume ? mass(f.report.volume.total_kg) + ', ' : ''}${short(f.layout.length_m)} m tall, ${f.layout.stages.length} ${f.layout.stages.length === 1 ? 'stage' : 'stages'}` : '';
+  };
   const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-go]')];
   for (const b of tabs) b.addEventListener('click', () => { if (b.dataset.go !== mode) void app.go(b.dataset.go as Mode); });
 
@@ -102,7 +107,7 @@ async function start(given: unknown) {
     if (document.activeElement !== name) name.value = store.design.name;
     undo.disabled = !store.undoLabel; redo.disabled = !store.redoLabel;
     undo.title = store.undoLabel ? `Undo ${store.undoLabel}` : 'Undo'; redo.title = store.redoLabel ? `Redo ${store.redoLabel}` : 'Redo';
-    const p = show(); first ??= p;
+    title(); const p = show(); first ??= p;
   });
   /** The rocket and its pad are only loaded when someone goes there. */
   async function openRocket() {

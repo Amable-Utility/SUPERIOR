@@ -17,36 +17,34 @@ export function buildScreen(app: App, root: HTMLElement) {
   let picked: number | null = null;   // index into items
   let search = '', kind = '', onlyFits = true;
 
-  // ---- parts to add ----
-  const list = h('div', { class: 'parts' });
-  const find = h('input', { type: 'search', id: 'part-search', placeholder: 'Search parts', 'aria-label': 'Search parts', oninput: () => { search = find.value.toLowerCase(); drawParts(); } });
+  type Tab = 'parts' | 'rocket' | 'stuff' | 'seams';
+  // ---- the panel at the bottom ----
+  const cards = h('div', { class: 'cards' }), pick = h('div', { class: 'pick', hidden: true });
+  const find = h('input', { type: 'search', id: 'part-search', placeholder: 'Search', 'aria-label': 'Search parts', oninput: () => { search = find.value.toLowerCase(); drawParts(); } });
   const pickKind = h('select', { id: 'part-kind', 'aria-label': 'Kind of part', onchange: () => { kind = pickKind.value; drawParts(); } }, kinds.map(([v, t]) => h('option', { value: v }, t)));
   const fitBox = h('input', { type: 'checkbox', id: 'part-fits', checked: true, onchange: () => { onlyFits = fitBox.checked; drawParts(); } });
-  const where = h('p', { class: 'hint' });
-  const left = h('section', { class: 'panel left', 'aria-label': 'Add parts' }, h('div', { class: 'fields' }, find, pickKind, h('label', { class: 'check', for: 'part-fits' }, fitBox, 'Only parts that fit')), where, list);
-
-  // ---- the rocket ----
-  const facts = h('div', { class: 'facts' }), stack = h('ol', { class: 'stack' }), stuff = h('div', { class: 'stuff' }), seams = h('div', { class: 'seams' }), problems = h('div', { class: 'problems', role: 'status' });
-  const tabs = choice<'stack' | 'stuff' | 'seams'>('Show', [['stack', 'Parts'], ['stuff', 'Materials'], ['seams', 'Joints']], t => { right.dataset.tab = t; tabs.set(t); });
-  const right = h('section', { class: 'panel right', 'aria-label': 'Your rocket', 'data-tab': 'stack' }, facts, problems, tabs.el, stack, stuff, seams);
-  tabs.set('stack');
-
-  const side = choice<'left' | 'right'>('Panel', [['right', 'Rocket'], ['left', 'Add parts']], s => { root.dataset.side = s; side.set(s); fitPanels(); });
-  side.el.classList.add('sides'); side.set('right'); root.dataset.side = 'right';
-
-  const cut = h('button', { type: 'button', class: 'tool', 'aria-pressed': 'false', onclick: async () => {
+  const filters = h('div', { class: 'row filters' }, pickKind, find, h('label', { class: 'check', for: 'part-fits' }, fitBox, 'Only what fits'));
+  const facts = h('div', { class: 'facts' }), stack = h('ol', { class: 'cards stack' }), rocket = h('div', { class: 'whole' }, facts, stack), stuff = h('div', { class: 'grid stuff' }), seams = h('div', { class: 'grid seams' });
+  const tabs = choice<Tab>('Show', [['parts', 'Parts'], ['rocket', 'Rocket'], ['stuff', 'Materials'], ['seams', 'Joints']], t => { dock.dataset.tab = t; tabs.set(t); shut(false); if (t === 'rocket') drawStack(); });
+  const cut = h('button', { type: 'button', class: 'tool', 'aria-pressed': 'false', 'aria-label': 'Look inside', title: 'Look inside', onclick: async () => {
     const on = !view.rocket.isOpen;
     cut.setAttribute('aria-pressed', String(on));
     if (on) app.busy('Loading the insides');
     await view.rocket.setCut(on); app.busy(null); view.redraw();
-  } }, icon('cut') as unknown as Node, 'Look inside');
-  const whole = h('button', { type: 'button', class: 'tool', onclick: () => view.frame() }, icon('look') as unknown as Node, 'Whole rocket');
-  const tools = h('div', { class: 'tools' }, cut, whole);
-  root.append(left, right, side.el, tools);
+  } }, icon('cut') as unknown as Node, h('span', {}, 'Look inside'));
+  const whole = iconButton('look', 'Show the whole rocket', () => view.frame());
+  const fold = iconButton('down', 'Hide the panel', () => shut(!dock.classList.contains('shut')));
+  const dock = h('section', { class: 'panel dock', 'aria-label': 'Build', 'data-tab': 'parts' }, h('div', { class: 'head' }, tabs.el, filters, h('div', { class: 'row ends' }, cut, whole, fold)), pick, cards, rocket, stuff, seams);
+  tabs.set('parts');
+  function shut(on: boolean) { dock.classList.toggle('shut', on); fold.replaceChildren(icon(on ? 'up' : 'down') as unknown as Node); fold.setAttribute('aria-label', on ? 'Show the panel' : 'Hide the panel'); fold.title = on ? 'Show the panel' : 'Hide the panel'; fitPanels(); view.frame(); }
+  // A wheel that only goes up and down also moves the row of cards.
+  for (const row of [cards, stack] as HTMLElement[]) row.addEventListener('wheel', e => { if (!e.deltaX && row.scrollWidth > row.clientWidth) { row.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+  const chip = h('div', { class: 'chip', role: 'status' });
+  root.append(chip, dock);
 
   const items = () => store.items;
   const select = (i: number | null, focus = false) => {
-    picked = i; drawStack(); drawParts();
+    picked = i; drawPick(); drawStack(); drawParts(); fitPanels();
     const at = i === null ? null : partIndex(i);
     view.rocket.select(at); view.redraw();
     if (focus && at !== null) view.focus(at);
@@ -76,20 +74,34 @@ export function buildScreen(app: App, root: HTMLElement) {
       if (isSurface(p)) { it[at]!.surface = it[at]!.surface.filter(s => parts.get(s.part)!.category !== p.category); it[at]!.surface.push({ part: p.id, offset_y_m: Math.min(0.03, parts.get(it[at]!.part)!.length_m - p.length_m) }); }
       else it.splice(at, 0, { part: p.id, surface: [] });
     }).then(() => select(at));
-    if (!fits) app.say('Added, but it does not fit its neighbours yet. See the notes above the list.');
+    if (!fits) app.say('Added, but it does not fit its neighbours yet. See the note at the top left.');
+  }
+  /** Whether this part can stand in for the picked one. */
+  function swaps(p: Part): boolean {
+    const all = items(), old = parts.get(all[picked ?? -1]?.part ?? ''); if (!old || isSurface(p) || p.category !== old.category || p.id === old.id) return false;
+    return fitsAt(p, all.filter((_, i) => i !== picked), picked!);
+  }
+  function swap(p: Part) {
+    const at = picked!, old = parts.get(items()[at]!.part)!;
+    void store.restack(`replacing ${old.display}`, it => {
+      // Fins stay on if the new part can carry them.
+      const keep = it[at]!.surface.filter(s => { const f = parts.get(s.part)!; return (f.fits ?? f.diameter_m) === p.diameter_m && f.length_m <= p.length_m; }).map(s => ({ ...s, offset_y_m: Math.min(s.offset_y_m, p.length_m - parts.get(s.part)!.length_m) }));
+      it.splice(at, 1, { part: p.id, surface: keep });
+    }).then(() => { select(at); app.say(`${old.display} replaced.`); });
   }
 
+  const photo = (p: Part) => { const i = h('img', { alt: '', width: 176, height: 88 }); view.pictures.show(i, p); return i; };
+  let drawnParts = '';
   function drawParts() {
     const all = items(), near = picked === null ? all.length : picked + 1;
     const w = store.facts?.weights.parts ?? {};
     const match = partList.filter(p => (!kind || p.category === kind) && (!search || `${p.display} ${p.family} ${p.category}`.toLowerCase().includes(search)))
-      .filter(p => !onlyFits || !all.length || placeFor(p, all, near) >= 0);
-    where.textContent = picked === null ? 'Click a part to add it where it fits. Pick a part of the rocket first to add below it.' : `Adds below ${parts.get(all[picked]?.part ?? '')?.display ?? 'the pick'} if it fits there, or at the nearest place that works.`;
-    const groups = new Map<string, Part[]>();
-    for (const p of match) groups.set(p.family, [...(groups.get(p.family) ?? []), p]);
-    list.replaceChildren(...[...groups].flatMap(([name, ps]) => [h('h3', {}, name), ...ps.map(p => h('button', { type: 'button', class: 'part', title: p.provenance, onclick: () => add(p) },
-      h('b', {}, p.display), h('span', {}, `${short(p.diameter_m)} m wide, ${short(p.length_m)} m, ${mass(w[p.id]?.[0] ?? 0)}`)))]));
-    if (!match.length) list.append(h('p', { class: 'hint' }, onlyFits ? 'Nothing fits here. Untick “Only parts that fit” to see everything; adapters join different widths.' : 'No part has that name.'));
+      .map(p => ({ p, swap: swaps(p) })).filter(({ p, swap }) => swap || !onlyFits || !all.length || placeFor(p, all, near) >= 0).sort((a, b) => Number(b.swap) - Number(a.swap));
+    const key = JSON.stringify([match.map(m => [m.p.id, m.swap, w[m.p.id]?.[0]])]); if (key === drawnParts) return; drawnParts = key;
+    cards.scrollLeft = 0;
+    cards.replaceChildren(...match.map(({ p, swap: can }) => h('article', { class: 'item', title: p.provenance }, h('b', {}, p.display), photo(p),
+      h('div', { class: 'foot' }, h('span', {}, `${short(p.diameter_m)} m wide`, h('br'), mass(w[p.id]?.[0] ?? 0)), h('button', { type: 'button', 'aria-label': `${can ? 'Replace with' : 'Add'} ${p.display}`, onclick: () => can ? swap(p) : add(p) }, can ? 'Replace' : 'Add')))));
+    if (!match.length) cards.append(h('p', { class: 'hint' }, onlyFits ? 'Nothing fits here. Untick “Only what fits” to see everything. Adapters join different widths.' : 'No part has that name.'));
   }
 
   /** Type in a part's own weight. Volume times density is always one click away. */
@@ -100,50 +112,59 @@ export function buildScreen(app: App, root: HTMLElement) {
         const x = (e.target as HTMLInputElement).valueAsNumber;
         if (!goodWeight(x)) { app.say('A weight must be between 0.001 kg and 10,000,000 kg.'); drawStack(); return; }
         save(Math.abs(x - own) < own * 1e-5 ? undefined : x);
-      } }), set !== undefined && h('button', { type: 'button', class: 'link', onclick: () => save(undefined) }, `Back to ${mass(own)}, from its materials`));
+      } }), set !== undefined && h('button', { type: 'button', class: 'link', onclick: () => save(undefined) }, `Back to ${mass(own)}`));
   }
   /** Change one item of the list inside the design. */
   const reweigh = (d: Design, i: number, fn: (it: Item) => void) => { const it = toItems(d.build); fn(it[i]!); d.build = toBuild(it); };
 
+  /** The picked part: its weight, its place and its fins. */
+  function drawPick() {
+    const all = items(), i = picked, it = i === null ? undefined : all[i], w = store.facts.weights.parts; pick.hidden = !it; if (!it || i === null) return;
+    // Keep the slider that is being dragged.
+    const held = document.activeElement?.id?.startsWith('fin-') ? document.activeElement.id : ''; if (held && pick.dataset.at === String(i) && pick.querySelector('#' + held)) return;
+    const p = parts.get(it.part)!; pick.dataset.at = String(i);
+    pick.replaceChildren(h('b', {}, p.display),
+      weightField(`weight-${i}`, p.display, w[p.id]?.[0] ?? 0, it.dry_kg, (d, kg) => reweigh(d, i, x => { if (kg === undefined) delete x.dry_kg; else x.dry_kg = kg; })),
+      h('div', { class: 'acts' },
+        iconButton('up', 'Move up', () => move(i, -1), i === 0 ? { disabled: true } : {}), iconButton('down', 'Move down', () => move(i, 1), i === all.length - 1 ? { disabled: true } : {}),
+        iconButton('zoom', 'Look closer', () => select(i, true)), iconButton('bin', 'Remove', () => { void store.restack(`removing ${p.display}`, x => { x.splice(i, 1); }).then(() => select(null)); }, all.length === 1 ? { disabled: true } : {})),
+      ...it.surface.map((s, k) => {
+        const f = parts.get(s.part)!, room = p.length_m - f.length_m;
+        return h('div', { class: 'fin' }, h('span', {}, f.display),
+          weightField(`weight-${i}-${k}`, f.display, w[f.id]?.[0] ?? 0, s.dry_kg, (d, kg) => reweigh(d, i, x => { const y = x.surface[k]!; if (kg === undefined) delete y.dry_kg; else y.dry_kg = kg; })),
+          room > 0.05 && h('input', { type: 'range', id: `fin-${i}-${k}`, min: 0, max: room, step: room / 100, value: s.offset_y_m, 'aria-label': `Height of ${f.display}`, title: 'Height on the part', oninput: (e: Event) => {
+            const y = Number((e.target as HTMLInputElement).value);
+            void store.edit(`moving ${f.display}`, d => { const st = d.build.stages; let n = i; for (const g of st) { if (n < g.stack.length) { const mine = g.surface!.filter(x => x.on === n)[k]; if (mine) mine.offset_y_m = y; break; } n -= g.stack.length; } }, `fin-${i}-${k}`);
+          } }),
+          iconButton('bin', `Remove ${f.display}`, () => void store.restack(`removing ${f.display}`, x => { x[i]!.surface.splice(k, 1); })));
+      }),
+      iconButton('close', 'Let go of this part', () => select(null), { class: 'icon last' }));
+  }
+
+  /** The rocket as a row of cards, nose first. */
   function drawStack() {
-    const all = items(), w = store.facts.weights.parts;
-    let stage = 0;
-    const firing = store.facts.report?.firing_order ?? [];
+    const all = items(), w = store.facts.weights.parts, firing = store.facts.report?.firing_order ?? []; let stage = 0;
     const rows: HTMLElement[] = [];
     all.forEach((it, i) => {
       const p = parts.get(it.part)!;
       if (i === 0 || p.separates) {
         const r = firing.find(x => x.stage === stage);
-        rows.push(h('li', { class: 'stage' }, h('b', {}, `Stage ${store.design.build.stages.length - stage}`), r ? h('span', {}, `${short(r.twr)}× its weight, ${num(r.burn_time_s)} s burn`) : h('span', {}, store.facts.report ? 'No engine' : '')));
+        rows.push(h('li', { class: 'stage' }, h('b', {}, `Stage ${store.design.build.stages.length - stage}`), h('span', {}, r ? `Push ${short(r.twr)}× its weight` : store.facts.report ? 'No engine' : ''), r && h('span', {}, `Burns ${num(r.burn_time_s)} s`)));
         stage++;
       }
-      rows.push(h('li', { class: i === picked ? 'on' : '' },
-        h('button', { type: 'button', class: 'row', 'aria-pressed': String(i === picked), onclick: () => select(i === picked ? null : i), ondblclick: () => select(i, true) }, h('b', {}, p.display), h('span', {}, it.dry_kg !== undefined && h('i', {}, 'set '), mass(it.dry_kg ?? w[p.id]?.[0] ?? 0))),
-        i === picked && weightField(`weight-${i}`, p.display, w[p.id]?.[0] ?? 0, it.dry_kg, (d, kg) => reweigh(d, i, x => { if (kg === undefined) delete x.dry_kg; else x.dry_kg = kg; })),
-        i === picked && h('div', { class: 'acts' },
-          iconButton('up', 'Move up', () => move(i, -1), i === 0 ? { disabled: true } : {}), iconButton('down', 'Move down', () => move(i, 1), i === all.length - 1 ? { disabled: true } : {}),
-          iconButton('look', 'Look closer', () => select(i, true)), iconButton('bin', 'Remove', () => { void store.restack(`removing ${p.display}`, x => { x.splice(i, 1); }).then(() => select(null)); }, all.length === 1 ? { disabled: true } : {})),
-        it.surface.map((s, k) => {
-          const f = parts.get(s.part)!, room = p.length_m - f.length_m;
-          return h('div', { class: 'fin' }, h('span', {}, `${f.display}, ${mass(s.dry_kg ?? w[f.id]?.[0] ?? 0)}${s.dry_kg !== undefined ? ' set' : ''}`),
-            i === picked && weightField(`weight-${i}-${k}`, f.display, w[f.id]?.[0] ?? 0, s.dry_kg, (d, kg) => reweigh(d, i, x => { const y = x.surface[k]!; if (kg === undefined) delete y.dry_kg; else y.dry_kg = kg; })),
-            i === picked && room > 0.05 && h('input', { type: 'range', id: `fin-${i}-${k}`, min: 0, max: room, step: room / 100, value: s.offset_y_m, 'aria-label': `Height of ${f.display}`, oninput: (e: Event) => {
-              const y = Number((e.target as HTMLInputElement).value);
-              void store.edit(`moving ${f.display}`, d => { const st = d.build.stages; let n = i; for (const g of st) { if (n < g.stack.length) { const mine = g.surface!.filter(x => x.on === n)[k]; if (mine) mine.offset_y_m = y; break; } n -= g.stack.length; } }, `fin-${i}-${k}`);
-            } }),
-            i === picked && iconButton('bin', `Remove ${f.display}`, () => void store.restack(`removing ${f.display}`, x => { x[i]!.surface.splice(k, 1); })));
-        })));
+      rows.push(h('li', { class: 'item' + (i === picked ? ' on' : '') }, h('button', { type: 'button', class: 'over', 'aria-pressed': String(i === picked), 'aria-label': p.display, onclick: () => select(i === picked ? null : i), ondblclick: () => select(i, true) }), h('b', {}, p.display), photo(p),
+        h('div', { class: 'foot' }, h('span', {}, it.surface.map(s => parts.get(s.part)!.display).join(', ')), h('span', {}, mass(it.dry_kg ?? w[p.id]?.[0] ?? 0), it.dry_kg !== undefined && ' (set)'))));
     });
-    // Keep the slider that is being dragged.
-    const held = document.activeElement?.id?.startsWith('fin-') ? document.activeElement.id : '';
-    if (held) { const now = stack.querySelector<HTMLInputElement>('#' + held); if (now && rows.some(r => r.querySelector('#' + held))) return; }
-    stack.replaceChildren(...rows);
+    const x = stack.scrollLeft; stack.replaceChildren(...rows); stack.scrollLeft = x;
+    // Bring the picked part into view, moving only this row.
+    const on = stack.querySelector<HTMLElement>('.on'); if (on) { const a = on.getBoundingClientRect(), b = stack.getBoundingClientRect(); if (a.left < b.left) stack.scrollLeft += a.left - b.left - 12; else if (a.right > b.right) stack.scrollLeft += a.right - b.right + 12; }
   }
   const move = (i: number, by: number) => void store.restack('moving a part', x => { const [a] = x.splice(i, 1); x.splice(i + by, 0, a!); }).then(() => select(i + by));
 
   function drawFacts() {
     const { report: r, layout: l, problems: bad } = store.facts, v = r?.volume, first = r?.firing_order[0];
-    problems.replaceChildren(...(bad.length ? [h('b', {}, bad.length === 1 ? 'One thing to fix before it can fly' : `${bad.length} things to fix before it can fly`), h('ul', {}, bad.map(b => h('li', {}, b)))] : []));
+    chip.classList.toggle('bad', !!bad.length);
+    chip.replaceChildren(icon(bad.length ? 'warn' : 'good') as unknown as Node, bad.length ? h('details', {}, h('summary', {}, bad.length === 1 ? 'One thing to fix' : `${bad.length} things to fix`), h('ul', {}, bad.map(b => h('li', {}, b)))) : 'Ready to fly');
     const one = (k: string, value: string, note?: string) => h('div', {}, h('dt', {}, k), h('dd', {}, value, note ? h('small', {}, note) : null));
     const sum = v ? v.hardware_m3 + v.propellant_m3 + Math.max(v.empty_m3, 0) : 1;
     facts.replaceChildren(h('dl', {},
@@ -158,7 +179,7 @@ export function buildScreen(app: App, root: HTMLElement) {
   function drawStuff() {
     const { report: r, weights: w } = store.facts, used = Object.entries(r?.volume?.materials ?? {}).sort((a, b) => b[1].kg - a[1].kg);
     if (stuff.contains(document.activeElement)) return;
-    stuff.replaceChildren(h('p', { class: 'hint' }, 'Weight is volume times density. Change a density, in kg per cubic metre, and the whole rocket is weighed again. Parts with a weight you typed in keep it.'),
+    stuff.replaceChildren(h('p', { class: 'hint' }, 'Weight is volume times density. Change a density, in kg per cubic metre, and the rocket is weighed again. A weight you typed in stays.'),
       ...used.map(([id, a]) => {
         const real = w.real[id]!, now = w.densities[id]!, changed = store.design.densities[id] !== undefined;
         return h('div', { class: 'stuffrow' }, h('label', { for: 'density-' + id }, h('b', {}, materialName(id)), h('span', {}, `${volume(a.m3)}, ${mass(a.kg)}`)),
@@ -181,15 +202,12 @@ export function buildScreen(app: App, root: HTMLElement) {
       }));
   }
 
-  function fitPanels() {
-    const wide = innerWidth > 1040, phone = innerWidth <= 640, box = (root.dataset.side === 'left' ? left : right).getBoundingClientRect();
-    view.setInsets(phone ? { left: 0, right: 0, top: 60, bottom: innerHeight - box.top } : wide ? { left: left.getBoundingClientRect().right, right: innerWidth - right.getBoundingClientRect().left, top: 60, bottom: 10 } : { left: 0, right: innerWidth - box.left, top: 60, bottom: 10 });
-  }
+  function fitPanels() { view.setInsets({ left: 0, right: 0, top: innerWidth <= 640 ? 110 : 20, bottom: innerHeight - dock.getBoundingClientRect().top }); }
 
   store.on(() => {
     if (!store.facts) return;
     if (picked !== null && picked >= items().length) picked = null;
-    drawFacts(); drawStack(); drawParts(); drawStuff(); drawSeams();
+    drawFacts(); drawPick(); drawStack(); drawParts(); drawStuff(); drawSeams();
   });
   return {
     enter() { view.mode = 'orbit'; view.moment = null; view.setLive(false); fitPanels(); view.frame(); if (picked !== null) select(picked); },

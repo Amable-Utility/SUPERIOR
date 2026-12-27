@@ -38,10 +38,10 @@ export class Rocket {
   readonly cut = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
 
   constructor() {
-    const orange = new THREE.MeshBasicMaterial({ color: 0xff4f00, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-    const line = new THREE.MeshBasicMaterial({ color: 0xff4f00, depthTest: false, transparent: true, toneMapped: false });
+    const soft = new THREE.MeshBasicMaterial({ color: 0x7ba3c6, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    const line = new THREE.MeshBasicMaterial({ color: 0x3e6587, depthTest: false, transparent: true, toneMapped: false });
     const ring = new THREE.TorusGeometry(1, 0.012, 6, 64).rotateX(Math.PI / 2);
-    this.mark.add(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 48, 1, true), orange), new THREE.Mesh(ring, line), new THREE.Mesh(ring, line));
+    this.mark.add(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 48, 1, true), soft), new THREE.Mesh(ring, line), new THREE.Mesh(ring, line));
     this.mark.children.forEach(c => { c.renderOrder = 20; });
     this.mark.visible = false;
     this.group.add(this.mark);

@@ -48,7 +48,7 @@ export function pathScreen(app: App, root: HTMLElement) {
   const again = h('button', { type: 'button', class: 'wide', onclick: () => void guess() }, 'Estimate the path again');
   const steerOnly = h('div', { class: 'group' }, goal.el, height.el, limit.el, h('label', { class: 'check', for: 'no-limit' }, noLimit, 'No limit'), again);
   const result = h('div', { class: 'result', role: 'status' });
-  const settings = h('section', { class: 'panel plan', 'aria-label': 'Where to go' }, result, steerOnly, h('div', { class: 'group' }, rail.el, head.el,
+  const settings = h('div', { class: 'plan' }, result, steerOnly, h('div', { class: 'group' }, rail.el, head.el,
     h('label', { class: 'field', for: 'site' }, h('span', {}, 'Launch from'), site), h('label', { class: 'field', for: 'wind' }, h('span', {}, 'Wind'), wind), h('label', { class: 'field', for: day.id }, h('span', {}, 'Time of day'), day)));
 
   // ---- the chart ----
@@ -59,8 +59,9 @@ export function pathScreen(app: App, root: HTMLElement) {
   const zoom = choice<'all' | 'start'>('Zoom', [['all', 'Whole flight'], ['start', 'First minutes']], z => { ownView = z === 'start'; if (z === 'start') box = nearPad(); else fit(); zoom.set(z); draw(); });
   zoom.set('all');
   const bin = h('button', { type: 'button', class: 'tool', onclick: () => remove() }, 'Delete point');
-  const chart = h('section', { class: 'panel chart', 'aria-label': 'Flight path' }, h('div', { class: 'bar' }, tools.el, bin, zoom.el), canvas, hint);
-  root.append(settings, chart);
+  const chart = h('div', { class: 'chart' }, h('div', { class: 'bar' }, tools.el, bin, zoom.el), canvas, hint), dock = h('section', { class: 'panel dock', 'aria-label': 'Flight path' }, chart, settings);
+  root.append(dock);
+  const fitPanels = () => { if (innerWidth > 640) { view.setInsets({ left: 0, right: 0, top: 20, bottom: innerHeight - dock.getBoundingClientRect().top }); view.frame(); } };
   const say = () => { hint.textContent = !store.facts?.steers ? 'This rocket has no steering, so its path follows from the lean of the rail and the wind. The line shows where it goes.' : { move: 'Drag a point. Double-click the line to add one. Drag the background to pan, scroll to zoom.', lasso: 'Draw a loop around some points, then drag any of them to move the group.', draw: 'Draw a new stretch of path. It replaces the part of the line between its two ends.' }[tool]; };
 
   const size = () => ({ w: canvas.clientWidth, h: canvas.clientHeight, l: 58, r: 16, t: 14, b: 34 });
@@ -84,7 +85,7 @@ export function pathScreen(app: App, root: HTMLElement) {
     if (canvas.height !== Math.round(s.h * k)) canvas.height = Math.round(s.h * k);
     c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, s.w, s.h);
     const ink = css('--ink'), soft = css('--soft'), rule = css('--rule'), hot = css('--hot');
-    c.font = '500 13px Barlow, sans-serif'; c.lineWidth = 1;
+    c.font = '400 13px Barlow, sans-serif'; c.lineWidth = 1;
     const step = (span: number, n: number) => { const r = span / n, p = 10 ** Math.floor(Math.log10(r)); return [1, 2, 5, 10].map(m => m * p).find(m => m >= r)!; };
     const sx = step(box.x1 - box.x0, Math.max(3, s.w / 130)), sy = step(box.y1 - box.y0, Math.max(3, s.h / 70)), km = (m: number, st: number) => num(m / 1000, st < 1000 ? 1 : 0);
     c.strokeStyle = rule; c.fillStyle = soft; c.textAlign = 'center';
@@ -96,11 +97,11 @@ export function pathScreen(app: App, root: HTMLElement) {
     if (box.y1 > 100_000) { c.strokeStyle = soft; c.setLineDash([2, 5]); c.beginPath(); c.moveTo(s.l, toY(1e5)); c.lineTo(s.w - s.r, toY(1e5)); c.stroke(); c.setLineDash([]); c.textAlign = 'left'; c.fillStyle = soft; c.fillText('Edge of space', s.l + 6, toY(1e5) - 6); }
     const line = (pts: P[]) => { c.beginPath(); pts.forEach((p, i) => { const [x, y] = px(p); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); };
     c.lineJoin = 'round';
-    if (test) { c.strokeStyle = hot; c.lineWidth = 5; c.globalAlpha = 0.9; line(test.track.map(t => [t[0], t[1]])); c.globalAlpha = 1; }
+    if (test) { c.strokeStyle = hot; c.lineWidth = 3.5; c.globalAlpha = 0.9; line(test.track.map(t => [t[0], t[1]])); c.globalAlpha = 1; }
     const p = path();
     if (p && curve.length) {
       c.strokeStyle = ink; c.lineWidth = 2; line(curve);
-      p.points.forEach((q, i) => { const [x, y] = px(q), on = chosen.has(i); c.beginPath(); c.arc(x, y, i ? (on ? 8 : 6) : 4, 0, 7); c.fillStyle = on ? hot : css('--panel'); c.fill(); c.lineWidth = 2; c.strokeStyle = ink; c.stroke(); });
+      p.points.forEach((q, i) => { const [x, y] = px(q), on = chosen.has(i); c.beginPath(); c.arc(x, y, i ? (on ? 8 : 6) : 4, 0, 7); c.fillStyle = on ? hot : '#26303b'; c.fill(); c.lineWidth = 2; c.strokeStyle = ink; c.stroke(); });
     }
     if (test) for (const m of test.marks) {
       const [x, y] = px([m.at[0], m.at[1]]); c.fillStyle = hot; c.fillRect(x - 3.5, y - 3.5, 7, 7);
@@ -215,8 +216,8 @@ export function pathScreen(app: App, root: HTMLElement) {
   let open = false, seen: unknown = null;
   store.on(() => { if (open && !drag && store.design.path !== seen) { seen = store.design.path; void refresh(); if (store.design.path) void fly(); } });
   return {
-    enter() { open = true; seen = store.design.path; view.setLive(false); view.moment = null; view.mode = 'orbit'; void refresh(); if (store.facts.steers && !store.design.path) void guess(); else void fly(); },
+    enter() { open = true; seen = store.design.path; view.setLive(false); view.moment = null; view.mode = 'orbit'; fitPanels(); void refresh(); if (store.facts.steers && !store.design.path) void guess(); else void fly(); },
     leave() { open = false; run++; },
-    resize() { draw(); },
+    resize() { fitPanels(); draw(); },
   };
 }

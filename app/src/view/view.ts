@@ -10,6 +10,7 @@ import { Hills } from './hills.ts';
 import { drawSkins, skin } from './surface.ts';
 import { add, clamp, cross, dot, len, mix, padAxes, scale, smooth, sub, turn, unit, upAt, v } from './math.ts';
 import { GROUND, SHADOW } from './outline.ts';
+import { Pictures } from './pictures.ts';
 import { Rocket } from './rocket.ts';
 import { Field, Place } from './site.ts';
 import { EARTH_R, Sky } from './sky.ts';
@@ -67,11 +68,12 @@ export class View {
   onPick: ((part: number | null) => void) | null = null;
   onHover: ((name: string | null, x: number, y: number) => void) | null = null;
   readonly canvas: HTMLCanvasElement;
+  readonly pictures: Pictures;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: location.search === '?test' });
-    const r = this.renderer;
+    const r = this.renderer; this.pictures = new Pictures(r, this.scene);
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = this.light.exposure; drawSkins(r);
     r.shadowMap.enabled = true; r.localClippingEnabled = true;
     this.sky = new Sky(() => this.redraw()); this.hills = new Hills(this.sky); this.hills.onReady = () => this.redraw();
@@ -146,7 +148,8 @@ export class View {
   focus(index: number) {
     const p = this.rocket.layout?.parts[index]; if (!p) return;
     this.wantLook = p.base_m + p.part.length_m / 2;
-    this.wantDist = Math.max(p.part.length_m, p.part.diameter_m * 1.2) * 0.95 / Math.tan(FOV * Math.PI / 360);
+    const h = this.canvas.clientHeight, free = Math.max(0.3, (h - this.insets.top - this.insets.bottom) / h);
+    this.wantDist = Math.max(p.part.length_m, p.part.diameter_m * 1.2) * 0.75 / free / Math.tan(FOV * Math.PI / 360);
     this.redraw();
   }
   setMode(mode: CameraMode) {

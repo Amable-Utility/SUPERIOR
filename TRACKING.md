@@ -248,3 +248,8 @@ Weights are ours, paths are planned by the core and flown in calm air.
   own code. The sound button now also silences the surroundings at once.
 - **2026-12-27** Performance check after all graphics steps: lowest level about as fast as before, highest two to three times
   heavier, all limits kept. Numbers in `docs/GRAPHICS.md`. Not measured on a real graphics card.
+- **2026-12-27** The whole interface was reworked after a picture the owner gave for the placement. Title and status chip top left,
+  steps top right, everything else in one panel at the bottom that can be hidden. Slate glass, one typeface, two weights, no bright
+  colours. Build has four tabs: Parts (cards with pictures and an Add or Replace button), Rocket, Materials, Joints. "Replace" is offered
+  for parts of the same kind that fit in the place of the picked one. It checks widths, not what a tank holds, so the status chip can ask for a fix.
+  Pictures of parts are drawn by the game itself, once, when a card comes into view (`app/src/view/pictures.ts`).

@@ -7,9 +7,11 @@ import rocketPic from '../img/rocket.jpg';
 
 export function menuScreen(app: App, root: HTMLElement) {
   const pads = new Controller(); let here = false;
-  const card = (to: Mode, name: string, text: string, pic: string) => h('button', { type: 'button', class: 'way', onclick: () => void app.go(to) }, h('img', { src: pic, alt: '' }), h('span', {}, h('b', {}, name), h('em', {}, text)));
-  const cards = [card('build', 'ROCKET TEST', 'Build a rocket from real parts, plan its path and launch it.', rocketPic), card('drone', 'DRONE TEST', 'Fly a four-fan drone with a PS4 controller or the keyboard.', dronePic)];
-  root.append(h('p', { class: 'mark' }, 'Superior'), ...cards, h('small', {}, 'For play and learning. Not a tool for designing real aircraft or rockets. 3D models based in part on NASA’s free 3D resources; NASA does not endorse this.'));
+  const back = [rocketPic, dronePic].map(src => h('img', { src, alt: '', class: 'back' })), show = (i: number) => back.forEach((b, k) => b.classList.toggle('on', k === i)); show(0);
+  const card = (to: Mode, i: number, name: string, text: string, pic: string) => h('button', { type: 'button', class: 'way', onclick: () => void app.go(to), onfocus: () => show(i), onpointerenter: () => show(i) }, h('img', { src: pic, alt: '' }), h('span', {}, h('b', {}, name), h('em', {}, text)));
+  const cards = [card('build', 0, 'Rocket test', 'Build a rocket from real parts, plan its path and launch it.', rocketPic), card('drone', 1, 'Drone test', 'Fly a four-fan drone with a PS4 controller or the keyboard.', dronePic)];
+  root.append(...back, h('div', { class: 'panel title' }, h('span', {}, 'Superior'), h('p', {}, 'Rocket and drone simulator')), h('section', { class: 'panel dock', 'aria-label': 'What to fly' }, h('div', { class: 'ways' }, ...cards),
+    h('small', {}, 'For play and learning. Not a tool for designing real aircraft or rockets. 3D models based in part on NASA’s free 3D resources; NASA does not endorse this.')));
   const pick = (i: number) => cards[i]!.focus();
   const now = () => cards.indexOf(document.activeElement as HTMLButtonElement);
   let tipped = false;
