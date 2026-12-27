@@ -1,0 +1,30 @@
+{
+ "schema": "superior/planet@1",
+ "id": "earth_small",
+ "display": "Small Earth (1/10 radius sandbox)",
+ "default": false,
+ "provenance": "derived: earth.json with radius x0.1 and mu x0.01, so surface gravity is unchanged. Not a real planet: use it for quick orbital play only.",
+ "model": {
+  "glb": "models/planet/earth.glb",
+  "scale_m": 637813.7,
+  "note": "The mesh has unit radius. Scale it by scale_m."
+ },
+ "mu_m3_s2": 3986004418000.0,
+ "equatorial_radius_m": 637813.7,
+ "inverse_flattening": 298.257223563,
+ "rotation_rad_s": 7.292115e-05,
+ "zonal_harmonics": {
+  "J2": 0.00108262668,
+  "J3": -2.53265649e-06,
+  "J4": -1.61962159e-06,
+  "J5": -2.27296083e-07,
+  "J6": 5.40681239e-07
+ },
+ "g0": 9.80665,
+ "atmosphere": "environment/atmosphere_us76.json",
+ "axes": {
+  "physics": "ECEF: x at lat 0 lon 0, y at lat 0 lon 90E, z north",
+  "gltf": "+Y north, +X lat 0 lon 0, -Z lat 0 lon 90E",
+  "ecef_to_gltf": "(x, y, z) -> (x, z, -y)"
+ }
+}

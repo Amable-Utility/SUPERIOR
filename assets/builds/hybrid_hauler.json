@@ -1,0 +1,83 @@
+{
+ "schema": "superior/build@1",
+ "id": "hybrid_hauler",
+ "name": "Hybrid Hauler",
+ "description": "Throttleable hybrid with a payload bay.",
+ "author": "SUPERIOR",
+ "based_on": null,
+ "stages": [
+  {
+   "stack": [
+    "nose_von_karman",
+    "payload_bay",
+    "avionics_bay",
+    "recovery_bay",
+    "engine_hybrid"
+   ],
+   "surface": [
+    {
+     "part": "fins_large",
+     "on": 4,
+     "offset_y_m": 0.03
+    }
+   ]
+  }
+ ],
+ "expected": {
+  "provenance": "derived: tools/assetgen/assembly.py; vertical, windless, sea-level launch on a non-rotating Earth with the LV4 drag table",
+  "length_m": 4.2657,
+  "ideal_delta_v_m_s": 840.7,
+  "firing_order": [
+   {
+    "stage": 0,
+    "ignition_mass_kg": 105.0,
+    "burnout_mass_kg": 73.65,
+    "twr": 4.13,
+    "cg_from_nose_m": 2.949,
+    "cp_from_nose_m": 3.409,
+    "static_margin_cal": 1.51,
+    "static_margin_cal_burnout": 2.37,
+    "inertia_transverse_kg_m2": 129.13
+   }
+  ],
+  "vertical_flight": {
+   "apogee_agl_m": 7047.94,
+   "time_to_apogee_s": 40.3,
+   "max_speed_m_s": 399.14,
+   "max_mach": 1.22,
+   "max_dynamic_pressure_pa": 71965.3
+  },
+  "placements": [
+   {
+    "part": "nose_von_karman",
+    "stage": 0,
+    "base_y_m": 3.13022
+   },
+   {
+    "part": "payload_bay",
+    "stage": 0,
+    "base_y_m": 2.53022
+   },
+   {
+    "part": "avionics_bay",
+    "stage": 0,
+    "base_y_m": 2.22542
+   },
+   {
+    "part": "recovery_bay",
+    "stage": 0,
+    "base_y_m": 1.4
+   },
+   {
+    "part": "engine_hybrid",
+    "stage": 0,
+    "base_y_m": -0.0
+   },
+   {
+    "part": "fins_large",
+    "stage": 0,
+    "base_y_m": 0.03
+   }
+  ]
+ }
+}

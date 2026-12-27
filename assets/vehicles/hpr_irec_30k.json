@@ -1,0 +1,216 @@
+{
+ "schema": "superior/vehicle@1",
+ "id": "hpr_irec_30k",
+ "display": "IREC-class 30k ft solid rocket",
+ "provenance": "Envelope (3.5 m, 117 mm, 26.6 kg at lift-off) from a search summary of UVic Rocketry's Hyak-1 page, which could not be opened. Everything inside the envelope is estimated.",
+ "notes": "Generic class vehicle, not a replica of Hyak-1. Borrows the LV3.1 drag table.",
+ "model": "models/vehicles/hpr_irec_30k.glb",
+ "frame": "Origin at centre of the airframe base, +Y to the nose. Stations are from the nose tip.",
+ "length_m": 3.5,
+ "diameter_m": 0.117,
+ "reference_area_m2": 0.0107513,
+ "engine": "solid_n2501",
+ "aero_table": "lv31",
+ "components": [
+  {
+   "id": "nose",
+   "name": "Von Karman nose cone",
+   "kind": "nose",
+   "node": "nose",
+   "material": "fiberglass_panel",
+   "station_front_m": 0.0,
+   "length_m": 0.585,
+   "base_y_m": 2.915,
+   "mass_kg": 1.9,
+   "cg_from_front_m": 0.36,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cone",
+    "radius_m": 0.0585,
+    "height_m": 0.585
+   }
+  },
+  {
+   "id": "payload",
+   "name": "Payload bay, 3U class",
+   "kind": "payload",
+   "node": "payload",
+   "material": "fiberglass_panel",
+   "station_front_m": 0.585,
+   "length_m": 0.4,
+   "base_y_m": 2.515,
+   "mass_kg": 4.4,
+   "cg_from_front_m": 0.2,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.0585,
+    "height_m": 0.4
+   }
+  },
+  {
+   "id": "main_bay",
+   "name": "Main parachute bay",
+   "kind": "recovery",
+   "node": "main_bay",
+   "material": "fiberglass_panel",
+   "station_front_m": 0.985,
+   "length_m": 0.52,
+   "base_y_m": 1.995,
+   "mass_kg": 1.7,
+   "cg_from_front_m": 0.26,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.0585,
+    "height_m": 0.52
+   }
+  },
+  {
+   "id": "avionics",
+   "name": "Avionics bay",
+   "kind": "avionics",
+   "node": "avionics",
+   "material": "fiberglass_panel",
+   "station_front_m": 1.505,
+   "length_m": 0.28,
+   "base_y_m": 1.715,
+   "mass_kg": 1.6,
+   "cg_from_front_m": 0.14,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.0585,
+    "height_m": 0.28
+   }
+  },
+  {
+   "id": "drogue_bay",
+   "name": "Drogue bay",
+   "kind": "recovery",
+   "node": "drogue_bay",
+   "material": "fiberglass_panel",
+   "station_front_m": 1.785,
+   "length_m": 0.415,
+   "base_y_m": 1.3,
+   "mass_kg": 1.1,
+   "cg_from_front_m": 0.2075,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.0585,
+    "height_m": 0.415
+   }
+  },
+  {
+   "id": "booster",
+   "name": "Booster and motor mount",
+   "kind": "fin_can",
+   "node": "booster",
+   "material": "carbon_nomex_panel",
+   "station_front_m": 2.2,
+   "length_m": 1.3,
+   "base_y_m": 0.0,
+   "mass_kg": 1.997,
+   "cg_from_front_m": 0.65,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.0585,
+    "height_m": 1.3
+   }
+  }
+ ],
+ "fins": {
+  "count": 4,
+  "root_chord_m": 0.24,
+  "tip_chord_m": 0.08,
+  "span_m": 0.09,
+  "sweep_length_m": 0.15,
+  "thickness_m": 0.005,
+  "trailing_edge_y_m": 0.02,
+  "mass_kg": 0.6,
+  "material": "carbon_nomex_panel",
+  "provenance": "estimated",
+  "leading_edge_from_nose_m": 3.24,
+  "collider": {
+   "shape": "convex_hull",
+   "instances": 4,
+   "first_azimuth_deg": 45,
+   "note": "Fin 0 before azimuth; rotate copies about +Y.",
+   "points_m": [
+    [0.0585, 0.02, -0.0025],
+    [0.0585, 0.26, -0.0025],
+    [0.1485, 0.11, -0.0025],
+    [0.1485, 0.03, -0.0025],
+    [0.0585, 0.02, 0.0025],
+    [0.0585, 0.26, 0.0025],
+    [0.1485, 0.11, 0.0025],
+    [0.1485, 0.03, 0.0025]
+   ]
+  }
+ },
+ "propellant_loads": [
+  {
+   "id": "motor_grain",
+   "mass_kg": 8.699,
+   "cg_full_from_nose_m": 3.008,
+   "length_full_m": 0.9,
+   "radius_m": 0.044,
+   "drains": "radial"
+  }
+ ],
+ "recovery": [
+  {
+   "id": "drogue",
+   "model": "models/recovery/parachute_drogue.glb",
+   "diameter_m": 0.9,
+   "cd": 0.97,
+   "lines": 4,
+   "line_length_m": 1.0,
+   "deploy": {
+    "event": "apogee"
+   }
+  },
+  {
+   "id": "main",
+   "model": "models/recovery/parachute_main.glb",
+   "diameter_m": 2.4,
+   "cd": 2.2,
+   "lines": 12,
+   "line_length_m": 2.4,
+   "deploy": {
+    "event": "descent_below_agl",
+    "altitude_m": 450.0
+   }
+  }
+ ],
+ "derived": {
+  "method": "component sums; Barrowman subsonic centre of pressure",
+  "loaded": {
+   "mass_kg": 26.6,
+   "cg_from_nose_m": 2.2111,
+   "cg_y_m": 1.2889,
+   "inertia_transverse_kg_m2": 29.175,
+   "inertia_axial_kg_m2": 0.0685
+  },
+  "burnout": {
+   "mass_kg": 17.901,
+   "cg_from_nose_m": 1.8239,
+   "cg_y_m": 1.6761,
+   "inertia_transverse_kg_m2": 20.374,
+   "inertia_axial_kg_m2": 0.0601
+  },
+  "normal_force_slope_per_rad": 7.923,
+  "cp_from_nose_m": 2.5751,
+  "static_margin_cal_loaded": 3.11,
+  "static_margin_cal_burnout": 6.42
+ },
+ "reference_flight": null,
+ "motor_case": {
+  "mass_kg": 4.604,
+  "cg_from_nose_m": 3.008,
+  "length_m": 1.01,
+  "radius_m": 0.049
+ }
+}

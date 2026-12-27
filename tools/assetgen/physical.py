@@ -1,0 +1,177 @@
+"""Materials, propulsion presets, drag tables and vehicle physics helpers."""
+import math
+
+PSAS31 = "PSAS lv3.1-airframe, LV3.1 Sim for Launch 14 2026.ork"
+PSAS4 = "PSAS liquid-engine-analysis, LV4_canonical"
+
+
+def _m(color, metallic, roughness, physical=None, **render):
+    m = {"render": {"color": color, "metallic": metallic, "roughness": roughness, **render}}
+    if physical:
+        keys = ("density_kg_m3", "youngs_modulus_pa", "yield_strength_pa",
+                "specific_heat_j_kgk", "conductivity_w_mk", "max_service_temp_k", "provenance")
+        m["physical"] = dict(zip(keys, physical))
+    return m
+
+
+HB = "estimated: typical handbook values"
+# Colours are linear RGB, as glTF requires.
+MATERIALS = {
+    "aluminum_6061_t6": _m([0.62, 0.64, 0.66], 0.95, 0.38,
+                           (2700, 68.9e9, 276e6, 896, 167, 423, HB)),
+    "carbon_nomex_panel": _m([0.022, 0.024, 0.028], 0.1, 0.42,
+                             (321.78, 45e9, 300e6, 1050, 1.0, 393,
+                              f"density published: {PSAS31}; others estimated")),
+    "fiberglass_panel": _m([0.78, 0.77, 0.70], 0.0, 0.5,
+                           (1850, 22e9, 207e6, 1000, 0.3, 393,
+                            f"density published: {PSAS31}; others estimated")),
+    "painted_white": _m([0.84, 0.85, 0.86], 0.0, 0.35),
+    "painted_orange": _m([0.86, 0.17, 0.02], 0.0, 0.4),
+    "stainless_304": _m([0.50, 0.49, 0.47], 1.0, 0.3,
+                        (8000, 193e9, 215e6, 500, 16.2, 1143, HB)),
+    "nickel_alloy": _m([0.20, 0.16, 0.13], 0.9, 0.45,
+                       (8190, 200e9, 1030e6, 435, 11.4, 973, HB)),
+    "copper": _m([0.72, 0.29, 0.14], 1.0, 0.35, (8960, 117e9, 70e6, 385, 391, 673, HB)),
+    "graphite": _m([0.03, 0.03, 0.032], 0.0, 0.8, (1800, 11e9, 40e6, 710, 100, 3000, HB)),
+    "ripstop_nylon": _m([0.86, 0.17, 0.02], 0.0, 0.85,
+                        (1140, 2.5e9, 70e6, 1700, 0.25, 420, HB), double_sided=True),
+    "ripstop_white": _m([0.85, 0.85, 0.83], 0.0, 0.85, double_sided=True),
+    "kevlar_cord": _m([0.62, 0.50, 0.20], 0.0, 0.9, (1440, 112e9, 3000e6, 1420, 0.04, 443, HB)),
+    "camera_glass": _m([0.01, 0.02, 0.04], 0.0, 0.05),
+    "solar_blue": _m([0.01, 0.03, 0.14], 0.3, 0.25),
+    "ion_glow": _m([0.1, 0.3, 0.8], 0.0, 0.5, emissive=[0.03, 0.16, 0.5]),
+    "warning_red": _m([0.6, 0.02, 0.02], 0.0, 0.5, emissive=[0.8, 0.03, 0.02]),
+    "concrete": _m([0.42, 0.41, 0.39], 0.0, 0.95, (2400, 30e9, 30e6, 880, 1.4, 573, HB)),
+    "steel_painted": _m([0.30, 0.05, 0.03], 0.3, 0.55, (7850, 200e9, 250e6, 490, 50, 700, HB)),
+    "sheet_metal": _m([0.46, 0.50, 0.52], 0.6, 0.55),
+    "dark_trim": _m([0.05, 0.055, 0.06], 0.2, 0.6),
+    "foliage": _m([0.045, 0.15, 0.04], 0.0, 0.95),
+    "scrub": _m([0.17, 0.19, 0.08], 0.0, 0.95),
+    "bark": _m([0.10, 0.055, 0.03], 0.0, 0.95),
+    "rock": _m([0.20, 0.17, 0.145], 0.0, 0.95),
+    "vertex_terrain": _m([1, 1, 1], 0.0, 0.95),
+    "vertex_earth": _m([1, 1, 1], 0.0, 0.8),
+    "cloud": _m([0.95, 0.96, 0.98], 0.0, 1.0, alpha=0.9),
+    "atmosphere_shell": _m([0.25, 0.52, 0.95], 0.0, 1.0, alpha=0.14),
+}
+
+N2501_RAW = [(0, 0), (0.01, 220), (0.04, 1540), (0.07, 2883), (0.1, 3122), (0.13, 3361),
+             (0.16, 3438), (0.187, 3337), (0.224, 3220), (0.34, 3156), (0.64, 3118),
+             (1.24, 3074), (1.99, 3019), (2.59, 2964), (3.04, 2896), (3.49, 2779),
+             (4.09, 2574), (4.54, 2415), (4.69, 2187), (4.84, 1943), (5.14, 1721),
+             (5.44, 1321), (5.74, 828), (6.04, 290), (6.188, 0)]
+VIRTUAL = ("Virtual engine preset for simulation. Holds performance only: no propellant "
+           "formulation, grain design or manufacturing detail.")
+
+
+def impulse(curve):
+    return sum((b[0] - a[0]) * (a[1] + b[1]) / 2 for a, b in zip(curve, curve[1:]))
+
+
+def engines():
+    itot = impulse(N2501_RAW)
+    solid = {
+        "id": "solid_n2501", "type": "solid", "display": "Solid N-class, 15 kN s",
+        "propellant": "composite_solid", "provenance":
+            f"published: Cesaroni 15227N2501-P thrust history resampled from {PSAS31}",
+        "thrust_curve_s_N": [list(p) for p in N2501_RAW],
+        "total_impulse_ns": round(itot, 1), "burn_time_s": 6.188,
+        "loaded_mass_kg": 13.303, "propellant_mass_kg": 8.699,
+        "length_m": 1.010, "diameter_m": 0.098,
+        "isp_effective_s": round(itot / 8.699 / 9.80665, 1),
+        "mass_model": "propellant remaining falls in proportion to impulse delivered",
+        "ambient_correction": "none: the curve is near-sea-level static data",
+        "throttle": [1.0, 1.0], "restarts": 0}
+    liquid = {
+        "id": "liquid_lfe_14kn", "type": "liquid", "display": "Liquid 14 kN pump-fed",
+        "propellant": "lox_alcohol", "provenance": f"published: {PSAS4}, psas_rocket_traj.txt",
+        "mass_flow_kg_s": 6.8475, "exhaust_velocity_m_s": 1978.9094,
+        "exit_pressure_pa": 106525.5, "exit_area_m2": 0.02987701,
+        "throat_area_m2": 0.01515472, "chamber_pressure_pa": 783649.2,
+        "thrust_vacuum_N": 16560.0,
+        "thrust_model": "F = efficiency * (mdot * ve + pe * Ae) - pa * Ae",
+        "propellant_mass_kg": 242.096, "residual_fraction": 0.02, "gimbal_deg": 0.0,
+        "throttle": [1.0, 1.0], "restarts": 0,
+        "startup_time_s": 0.4, "startup_provenance": "estimated"}
+    ideal = (liquid["mass_flow_kg_s"] * liquid["exhaust_velocity_m_s"]
+             + liquid["exit_pressure_pa"] * liquid["exit_area_m2"])
+    liquid["efficiency"] = round(liquid["thrust_vacuum_N"] / ideal, 5)
+    pe, ae, ve, md = 80000.0, 0.0095, 2150.0, 2.2
+    hybrid = {
+        "id": "hybrid_5kn", "type": "hybrid", "display": "Hybrid 5 kN",
+        "propellant": "nitrous_hybrid", "provenance": "estimated: representative class values",
+        "mass_flow_kg_s": md, "exhaust_velocity_m_s": ve, "exit_pressure_pa": pe,
+        "exit_area_m2": ae, "efficiency": 0.95,
+        "thrust_vacuum_N": round(0.95 * (md * ve + pe * ae), 1),
+        "thrust_model": liquid["thrust_model"], "propellant_mass_kg": 33.0, "residual_fraction": 0.05, "gimbal_deg": 0.0,
+        "throttle": [0.5, 1.0], "restarts": 1, "startup_time_s": 0.6}
+    electric = {
+        "id": "electric_hall_1350w", "type": "electric", "display": "Hall thruster 1.35 kW",
+        "propellant": "xenon", "provenance": "published: SPT-100 nominal operating point",
+        "thrust_vacuum_N": 0.083, "isp_s": 1600, "input_power_w": 1350,
+        "mass_flow_kg_s": round(0.083 / 1600 / 9.80665, 9),
+        "thrust_model": "constant thrust; needs power and ambient pressure below 0.01 Pa",
+        "propellant_mass_kg": 5.0, "gimbal_deg": 0.0, "throttle": [0.6, 1.0], "restarts": 5000}
+    return {"schema": "superior/engines@1", "notice": VIRTUAL,
+            "engines": [liquid, solid, hybrid, electric]}
+
+
+def propellants():
+    def p(i, name, kind, blurb):
+        return {"id": i, "display": name, "engine_type": kind, "card": blurb}
+    return {"schema": "superior/propellants@1", "notice":
+            "Preset cards. Players pick one; compositions are never shown or editable.",
+            "propellants": [
+                p("lox_alcohol", "LOX / alcohol", "liquid", "Clean and forgiving. Medium Isp."),
+                p("composite_solid", "Composite solid", "solid", "High thrust, no throttle."),
+                p("nitrous_hybrid", "Nitrous hybrid", "hybrid", "Throttles. Lower Isp."),
+                p("xenon", "Xenon", "electric", "Tiny thrust, very high Isp. Space only.")]}
+
+
+LV31_CD = [(0.0, 0.472), (0.1, 0.472), (0.2, 0.476), (0.3, 0.482), (0.4, 0.488), (0.5, 0.497),
+           (0.6, 0.510), (0.7, 0.525), (0.8, 0.541), (0.87, 0.557), (0.93, 0.568),
+           (1.0, 0.574), (1.05, 0.566), (1.1, 0.552), (1.13, 0.546)]
+LV31_EXTRA = [(1.5, 0.49), (2.0, 0.42), (3.0, 0.34), (5.0, 0.27)]
+LV4_CD = [(0.0, 0.381), (0.1, 0.381), (0.523, 0.360), (0.963, 0.451), (2.0, 0.351),
+          (2.85, 0.294), (4.7, 0.238)]
+
+
+def aero():
+    def t(i, table, prov, valid):
+        return {"id": i, "columns": ["mach", "cd"], "cd_vs_mach": [list(r) for r in table],
+                "provenance": prov, "source_data_mach": valid, "interpolation": "linear",
+                "outside_range": "hold the end value"}
+    return {"schema": "superior/aero@1",
+            "reference": "cd is axial at zero angle of attack on the maximum body cross-section",
+            "tables": [
+                t("lv31", LV31_CD + LV31_EXTRA,
+                  f"published to Mach 1.13: {PSAS31}; estimated above", [0.02, 1.13]),
+                t("lv4", LV4_CD, "published: PSAS liquid-engine-analysis, "
+                  "aero_database_demo.csv. Coarse between Mach 0.96 and 2.0", [0.1, 4.7])],
+            "parachute_drag": "F = 0.5 rho v^2 cd area, area = pi d^2 / 4 on nominal diameter"}
+
+
+def barrowman(nose_len, radius, fins):
+    """Subsonic normal-force slope (per rad) and centre of pressure from the nose tip."""
+    cn_n, x_n = 2.0, 0.5 * nose_len  # von Karman nose encloses half its cylinder
+    n, cr, ct, s, sw = (fins[k] for k in ("count", "root_chord_m", "tip_chord_m",
+                                          "span_m", "sweep_length_m"))
+    mid = math.hypot(s, sw + ct / 2 - cr / 2)
+    cn_f = (4 * n * (s / (2 * radius)) ** 2 / (1 + math.sqrt(1 + (2 * mid / (cr + ct)) ** 2))
+            * (1 + radius / (s + radius)))
+    x_f = (fins["leading_edge_from_nose_m"] + sw * (cr + 2 * ct) / (3 * (cr + ct))
+           + (cr + ct - cr * ct / (cr + ct)) / 6)
+    cn = cn_n + cn_f
+    return cn, (cn_n * x_n + cn_f * x_f) / cn
+
+
+def mass_properties(items):
+    """items: (mass, cg from nose, length, radius, shell). Returns m, cg, I_long, I_axial."""
+    m = sum(i[0] for i in items)
+    cg = sum(i[0] * i[1] for i in items) / m
+    long = axial = 0.0
+    for mass, x, length, r, shell in items:
+        ax = mass * r * r * (1.0 if shell else 0.5)
+        axial += ax
+        long += ax / 2 + mass * length ** 2 / 12 + mass * (x - cg) ** 2
+    return m, cg, long, axial

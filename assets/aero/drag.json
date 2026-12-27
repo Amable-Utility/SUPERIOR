@@ -1,0 +1,59 @@
+{
+ "schema": "superior/aero@1",
+ "reference": "cd is axial at zero angle of attack on the maximum body cross-section",
+ "tables": [
+  {
+   "id": "lv31",
+   "columns": [
+    "mach",
+    "cd"
+   ],
+   "cd_vs_mach": [
+    [0.0, 0.472],
+    [0.1, 0.472],
+    [0.2, 0.476],
+    [0.3, 0.482],
+    [0.4, 0.488],
+    [0.5, 0.497],
+    [0.6, 0.51],
+    [0.7, 0.525],
+    [0.8, 0.541],
+    [0.87, 0.557],
+    [0.93, 0.568],
+    [1.0, 0.574],
+    [1.05, 0.566],
+    [1.1, 0.552],
+    [1.13, 0.546],
+    [1.5, 0.49],
+    [2.0, 0.42],
+    [3.0, 0.34],
+    [5.0, 0.27]
+   ],
+   "provenance": "published to Mach 1.13: PSAS lv3.1-airframe, LV3.1 Sim for Launch 14 2026.ork; estimated above",
+   "source_data_mach": [0.02, 1.13],
+   "interpolation": "linear",
+   "outside_range": "hold the end value"
+  },
+  {
+   "id": "lv4",
+   "columns": [
+    "mach",
+    "cd"
+   ],
+   "cd_vs_mach": [
+    [0.0, 0.381],
+    [0.1, 0.381],
+    [0.523, 0.36],
+    [0.963, 0.451],
+    [2.0, 0.351],
+    [2.85, 0.294],
+    [4.7, 0.238]
+   ],
+   "provenance": "published: PSAS liquid-engine-analysis, aero_database_demo.csv. Coarse between Mach 0.96 and 2.0",
+   "source_data_mach": [0.1, 4.7],
+   "interpolation": "linear",
+   "outside_range": "hold the end value"
+  }
+ ],
+ "parachute_drag": "F = 0.5 rho v^2 cd area, area = pi d^2 / 4 on nominal diameter"
+}

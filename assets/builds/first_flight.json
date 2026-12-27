@@ -1,0 +1,77 @@
+{
+ "schema": "superior/build@1",
+ "id": "first_flight",
+ "name": "First Flight",
+ "description": "Simplest rocket that works: one solid motor.",
+ "author": "SUPERIOR",
+ "based_on": null,
+ "stages": [
+  {
+   "stack": [
+    "nose_von_karman",
+    "avionics_bay",
+    "recovery_bay",
+    "engine_solid"
+   ],
+   "surface": [
+    {
+     "part": "fins_small",
+     "on": 3,
+     "offset_y_m": 0.03
+    }
+   ]
+  }
+ ],
+ "expected": {
+  "provenance": "derived: tools/assetgen/assembly.py; vertical, windless, sea-level launch on a non-rotating Earth with the LV4 drag table",
+  "length_m": 3.3157,
+  "ideal_delta_v_m_s": 304.8,
+  "firing_order": [
+   {
+    "stage": 0,
+    "ignition_mass_kg": 54.8,
+    "burnout_mass_kg": 46.1,
+    "twr": 5.87,
+    "cg_from_nose_m": 1.966,
+    "cp_from_nose_m": 2.416,
+    "static_margin_cal": 1.48,
+    "static_margin_cal_burnout": 1.99,
+    "inertia_transverse_kg_m2": 47.3
+   }
+  ],
+  "vertical_flight": {
+   "apogee_agl_m": 2116.99,
+   "time_to_apogee_s": 21.49,
+   "max_speed_m_s": 207.78,
+   "max_mach": 0.62,
+   "max_dynamic_pressure_pa": 24796.2
+  },
+  "placements": [
+   {
+    "part": "nose_von_karman",
+    "stage": 0,
+    "base_y_m": 2.18022
+   },
+   {
+    "part": "avionics_bay",
+    "stage": 0,
+    "base_y_m": 1.87542
+   },
+   {
+    "part": "recovery_bay",
+    "stage": 0,
+    "base_y_m": 1.05
+   },
+   {
+    "part": "engine_solid",
+    "stage": 0,
+    "base_y_m": 0.0
+   },
+   {
+    "part": "fins_small",
+    "stage": 0,
+    "base_y_m": 0.03
+   }
+  ]
+ }
+}

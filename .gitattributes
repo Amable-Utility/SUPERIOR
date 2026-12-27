@@ -1,0 +1,4 @@
+# Assets are hashed in assets/manifest.json: never let Git rewrite line endings.
+assets/** -text
+*.glb binary
+*.f32 binary

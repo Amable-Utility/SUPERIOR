@@ -1,0 +1,533 @@
+{
+ "schema": "superior/manifest@1",
+ "units": "SI",
+ "axes": "glTF: +Y up, right-handed",
+ "files": [
+  {
+   "path": "aero/drag.json",
+   "kind": "data",
+   "bytes": 1323,
+   "sha256": "a5e3eb37cd972ee1b912f13e134ffb4b3bf43e5cdb3463622def69c8cfb3870c"
+  },
+  {
+   "path": "builds/first_flight.json",
+   "kind": "data",
+   "bytes": 1497,
+   "sha256": "65a14780331e32b371f96e51f0d6cdb8e4de01493343c28a494ea2624680e3de"
+  },
+  {
+   "path": "builds/hybrid_hauler.json",
+   "kind": "data",
+   "bytes": 1596,
+   "sha256": "3fdc445dbf68bd86abb0b9984f0cfe57d178c817a27772abebecd28af4aa7514"
+  },
+  {
+   "path": "builds/space_shot.json",
+   "kind": "data",
+   "bytes": 1988,
+   "sha256": "5a93ec86bd00d880ee5120efc8894d181106bcb953d1752e44ca1cc8512445d9"
+  },
+  {
+   "path": "builds/two_step.json",
+   "kind": "data",
+   "bytes": 2151,
+   "sha256": "91786ab1cff8ae46071c2cb0307074bed8f90bc19a8138ced03ad64c67015797"
+  },
+  {
+   "path": "environment/atmosphere_us76.json",
+   "kind": "data",
+   "bytes": 11038,
+   "sha256": "87e3cb9e1af13a02bb88c4dbc7e12d8bf1b376946959d03daaa3f9918a8f38db"
+  },
+  {
+   "path": "environment/earth.json",
+   "kind": "data",
+   "bytes": 878,
+   "sha256": "460c8eab99484b49c52f9c6049b753c9a166b7ae06b5fe877e86270982a244f9"
+  },
+  {
+   "path": "environment/earth_small.json",
+   "kind": "data",
+   "bytes": 948,
+   "sha256": "90b2458f80d62e54aaf4201b803ae581d9463fc62e300de8e2de24706c8756b5"
+  },
+  {
+   "path": "environment/land_mask.png",
+   "kind": "mask",
+   "bytes": 4889,
+   "sha256": "dfe76eb0291432469847d94d914d77a6275795f6c5764ed6385c0ad9c1b45532"
+  },
+  {
+   "path": "environment/sites.json",
+   "kind": "data",
+   "bytes": 924,
+   "sha256": "dbe0ca2bb53a68941354625719faf05ab3faf03f620d4c113ecd79989ba5e2a7"
+  },
+  {
+   "path": "environment/surfaces.json",
+   "kind": "data",
+   "bytes": 1394,
+   "sha256": "2edd3d64e1458cecd9313d9cc17891e5f7574df0863ecfc6382972ea64a62ba8"
+  },
+  {
+   "path": "environment/terrain_basin.f32",
+   "kind": "heightfield",
+   "bytes": 16900,
+   "sha256": "011fc5b43bcda4d9af436c93ff806da25d952ff1673a4d47d5271f51820e3d15"
+  },
+  {
+   "path": "environment/terrain_basin.json",
+   "kind": "data",
+   "bytes": 578,
+   "sha256": "57bdc08634917b3ace8fb94690764dc8fa54be01f475b0a31824a6384f5d8fbf"
+  },
+  {
+   "path": "environment/wind.json",
+   "kind": "data",
+   "bytes": 1511,
+   "sha256": "05e37f053118147091a6e14427ed19cf8041693bba2055b196e59c000928b8be"
+  },
+  {
+   "path": "materials/materials.json",
+   "kind": "data",
+   "bytes": 6725,
+   "sha256": "b3d5f462e95f5dbc0224aac6d5f7a4f4f4d918b14e3f42be6fe894ad5aebafee"
+  },
+  {
+   "path": "models/parts/avionics_bay.glb",
+   "kind": "model",
+   "bytes": 54356,
+   "sha256": "76dc33a12152977e57139b1868a0e13beaf9645e058efaef3e8992b5fb39b864",
+   "triangles": 1920,
+   "nodes": [
+    "avionics_bay"
+   ],
+   "bounds_min": [-0.1579, 0.0, -0.1579],
+   "bounds_max": [0.1579, 0.3048, 0.1579]
+  },
+  {
+   "path": "models/parts/body_long.glb",
+   "kind": "model",
+   "bytes": 34032,
+   "sha256": "6b759c637c4338018a262ec045d0155dca46cff143e7003e5446702a12b07c0d",
+   "triangles": 1280,
+   "nodes": [
+    "body_long"
+   ],
+   "bounds_min": [-0.1542, 0.0, -0.1542],
+   "bounds_max": [0.1542, 0.762, 0.1542]
+  },
+  {
+   "path": "models/parts/body_short.glb",
+   "kind": "model",
+   "bytes": 34040,
+   "sha256": "90a33091271b21b595e9d63e081db4cf852984031d96445699266d6fb2ba1877",
+   "triangles": 1280,
+   "nodes": [
+    "body_short"
+   ],
+   "bounds_min": [-0.1542, 0.0, -0.1542],
+   "bounds_max": [0.1542, 0.3048, 0.1542]
+  },
+  {
+   "path": "models/parts/engine_electric.glb",
+   "kind": "model",
+   "bytes": 43276,
+   "sha256": "bce209b5d141fd18c4f350351e253a4a41bde41dc999917077361bf4ade2cf18",
+   "triangles": 1296,
+   "nodes": [
+    "engine_electric"
+   ],
+   "bounds_min": [-0.1524, -0.0136, -0.1524],
+   "bounds_max": [0.1524, 0.12, 0.1524]
+  },
+  {
+   "path": "models/parts/engine_hybrid.glb",
+   "kind": "model",
+   "bytes": 100976,
+   "sha256": "be6a86fc916321e391ffdb82ee7fa9ef17090407f443d737d5a9084b5ac637b3",
+   "triangles": 4328,
+   "nodes": [
+    "engine_hybrid"
+   ],
+   "bounds_min": [-0.1542, -0.1, -0.1542],
+   "bounds_max": [0.1542, 1.4, 0.1542]
+  },
+  {
+   "path": "models/parts/engine_liquid.glb",
+   "kind": "model",
+   "bytes": 121804,
+   "sha256": "0f77cb7c1ebaa4cea011c585e5774aff7be7672380865cef7f703f20247fc325",
+   "triangles": 5048,
+   "nodes": [
+    "engine_liquid"
+   ],
+   "bounds_min": [-0.1542, -0.15, -0.1542],
+   "bounds_max": [0.1542, 1.0801, 0.1542]
+  },
+  {
+   "path": "models/parts/engine_solid.glb",
+   "kind": "model",
+   "bytes": 103676,
+   "sha256": "d095ca15548204dac4701d0a5b8d5e2f6d6d6869e084aaaa1ffe2532c0168a46",
+   "triangles": 3584,
+   "nodes": [
+    "engine_solid"
+   ],
+   "bounds_min": [-0.1542, 0.0, -0.1542],
+   "bounds_max": [0.1542, 1.05, 0.1542]
+  },
+  {
+   "path": "models/parts/fins_large.glb",
+   "kind": "model",
+   "bytes": 17096,
+   "sha256": "4ab671a465135a12bdb4fb16ebdc8b77fa584c9ac5aea0634eb68b9d73e1f623",
+   "triangles": 256,
+   "nodes": [
+    "fins_large"
+   ],
+   "bounds_min": [-0.3963, 0.0, -0.3963],
+   "bounds_max": [0.3963, 0.762, 0.3963]
+  },
+  {
+   "path": "models/parts/fins_small.glb",
+   "kind": "model",
+   "bytes": 17104,
+   "sha256": "1ab9cc2d34123d8621871b23a563e828c2d29769f6b2d3f5baf60da2dd0e98ae",
+   "triangles": 256,
+   "nodes": [
+    "fins_small"
+   ],
+   "bounds_min": [-0.2786, 0.0, -0.2786],
+   "bounds_max": [0.2786, 0.42, 0.2786]
+  },
+  {
+   "path": "models/parts/interstage.glb",
+   "kind": "model",
+   "bytes": 41756,
+   "sha256": "9cac36e17b1b156d49890801ff91bdc31e565bd10135dc50c6ee8579887408d5",
+   "triangles": 1536,
+   "nodes": [
+    "interstage"
+   ],
+   "bounds_min": [-0.1542, 0.0, -0.1542],
+   "bounds_max": [0.1542, 0.4, 0.1542]
+  },
+  {
+   "path": "models/parts/nose_von_karman.glb",
+   "kind": "model",
+   "bytes": 97824,
+   "sha256": "0773439655e04f53610ae45800ae230dc44c4cf9ffe7f84d62ac89c5ea47a662",
+   "triangles": 4992,
+   "nodes": [
+    "nose_von_karman"
+   ],
+   "bounds_min": [-0.1542, 0.0, -0.1542],
+   "bounds_max": [0.1542, 1.1355, 0.1542]
+  },
+  {
+   "path": "models/parts/payload_bay.glb",
+   "kind": "model",
+   "bytes": 42436,
+   "sha256": "818d492b97abace23c248413e7d565689124427a92efc4088c55f6340581731e",
+   "triangles": 1536,
+   "nodes": [
+    "payload_bay"
+   ],
+   "bounds_min": [-0.1542, 0.0, -0.1542],
+   "bounds_max": [0.1542, 0.6, 0.1542]
+  },
+  {
+   "path": "models/parts/rcs_module.glb",
+   "kind": "model",
+   "bytes": 53444,
+   "sha256": "9e8fde9c309ee80cf87045963d4f5b47a891e0ea08320bde918d48b15c95d19c",
+   "triangles": 1840,
+   "nodes": [
+    "rcs_module"
+   ],
+   "bounds_min": [-0.1764, 0.0, -0.1764],
+   "bounds_max": [0.1764, 0.1524, 0.1764]
+  },
+  {
+   "path": "models/parts/recovery_bay.glb",
+   "kind": "model",
+   "bytes": 42440,
+   "sha256": "f714e15895ba1525fd81ee80ada7024a576396d14dd08fa29c4eb94207e67e18",
+   "triangles": 1536,
+   "nodes": [
+    "recovery_bay"
+   ],
+   "bounds_min": [-0.1542, 0.0, -0.1542],
+   "bounds_max": [0.1542, 0.8254, 0.1542]
+  },
+  {
+   "path": "models/parts/tank_fuel.glb",
+   "kind": "model",
+   "bytes": 70368,
+   "sha256": "95fe377c9c04ec36788704a78671e274d3bf0dc3f5b8dfb82ac0c43683a11d2d",
+   "triangles": 2808,
+   "nodes": [
+    "tank_fuel"
+   ],
+   "bounds_min": [-0.1542, 0.0, -0.1542],
+   "bounds_max": [0.1542, 1.9271, 0.1542]
+  },
+  {
+   "path": "models/parts/tank_oxidizer.glb",
+   "kind": "model",
+   "bytes": 70376,
+   "sha256": "93aff16cd5a663cadae8820e4a7999469772c7d66f18447b98261d8649d2110d",
+   "triangles": 2808,
+   "nodes": [
+    "tank_oxidizer"
+   ],
+   "bounds_min": [-0.1542, 0.0, -0.1542],
+   "bounds_max": [0.1542, 2.1543, 0.1542]
+  },
+  {
+   "path": "models/planet/earth.glb",
+   "kind": "model",
+   "bytes": 2000944,
+   "sha256": "fee5ba0120884a1bb6483e314f68fa940ef021bf75fc7e4c7b82f29ac7a29fd4",
+   "triangles": 26404,
+   "nodes": [
+    "surface",
+    "clouds",
+    "atmosphere"
+   ],
+   "bounds_min": [-1.016, -1.016, -1.016],
+   "bounds_max": [1.016, 1.016, 1.016]
+  },
+  {
+   "path": "models/recovery/parachute_drogue.glb",
+   "kind": "model",
+   "bytes": 42224,
+   "sha256": "910b8298ba317f27eb0d621f9b8c6d6cdcf28875742724ba6ab7c3c92ae07cdd",
+   "triangles": 800,
+   "nodes": [
+    "drogue"
+   ],
+   "bounds_min": [-0.4929, -0.0016, -0.4929],
+   "bounds_max": [0.4929, 1.5988, 0.4929]
+  },
+  {
+   "path": "models/recovery/parachute_main.glb",
+   "kind": "model",
+   "bytes": 62048,
+   "sha256": "625379e946adc0ceb8703f4a85bc584daf4d4d38ec6c82563fc5b59fa654cb44",
+   "triangles": 1200,
+   "nodes": [
+    "main"
+   ],
+   "bounds_min": [-1.0009, -0.001, -1.0009],
+   "bounds_max": [1.0009, 4.7295, 1.0009]
+  },
+  {
+   "path": "models/scenery/cloud.glb",
+   "kind": "model",
+   "bytes": 125840,
+   "sha256": "4339c288d5fc0e397ae97db71e065eacbe70669246f8302fe283547b0c66699e",
+   "triangles": 1600,
+   "nodes": [
+    "cloud"
+   ],
+   "bounds_min": [-98.3144, -26.9969, -44.4602],
+   "bounds_max": [99.607, 36.6216, 42.6643]
+  },
+  {
+   "path": "models/scenery/ground_station.glb",
+   "kind": "model",
+   "bytes": 43264,
+   "sha256": "f832019da96f33f3ffeb40f82e6377ca8934e5f45d8611d9b97d2eca61bacc6c",
+   "triangles": 1720,
+   "nodes": [
+    "ground_station"
+   ],
+   "bounds_min": [-1.5, 0.0, -1.5],
+   "bounds_max": [3.5, 3.8475, 1.6127]
+  },
+  {
+   "path": "models/scenery/hangar.glb",
+   "kind": "model",
+   "bytes": 10564,
+   "sha256": "cbd47d4d994b532e510e19c563f44c18cff18f0dda966e9bde980495a0e2c884",
+   "triangles": 150,
+   "nodes": [
+    "hangar"
+   ],
+   "bounds_min": [-6.75, 0.0, -9.75],
+   "bounds_max": [6.75, 6.8, 9.75]
+  },
+  {
+   "path": "models/scenery/launch_pad.glb",
+   "kind": "model",
+   "bytes": 108748,
+   "sha256": "889c3aa2e8dd78a3bdef7c66e68add81a8c5720735357144102f8236faf599d9",
+   "triangles": 3310,
+   "nodes": [
+    "launch_pad"
+   ],
+   "bounds_min": [-7.0, -0.45, -7.0],
+   "bounds_max": [7.0, 11.14, 7.0]
+  },
+  {
+   "path": "models/scenery/rock.glb",
+   "kind": "model",
+   "bytes": 7252,
+   "sha256": "6f255725885724d41a332bcc411c9019bea3a26815cd3d1d989fdef088f65b91",
+   "triangles": 80,
+   "nodes": [
+    "rock"
+   ],
+   "bounds_min": [-1.0017, -0.2753, -0.8185],
+   "bounds_max": [0.9444, 0.886, 0.8156]
+  },
+  {
+   "path": "models/scenery/shrub.glb",
+   "kind": "model",
+   "bytes": 13500,
+   "sha256": "572efea98d54d55ab9dbe325856b1fd59370bcddff797af2de05333fab58c7e3",
+   "triangles": 160,
+   "nodes": [
+    "shrub"
+   ],
+   "bounds_min": [-0.6107, -0.1513, -0.4406],
+   "bounds_max": [0.7993, 0.6844, 0.6066]
+  },
+  {
+   "path": "models/scenery/terrain_basin.glb",
+   "kind": "model",
+   "bytes": 738452,
+   "sha256": "4dbde778d08cf34dd703cffd66a506b6b5b446fd29d3fe6aec0e237938bc6a73",
+   "triangles": 8192,
+   "nodes": [
+    "terrain_basin"
+   ],
+   "bounds_min": [-1000.0, -18.177, -1000.0],
+   "bounds_max": [1000.0, 122.432, 1000.0]
+  },
+  {
+   "path": "models/scenery/tree.glb",
+   "kind": "model",
+   "bytes": 5044,
+   "sha256": "32f98e42ae2fa896bd3d16ce117d97d8b420ba805ab6f2055d12a49deff671dc",
+   "triangles": 86,
+   "nodes": [
+    "tree"
+   ],
+   "bounds_min": [-1.2686, 0.0, -1.3295],
+   "bounds_max": [1.35, 5.1, 1.3295]
+  },
+  {
+   "path": "models/scenery/windsock.glb",
+   "kind": "model",
+   "bytes": 9952,
+   "sha256": "ba6a4fab0fbe2bbab12715428bfbb6a8a733193671ac1978f5ece05e42b6fe78",
+   "triangles": 248,
+   "nodes": [
+    "windsock"
+   ],
+   "bounds_min": [-0.05, 0.0, -0.32],
+   "bounds_max": [2.361, 6.0651, 0.32]
+  },
+  {
+   "path": "models/vehicles/hpr_irec_30k.glb",
+   "kind": "model",
+   "bytes": 327312,
+   "sha256": "4717979cac36001cdbadf7bccafb92673ed0b2a14f66bc3e1f4019c7a926e8bd",
+   "triangles": 13120,
+   "nodes": [
+    "nose",
+    "payload",
+    "main_bay",
+    "avionics",
+    "drogue_bay",
+    "booster",
+    "fins",
+    "engine"
+   ],
+   "bounds_min": [-0.1068, -0.013, -0.1068],
+   "bounds_max": [0.1068, 3.5, 0.1068]
+  },
+  {
+   "path": "models/vehicles/liquid_lv4.glb",
+   "kind": "model",
+   "bytes": 591248,
+   "sha256": "0036b2566103092e526438d31c886680975bd09ce9f855f2343d19e5c4ce47fd",
+   "triangles": 23768,
+   "nodes": [
+    "nose",
+    "nose_sep",
+    "recovery",
+    "rcs",
+    "pressurant",
+    "avionics",
+    "fuel_tank",
+    "lox_tank",
+    "engine_bay",
+    "fins"
+   ],
+   "bounds_min": [-0.3963, -0.15, -0.3963],
+   "bounds_max": [0.3963, 8.6464, 0.3963]
+  },
+  {
+   "path": "models/vehicles/sounding_lv31.glb",
+   "kind": "model",
+   "bytes": 424272,
+   "sha256": "7552de38f48d91f02b0cf1f11b109684276e7a8df83993512afeac738f25e9d0",
+   "triangles": 16704,
+   "nodes": [
+    "nose",
+    "ers_drogue",
+    "main_can",
+    "ers_main",
+    "camera",
+    "avionics",
+    "body",
+    "fin_can",
+    "thrust_flange",
+    "fins",
+    "engine"
+   ],
+   "bounds_min": [-0.2292, -0.013, -0.1686],
+   "bounds_max": [0.1686, 3.801, 0.2292]
+  },
+  {
+   "path": "parts/catalogue.json",
+   "kind": "data",
+   "bytes": 10804,
+   "sha256": "5cea40353e7a7529d061baee24432c36dc50759a799d6c74eb1dbae5b397bd22"
+  },
+  {
+   "path": "propulsion/engines.json",
+   "kind": "data",
+   "bytes": 3123,
+   "sha256": "ed69bba995224b9c7a8b36bc739b7db2e861650347f6f8390d7dd480c9d14f56"
+  },
+  {
+   "path": "propulsion/propellants.json",
+   "kind": "data",
+   "bytes": 687,
+   "sha256": "1f4c471036655e298c1afb40a3981a9420dd0e5273335ea9db4eaa274da73d28"
+  },
+  {
+   "path": "vehicles/hpr_irec_30k.json",
+   "kind": "data",
+   "bytes": 4976,
+   "sha256": "1b3200d52a5db473f6c0dd5067c64f2f2787fd8481e4984f3f2cc261e21204d7"
+  },
+  {
+   "path": "vehicles/liquid_lv4.json",
+   "kind": "data",
+   "bytes": 6874,
+   "sha256": "8543d869c197b0505b3340e7a34612b70dc52ff12356695893389ee2a786efb3"
+  },
+  {
+   "path": "vehicles/sounding_lv31.json",
+   "kind": "data",
+   "bytes": 6884,
+   "sha256": "00032685f0f5085173825e3cf57bb602e028567f8a09cc6f4fef5cd7b18112b6"
+  }
+ ]
+}

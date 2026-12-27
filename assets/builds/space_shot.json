@@ -1,0 +1,107 @@
+{
+ "schema": "superior/build@1",
+ "id": "space_shot",
+ "name": "Space Shot",
+ "description": "Liquid rocket in the class of the PSAS LV4.",
+ "author": "SUPERIOR",
+ "based_on": null,
+ "stages": [
+  {
+   "stack": [
+    "nose_von_karman",
+    "body_short",
+    "recovery_bay",
+    "rcs_module",
+    "body_long",
+    "avionics_bay",
+    "tank_fuel",
+    "tank_oxidizer",
+    "engine_liquid"
+   ],
+   "surface": [
+    {
+     "part": "fins_large",
+     "on": 8,
+     "offset_y_m": 0.0916
+    }
+   ]
+  }
+ ],
+ "expected": {
+  "provenance": "derived: tools/assetgen/assembly.py; vertical, windless, sea-level launch on a non-rotating Earth with the LV4 drag table",
+  "length_m": 8.6464,
+  "ideal_delta_v_m_s": 2356.5,
+  "firing_order": [
+   {
+    "stage": 0,
+    "ignition_mass_kg": 381.08,
+    "burnout_mass_kg": 143.82,
+    "twr": 3.62,
+    "cg_from_nose_m": 5.525,
+    "cp_from_nose_m": 7.248,
+    "static_margin_cal": 5.65,
+    "static_margin_cal_burnout": 6.65,
+    "inertia_transverse_kg_m2": 1338.09
+   }
+  ],
+  "vertical_flight": {
+   "apogee_agl_m": 129092.82,
+   "time_to_apogee_s": 185.93,
+   "max_speed_m_s": 1490.07,
+   "max_mach": 5.05,
+   "max_dynamic_pressure_pa": 156072.07
+  },
+  "placements": [
+   {
+    "part": "nose_von_karman",
+    "stage": 0,
+    "base_y_m": 7.51092
+   },
+   {
+    "part": "body_short",
+    "stage": 0,
+    "base_y_m": 7.20612
+   },
+   {
+    "part": "recovery_bay",
+    "stage": 0,
+    "base_y_m": 6.3807
+   },
+   {
+    "part": "rcs_module",
+    "stage": 0,
+    "base_y_m": 6.2283
+   },
+   {
+    "part": "body_long",
+    "stage": 0,
+    "base_y_m": 5.4663
+   },
+   {
+    "part": "avionics_bay",
+    "stage": 0,
+    "base_y_m": 5.1615
+   },
+   {
+    "part": "tank_fuel",
+    "stage": 0,
+    "base_y_m": 3.23438
+   },
+   {
+    "part": "tank_oxidizer",
+    "stage": 0,
+    "base_y_m": 1.0801
+   },
+   {
+    "part": "engine_liquid",
+    "stage": 0,
+    "base_y_m": -0.0
+   },
+   {
+    "part": "fins_large",
+    "stage": 0,
+    "base_y_m": 0.0916
+   }
+  ]
+ }
+}

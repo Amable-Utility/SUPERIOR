@@ -1,0 +1,35 @@
+{
+ "schema": "superior/sites@1",
+ "sites": [
+  {
+   "id": "alkali_lake",
+   "name": "Alkali Lake, Oregon",
+   "latitude_deg": 42.977692,
+   "longitude_deg": -120.028189,
+   "altitude_m": 1299,
+   "rail_length_m": 9.8,
+   "surface": "dry_lakebed",
+   "provenance": "published: PSAS liquid-engine-analysis, System_Definition"
+  },
+  {
+   "id": "spaceport_america",
+   "name": "Spaceport America area, New Mexico",
+   "latitude_deg": 32.940664,
+   "longitude_deg": -106.921705,
+   "altitude_m": 1401,
+   "rail_length_m": 9.8,
+   "surface": "desert_soil",
+   "provenance": "published: PSAS LV4 trajectory start point; altitude from the PSAS LV3.1 simulation"
+  },
+  {
+   "id": "sea_level_test",
+   "name": "Sea-level reference pad",
+   "latitude_deg": 0.0,
+   "longitude_deg": 0.0,
+   "altitude_m": 0,
+   "rail_length_m": 9.8,
+   "surface": "concrete",
+   "provenance": "estimated: synthetic site for regression tests"
+  }
+ ]
+}

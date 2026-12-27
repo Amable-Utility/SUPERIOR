@@ -1,0 +1,184 @@
+"""Checks the generated assets against physics and against the published sources."""
+import hashlib
+import json
+import math
+import struct
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+A = ROOT / "assets"
+sys.path.insert(0, str(ROOT / "tools/assetgen"))
+import assembly  # noqa: E402
+import environment as env  # noqa: E402
+
+
+def load(rel):
+    return json.loads((A / rel).read_text())
+
+
+MANIFEST = load("manifest.json")["files"]
+ENGINES = {e["id"]: e for e in load("propulsion/engines.json")["engines"]}
+DRAG = {t["id"]: t["cd_vs_mach"] for t in load("aero/drag.json")["tables"]}
+PARTS = {p["id"]: p for p in load("parts/catalogue.json")["parts"]}
+VEHICLES = [load(p.relative_to(A)) for p in sorted((A / "vehicles").glob("*.json"))]
+BUILDS = [load(p.relative_to(A)) for p in sorted((A / "builds").glob("*.json"))]
+
+
+def glb_json(rel):
+    raw = (A / rel).read_bytes()
+    magic, version, total = struct.unpack_from("<4sII", raw)
+    assert (magic, version, total) == (b"glTF", 2, len(raw))
+    n = struct.unpack_from("<I", raw, 12)[0]
+    return json.loads(raw[20:20 + n])
+
+
+def test_manifest_matches_files():
+    on_disk = {p.relative_to(A).as_posix() for p in A.rglob("*")
+               if p.is_file() and p.name not in ("manifest.json", "README.md")}
+    assert on_disk == {f["path"] for f in MANIFEST}
+    for f in MANIFEST:
+        assert hashlib.sha256((A / f["path"]).read_bytes()).hexdigest() == f["sha256"], f["path"]
+
+
+@pytest.mark.parametrize("z,t,p", [(0, 288.15, 101325), (11019, 216.65, 22632.1),
+                                   (20063, 216.65, 5474.89), (32162, 228.65, 868.02),
+                                   (47350, 270.65, 110.91), (71802, 214.65, 3.9564)])
+def test_atmosphere_matches_us76(z, t, p):
+    got = env.us76(z)
+    assert got[0] == pytest.approx(t, abs=0.05)
+    assert got[1] == pytest.approx(p, rel=1e-3)
+
+
+def test_atmosphere_is_hydrostatic():
+    for z in range(1000, 85000, 1700):
+        g = env.G0 * (env.US76_R / (env.US76_R + z)) ** 2
+        dp = (env.us76(z + 1)[1] - env.us76(z - 1)[1]) / 2
+        assert -dp == pytest.approx(env.us76(z)[2] * g, rel=5e-3)
+
+
+def test_thermosphere_layers_join_up():
+    rows = env.THERMOSPHERE
+    for (z0, r0, h), (z1, r1, _) in zip(rows, rows[1:]):
+        assert r0 * math.exp(-(z1 - z0) / h) == pytest.approx(r1, rel=0.02)
+
+
+def test_planets():
+    e, s = load("environment/earth.json"), load("environment/earth_small.json")
+    for p in (e, s):
+        assert p["mu_m3_s2"] / p["equatorial_radius_m"] ** 2 == pytest.approx(9.798, abs=0.002)
+    assert e["default"] and not s["default"]
+
+
+def test_land_mask_places():
+    from PIL import Image
+    im = Image.open(A / "environment/land_mask.png").convert("L")
+
+    def land(lat, lon):
+        return im.getpixel((int((lon + 180) * 2), int((90 - lat) * 2))) > 0
+
+    assert all(land(*p) for p in [(42.98, -120), (32.9, -106.9), (0, 25), (-25, 135), (-80, 0), (65, 100)])
+    assert not any(land(*p) for p in [(0, 0), (-17, -20), (-17, 0), (30, -40), (0, -150), (-40, 90)])
+
+
+def test_terrain_pad_is_flat_and_matches_model():
+    m = load("environment/terrain_basin.json")
+    raw = (A / m["data"]).read_bytes()
+    n = m["rows"]
+    h = struct.unpack(f"<{n * n}f", raw)
+    assert abs(h[(n // 2) * n + n // 2]) < 1e-6
+    model = next(f for f in MANIFEST if f["path"] == m["model"])
+    assert model["bounds_max"][1] == pytest.approx(max(h), abs=1e-3)
+
+
+def test_liquid_engine_agrees_with_source():
+    e = ENGINES["liquid_lfe_14kn"]
+    assert e["efficiency"] == pytest.approx(1, abs=0.02)
+    pa = env.us76(1384.4)[1]
+    assert assembly.thrust(e, 1, pa) == pytest.approx(14134.3, rel=0.02)
+
+
+def test_solid_motor_impulse():
+    e = ENGINES["solid_n2501"]
+    assert e["total_impulse_ns"] == pytest.approx(15282.5, rel=0.01)  # thrustcurve.org figure
+
+
+def test_no_formulations():
+    """Community rule: presets only, never a composition or mixture."""
+    text = " ".join((A / f).read_text().lower() for f in
+                    ("propulsion/engines.json", "propulsion/propellants.json"))
+    for word in ("mixture_ratio", "o/f", "wt%", "perchlorate", "grain_geometry", "chamber_temperature"):
+        assert word not in text
+
+
+@pytest.mark.parametrize("v", VEHICLES, ids=lambda v: v["id"])
+def test_vehicle_consistency(v):
+    nodes = {n["name"] for n in glb_json(v["model"])["nodes"]}
+    assert {c["node"] for c in v["components"]} | {"fins"} <= nodes
+    assert sum(c["length_m"] for c in v["components"]) == pytest.approx(v["length_m"], abs=1e-4)
+    x = 0
+    for c in v["components"]:
+        assert c["station_front_m"] == pytest.approx(x, abs=1e-4)
+        x += c["length_m"]
+    d = v["derived"]
+    parts = sum(c["mass_kg"] for c in v["components"]) + v["fins"]["mass_kg"]
+    assert (parts + v.get("motor_case", {}).get("mass_kg", 0)) == pytest.approx(d["burnout"]["mass_kg"], abs=0.01)
+    assert d["static_margin_cal_loaded"] > 1
+    assert v["engine"] in ENGINES and v["aero_table"] in DRAG
+
+
+def test_lv31_against_openrocket():
+    v = load("vehicles/sounding_lv31.json")
+    r, d = v["reference_flight"], v["derived"]
+    assert d["loaded"]["mass_kg"] == pytest.approx(r["liftoff_mass_kg"], abs=0.01)
+    assert d["cp_from_nose_m"] == pytest.approx(r["cp_mach_0p5_from_nose_m"], abs=0.02)
+    for a, b in (("loaded", "cg_loaded_from_nose_m"), ("burnout", "cg_burnout_from_nose_m")):
+        assert abs(d[a]["cg_from_nose_m"] - r[b]) < 0.03 * v["length_m"]
+    f = assembly.ascend([(ENGINES[v["engine"]], 8.699, 34.168)], v["reference_area_m2"],
+                        DRAG["lv31"], r["launch_altitude_m"])
+    assert f["apogee_agl_m"] == pytest.approx(r["apogee_agl_m"], rel=0.02)
+    assert f["max_mach"] == pytest.approx(r["max_mach"], rel=0.02)
+    assert f["time_to_apogee_s"] == pytest.approx(r["time_to_apogee_s"], rel=0.02)
+
+
+def test_lv4_against_psas():
+    """Apogee is not asserted: a vertical point mass overshoots PSAS's 6-DOF result."""
+    v = load("vehicles/liquid_lv4.json")
+    r, d, e = v["reference_flight"], v["derived"], ENGINES["liquid_lfe_14kn"]
+    assert v["length_m"] == pytest.approx(r["length_m"], abs=1e-3)
+    assert d["loaded"]["mass_kg"] == pytest.approx(r["liftoff_mass_kg"], abs=0.01)
+    usable = 242.096 * (1 - e["residual_fraction"])
+    assert r["liftoff_mass_kg"] - usable == pytest.approx(r["burnout_mass_kg"], rel=0.005)
+    f = assembly.ascend([(e, usable, 393.978)], v["reference_area_m2"], DRAG["lv4"], 1384.4)
+    assert f["max_dynamic_pressure_pa"] == pytest.approx(r["max_dynamic_pressure_pa"], rel=0.05)
+
+
+@pytest.mark.parametrize("p", PARTS.values(), ids=lambda p: p["id"])
+def test_part(p):
+    m = next(f for f in MANIFEST if f["path"] == p["model"])
+    assert m["bounds_max"][1] == pytest.approx(p["length_m"], abs=1e-3)
+    assert p["dry_mass_kg"] > 0 and p["attach_nodes"]
+    assert "engine" not in p or p["engine"] in ENGINES
+
+
+@pytest.mark.parametrize("b", BUILDS, ids=lambda b: b["id"])
+def test_starter_build_flies(b):
+    assert assembly.check(b, PARTS) == []
+    e = assembly.summarise(b, PARTS, ENGINES, DRAG["lv4"])
+    assert e["vertical_flight"] == {k: v for k, v in b["expected"]["vertical_flight"].items()}
+    for s in e["firing_order"]:
+        assert s["twr"] > 1.5 and s["static_margin_cal"] >= 1
+
+
+@pytest.mark.parametrize("stack,expect", [
+    (["avionics_bay", "recovery_bay", "engine_solid"], "first part must be a nose"),
+    (["nose_von_karman", "engine_solid"], "recovery bay"),
+    (["nose_von_karman", "recovery_bay", "tank_fuel", "engine_liquid"], "oxidizer tank"),
+    (["nose_von_karman", "recovery_bay", "engine_solid", "body_short"], "interstage"),
+    (["nose_von_karman", "recovery_bay", "engine_electric"], "cannot lift off"),
+    (["nose_von_karman", "warp_core"], "unknown part")])
+def test_bad_builds_are_explained(stack, expect):
+    errors = assembly.check({"stages": [{"stack": stack}]}, PARTS)
+    assert any(expect in e for e in errors), errors

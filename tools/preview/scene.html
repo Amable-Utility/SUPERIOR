@@ -1,0 +1,40 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#000}</style>
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const loader = new GLTFLoader();
+const load = p => loader.loadAsync('/assets/models/' + p + '.glb').then(g => g.scene);
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setPixelRatio(devicePixelRatio); r.setSize(innerWidth, innerHeight);
+r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true;
+document.body.append(r.domElement);
+
+window.draw = async view => {
+  r.setSize(innerWidth, innerHeight);
+  const s = new THREE.Scene();
+  s.background = new THREE.Color(view.sky ?? 0x8d99a3);
+  if (view.env !== false) s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), .04).texture;
+  s.environmentIntensity = view.envIntensity ?? .6;
+  const sun = new THREE.DirectionalLight(0xfff2dd, view.sun ?? 2.6);
+  const c = new THREE.Vector3(...view.target), d = view.shadow ?? 12;
+  sun.position.copy(c).add(new THREE.Vector3(...(view.sunDir ?? [.7, .9, .6])).normalize().multiplyScalar(d * 3));
+  sun.target.position.copy(c); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
+  Object.assign(sun.shadow.camera, { left: -d, right: d, top: d, bottom: -d, near: .01, far: d * 8 });
+  sun.shadow.normalBias = d / 1500;
+  s.add(sun, sun.target);
+  if (view.fog) s.fog = new THREE.Fog(view.sky, ...view.fog);
+  for (const o of view.items) {
+    const m = await load(o.model);
+    m.position.set(...(o.at ?? [0, 0, 0])); m.rotation.set(...(o.rot ?? [0, 0, 0])); m.scale.setScalar(o.scale ?? 1);
+    if (o.hide) m.traverse(n => { if (o.hide.includes(n.name)) n.visible = false; });
+    if (o.explode) { const kids = m.children[0].children, can = kids.findIndex(n => n.name === 'fin_can'); kids.forEach((n, i) => { n.position.y -= o.explode * ({ fins: can, engine: can + 3 }[n.name] ?? i); }); }
+    m.traverse(n => { if (n.isMesh && !n.material.transparent) n.castShadow = n.receiveShadow = true; });
+    s.add(m);
+  }
+  const cam = new THREE.PerspectiveCamera(view.fov ?? 30, innerWidth / innerHeight, view.near ?? .05, view.far ?? 5000);
+  cam.position.set(...view.camera); cam.lookAt(c); r.render(s, cam);
+};
+window.ready = true;
+</script>

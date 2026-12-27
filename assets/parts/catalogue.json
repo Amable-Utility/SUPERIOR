@@ -1,0 +1,480 @@
+{
+ "schema": "superior/parts@1",
+ "notice": "Virtual parts for simulation. Not a design for real hardware.",
+ "stacking": "Join a part's bottom node to the next part's top node; sizes must match.",
+ "parts": [
+  {
+   "id": "nose_von_karman",
+   "display": "Von Karman nose",
+   "category": "nose",
+   "dry_mass_kg": 11.0,
+   "length_m": 1.13548,
+   "diameter_m": 0.3048,
+   "material": "carbon_nomex_panel",
+   "model": "models/parts/nose_von_karman.glb",
+   "attach_nodes": [
+    {
+     "id": "bottom",
+     "position_m": [0, 0, 0],
+     "direction": [0, -1, 0],
+     "size_m": 0.3048
+    }
+   ],
+   "collider": {
+    "shape": "cone",
+    "radius_m": 0.1524,
+    "height_m": 1.13548
+   },
+   "provenance": "dimensions published: PSAS liquid-engine-analysis, LV4_canonical; mass estimated"
+  },
+  {
+   "id": "payload_bay",
+   "display": "Payload bay",
+   "category": "payload",
+   "dry_mass_kg": 5.0,
+   "length_m": 0.6,
+   "diameter_m": 0.3048,
+   "material": "fiberglass_panel",
+   "model": "models/parts/payload_bay.glb",
+   "attach_nodes": [
+    {
+     "id": "top",
+     "position_m": [0, 0.6, 0],
+     "direction": [0, 1, 0],
+     "size_m": 0.3048
+    },
+    {
+     "id": "bottom",
+     "position_m": [0, 0, 0],
+     "direction": [0, -1, 0],
+     "size_m": 0.3048
+    }
+   ],
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.1524,
+    "height_m": 0.6
+   },
+   "provenance": "estimated",
+   "payload_capacity_kg": 30
+  },
+  {
+   "id": "avionics_bay",
+   "display": "Avionics bay",
+   "category": "avionics",
+   "dry_mass_kg": 5.0,
+   "length_m": 0.3048,
+   "diameter_m": 0.3048,
+   "material": "fiberglass_panel",
+   "model": "models/parts/avionics_bay.glb",
+   "attach_nodes": [
+    {
+     "id": "top",
+     "position_m": [0, 0.3048, 0],
+     "direction": [0, 1, 0],
+     "size_m": 0.3048
+    },
+    {
+     "id": "bottom",
+     "position_m": [0, 0, 0],
+     "direction": [0, -1, 0],
+     "size_m": 0.3048
+    }
+   ],
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.1524,
+    "height_m": 0.3048
+   },
+   "provenance": "dimensions published: PSAS liquid-engine-analysis, LV4_canonical; mass estimated"
+  },
+  {
+   "id": "recovery_bay",
+   "display": "Recovery bay",
+   "category": "recovery",
+   "dry_mass_kg": 16.0,
+   "length_m": 0.82542,
+   "diameter_m": 0.3048,
+   "material": "aluminum_6061_t6",
+   "model": "models/parts/recovery_bay.glb",
+   "attach_nodes": [
+    {
+     "id": "top",
+     "position_m": [0, 0.82542, 0],
+     "direction": [0, 1, 0],
+     "size_m": 0.3048
+    },
+    {
+     "id": "bottom",
+     "position_m": [0, 0, 0],
+     "direction": [0, -1, 0],
+     "size_m": 0.3048
+    }
+   ],
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.1524,
+    "height_m": 0.82542
+   },
+   "provenance": "dimensions published: PSAS liquid-engine-analysis, LV4_canonical; mass estimated",
+   "parachutes": [
+    "parachute_drogue",
+    "parachute_main"
+   ]
+  },
+  {
+   "id": "rcs_module",
+   "display": "Cold-gas RCS",
+   "category": "rcs",
+   "dry_mass_kg": 7.0,
+   "length_m": 0.1524,
+   "diameter_m": 0.3048,
+   "material": "aluminum_6061_t6",
+   "model": "models/parts/rcs_module.glb",
+   "attach_nodes": [
+    {
+     "id": "top",
+     "position_m": [0, 0.1524, 0],
+     "direction": [0, 1, 0],
+     "size_m": 0.3048
+    },
+    {
+     "id": "bottom",
+     "position_m": [0, 0, 0],
+     "direction": [0, -1, 0],
+     "size_m": 0.3048
+    }
+   ],
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.1524,
+    "height_m": 0.1524
+   },
+   "provenance": "dimensions published: PSAS liquid-engine-analysis, LV4_canonical; mass estimated",
+   "thrusters": {
+    "count": 8,
+    "thrust_N": 3.085,
+    "total_impulse_ns": 1014.5
+   }
+  },
+  {
+   "id": "body_short",
+   "display": "Body tube, short",
+   "category": "structure",
+   "dry_mass_kg": 1.6,
+   "length_m": 0.3048,
+   "diameter_m": 0.3048,
+   "material": "carbon_nomex_panel",
+   "model": "models/parts/body_short.glb",
+   "attach_nodes": [
+    {
+     "id": "top",
+     "position_m": [0, 0.3048, 0],
+     "direction": [0, 1, 0],
+     "size_m": 0.3048
+    },
+    {
+     "id": "bottom",
+     "position_m": [0, 0, 0],
+     "direction": [0, -1, 0],
+     "size_m": 0.3048
+    }
+   ],
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.1524,
+    "height_m": 0.3048
+   },
+   "provenance": "estimated"
+  },
+  {
+   "id": "body_long",
+   "display": "Body tube, long",
+   "category": "structure",
+   "dry_mass_kg": 3.0,
+   "length_m": 0.762,
+   "diameter_m": 0.3048,
+   "material": "carbon_nomex_panel",
+   "model": "models/parts/body_long.glb",
+   "attach_nodes": [
+    {
+     "id": "top",
+     "position_m": [0, 0.762, 0],
+     "direction": [0, 1, 0],
+     "size_m": 0.3048
+    },
+    {
+     "id": "bottom",
+     "position_m": [0, 0, 0],
+     "direction": [0, -1, 0],
+     "size_m": 0.3048
+    }
+   ],
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.1524,
+    "height_m": 0.762
+   },
+   "provenance": "estimated"
+  },
+  {
+   "id": "interstage",
+   "display": "Interstage",
+   "category": "structure",
+   "dry_mass_kg": 4.5,
+   "length_m": 0.4,
+   "diameter_m": 0.3048,
+   "material": "aluminum_6061_t6",
+   "model": "models/parts/interstage.glb",
+   "attach_nodes": [
+    {
+     "id": "top",
+     "position_m": [0, 0.4, 0],
+     "direction": [0, 1, 0],
+     "size_m": 0.3048
+    },
+    {
+     "id": "bottom",
+     "position_m": [0, 0, 0],
+     "direction": [0, -1, 0],
+     "size_m": 0.3048
+    }
+   ],
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.1524,
+    "height_m": 0.4
+   },
+   "provenance": "estimated",
+   "separates": true
+  },
+  {
+   "id": "tank_fuel",
+   "display": "Fuel tank",
+   "category": "tank",
+   "dry_mass_kg": 24.0,
+   "length_m": 1.92712,
+   "diameter_m": 0.3048,
+   "material": "aluminum_6061_t6",
+   "model": "models/parts/tank_fuel.glb",
+   "attach_nodes": [
+    {
+     "id": "top",
+     "position_m": [0, 1.92712, 0],
+     "direction": [0, 1, 0],
+     "size_m": 0.3048
+    },
+    {
+     "id": "bottom",
+     "position_m": [0, 0, 0],
+     "direction": [0, -1, 0],
+     "size_m": 0.3048
+    }
+   ],
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.1524,
+    "height_m": 1.92712
+   },
+   "provenance": "published: PSAS liquid-engine-analysis, LV4_canonical",
+   "propellant_capacity_kg": 92.5,
+   "holds": "fuel",
+   "max_pressure_pa": 1966743
+  },
+  {
+   "id": "tank_oxidizer",
+   "display": "Oxidizer tank",
+   "category": "tank",
+   "dry_mass_kg": 27.0,
+   "length_m": 2.15428,
+   "diameter_m": 0.3048,
+   "material": "aluminum_6061_t6",
+   "model": "models/parts/tank_oxidizer.glb",
+   "attach_nodes": [
+    {
+     "id": "top",
+     "position_m": [0, 2.15428, 0],
+     "direction": [0, 1, 0],
+     "size_m": 0.3048
+    },
+    {
+     "id": "bottom",
+     "position_m": [0, 0, 0],
+     "direction": [0, -1, 0],
+     "size_m": 0.3048
+    }
+   ],
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.1524,
+    "height_m": 2.15428
+   },
+   "provenance": "dimensions published: PSAS liquid-engine-analysis, LV4_canonical; mass estimated",
+   "propellant_capacity_kg": 149.7,
+   "holds": "oxidizer",
+   "max_pressure_pa": 1966743
+  },
+  {
+   "id": "engine_liquid",
+   "display": "Liquid engine, 14 kN",
+   "category": "engine",
+   "dry_mass_kg": 30.382,
+   "length_m": 1.0801,
+   "diameter_m": 0.3048,
+   "material": "carbon_nomex_panel",
+   "model": "models/parts/engine_liquid.glb",
+   "attach_nodes": [
+    {
+     "id": "top",
+     "position_m": [0, 1.0801, 0],
+     "direction": [0, 1, 0],
+     "size_m": 0.3048
+    }
+   ],
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.1524,
+    "height_m": 1.0801
+   },
+   "provenance": "dimensions published: PSAS liquid-engine-analysis, LV4_canonical; mass estimated",
+   "engine": "liquid_lfe_14kn"
+  },
+  {
+   "id": "engine_solid",
+   "display": "Solid motor, N class",
+   "category": "engine",
+   "dry_mass_kg": 8.604,
+   "length_m": 1.05,
+   "diameter_m": 0.3048,
+   "material": "carbon_nomex_panel",
+   "model": "models/parts/engine_solid.glb",
+   "attach_nodes": [
+    {
+     "id": "top",
+     "position_m": [0, 1.05, 0],
+     "direction": [0, 1, 0],
+     "size_m": 0.3048
+    }
+   ],
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.1524,
+    "height_m": 1.05
+   },
+   "provenance": "motor published; mount estimated",
+   "engine": "solid_n2501"
+  },
+  {
+   "id": "engine_hybrid",
+   "display": "Hybrid engine, 5 kN",
+   "category": "engine",
+   "dry_mass_kg": 21.0,
+   "length_m": 1.4,
+   "diameter_m": 0.3048,
+   "material": "fiberglass_panel",
+   "model": "models/parts/engine_hybrid.glb",
+   "attach_nodes": [
+    {
+     "id": "top",
+     "position_m": [0, 1.4, 0],
+     "direction": [0, 1, 0],
+     "size_m": 0.3048
+    }
+   ],
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.1524,
+    "height_m": 1.4
+   },
+   "provenance": "estimated",
+   "engine": "hybrid_5kn"
+  },
+  {
+   "id": "engine_electric",
+   "display": "Hall thruster",
+   "category": "engine",
+   "dry_mass_kg": 3.5,
+   "length_m": 0.12,
+   "diameter_m": 0.3048,
+   "material": "aluminum_6061_t6",
+   "model": "models/parts/engine_electric.glb",
+   "attach_nodes": [
+    {
+     "id": "top",
+     "position_m": [0, 0.12, 0],
+     "direction": [0, 1, 0],
+     "size_m": 0.3048
+    }
+   ],
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.1524,
+    "height_m": 0.12
+   },
+   "provenance": "thruster published (SPT-100 class); mount estimated",
+   "engine": "electric_hall_1350w"
+  },
+  {
+   "id": "fins_large",
+   "display": "Fin set, large (4)",
+   "category": "fins",
+   "dry_mass_kg": 14.0,
+   "length_m": 0.762,
+   "diameter_m": 0.3048,
+   "material": "carbon_nomex_panel",
+   "model": "models/parts/fins_large.glb",
+   "attach_nodes": [
+    {
+     "id": "surface",
+     "position_m": [0.1524, 0, 0],
+     "direction": [-1, 0, 0],
+     "size_m": 0
+    }
+   ],
+   "collider": {
+    "shape": "convex_hull",
+    "from": "fins planform"
+   },
+   "provenance": "dimensions published: PSAS liquid-engine-analysis, LV4_canonical; mass estimated",
+   "fins": {
+    "count": 4,
+    "root_chord_m": 0.762,
+    "tip_chord_m": 0.3302,
+    "span_m": 0.4064,
+    "sweep_length_m": 0.34101,
+    "thickness_m": 0.003175
+   }
+  },
+  {
+   "id": "fins_small",
+   "display": "Fin set, small (4)",
+   "category": "fins",
+   "dry_mass_kg": 5.5,
+   "length_m": 0.42,
+   "diameter_m": 0.3048,
+   "material": "carbon_nomex_panel",
+   "model": "models/parts/fins_small.glb",
+   "attach_nodes": [
+    {
+     "id": "surface",
+     "position_m": [0.1524, 0, 0],
+     "direction": [-1, 0, 0],
+     "size_m": 0
+    }
+   ],
+   "collider": {
+    "shape": "convex_hull",
+    "from": "fins planform"
+   },
+   "provenance": "estimated",
+   "fins": {
+    "count": 4,
+    "root_chord_m": 0.42,
+    "tip_chord_m": 0.18,
+    "span_m": 0.24,
+    "sweep_length_m": 0.22,
+    "thickness_m": 0.003175
+   }
+  }
+ ]
+}

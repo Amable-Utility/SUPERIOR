@@ -1,0 +1,116 @@
+{
+ "schema": "superior/build@1",
+ "id": "two_step",
+ "name": "Two Step",
+ "description": "Two solid stages: teaches staging and stability.",
+ "author": "SUPERIOR",
+ "based_on": null,
+ "stages": [
+  {
+   "stack": [
+    "nose_von_karman",
+    "avionics_bay",
+    "recovery_bay",
+    "engine_solid"
+   ],
+   "surface": [
+    {
+     "part": "fins_small",
+     "on": 3,
+     "offset_y_m": 0.03
+    }
+   ]
+  },
+  {
+   "stack": [
+    "interstage",
+    "engine_solid"
+   ],
+   "surface": [
+    {
+     "part": "fins_large",
+     "on": 1,
+     "offset_y_m": 0.03
+    }
+   ]
+  }
+ ],
+ "expected": {
+  "provenance": "derived: tools/assetgen/assembly.py; vertical, windless, sea-level launch on a non-rotating Earth with the LV4 drag table",
+  "length_m": 4.7657,
+  "ideal_delta_v_m_s": 482.8,
+  "firing_order": [
+   {
+    "stage": 1,
+    "ignition_mass_kg": 90.61,
+    "burnout_mass_kg": 81.91,
+    "twr": 3.55,
+    "cg_from_nose_m": 2.859,
+    "cp_from_nose_m": 3.652,
+    "static_margin_cal": 2.6,
+    "static_margin_cal_burnout": 3.08,
+    "inertia_transverse_kg_m2": 163.52
+   },
+   {
+    "stage": 0,
+    "ignition_mass_kg": 54.8,
+    "burnout_mass_kg": 46.1,
+    "twr": 5.87,
+    "cg_from_nose_m": 1.966,
+    "cp_from_nose_m": 2.416,
+    "static_margin_cal": 1.48,
+    "static_margin_cal_burnout": 1.99,
+    "inertia_transverse_kg_m2": 47.3
+   }
+  ],
+  "vertical_flight": {
+   "apogee_agl_m": 3609.42,
+   "time_to_apogee_s": 30.24,
+   "max_speed_m_s": 269.7,
+   "max_mach": 0.81,
+   "max_dynamic_pressure_pa": 38559.92
+  },
+  "placements": [
+   {
+    "part": "nose_von_karman",
+    "stage": 0,
+    "base_y_m": 3.63022
+   },
+   {
+    "part": "avionics_bay",
+    "stage": 0,
+    "base_y_m": 3.32542
+   },
+   {
+    "part": "recovery_bay",
+    "stage": 0,
+    "base_y_m": 2.5
+   },
+   {
+    "part": "engine_solid",
+    "stage": 0,
+    "base_y_m": 1.45
+   },
+   {
+    "part": "fins_small",
+    "stage": 0,
+    "base_y_m": 1.48
+   },
+   {
+    "part": "interstage",
+    "stage": 1,
+    "base_y_m": 1.05
+   },
+   {
+    "part": "engine_solid",
+    "stage": 1,
+    "base_y_m": 0.0
+   },
+   {
+    "part": "fins_large",
+    "stage": 1,
+    "base_y_m": 0.03
+   }
+  ]
+ }
+}

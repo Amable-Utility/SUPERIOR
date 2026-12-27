@@ -1,0 +1,54 @@
+# Tech stack
+
+| Layer | Choice | Version checked |
+|---|---|---|
+| Simulation core | Rust library, `f64`, no rendering code | Rust 1.100 |
+| Contacts and joints | Rapier (`rapier3d-f64`, `enhanced-determinism`) | 0.36.1 |
+| Flight dynamics | Our own 6-DOF integrator inside the core (RK4) | - |
+| Browser build | `wasm-bindgen`, running in a Web Worker | 0.2.131 |
+| Rendering | TypeScript, Three.js, glTF assets | Three.js 0.188 |
+| UI | HTML/CSS with anime.js, bundled by Vite | anime.js 5.1, Vite 8.4 |
+| Server (later) | The same Rust core compiled natively behind a small web API | - |
+| Assets | Python generator to GLB and JSON | Python 3, NumPy |
+
+## Why
+- **Score checking is solved by design.** The server re-flies a submitted build with the same core.
+- **Runs from a link.** No install, which suits sharing builds.
+- **Rocket flight is not a contact problem.** General physics engines use low-order integration. We
+  integrate flight ourselves and give Rapier only what it is good at: pad, rail, ground, separation.
+- **Scale.** `f64` keeps millimetres at orbital distances. The renderer gets camera-relative `f32`.
+
+Checked on 27 Dec 2026: `rapier3d-f64` with `enhanced-determinism` type-checks for
+`wasm32-unknown-unknown`. Identical browser and server results are still to be proven by a test.
+
+## Rejected
+| Option | Reason |
+|---|---|
+| All TypeScript | Slower, and the server check would need a second implementation or runtime |
+| Unity or Unreal | Heavy web builds; physics hard to run deterministically on a server |
+| Bevy | Good engine, but the UI-heavy builder is easier in HTML. The core stays usable from Bevy |
+| PhysX, Jolt | Strong, but C++ to WASM adds build work and we need few contacts |
+
+## How the core is called
+In-process and synchronous, inside a worker so the page never stalls.
+
+```
+accumulator += frame_time
+while accumulator >= DT:            # DT = 1/240 s
+    world.sync_in(commands)         # throttle, staging, parachutes, part changes
+    world.step(DT)
+    accumulator -= DT
+snapshot = world.sync_out()         # transforms, telemetry, events
+render(interpolate(previous, snapshot, accumulator / DT))
+```
+
+One `step(DT)`:
+1. Sum gravity, thrust, aerodynamics and wind. Update mass, centre of gravity and inertia.
+2. Free flight: RK4 on position, velocity, attitude and spin.
+3. Near ground or other bodies: broad phase, narrow phase, contact solver, position update (Rapier).
+4. Sleep idle bodies; queue events (burnout, separation, apogee, touchdown, failure).
+
+A body is advanced by either step 2 or step 3 in a tick, never both.
+
+Rules: the host never changes state mid-step; time step is fixed; random numbers are seeded and
+stored with the flight; the core never reads the clock.
