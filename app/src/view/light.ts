@@ -1,5 +1,6 @@
 // Where the sun stands, how bright it is after its way through the air, and how much light the sky adds.
 // The same numbers as in the sky's shader. Worked out only when the light changes, never per frame.
+import * as THREE from 'three';
 import type { V3 } from '../contract.ts';
 import { clamp, dot, smooth, unit, v } from './math.ts';
 
@@ -43,6 +44,21 @@ export function skylight(h: number, mu: number): RGB {
   }
   return out;
 }
+
+/** The air between the camera and what it looks at, for everything that is not drawn by the sky itself. */
+export const air = { uAirSun: { value: new THREE.Vector3() }, uAirTo: { value: new THREE.Vector3(0, 1, 0) }, uAirUp: { value: new THREE.Vector3(0, 1, 0) }, uAirH: { value: 0 }, uAirDim: { value: 1 } };
+/** The same scattering as in the sky, in one step instead of many. Good for the short distances at which things are seen. */
+export const hazeGlsl = /* glsl */`
+uniform vec3 uAirSun, uAirTo, uAirUp; uniform float uAirH, uAirDim;
+vec3 haze_(vec3 col, vec3 way) {
+  float t = length(way); if (t < 12.0) return col;
+  float a = max(uAirH, 0.0), b = max(uAirH + dot(way, uAirUp) + t * t / 1.2742e7, 0.0), dh = b - a, cs = dot(way, uAirTo) / t;
+  vec2 H = vec2(8000.0, 1200.0), lo = exp(-a / H), hi = exp(-b / H), much = (abs(dh) < 30.0 ? (lo + hi) * .5 : (lo - hi) * H / dh) * t;
+  vec3 br = vec3(5.8e-6, 13.5e-6, 33.1e-6) * much.x, all = br + 5.0e-6 * much.y, T = exp(-all);
+  vec3 S = uAirSun * (br * .0597 * (1.0 + cs * cs) + 5.0e-6 * much.y * .0597 * .3759 * (1.0 + cs * cs) / pow(1.6241 - 1.58 * cs, 1.5) / .5) + br * uAirDim;
+  return col * T + S * (1.0 - T) / max(all, vec3(1e-7));
+}
+`;
 
 export interface Light {
   /** Strength of the sun on something that faces it, and of the sky on level ground. */

@@ -17,6 +17,7 @@ pub mod earth;
 pub mod environment;
 pub mod guidance;
 pub mod joints;
+pub mod land;
 pub mod math;
 pub mod path;
 pub mod propulsion;

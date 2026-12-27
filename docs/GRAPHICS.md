@@ -33,7 +33,7 @@ What holds the picture back:
 |---|---|---|---|---|
 | 1 | Ambience: light | done | Reflections and soft light taken from our own sky, redone only when sun or height changes. Time of day. Darkening in corners and under things | Graphics card, small |
 | 2 | PBR textures | done | Colour, bumps, roughness and metal for about 12 surfaces: bare aluminium, white paint, black panels, steel, rubber, carbon, concrete, soil, sand, dry lake, grass, bark. Drawn into textures at start and laid on by position, so no model has to change. Seams, rivets, frost and soot come from the same maps | Graphics memory, about 30 MB |
-| 3 | Procedural generation | todo | From one seed for each place: hills, rocks, several tree shapes in three levels of detail, grass that moves in the wind | Triangles |
+| 3 | Procedural generation | done | From one seed for each place: hills, rocks, several tree shapes in three levels of detail, grass that moves in the wind | Triangles |
 | 4 | Environmental blend | todo | The sky's haze on every object. Ground colour and dust creeping up what stands on it, worn edges around the pad, scorch marks, shoreline, plants thinning out instead of stopping | Almost nothing |
 | 5 | Volumetrics | todo | Clouds with depth to fly through, ground mist, sun rays, launch smoke that the flame lights up. Drawn small and spread over several frames | Graphics card, the largest. Off at the lowest quality |
 | 6 | Ambience: sound | todo | Wind, birds, sea, and echo of the launch | Almost nothing |
@@ -59,11 +59,18 @@ surfaces and land. Volumetrics cost the most, so they get what is left of the bu
 - The ground near the camera uses the same pictures, inside the sky's shader.
 - At the lowest quality all of this is off.
 
-## Hills touch the physics
-Rockets, wrecks and the drone stand on a level surface today. A hill that is only painted would let them sink in or float.
-So the height of the land is worked out by one function in the Rust core, and the picture asks it. The land stays
-level within 1.5 km of the start and rises gently beyond it. Trees and rocks keep coming from `app/src/field.ts`,
-which the drone's collisions already use.
+## How step 3 works
+- **Hills touch the physics.** One function in the Rust core, `core/src/land.rs`, gives the height of the land. Rockets, wrecks
+  and the drone come down on it, and the picture asks it for the same heights (`app/src/view/hills.ts`).
+- The desert is level within 1.5 km of the start, then up to about 170 m high. The dry lake is level for 3.3 km, with
+  mountains up to about 380 m around it. Beyond 14 to 15 km it is level again. Florida has no hills, so it stays level.
+- The height the game shows is still counted from the launch site, not from the hill below.
+- A wreck breaks up on level ground at the height of the place it hits. It does not slide down the slope.
+- Trees (pine, oak, palm), bushes, boulders and grass are grown by `app/src/view/plants.ts` from one number for each place. Trees and
+  boulders have three levels of detail. Plants bend in the same wind as the windsock. The grass is a 44 m square that
+  follows the camera.
+- What the drone can hit comes from the same list (`app/src/field.ts`), in the size of each kind of tree.
+- Triangles went down: Saturn V 150,000, drone field 75,000.
 
 ## Also in this round
 - The rivets that float beside the Mercury capsule: removed, along with doubled ones (`tools/nasa/tidy.mjs`).

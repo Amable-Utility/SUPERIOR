@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use superior_core::breakup::Solid;
 use superior_core::drone::{Drone, Flight, Loading, Mode, Order, Sticks};
 use superior_core::environment::Environment;
+use superior_core::land::Land;
 use superior_core::path::{Goal, Path, estimate};
 use superior_core::rocket::{Build, Catalog};
 use superior_core::world::{Command, LaunchPad, World};
@@ -30,6 +31,9 @@ struct Site {
     longitude_deg: f64,
     altitude_m: f64,
     wind: String,
+    /// Kind of ground, which decides the hills around the site. Left out: level.
+    #[serde(default)]
+    surface: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -54,6 +58,11 @@ enum Question {
     },
     Curve {
         path: Path,
+    },
+    /// Height of the land at places so far east and south of the site, m.
+    Land {
+        site: Site,
+        at: Vec<[f64; 2]>,
     },
     Launch {
         slot: Slot,
@@ -127,7 +136,9 @@ fn environment(s: &Site) -> Result<Environment, String> {
     if !(s.latitude_deg.abs() <= 90.0 && s.longitude_deg.abs() <= 360.0 && s.altitude_m.abs() < 9000.0) {
         return Err("that launch site is not on Earth".into());
     }
-    Environment::earth(&s.wind, s.altitude_m)
+    let mut e = Environment::earth(&s.wind, s.altitude_m)?;
+    e.land = Land::around(&e.planet, s.latitude_deg, s.longitude_deg, s.altitude_m, &s.surface);
+    Ok(e)
 }
 
 impl Bridge {
@@ -169,6 +180,11 @@ impl Bridge {
             Question::Curve { path } => {
                 let points: Vec<[f64; 2]> = path.curve()?.points.iter().map(|p| p.at).collect();
                 to_json(points)
+            }
+            Question::Land { site, at } => {
+                let land = environment(&site)?.land;
+                let high = |[x, z]: [f64; 2]| land.map_or(0.0, |l| l.rise(x, z));
+                to_json(at.into_iter().map(high).collect::<Vec<f64>>())
             }
             Question::Launch {
                 slot,

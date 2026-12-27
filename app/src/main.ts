@@ -11,6 +11,7 @@ import { menuScreen } from './screens/menu.ts';
 import { pathScreen } from './screens/path.ts';
 import { Store, fromPreset, readDesign } from './store.ts';
 import { h, iconButton, toClipboard } from './ui.ts';
+import { blow } from './view/site.ts';
 import { View } from './view/view.ts';
 
 export type Mode = 'menu' | 'build' | 'path' | 'fly' | 'drone';
@@ -40,6 +41,7 @@ async function start(given: unknown) {
   const store = new Store(core, readDesign(given) ?? Store.saved() ?? fromPreset('saturn_v'));
   let view: View;
   try { view = new View(at('scene') as HTMLCanvasElement); } catch { throw new Error('This browser has no 3D graphics (WebGL 2) switched on, and the simulator needs it.'); }
+  view.hills.survey = (site, at) => core.land({ latitude_deg: site.latitude_deg, longitude_deg: site.longitude_deg, altitude_m: site.altitude_m, wind: 'calm', surface: site.surface }, at);
 
   const roots = { menu: at('menu-screen'), build: at('build'), path: at('path'), fly: at('fly'), drone: at('drone') };
   let mode: Mode = 'menu', sayTimer = 0;
@@ -90,6 +92,7 @@ async function start(given: unknown) {
   const screens: Record<Mode, Screen> = { menu: menuScreen(app, roots.menu), drone: droneScreen(app, roots.drone), build: buildScreen(app, roots.build), path: pathScreen(app, roots.path), fly: flyScreen(app, roots.fly) };
   let drawn = '';
   const show = async () => {
+    blow(store.design.wind);
     const key = JSON.stringify([store.design.build, store.design.site]); if (key === drawn) return; drawn = key;
     try { await view.setRocket(store.facts.layout, store.site, (a, b) => { if (!boot.hidden) step('Loading the 3D parts', 0.3 + 0.7 * a / b); }); }
     catch (e) { drawn = ''; app.say(`A 3D model did not load. ${(e as Error).message}`); }

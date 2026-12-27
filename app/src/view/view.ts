@@ -4,8 +4,9 @@ import type { BodyPose, DroneLook, Layout, Moment, Site, V3 } from '../contract.
 import { DroneModel } from './drone.ts';
 import { corners } from './corners.ts';
 import { Fire } from './fire.ts';
-import { lightAt, saveTime, savedTime, sunAt, veil } from './light.ts';
+import { SUN, air, lightAt, saveTime, sunlight, savedTime, sunAt, veil } from './light.ts';
 import type { Light, TimeOfDay } from './light.ts';
+import { Hills } from './hills.ts';
 import { drawSkins, skin } from './surface.ts';
 import { add, clamp, cross, dot, len, mix, padAxes, scale, smooth, sub, turn, unit, upAt, v } from './math.ts';
 import { GROUND, SHADOW } from './outline.ts';
@@ -29,6 +30,7 @@ export class View {
   readonly drone = new DroneModel();
   readonly field = new Field();
   readonly sky: Sky;
+  readonly hills: Hills;
   time: TimeOfDay = savedTime();
   sunDir = sunAt(28.6, this.time);
   private latitude = 28.6;
@@ -69,11 +71,11 @@ export class View {
     const r = this.renderer;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = this.light.exposure; drawSkins(r);
     r.shadowMap.enabled = true; r.localClippingEnabled = true;
-    this.sky = new Sky(() => this.redraw());
+    this.sky = new Sky(() => this.redraw()); this.hills = new Hills(this.sky); this.hills.onReady = () => this.redraw();
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048);
     // The map is made again only when what it shows has changed.
     this.sun.shadow.autoUpdate = false; this.sun.shadow.camera.layers.set(SHADOW);
-    this.scene.add(this.sky.mesh, this.sun, this.sun.target, this.rocket.group, this.place.group, this.fire.group, this.drone.group, this.field.group);
+    this.scene.add(this.sky.mesh, this.hills.mesh, this.sun, this.sun.target, this.rocket.group, this.place.group, this.fire.group, this.drone.group, this.field.group);
     this.shadowed.receiveShadow = true; this.shadowed.visible = false; this.scene.add(this.shadowed);
     this.drone.group.visible = this.field.group.visible = false;
     this.setQuality(location.search === '?test' ? 0 : matchMedia('(pointer: coarse)').matches ? 1 : 2);
@@ -108,7 +110,7 @@ export class View {
   /** Where on Earth this is, for the sun and the ground. */
   private stand(site: Site) {
     this.axes = padAxes(site.latitude_deg, site.longitude_deg); this.latitude = site.latitude_deg;
-    this.sky.setSurface(site.surface); this.lit = ''; this.turnSun();
+    this.sky.setSurface(site.surface); this.lit = ''; this.turnSun(); void this.hills.set(site);
   }
   setTime(t: TimeOfDay) { this.time = t; saveTime(t); this.turnSun(); this.redraw(); }
   private turnSun() { this.sunDir = sunAt(this.latitude, this.time); this.place.shade.stale(); this.field.shade.stale(); this.lit = this.shaded = ''; }
@@ -268,7 +270,7 @@ export class View {
         }
         if (this.swing) { const k = calm.matches ? 1 : 1 - Math.exp(-this.step * 4); this.yaw += (this.swing.yaw - this.yaw) * k; this.pitch += (this.swing.pitch - this.pitch) * k; }
         this.ruin = this.ruin && len(sub(mid, this.ruin)) < 1e3 ? mix(this.ruin, mid, 0.15) : mid; target = this.ruin;
-        centre = add(b.landing.ground, up, -EARTH_R);
+        centre = add(b.landing.ground, up, -EARTH_R - this.hills.at(b.landing.ground.x, b.landing.ground.z));
       } else { this.ruin = this.swing = null; centre = add(centre, up, this.sunk(b, groundY)); }
       if (this.mode === 'orbit') target = v(0, this.look, 0);
     } else this.mid = this.canopy = 0;
@@ -329,7 +331,7 @@ export class View {
   /** Point the camera, never from under the ground, and tell the sky about it. Gives the camera's place from the target and its height. */
   private shoot(eye: V3, target: V3, camUp: V3, up: V3, centre: V3, lowest: number, fov: number, near: number, groundY: number, time: number): [V3, number] {
     const high = len(sub(eye, centre)) - EARTH_R, cam = this.camera;
-    if (high < lowest) eye = add(eye, up, lowest - high);
+    const floor = lowest + this.hills.at(eye.x, eye.z); if (high < floor) eye = add(eye, up, floor - high);
     const above = sub(eye, centre), H = Math.max(len(above) - EARTH_R, 0.2), r = unit(above), e = sub(eye, target);
     this.origin = target;
     cam.fov = fov; cam.near = near; cam.far = Math.max(3e4, this.dist * 60) + (this.mode === 'ground' ? len(e) * 1.5 : 0);
@@ -339,6 +341,10 @@ export class View {
     u.uH.value = H; u.uTime.value = time;
     u.uPlanet.value.set(ax.x, ay.x, az.x, ax.y, ay.y, az.y, ax.z, ay.z, az.z);
     this.relight(H, r);
+    // The air in between, for models and hills.
+    const mu = dot(r, s); air.uAirH.value = H; air.uAirUp.value.set(r.x, r.y, r.z); air.uAirTo.value.set(s.x, s.y, s.z); air.uAirSun.value.set(...sunlight(H, mu)).multiplyScalar(SUN); air.uAirDim.value = SUN * 0.045 * smooth(-0.1, 0.2, mu);
+    skin.uTime.value = this.clock; this.hills.sink(groundY); this.hills.mesh.position.set(-target.x, -target.y, -target.z);
+    (this.flyer ? this.field : this.place).grove?.update(eye.x, eye.y, eye.z, Math.tan(fov * Math.PI / 360) / 0.45);
     return [e, H];
   }
   /** Sun, sky and reflections for this height. Done again only when they have changed enough to see. */

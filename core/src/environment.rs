@@ -5,6 +5,7 @@
 
 use crate::atmosphere::{Air, Atmosphere};
 use crate::earth::{Compass, Planet};
+use crate::land::Land;
 use crate::math::{Quat, Vec3, vec3};
 use crate::wind::Wind;
 
@@ -13,8 +14,10 @@ pub struct Environment {
     pub planet: Planet,
     pub atmosphere: Atmosphere,
     pub wind: Wind,
-    /// Ground height above sea level, the same everywhere for now.
+    /// Height of the launch site above sea level.
     pub ground_m: f64,
+    /// Hills around it. `None` means level everywhere.
+    pub land: Option<Land>,
 }
 
 /// Conditions at one place and time. Vectors are in the non-rotating frame.
@@ -38,7 +41,13 @@ impl Environment {
             atmosphere: Atmosphere::earth(),
             wind: Wind::bundled(wind)?,
             ground_m,
+            land: None,
         })
+    }
+
+    /// How much higher the ground is than the launch site, below a place in the planet-fixed frame.
+    pub fn rise(&self, position: Vec3) -> f64 {
+        self.land.map_or(0.0, |l| l.rise_at(position))
     }
 
     pub fn spin(&self) -> Vec3 {

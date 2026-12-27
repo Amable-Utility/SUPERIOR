@@ -55,6 +55,8 @@ export class Core {
     this.ask<Estimate>({ ask: 'estimate', ...q });
   /** The smooth line through the points, exactly as it is flown: 40 pieces between each pair. */
   curve = (path: Path) => this.ask<[number, number][]>({ ask: 'curve', path });
+  /** Height of the land at places so far east and south of the site, m. */
+  land = (site: LaunchRequest['site'], at: [number, number][]) => this.ask<number[]>({ ask: 'land', site, at });
   launch = (slot: Slot, q: LaunchRequest) => this.ask<Look>({ ask: 'launch', slot, ...q });
   /** Fly on by this much, at most 60 s a call. */
   run = (slot: Slot, seconds: number) => this.ask<Look>({ ask: 'run', slot, seconds });

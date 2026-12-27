@@ -2,6 +2,7 @@
 // full size that looks right from the pad and from orbit, with almost no work for the processor.
 import * as THREE from 'three';
 import { assetUrl } from '../kit.ts';
+import { air, hazeGlsl } from './light.ts';
 import { skin } from './surface.ts';
 
 export const EARTH_R = 6_371_000;
@@ -14,7 +15,8 @@ void main() {
   gl_Position = vec4(position.xy, 1.0, 1.0);
 }`;
 
-const fragment = /* glsl */`
+/** Everything the sky knows about light, air and ground, also for the hills. */
+export const groundGlsl = /* glsl */`
 precision highp float;
 precision highp int;
 varying vec3 vRay;
@@ -61,6 +63,8 @@ vec3 bare(vec2 p, float kind, float foot) {
   return vec3((a.xy - .5) * 1.5 + (b.xy - .5) * .9, (a.w + b.w * .8) / .9);
 }
 
+// How far the ground leans out of level here.
+vec3 tilt_ = vec3(0.0);
 vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   float lat = asin(clamp(n.z, -1.0, 1.0)), lon = atan(n.y, n.x);
   float mask = textureLod(uMask, vec2(lon / 6.2831853 + .5, lat / 3.1415927 + .5), 0.0).r;
@@ -111,6 +115,8 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
       c *= mix(1.0, s.z, show); slope = vec3(s.x, 0.0, s.y) * show; fine = mix(fine, .5, show * .7);
     }
     c *= .72 + .56 * fine;
+    // Bare rock where it is steep.
+    c = mix(c, vec3(.24, .185, .14) * (.7 + .6 * fine), smoothstep(.16, .42, length(tilt_)) * .8);
     col = mix(col, c, near); land = mix(land, here, near);
   }
   water = 1.0 - land;
@@ -121,10 +127,12 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   vec3 nn = normalize(up + wave);
   float graze = pow(1.0 - max(dot(-d, nn), 0.0), 5.0);
   vec3 shine = blue / 3.1416 * (1.0 + 1.4 * graze) * (.02 + .98 * graze) + sunny * .55 * (.02 + .98 * graze) * pow(max(dot(reflect(d, nn), uSun), 0.0), 90.0);
-  col *= (sunny * max(dot(normalize(up + slope * near), uSun), 0.0) + blue) / 3.1416;
+  col *= (sunny * max(dot(normalize(up + slope * near + tilt_), uSun), 0.0) + blue) / 3.1416;
   return mix(sea + shine, col, land);
 }
+${hazeGlsl}`;
 
+const fragment = groundGlsl + /* glsl */`
 void main() {
   vec3 d = normalize(vRay);
   float b = dot(d, uUp) * (1.0 + uH / R), muS = dot(uUp, uSun), cs = dot(d, uSun);
@@ -195,7 +203,7 @@ export class Sky {
     uUp: { value: new THREE.Vector3(0, 1, 0) }, uSun: { value: new THREE.Vector3() }, uPad: { value: new THREE.Vector3() },
     uH: { value: 10 }, uPix: { value: 0.001 }, uTime: { value: 0 }, uFlat: { value: 0 }, uPlanet: { value: new THREE.Matrix3() },
     uBlue: { value: new THREE.Vector3() }, uAll: { value: false },
-    uMask: { value: null as THREE.Texture | null }, uLand: { value: 0 }, uSteps: { value: 14 }, uOct: { value: 5 }, uSkin: skin.uSkin, uDetail: skin.uDetail,
+    uMask: { value: null as THREE.Texture | null }, uLand: { value: 0 }, uSteps: { value: 14 }, uOct: { value: 5 }, uSkin: skin.uSkin, uDetail: skin.uDetail, ...air,
   };
   constructor(redraw: () => void) {
     const g = new THREE.BufferGeometry();

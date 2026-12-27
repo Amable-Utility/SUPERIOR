@@ -851,9 +851,13 @@ impl World {
                 self.release(i);
             }
         }
-        if climb < 0.0 && height < self.rocket.length && self.lowest_point(&b) <= 0.0 {
+        if climb >= 0.0 || height > self.rocket.length + crate::land::HIGHEST {
+            return;
+        }
+        let still = self.environment.planet_attitude(self.time() + DT).conj();
+        let rise = self.environment.rise(still.rotate(b.state.position));
+        if height - rise < self.rocket.length && self.lowest_point(&b) - rise <= 0.0 {
             let speed_m_s = over_ground.norm();
-            let still = self.environment.planet_attitude(self.time() + DT).conj();
             self.bodies[i].rest = (still.rotate(self.tail(&b)), still * b.state.attitude);
             self.bodies[i].phase = Phase::Down;
             if !self.rocket.sections.is_empty() {
@@ -872,7 +876,9 @@ impl World {
         let (position, turned) = b.rest;
         let (height, c) = self.environment.planet.locate(position);
         let axes = Quat::from_axes(c.east, c.up, -c.north);
-        let origin = position - c.up * (height - self.environment.ground_m);
+        // Hills are gentle: level ground at the height of the place it hits.
+        let ground = self.environment.ground_m + self.environment.rise(position);
+        let origin = position - c.up * (height - ground);
         let to_flat = axes.conj();
         let m = self.rocket.mass(b.stages.clone(), &self.left);
         // The planet's own turning is not part of the crash.
@@ -942,7 +948,7 @@ impl World {
         b.state.position + b.state.attitude.rotate(vec3(0.0, m.station - self.rocket.length, 0.0))
     }
 
-    /// Height of the lower end of a body above the ground.
+    /// Height of the lower end of a body above the launch site.
     fn lowest_point(&self, b: &Body) -> f64 {
         let m = self.rocket.mass(b.stages.clone(), &self.left);
         let ends = [self.rocket.stages[b.stages.start].front, self.rocket.stages[b.stages.end - 1].back];

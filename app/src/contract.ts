@@ -223,7 +223,7 @@ export interface Look {
 
 export interface LaunchRequest {
   build: Build;
-  site: Pick<Site, 'latitude_deg' | 'longitude_deg' | 'altitude_m'> & { wind: Wind };
+  site: Pick<Site, 'latitude_deg' | 'longitude_deg' | 'altitude_m'> & { wind: Wind; surface?: string };
   /** Null flies without steering, straight off the rail. */
   path: Path | null;
   limit_g: number | null;

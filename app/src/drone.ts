@@ -44,7 +44,7 @@ export function saveSetup(s: DroneSetup) { try { localStorage.setItem(KEY, JSON.
 
 export function siteFor(s: DroneSetup): LaunchRequest['site'] {
   const p = places.find(x => x.id === s.site)!;
-  return { latitude_deg: p.latitude_deg, longitude_deg: p.longitude_deg, altitude_m: p.altitude_m, wind: s.wind };
+  return { latitude_deg: p.latitude_deg, longitude_deg: p.longitude_deg, altitude_m: p.altitude_m, wind: s.wind, surface: p.surface };
 }
 /** Where the battery has to sit to bring the balance point to the middle, or as near as it can get. */
 export function balanced(l: Loading, mass_kg: number, battery_kg: number, off: [number, number, number]): [number, number] {

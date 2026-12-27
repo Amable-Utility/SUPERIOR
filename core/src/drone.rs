@@ -542,7 +542,9 @@ struct Sense {
     spin: Vec3,
     place: Vec3,
     velocity: Vec3,
+    /// Above the ground below, and above the start.
     height: f64,
+    level: f64,
 }
 
 pub struct Flight {
@@ -584,6 +586,8 @@ struct Crash {
     wreck: Wreck,
     /// Height above the ground less height above the start: the planet is round.
     drop: f64,
+    /// Height of the ground below when the two were compared.
+    rise: f64,
     /// How long nothing has touched.
     clear: f64,
 }
@@ -671,7 +675,7 @@ impl Flight {
                 if self.phase == Phase::Off {
                     self.order(Order::Start);
                 }
-                self.rising = Some(self.sense().0.height + TAKE_OFF_HEIGHT);
+                self.rising = Some(self.sense().0.level + TAKE_OFF_HEIGHT);
                 self.leave_ground();
             }
             (Order::Land, Phase::Flying) => self.phase = Phase::Landing,
@@ -715,6 +719,8 @@ impl Flight {
         let here = self.environment.at(self.state.position);
         let still = self.environment.planet_attitude(self.time()).conj();
         let axes = self.scene;
+        let fixed = still.rotate(self.state.position);
+        let level = here.altitude_m - self.environment.ground_m;
         let to_scene = |v: Vec3| vec3(axes[0].dot(v), axes[1].dot(v), axes[2].dot(v));
         let flat = Quat::from_axes(axes[0], axes[1], axes[2]).conj() * still;
         let attitude = (flat * self.state.attitude).unit();
@@ -722,9 +728,10 @@ impl Flight {
         let sense = Sense {
             attitude,
             spin: self.state.spin,
-            place: to_scene(still.rotate(self.state.position) - self.start),
+            place: to_scene(fixed - self.start),
             velocity: to_scene(still.rotate(self.state.velocity - here.ground_velocity)),
-            height: here.altitude_m - self.environment.ground_m,
+            height: level - self.environment.rise(fixed),
+            level,
         };
         (sense, atan2(ahead.x, -ahead.z))
     }
@@ -757,18 +764,18 @@ impl Flight {
                 climb = -SINK * 0.6;
             }
             if let Some(top) = self.rising {
-                if climb < 0.0 || climb > 0.8 || s.height > top - 0.05 {
+                if climb < 0.0 || climb > 0.8 || s.level > top - 0.05 {
                     self.rising = None;
-                    h.height = Some(top.max(s.height));
+                    h.height = Some(top.max(s.level));
                 } else {
-                    climb = (1.5 * (top - s.height)).clamp(0.15, 1.0);
+                    climb = (1.5 * (top - s.level)).clamp(0.15, 1.0);
                 }
             }
             if climb == 0.0 {
                 if h.height.is_none() && s.velocity.y.abs() < 0.4 {
-                    h.height = Some(s.height);
+                    h.height = Some(s.level);
                 }
-                climb = h.height.map_or(0.0, |to| (1.3 * (to - s.height)).clamp(-2.0, 2.0));
+                climb = h.height.map_or(0.0, |to| (1.3 * (to - s.level)).clamp(-2.0, 2.0));
             } else {
                 h.height = None;
                 // Softly over the last metres.
@@ -1021,7 +1028,9 @@ impl Flight {
         let (env, feet, tensor) = (&self.environment, &self.feet, self.drone.tensor);
         let area = self.drone.file.flat_area_m2;
         let weight = tensor.mass() * G;
-        let near = env.at(self.state.position).altitude_m - env.ground_m < 1.0;
+        let below =
+            env.ground_m + env.rise(env.planet_attitude(self.time()).conj().rotate(self.state.position));
+        let near = env.at(self.state.position).altitude_m - below < 1.0;
         // Each point gives by a few millimetres and swallows most of the bounce.
         let (stiff, soft) = (weight / 4.0 / 0.003, 0.28 * sqrt(weight / 0.003 * tensor.mass()));
         let settling = if near { 260.0 } else { 0.0 };
@@ -1036,7 +1045,7 @@ impl Flight {
             if near {
                 let up = to_body.rotate(here.compass.up);
                 let over = to_body.rotate(s.velocity - here.ground_velocity);
-                let height = here.altitude_m - env.ground_m;
+                let height = here.altitude_m - below;
                 for p in feet {
                     let deep = -(height + p.dot(up));
                     if deep <= 0.0 {
@@ -1094,7 +1103,8 @@ impl Flight {
         let place = vec3(s.place.x, s.height, s.place.z) - middle;
         let velocity = s.velocity - s.attitude.rotate(s.spin.cross(self.drone.balance));
         let wreck = Wreck::new(self.drone.rig.clone(), place, velocity, s.attitude, s.spin);
-        self.crash = Some(Crash { wreck, drop: s.height - s.place.y, clear: 0.0 });
+        let (drop, rise) = (s.height - s.place.y, s.level - s.height);
+        self.crash = Some(Crash { wreck, drop, rise, clear: 0.0 });
     }
 
     /// One step while something touches, or did a moment ago.
@@ -1102,6 +1112,10 @@ impl Flight {
         let Some(mut c) = self.crash.take() else { return };
         let here = self.environment.at(self.state.position);
         let still = self.environment.planet_attitude(self.time()).conj();
+        // Sliding over a slope, the ground below goes up or down.
+        let rise = self.environment.rise(still.rotate(self.state.position));
+        c.drop += c.rise - rise;
+        c.rise = rise;
         let w = still.rotate(here.air_velocity - here.ground_velocity);
         let wind = vec3(self.scene[0].dot(w), self.scene[1].dot(w), self.scene[2].dot(w));
         self.strike(&mut c.wreck);
@@ -1196,7 +1210,9 @@ impl Flight {
     fn touch(&mut self, sticks: Sticks) {
         let here = self.environment.at(self.state.position);
         let up = self.state.attitude.conj().rotate(here.compass.up);
-        let height = here.altitude_m - self.environment.ground_m;
+        let still = self.environment.planet_attitude(self.time() + DT).conj();
+        let below = self.environment.ground_m + self.environment.rise(still.rotate(self.state.position));
+        let height = here.altitude_m - below;
         self.touching = match &self.crash {
             None => self.feet.iter().filter(|p| height + p.dot(up) < 0.0).count(),
             // It may stand on a roof.
@@ -1231,7 +1247,7 @@ impl Flight {
             position: middle + s.velocity * self.owed,
             attitude: s.attitude,
             velocity: s.velocity,
-            height_m: (s.height - s.attitude.rotate(self.drone.balance).y + ground).max(0.0),
+            height_m: (s.level - s.attitude.rotate(self.drone.balance).y + ground).max(0.0),
             speed_m_s: sqrt(s.velocity.x * s.velocity.x + s.velocity.z * s.velocity.z),
             climb_m_s: s.velocity.y,
             heading_deg: (heading.to_degrees() + 360.0) % 360.0,

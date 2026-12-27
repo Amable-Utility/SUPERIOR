@@ -142,7 +142,7 @@ export function droneScreen(app: App, root: HTMLElement) {
   }
   async function ready(same = false) {
     const mine = ++visit; owed = 0;
-    const l = await core.droneReady(setup.loading, siteFor(setup), fieldSolids(places.find(p => p.id === setup.site)!.surface)); if (mine !== visit || !here) return;
+    const l = await core.droneReady(setup.loading, siteFor(setup), fieldSolids(places.find(p => p.id === setup.site)!)); if (mine !== visit || !here) return;
     look = l; touched = packed = false; saveSetup(setup); title.textContent = ''; view.gaze = -0.15; view.setLive(false);
     if (!same) { void weigh(false); view.flyer = l; view.field.blow(setup.wind); try { await view.setField(places.find(p => p.id === setup.site)!, l); } catch (e) { app.say(`The scenery did not load. ${(e as Error).message}`); } if (mine !== visit) return; setCam(cam); }
     view.flyer = l; draw(true); fit(); view.redraw();

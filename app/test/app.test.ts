@@ -185,7 +185,7 @@ test('the drone breaks on what stands on the field', async () => {
   assert.equal((await fly([])).pieces, null);
   const hit = await fly([wall]); assert.equal(hit.phase, 'crashed'); assert.ok(hit.events.includes('hit_object')); assert.ok(hit.joints!.some(j => j.broke)); assert.equal(hit.pieces!.length, s.loading.cargo_kg ? 20 : 19);
   // The start stays clear on every kind of ground.
-  for (const ground of ['coast', 'desert_soil', 'dry_lakebed']) for (const x of field.fieldSolids(ground)) assert.ok(Math.hypot(x.x, x.z) > 7, ground);
+  for (const p of drone.places) for (const x of field.fieldSolids(p)) assert.ok(Math.hypot(x.x, x.z) > 7, p.id);
 });
 
 test('the sun stands where the time of day says, and is weaker and redder when low', async () => {

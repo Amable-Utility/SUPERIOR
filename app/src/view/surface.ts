@@ -1,6 +1,7 @@
 // What surfaces are made of, close up. Twelve small pictures, drawn once at the start by the graphics card, hold bumps,
 // roughness and light and dark of twelve kinds of surface. They are laid on by position, so no model needs coordinates.
 import * as THREE from 'three';
+import { air, hazeGlsl } from './light.ts';
 
 const SIZE = 512;
 export const Coat = { metal: 0, paint: 1, black: 2, steel: 3, cloth: 4, carbon: 5, concrete: 6, soil: 7, sand: 8, lake: 9, grass: 10, bark: 11 } as const;
@@ -36,7 +37,9 @@ void main() {
 }`;
 
 /** Shared by everything that uses the pictures. */
-export const skin = { uSkin: { value: null as THREE.Texture | null }, uDetail: { value: 0 }, uFrost: { value: 1 }, uSoot: { value: 0 } };
+export const skin = { uSkin: { value: null as THREE.Texture | null }, uDetail: { value: 0 }, uFrost: { value: 1 }, uSoot: { value: 0 }, uWind: { value: new THREE.Vector3() }, uTime: { value: 0 } };
+/** Towards where the wind blows, degrees clockwise from north, and how hard, 0 to 1. */
+export function blowing(to_deg: number, hard: number) { const a = to_deg * Math.PI / 180; skin.uWind.value.set(Math.sin(a) * hard, 0, -Math.cos(a) * hard); }
 
 export function drawSkins(r: THREE.WebGLRenderer) {
   const t = new THREE.WebGLArrayRenderTarget(SIZE, SIZE, KINDS, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
@@ -61,20 +64,23 @@ const looks: [RegExp, Look][] = [
   [/^concrete$/, [Coat.concrete, 4, 0.8]], [/^bark$/, [Coat.bark, 0.8, 1.2]], [/^rock$/, [Coat.soil, 1.6, 1]], [/^(foliage|scrub)$/, [Coat.grass, 1.3, 1.4]],
 ];
 
-export interface Dress { look?: Look; /** A tank of liquid oxygen, white with frost. */ cold?: boolean; /** Near the engines, darkened by their smoke up to this height, m. */ hot_m?: number }
+export interface Dress { look?: Look; /** A tank of liquid oxygen, white with frost. */ cold?: boolean; /** Near the engines, darkened by their smoke up to this height, m. */ hot_m?: number;
+  /** Bends in the wind by this much, for each metre of its height squared. */ sway?: number; /** Follows the camera inside a square this wide, m. */ around_m?: number }
 const dressed = new WeakSet<THREE.Material>();
 
 /** Give a material its surface. Dark corners from corners.ts are applied here too. Points without a value stay as they are. */
 export function dress(m: THREE.Material, d: Dress = {}) {
   if (dressed.has(m) || !(m instanceof THREE.MeshStandardMaterial)) return;
   dressed.add(m);
-  const look = d.look ?? looks.find(([name]) => name.test(m.name))?.[1], own = { uCoat: { value: new THREE.Vector3(look?.[0] ?? 0, look?.[1] ?? 1, look?.[2] ?? 0) }, uHot: { value: d.hot_m ?? 0 } };
-  const flags = [look && 'COAT', look?.[3] && 'SEAMS', look?.[0] === Coat.steel && 'RUST', d.cold && 'COLD', d.hot_m && 'HOT'].filter(Boolean);
+  const look = d.look ?? looks.find(([name]) => name.test(m.name))?.[1], own = { uCoat: { value: new THREE.Vector3(look?.[0] ?? 0, look?.[1] ?? 1, look?.[2] ?? 0) }, uHot: { value: d.hot_m ?? 0 }, uSway: { value: d.sway ?? 0 } };
+  const flags = [look && 'COAT', look?.[3] && 'SEAMS', look?.[0] === Coat.steel && 'RUST', d.cold && 'COLD', d.hot_m && 'HOT', d.sway && 'SWAY', d.around_m && `AROUND ${d.around_m.toFixed(1)}`].filter(Boolean);
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, skin, own);
+    Object.assign(s.uniforms, skin, own, air);
     const head = flags.map(f => `#define ${f}\n`).join('');
-    s.vertexShader = head + s.vertexShader.replace('void main() {', 'attribute float aShut; varying float vShut; varying vec3 vOn, vOut;\nvoid main() { vShut = aShut; vOn = position * length(modelMatrix[1].xyz); vOut = normal;');
-    s.fragmentShader = head + s.fragmentShader.replace('void main() {', surface + '\nvoid main() {')
+    s.vertexShader = head + s.vertexShader.replace('void main() {', 'attribute float aShut; varying float vShut; varying vec3 vOn, vOut;\nvoid main() { vShut = aShut; vOn = position * length(modelMatrix[1].xyz); vOut = normal;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAway;\n' + bend).replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef SWAY\n\ttransformed = bend_(transformed);\n#endif')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n\tvAway = mat3(modelMatrix) * (\n#ifdef USE_INSTANCING\n\tinstanceMatrix *\n#endif\n\tvec4(transformed, 1.0)).xyz + modelMatrix[3].xyz - cameraPosition;');
+    s.fragmentShader = head + s.fragmentShader.replace('void main() {', hazeGlsl + 'varying vec3 vAway;\n' + surface + '\nvoid main() {').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n\tgl_FragColor.rgb = haze_(gl_FragColor.rgb, vAway);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 #ifdef COAT
 	if (uDetail > 0.0) coat_(diffuseColor.rgb, roughnessFactor, metalnessFactor, normal);
@@ -86,6 +92,25 @@ export function dress(m: THREE.Material, d: Dress = {}) {
   m.customProgramCacheKey = () => 'surface ' + flags.join();
   m.needsUpdate = true;
 }
+
+/** Works in the frame of one plant, whatever way it is turned and however large it is. */
+const bend = /* glsl */`
+#ifdef SWAY
+uniform vec3 uWind; uniform float uTime, uSway;
+vec3 bend_(vec3 p) {
+  vec3 at = (modelMatrix * instanceMatrix[3]).xyz, move = vec3(0.0); vec3 size = vec3(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz));
+  vec2 spot = instanceMatrix[3].xz;
+  #ifdef AROUND
+  // The eye, from the start. Bunches it leaves behind come back in front of it.
+  vec2 eye = (cameraPosition - modelMatrix[3].xyz).xz, shift = floor((eye - spot) / AROUND + .5) * AROUND; move.xz = shift; spot += shift;
+  p *= smoothstep(.49 * AROUND, .30 * AROUND, length(spot - eye)) * smoothstep(1.0, 1.25, length(spot)) * step(length(spot), 1480.0);
+  #endif
+  float h = p.y * sqrt(size.y), gust = .55 + .45 * sin(uTime * .9 - dot(spot, uWind.xz) * .35 / max(length(uWind), .1)), flap = sin(uTime * (3.1 + 4.0 * length(uWind)) + spot.x * 3.7 + spot.y * 5.3 + p.x * 4.0);
+  move += uWind * (uSway * h * h * (gust * 1.3 + .3 * flap));
+  return p + (move * mat3(instanceMatrix)) / size;
+}
+#endif
+`;
 
 const surface = /* glsl */`
 varying float vShut; varying vec3 vOn, vOut;

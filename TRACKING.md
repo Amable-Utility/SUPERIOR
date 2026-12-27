@@ -195,7 +195,7 @@ Weights are ours, paths are planned by the core and flown in calm air.
     Chrome-like browsers. Firefox and Safari are not checked.
 13. **Several drone values are estimates**: how much power the propellers waste, motor losses and body drag. They are
     marked in `assets/drone/kestrel.json`.
-14. **The ground is a level surface** at the launch site's height. Terrain is not used yet.
+14. **The hills are made up**, not the real ones of each place, and wrecks do not slide down them. See `docs/GRAPHICS.md`.
 15. **Crashes are simplified.** Parts do not bend or dent before they break, only ends crumple. Loose parts pass through each
     other. All ground is firm clay, also where the picture shows sea. There is no fire or explosion. Joints break only on
     hitting something, not from air pressure in flight.
@@ -238,3 +238,5 @@ Weights are ours, paths are planned by the core and flown in calm air.
   player picks a time of day, and trees and buildings throw real shadows. How it works is in `docs/GRAPHICS.md`.
 - **2026-12-27** Graphics step 2, textures: metal, paint, carbon, concrete, soil, grass and more, all drawn by our own code. Seams,
   rivets, frost and soot on the rockets. Removed the Mercury capsule's floating rivets.
+- **2026-12-27** Graphics step 3, land and plants. Hills around the desert sites, and what flies into one hits it: new tests land a
+  rocket and the drone on a slope. Three kinds of trees, boulders, and grass that bends in the wind.
