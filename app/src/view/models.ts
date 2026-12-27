@@ -5,6 +5,15 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { assetUrl } from '../kit.ts';
 
 const loader = new GLTFLoader();
+/** In a built app the models are JSON files, because some hosts serve only common web formats. See vite.config.ts. */
+async function load(url: string) {
+  if (!import.meta.env.PROD) return loader.loadAsync(url);
+  const r = await fetch(url + '.json');
+  if (!r.ok) throw new Error(`${r.status} for ${url}`);
+  const { data } = await r.json() as { data: string }, text = atob(data), b = new Uint8Array(text.length);
+  for (let i = 0; i < b.length; i++) b[i] = text.charCodeAt(i);
+  return loader.parseAsync(b.buffer, '');
+}
 const kept = new Map<string, Promise<THREE.Group>>();
 
 /** Whole numbers and packed values cannot be moved into place, so unpack them. */
@@ -50,7 +59,7 @@ function join(root: THREE.Object3D): THREE.Group {
 export async function model(path: string, whole = false): Promise<THREE.Group> {
   let p = kept.get(path);
   if (!p) {
-    p = loader.loadAsync(assetUrl(path)).then(g => { if (whole) g.scene.traverse(o => { if (o instanceof THREE.Mesh) glass(o.material as THREE.MeshPhysicalMaterial); }); return whole ? g.scene : join(g.scene); });
+    p = load(assetUrl(path)).then(g => { if (whole) g.scene.traverse(o => { if (o instanceof THREE.Mesh) glass(o.material as THREE.MeshPhysicalMaterial); }); return whole ? g.scene : join(g.scene); });
     p.catch(() => kept.delete(path));
     kept.set(path, p);
   }

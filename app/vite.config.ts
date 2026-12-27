@@ -15,9 +15,22 @@ const core = (): Plugin => ({
   },
 });
 
+/** Write each model as JSON text, for hosts that serve only common web formats. src/view/models.ts reads it back. */
+const models = (): Plugin => ({
+  name: 'models-as-json',
+  apply: 'build',
+  generateBundle(_, bundle) {
+    for (const [name, f] of Object.entries(bundle)) {
+      if (f.type !== 'asset' || !name.endsWith('.glb')) continue;
+      this.emitFile({ type: 'asset', fileName: name + '.json', source: JSON.stringify({ format: 'glb in base64', data: Buffer.from(f.source as Uint8Array).toString('base64') }) });
+      delete bundle[name];
+    }
+  },
+});
+
 export default defineConfig({
   base: './',
-  plugins: [core()],
+  plugins: [core(), models()],
   resolve: { alias: [{ find: '@assets', replacement: `${repo}assets` }, { find: /^@core-wasm/, replacement: process.env.CORE_WASM ?? built }] },
   worker: { format: 'es' },
   build: { target: 'es2023', assetsInlineLimit: 0, chunkSizeWarningLimit: 1500 },
