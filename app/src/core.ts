@@ -1,6 +1,6 @@
 // The flight core. It runs in its own thread so that a long flight never holds up drawing.
 import type {
-  Build, Command, DroneLook, DroneOrder, DroneReport, Estimate, FlyMode, Goal, LaunchRequest, Loading, Look, Path, Report, Slot, Sticks, Weights,
+  Build, Command, DroneLook, DroneOrder, DroneReport, Estimate, FlyMode, Goal, LaunchRequest, Loading, Look, Path, Report, Slot, Solid, Sticks, Weights,
 } from './contract.ts';
 import wasmUrl from '@core-wasm?url';
 import { startEngine } from './engine.ts';
@@ -60,7 +60,7 @@ export class Core {
   run = (slot: Slot, seconds: number) => this.ask<Look>({ ask: 'run', slot, seconds });
   droneReport = (loading: Loading, site: LaunchRequest['site']) => this.ask<DroneReport>({ ask: 'drone_report', loading, site });
   /** A drone on the ground with a full battery. */
-  droneReady = (loading: Loading, site: LaunchRequest['site']) => this.ask<DroneLook>({ ask: 'drone_ready', loading, site });
+  droneReady = (loading: Loading, site: LaunchRequest['site'], solids: Solid[] = []) => this.ask<DroneLook>({ ask: 'drone_ready', loading, site, solids });
   droneOrder = (order: DroneOrder) => this.ask<null>({ ask: 'drone_order', order });
   droneFly = (seconds: number, sticks: Sticks, mode: FlyMode) => this.ask<DroneLook>({ ask: 'drone_fly', seconds, sticks, mode });
   command = (slot: Slot, command: Command) => this.ask<null>({ ask: 'command', slot, command });

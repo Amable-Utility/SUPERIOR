@@ -6,7 +6,10 @@
 //!
 //! Body axes: x right, y up, z back. Everything about the machine is in `assets/drone/kestrel.json`.
 
+mod rig;
+
 use crate::body::{self, Load, Mass, State, Tensor};
+use crate::breakup::{How, JointLoad, Outside, Pose, Rig, Solid, Strength, Wreck, depth};
 use crate::environment::Environment;
 use crate::math::{Quat, Vec3, interp, vec3};
 use libm::{asin, atan2, cos, pow, sin, sqrt};
@@ -33,6 +36,8 @@ struct File {
     rotors: Rotors,
     motor: Motor,
     feet: [[f64; 3]; 4],
+    joints: rig::Joints,
+    contacts_n_per_m: rig::Contacts,
     /// Seen from the side, from above and from the front.
     flat_area_m2: [f64; 3],
     electronics_w: f64,
@@ -48,6 +53,7 @@ struct File {
 #[derive(Clone, Debug, Deserialize)]
 struct Part {
     name: String,
+    piece: String,
     material: String,
     size_m: [f64; 3],
     fill: f64,
@@ -58,6 +64,7 @@ struct Part {
 
 #[derive(Clone, Debug, Deserialize)]
 struct Rotors {
+    names: [String; 4],
     at: [[f64; 3]; 4],
     /// 1 turns anticlockwise seen from above, -1 clockwise.
     spin: [f64; 4],
@@ -135,9 +142,9 @@ pub struct Drone {
     tensor: Tensor,
     /// Centre of gravity from the middle of the frame.
     balance: Vec3,
-    /// Lowest point of the cargo, or None.
-    cargo_low: Option<Vec3>,
     parallel: f64,
+    /// The same machine as pieces and joints, for when it hits something.
+    rig: Rig,
     /// Blade angle that gives the thrust coefficient.
     pitch: f64,
     /// Blade friction that gives the power coefficient.
@@ -157,6 +164,7 @@ pub struct Blow {
 }
 
 struct Lump {
+    piece: usize,
     kg: f64,
     size: [f64; 3],
     at: Vec3,
@@ -189,8 +197,9 @@ impl Drone {
             let density = density.ok_or_else(|| format!("unknown material: {}", p.material))?;
             let kg = p.size_m[0] * p.size_m[1] * p.size_m[2] * p.fill * density;
             for (i, a) in p.at.iter().enumerate() {
+                let piece = rig::piece(&p.piece, i)?;
                 let yaw = p.yaw_deg.get(i).copied().unwrap_or(0.0).to_radians();
-                lumps.push(Lump { kg, size: p.size_m, at: at(*a), yaw });
+                lumps.push(Lump { piece, kg, size: p.size_m, at: at(*a), yaw });
             }
             weights.push(Weight { name: p.name.clone(), kg: kg * p.at.len() as f64 });
         }
@@ -199,17 +208,17 @@ impl Drone {
         let kg = cell * file.cells_in_series * battery.parallel * file.battery_wrap;
         let [x, z] = loading.battery_at;
         let height = file.battery_floor_m + battery.size_m[1] / 2.0;
-        lumps.push(Lump { kg, size: battery.size_m, at: vec3(x, height, z), yaw: 0.0 });
+        lumps.push(Lump { piece: rig::BATTERY, kg, size: battery.size_m, at: vec3(x, height, z), yaw: 0.0 });
         weights.push(Weight { name: "Battery".into(), kg });
-        let mut cargo_low = None;
         if loading.cargo_kg > 0.0 {
             let (s, [x, z]) = (file.cargo.size_m, loading.cargo_at);
             let middle = vec3(x, file.cargo.top_m - s[1] / 2.0, z);
-            lumps.push(Lump { kg: loading.cargo_kg, size: s, at: middle, yaw: 0.0 });
+            lumps.push(Lump { piece: rig::CARGO, kg: loading.cargo_kg, size: s, at: middle, yaw: 0.0 });
             weights.push(Weight { name: "Cargo".into(), kg: loading.cargo_kg });
-            cargo_low = Some(vec3(x, file.cargo.top_m - s[1], z));
         }
-        let (balance, tensor) = add_up(&lumps);
+        let (balance, mass, rows) = add_up(&lumps);
+        let tensor = Tensor::new(mass, rows);
+        let rig = rig::build(&file, &lumps);
 
         // Two measured numbers fix the two unknowns of blade theory: how steep and how rough the blades are.
         let r = &file.rotors;
@@ -226,7 +235,7 @@ impl Drone {
             weights,
             tensor,
             balance,
-            cargo_low,
+            rig,
             parallel: battery.parallel,
             pitch,
             friction,
@@ -358,6 +367,7 @@ impl Drone {
             hover_w: watts,
             hover_minutes: self.minutes(watts, 1.0, LAND_ITSELF),
             energy_wh: self.minutes(1.0, 1.0, 0.0) / 60.0,
+            joints: rig::report(&self.file, &self.rig),
             problems,
         }
     }
@@ -383,9 +393,10 @@ fn induced(thrust: f64, density: f64, area: f64, climb: f64, side: f64) -> f64 {
     hover * sqrt((sqrt(half * half + still * still * still * still) - half).max(0.0))
 }
 
-fn add_up(lumps: &[Lump]) -> (Vec3, Tensor) {
-    let mass: f64 = lumps.iter().map(|l| l.kg).sum();
-    let balance = lumps.iter().fold(Vec3::ZERO, |a, l| a + l.at * l.kg) * (1.0 / mass);
+/// Balance point, mass, and turning inertia about that point by rows.
+fn add_up<'a>(lumps: impl IntoIterator<Item = &'a Lump> + Clone) -> (Vec3, f64, [Vec3; 3]) {
+    let mass: f64 = lumps.clone().into_iter().map(|l| l.kg).sum();
+    let balance = lumps.clone().into_iter().fold(Vec3::ZERO, |a, l| a + l.at * l.kg) * (1.0 / mass);
     let mut rows = [Vec3::ZERO; 3];
     for l in lumps {
         let [w, h, d] = l.size.map(|s| s * s / 12.0);
@@ -399,7 +410,7 @@ fn add_up(lumps: &[Lump]) -> (Vec3, Tensor) {
         rows[1] += vec3(-r.x * r.y, w + d + k - r.y * r.y, -r.y * r.z) * l.kg;
         rows[2] += vec3(xz - r.x * r.z, -r.y * r.z, zz + k - r.z * r.z) * l.kg;
     }
-    (balance, Tensor::new(mass, rows))
+    (balance, mass, rows)
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -422,7 +433,18 @@ pub struct Report {
     pub hover_w: f64,
     pub hover_minutes: f64,
     pub energy_wh: f64,
+    pub joints: Vec<JointReport>,
     pub problems: Vec<String>,
+}
+
+/// One kind of joint and what breaks it.
+#[derive(Clone, Debug, Serialize)]
+pub struct JointReport {
+    pub name: String,
+    pub count: usize,
+    pub holds: Strength,
+    /// The smallest push in any direction, at the far end of the part it holds, that breaks it, N.
+    pub push_n: f64,
 }
 
 // ---- the pilot ----
@@ -477,8 +499,12 @@ pub enum Event {
     /// So little is left that it comes down by itself.
     LandingItself,
     BatteryEmpty,
-    HardLanding,
+    /// The ground broke something.
     HitGround,
+    /// A tree, a building, a rock or a cone did.
+    HitObject,
+    /// Nothing broke, but it lies on its back or its side.
+    TippedOver,
 }
 
 const TOP_SPEED: f64 = 12.0;
@@ -492,8 +518,8 @@ const IDLE_SPIN: f64 = 130.0;
 const TAKE_OFF_HEIGHT: f64 = 1.5;
 const LOW: f64 = 0.2;
 const LAND_ITSELF: f64 = 0.06;
-/// Touching down faster than this breaks the legs, m/s.
-const HARD: f64 = 3.5;
+/// A touch of the feet slower than this is a landing and cannot hurt, m/s.
+const GENTLE: f64 = 1.0;
 
 /// Memory of the flight controller.
 #[derive(Clone, Copy, Debug, Default)]
@@ -547,14 +573,19 @@ pub struct Flight {
     warned: u8,
     touching: usize,
     events: Vec<Event>,
-    points: Vec<Point>,
+    /// Feet, from the centre of gravity.
+    feet: [Vec3; 4],
+    solids: Vec<Solid>,
+    crash: Option<Crash>,
 }
 
-#[derive(Clone, Copy, Debug)]
-struct Point {
-    /// From the centre of gravity.
-    at: Vec3,
-    foot: bool,
+/// While something hard touches it, the drone is a set of pieces.
+struct Crash {
+    wreck: Wreck,
+    /// Height above the ground less height above the start: the planet is round.
+    drop: f64,
+    /// How long nothing has touched.
+    clear: f64,
 }
 
 fn expo(s: f64) -> f64 {
@@ -573,11 +604,7 @@ impl Flight {
         let c = environment.at(start).compass;
         let scene = [c.east, c.up, c.north * -1.0];
         let b = drone.balance;
-        let mut points: Vec<Point> =
-            drone.file.feet.iter().map(|p| Point { at: at(*p) - b, foot: true }).collect();
-        let hard = drone.file.rotors.at.iter().map(|p| at(*p)).chain(drone.cargo_low);
-        let hard = hard.chain([vec3(0.0, 0.09, 0.0), vec3(0.0, -0.08, -0.13)]);
-        points.extend(hard.map(|p| Point { at: p - b, foot: false }));
+        let feet = drone.file.feet.map(|p| at(p) - b);
         // Standing on its legs, facing north.
         let position = start + c.up * (b.y - drone.file.feet[0][1]);
         let state = State {
@@ -611,7 +638,9 @@ impl Flight {
             warned: 0,
             touching: 4,
             events: Vec::new(),
-            points,
+            feet,
+            solids: vec![],
+            crash: None,
         }
     }
 
@@ -620,6 +649,10 @@ impl Flight {
     }
     pub fn phase(&self) -> Phase {
         self.phase
+    }
+    /// Things standing around the start, in the axes of `Look`.
+    pub fn surround(&mut self, solids: Vec<Solid>) {
+        self.solids = solids;
     }
     /// Begin with a partly used battery.
     pub fn set_charge(&mut self, left: f64) {
@@ -869,8 +902,7 @@ impl Flight {
         let to_body = self.state.attitude.conj();
         let wind = to_body.rotate(self.state.velocity - here.air_velocity);
         let up = to_body.rotate(here.compass.up);
-        let mut force = Vec3::ZERO;
-        let mut torque = Vec3::ZERO;
+        let mut pushes = vec![];
         let mut current = 0.0;
         for i in 0..4 {
             let hub = at(r.at[i]) - self.drone.balance;
@@ -907,8 +939,15 @@ impl Flight {
             let push = vec3(-hold * v.x, air.thrust, -hold * v.z);
             // A spinning rotor resists being tipped.
             let wheel = vec3(0.0, r.spin[i] * self.drone.rotor_inertia * w, 0.0);
-            force += push;
-            torque += hub.cross(push) + vec3(0.0, -r.spin[i] * twist, 0.0) - self.state.spin.cross(wheel);
+            let hub = at(r.at[i]);
+            pushes.push(Outside {
+                piece: rig::PROPELLERS + i,
+                at: hub,
+                force: push,
+                twist: self.state.spin.cross(wheel) * -1.0,
+            });
+            let back = vec3(0.0, -r.spin[i] * twist, 0.0);
+            pushes.push(Outside { piece: rig::MOTORS + i, at: hub, force: Vec3::ZERO, twist: back });
             self.amps[i] = amps;
             self.thrusts[i] = air.thrust;
         }
@@ -924,7 +963,18 @@ impl Flight {
         self.used_wh += current * self.volts * DT / 3600.0;
         self.watts += (current * self.volts - self.watts) * DT / 0.3;
 
-        self.fly(force, torque, density);
+        if self.crash.is_none() && self.about_to_hit() {
+            self.brace(&s);
+        }
+        if self.crash.is_some() {
+            self.collide(&s, &pushes, density);
+        } else {
+            let force = pushes.iter().fold(Vec3::ZERO, |a, p| a + p.force);
+            let torque = pushes
+                .iter()
+                .fold(Vec3::ZERO, |a, p| a + (p.at - self.drone.balance).cross(p.force) + p.twist);
+            self.fly(force, torque, density);
+        }
         self.steps += 1;
         self.touch(sticks);
     }
@@ -968,7 +1018,7 @@ impl Flight {
 
     /// Move the body by one step under the fans, the air, its weight and the ground.
     fn fly(&mut self, force: Vec3, torque: Vec3, density: f64) {
-        let (env, points, tensor) = (&self.environment, &self.points, self.drone.tensor);
+        let (env, feet, tensor) = (&self.environment, &self.feet, self.drone.tensor);
         let area = self.drone.file.flat_area_m2;
         let weight = tensor.mass() * G;
         let near = env.at(self.state.position).altitude_m - env.ground_m < 1.0;
@@ -987,12 +1037,12 @@ impl Flight {
                 let up = to_body.rotate(here.compass.up);
                 let over = to_body.rotate(s.velocity - here.ground_velocity);
                 let height = here.altitude_m - env.ground_m;
-                for p in points {
-                    let deep = -(height + p.at.dot(up));
+                for p in feet {
+                    let deep = -(height + p.dot(up));
                     if deep <= 0.0 {
                         continue;
                     }
-                    let v = over + s.spin.cross(p.at);
+                    let v = over + s.spin.cross(*p);
                     let fall = v.dot(up);
                     let push = (stiff * deep - soft * fall).max(0.0);
                     let slide = v - up * fall;
@@ -1000,50 +1050,162 @@ impl Flight {
                     let grip = (0.7 * push / speed.max(1e-9)).min(soft);
                     let one = up * push - slide * grip;
                     f += one;
-                    t += p.at.cross(one);
+                    t += p.cross(one);
                 }
             }
             Load { force: f, torque: t, gravity: here.gravity, inertia: tensor }
         });
     }
 
-    /// See what touches the ground, and whether it survived.
-    fn touch(&mut self, sticks: Sticks) {
-        let here = self.environment.at(self.state.position);
-        let to_body = self.state.attitude.conj();
-        let up = to_body.rotate(here.compass.up);
-        let height = here.altitude_m - self.environment.ground_m;
-        let was = std::mem::take(&mut self.touching);
-        if height > 1.0 {
-            self.held_down = 0.0;
-            return;
+    /// Whether anything but a gentle foot is about to touch something.
+    fn about_to_hit(&self) -> bool {
+        let (s, _) = self.sense();
+        let quick = s.velocity.norm() + s.spin.norm() * 0.5;
+        let margin = quick * DT * 2.0 + 0.004;
+        if s.height > 1.0 + margin && !self.solid_near(s.place, 0.6 + margin) {
+            return false;
         }
-        let over = to_body.rotate(self.state.velocity - here.ground_velocity);
-        // Half the width of a tilted propeller disc hangs below its hub.
-        let hang = self.drone.file.rotors.radius_m * sqrt((1.0 - up.y * up.y).max(0.0));
-        let turning = self.spins.iter().any(|w| *w > 60.0);
-        let mut broken = None;
-        for (i, p) in self.points.iter().enumerate() {
-            let low = height + p.at.dot(up);
-            let hub = (4..8).contains(&i);
-            if low < 0.0 {
-                let fall = (over + self.state.spin.cross(p.at)).dot(up);
-                if p.foot {
-                    self.touching += 1;
-                }
-                if was == 0 && fall < -HARD {
-                    broken = Some(Event::HardLanding);
-                } else if !p.foot {
-                    broken = broken.or(Some(Event::HitGround));
-                }
-            } else if hub && turning && low < hang {
-                broken = broken.or(Some(Event::HitGround));
+        let gentle = s.velocity.norm() < GENTLE;
+        let b = self.drone.balance;
+        let toward = if quick > 1e-6 { s.velocity * (1.0 / quick) } else { Vec3::ZERO };
+        self.drone.rig.pieces.iter().enumerate().any(|(i, p)| {
+            let foot = (rig::LEGS..rig::LEGS + 4).contains(&i);
+            p.contacts.iter().any(|k| {
+                let arm = s.attitude.rotate(k.at - b);
+                let at = vec3(s.place.x, s.height, s.place.z) + arm;
+                let ahead = at + toward * margin;
+                let blocked = |p: Vec3| p.y > 0.0 && depth(&self.solids, p).is_some();
+                (at.y < margin && !(foot && gentle)) || blocked(ahead) || blocked(at)
+            })
+        })
+    }
+
+    fn solid_near(&self, p: Vec3, reach: f64) -> bool {
+        self.solids.iter().any(|o| {
+            let [x, z] = o.middle();
+            let (dx, dz) = (p.x - x, p.z - z);
+            sqrt(dx * dx + dz * dz) < o.reach() + reach
+        })
+    }
+
+    /// From one stiff body to pieces held by joints.
+    fn brace(&mut self, s: &Sense) {
+        let middle = s.attitude.rotate(self.drone.balance);
+        let place = vec3(s.place.x, s.height, s.place.z) - middle;
+        let velocity = s.velocity - s.attitude.rotate(s.spin.cross(self.drone.balance));
+        let wreck = Wreck::new(self.drone.rig.clone(), place, velocity, s.attitude, s.spin);
+        self.crash = Some(Crash { wreck, drop: s.height - s.place.y, clear: 0.0 });
+    }
+
+    /// One step while something touches, or did a moment ago.
+    fn collide(&mut self, s: &Sense, pushes: &[Outside], density: f64) {
+        let Some(mut c) = self.crash.take() else { return };
+        let here = self.environment.at(self.state.position);
+        let still = self.environment.planet_attitude(self.time()).conj();
+        let w = still.rotate(here.air_velocity - here.ground_velocity);
+        let wind = vec3(self.scene[0].dot(w), self.scene[1].dot(w), self.scene[2].dot(w));
+        self.strike(&mut c.wreck);
+        let was = c.wreck.breaks().len();
+        if was == 0 && self.phase != Phase::Crashed && pushes.iter().any(|p| p.force.y > 0.5) {
+            c.wreck.wake();
+        }
+        c.wreck.tick(DT, &self.solids, wind, density, pushes);
+        for (i, spin) in self.spins.iter_mut().enumerate() {
+            // Torn wires stop a motor, and a loose propeller has none.
+            if !c.wreck.together(0, rig::PROPELLERS + i) {
+                *spin = 0.0;
             }
         }
-        if let Some(e) = broken.filter(|_| self.phase != Phase::Crashed) {
+        c.clear = if c.wreck.touching() { 0.0 } else { c.clear + DT };
+
+        let p = c.wreck.pose(0);
+        self.put(p, c.wreck.spin(0), c.drop);
+        let broke = !c.wreck.breaks().is_empty();
+        let on_feet = s.attitude.rotate(vec3(0.0, 1.0, 0.0)).y > 0.9;
+        let ended = if broke && (was == 0 || self.phase != Phase::Crashed) {
+            Some(if c.wreck.against_solid() { Event::HitObject } else { Event::HitGround })
+        } else {
+            (c.wreck.at_rest() && !broke && !on_feet).then_some(Event::TippedOver)
+        };
+        if let Some(e) = ended.filter(|_| self.phase != Phase::Crashed) {
             self.phase = Phase::Crashed;
             self.events.push(e);
         }
+        // Nothing broke and it stands or flies again: back to one body.
+        let only_feet = !self.drone.rig.pieces.iter().enumerate().any(|(i, piece)| {
+            let foot = (rig::LEGS..rig::LEGS + 4).contains(&i);
+            piece.contacts.iter().any(|k| {
+                let at = p.position + p.attitude.rotate(k.at);
+                (at.y < 0.0 && !foot) || (at.y > 0.0 && depth(&self.solids, at).is_some())
+            })
+        });
+        let slow = p.velocity.norm() < 0.5 * GENTLE;
+        let calm = c.clear > 0.05 || (c.wreck.touching() && slow && on_feet);
+        if !broke && self.phase != Phase::Crashed && only_feet && calm {
+            let up = p.attitude.conj().rotate(vec3(0.0, 1.0, 0.0));
+            let feet = self.drone.file.feet.iter();
+            let low = feet.map(|f| p.position.y + at(*f).dot(up)).fold(f64::INFINITY, f64::min);
+            let position = p.position + vec3(0.0, (-0.003 - low).max(0.0), 0.0);
+            self.put(Pose { position, ..p }, c.wreck.spin(0), c.drop);
+            return;
+        }
+        self.crash = Some(c);
+    }
+
+    /// Blades that turn when they touch something. The faster they turn, the harder the blow.
+    fn strike(&mut self, wreck: &mut Wreck) {
+        let (k, j) = (&self.drone.file.contacts_n_per_m, &self.drone.file.joints.blade);
+        let radius = self.drone.file.rotors.radius_m;
+        for i in 0..4 {
+            let piece = rig::PROPELLERS + i;
+            if self.spins[i] < 1.0 {
+                continue;
+            }
+            let p = wreck.pose(piece);
+            let rim = &self.drone.rig.pieces[piece].contacts;
+            if !rim.iter().any(|k| depth(&self.solids, p.position + p.attitude.rotate(k.at)).is_some()) {
+                continue;
+            }
+            // The tip stops like a small mass on the spring of its own blade.
+            let blow = self.spins[i] * radius * sqrt(k.blade_edge * j.tip_mass_kg) * radius;
+            let joint = self.drone.rig.joints.iter().position(|x| x.child == piece).expect("it is held");
+            if blow > self.drone.rig.joints[joint].holds.of(How::Twist) {
+                wreck.snap(joint, How::Twist, blow);
+            }
+            self.spins[i] = 0.0;
+        }
+    }
+
+    /// Move the body to where its frame is now, at the end of this step.
+    fn put(&mut self, p: Pose, spin: Vec3, drop: f64) {
+        let turn = self.environment.planet_attitude(self.time() + DT);
+        let axes = Quat::from_axes(self.scene[0], self.scene[1], self.scene[2]);
+        let arm = self.drone.balance;
+        let place = p.position + p.attitude.rotate(arm) - vec3(0.0, drop, 0.0);
+        let velocity = p.velocity + p.attitude.rotate(spin.cross(arm));
+        let position = turn.rotate(self.start + axes.rotate(place));
+        self.state = State {
+            position,
+            velocity: turn.rotate(axes.rotate(velocity)) + self.environment.spin().cross(position),
+            attitude: (turn * axes * p.attitude).unit(),
+            spin,
+        };
+    }
+
+    /// Count the feet on the ground, and see whether the pilot wants the fans off.
+    fn touch(&mut self, sticks: Sticks) {
+        let here = self.environment.at(self.state.position);
+        let up = self.state.attitude.conj().rotate(here.compass.up);
+        let height = here.altitude_m - self.environment.ground_m;
+        self.touching = match &self.crash {
+            None => self.feet.iter().filter(|p| height + p.dot(up) < 0.0).count(),
+            // It may stand on a roof.
+            Some(c) => {
+                let p = c.wreck.pose(0);
+                let feet = self.drone.file.feet.iter().map(|f| p.position + p.attitude.rotate(at(*f)));
+                feet.filter(|f| depth(&self.solids, *f).is_some()).count()
+            }
+        };
         // Like many drones: left stick all the way down on the ground stops the fans.
         let held = self.phase == Phase::Idle && sticks.throttle < -0.9;
         self.held_down = if held { self.held_down + DT } else { 0.0 };
@@ -1061,6 +1223,7 @@ impl Flight {
         // The middle of the frame, not the balance point, carried on to the exact moment asked for.
         let middle = s.place - s.attitude.rotate(self.drone.balance);
         let ground = self.drone.file.feet[0][1];
+        let broken = self.crash.as_ref().filter(|c| !c.wreck.breaks().is_empty());
         Look {
             time_s: self.time() + self.owed,
             phase: self.phase,
@@ -1085,6 +1248,12 @@ impl Flight {
                 used_wh: self.used_wh,
                 minutes: flying.then(|| self.drone.minutes(self.watts.max(1.0), self.left, LAND_ITSELF)),
             },
+            pieces: broken.map(|c| {
+                let moved = |p: Pose| p.position + p.velocity * self.owed - vec3(0.0, c.drop, 0.0);
+                let all = (0..self.drone.rig.pieces.len()).map(|i| c.wreck.pose(i));
+                all.map(|p| Pose { position: moved(p), ..p }).collect()
+            }),
+            joints: broken.map(|c| c.wreck.loads()),
             events: std::mem::take(&mut self.events),
         }
     }
@@ -1107,6 +1276,11 @@ pub struct Look {
     pub lean_deg: f64,
     pub fans: [FanNow; 4],
     pub battery: BatteryNow,
+    /// Once something broke: where every piece is, in the order frame, arms, motors, propellers, legs, battery,
+    /// camera, cargo. Each carries the frame's axes with it.
+    pub pieces: Option<Vec<Pose>>,
+    /// The broken joints in the order they went, then the rest, hardest pressed first.
+    pub joints: Option<Vec<JointLoad>>,
     pub events: Vec<Event>,
 }
 

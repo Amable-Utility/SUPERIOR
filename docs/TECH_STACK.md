@@ -3,7 +3,7 @@
 | Layer | Choice | Version checked |
 |---|---|---|
 | Simulation core | Rust library, `f64`, no rendering code | Rust 1.100 |
-| Contacts and joints | Rapier (`rapier3d-f64`, `enhanced-determinism`) | 0.36.1 |
+| Contacts and breaking joints | Our own, `core/src/breakup.rs` | - |
 | Flight dynamics | Our own 6-DOF integrator inside the core (RK4) | - |
 | Browser build | `wasm-bindgen`, running in a Web Worker | 0.2.131 |
 | Rendering | TypeScript, Three.js, glTF assets | Three.js 0.188 |
@@ -14,14 +14,14 @@
 ## Why
 - **Score checking is solved by design.** The server re-flies a submitted build with the same core.
 - **Runs from a link.** No install, which suits sharing builds.
-- **Rocket flight is not a contact problem.** General physics engines use low-order integration. We
-  integrate flight ourselves and give Rapier only what it is good at: pad, rail, ground, separation.
+- **Rocket flight is not a contact problem.** General physics engines use low-order integration, so we integrate
+  flight ourselves.
+- **Crashes need forces, not just movement.** A joint breaks when the load through it passes its strength. Our own code
+  works out that load directly at every step. Rapier's joints only hold bodies together.
 - **Scale.** `f64` keeps millimetres at orbital distances. The renderer gets camera-relative `f32`.
 
-Checked on 27 Dec 2026: `rapier3d-f64` with `enhanced-determinism` type-checks for
-`wasm32-unknown-unknown`. Whole
-flights give bit-identical results in WASM and native builds (`node core/check-wasm.mjs`). Contacts must
-pass the same check when they are added.
+Checked on 27 Dec 2026: whole flights, landings and crashes give bit-identical results in WASM and native
+builds (`node core/check-wasm.mjs`).
 
 ## Rejected
 | Option | Reason |
@@ -29,6 +29,7 @@ pass the same check when they are added.
 | All TypeScript | Slower, and the server check would need a second implementation or runtime |
 | Unity or Unreal | Heavy web builds; physics hard to run deterministically on a server |
 | Bevy | Good engine, but the UI-heavy builder is easier in HTML. The core stays usable from Bevy |
+| Rapier | Was the plan for contacts. Not needed: see above |
 | PhysX, Jolt | Strong, but C++ to WASM adds build work and we need few contacts |
 
 ## How the core is called
@@ -48,7 +49,8 @@ One `step(DT)`:
 1. Sum gravity, thrust, aerodynamics and wind. Update mass, centre of gravity and inertia.
 2. Free flight: RK4 on position, velocity, attitude and spin. A step is split when a body spins fast or
    the air damps it quickly, because one long step would then add or remove motion by itself.
-3. (Not built yet) Near ground or other bodies: broad phase, narrow phase, contact solver, position update (Rapier).
+3. After touching the ground: smaller steps with contact springs, friction, crumpling and soil that gives way; then the
+   load on every joint, and breaks.
 4. Sleep idle bodies; queue events (burnout, separation, apogee, touchdown, failure).
 
 A body is advanced by either step 2 or step 3 in a tick, never both.

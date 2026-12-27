@@ -54,8 +54,8 @@
   {
    "path": "drone/kestrel.json",
    "kind": "data",
-   "bytes": 4242,
-   "sha256": "d58a2b618712dd5d194f378fa8e0032cff9fd1dd00ae6d5776a02db3cacce90e"
+   "bytes": 5531,
+   "sha256": "805f2c6f8ee8a6c25165bad7dcceb840785656df0c89797890338c9688af7290"
   },
   {
    "path": "environment/atmosphere.json",
@@ -122,6 +122,12 @@
    "kind": "data",
    "bytes": 10240,
    "sha256": "f9e58c6d7e616f292fd6263db9856d50460e15e8ed92c51f9d17005f239d85a9"
+  },
+  {
+   "path": "materials/strengths.json",
+   "kind": "data",
+   "bytes": 1176,
+   "sha256": "9cbef364fb29b4f695cb4a2a7f148fcc94d470bb4b1eef316d5151658b9b15f3"
   },
   {
    "path": "models/interior/adapter_152_178.glb",

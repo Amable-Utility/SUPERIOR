@@ -1,6 +1,7 @@
 //! The drone against textbook answers and plain common sense.
 
 use superior_core::body::{Load, State, Tensor, step};
+use superior_core::breakup::{How, Solid};
 use superior_core::drone::{DT, Drone, Event, Flight, Loading, Look, Mode, Order, Phase, Sticks};
 use superior_core::environment::Environment;
 use superior_core::math::{Quat, Vec3, vec3};
@@ -194,15 +195,105 @@ fn it_takes_off_lands_and_stands_still() {
     assert!(l.phase == Phase::Off, "{l:?}");
 }
 
+fn climb_to(f: &mut Flight, height: f64) {
+    while f.look().height_m < height {
+        f.run(0.05, Sticks { throttle: 0.6, ..HANDS_OFF }, Mode::Steady);
+    }
+    f.run(3.0, HANDS_OFF, Mode::Steady);
+}
+
 #[test]
 fn a_fall_breaks_it() {
     let (mut f, _) = hovering(&loading(), "calm");
-    fly(&mut f, 5.0, Sticks { throttle: 1.0, ..HANDS_OFF }, Mode::Steady);
+    climb_to(&mut f, 20.0);
     let l = fly(&mut f, 12.0, Sticks { throttle: -1.0, roll: 0.3, ..HANDS_OFF }, Mode::Manual);
     assert_eq!(l.phase, Phase::Crashed);
+    assert!(l.events.contains(&Event::HitGround), "{:?}", l.events);
     assert!(l.height_m < 0.6 && l.fans.iter().all(|x| x.rpm < 500.0), "{l:?}");
-    let l = fly(&mut f, 10.0, HANDS_OFF, Mode::Steady);
-    assert!(l.speed_m_s < 0.05 && l.position.y > -0.05, "lies still: {l:?}");
+    let joints = l.joints.unwrap();
+    assert!(joints.iter().filter(|j| j.broke).count() > 4);
+    assert!(joints.iter().all(|j| j.broke == (j.load > j.limit)), "{joints:?}");
+    // Thirteen or more pieces lie about, on the ground and near each other.
+    let l = fly(&mut f, 20.0, HANDS_OFF, Mode::Steady);
+    let pieces = l.pieces.unwrap();
+    assert_eq!(pieces.len(), 19);
+    assert!(pieces.iter().all(|p| (p.position - l.position).norm() < 40.0 && p.velocity.norm() < 0.05));
+}
+
+/// The harder it comes down, the more breaks. A firm landing breaks nothing.
+#[test]
+fn a_firm_landing_is_fine_and_a_hard_one_is_not() {
+    let drop = |height: f64| {
+        let (mut f, _) = hovering(&loading(), "calm");
+        climb_to(&mut f, height);
+        // An empty battery stops the fans.
+        f.set_charge(0.0);
+        let mut speed = 0.0;
+        let l = loop {
+            let l = fly(&mut f, 0.02, HANDS_OFF, Mode::Steady);
+            if l.height_m < 0.02 {
+                break fly(&mut f, 6.0, HANDS_OFF, Mode::Steady);
+            }
+            speed = -l.velocity.y;
+        };
+        let broken = l.joints.map_or(0, |j| j.iter().filter(|j| j.broke).count());
+        println!("{height} m: {speed:.1} m/s, {broken} broken");
+        broken
+    };
+    assert!(drop(3.0) < drop(20.0));
+    // Straight down as fast as the sticks allow, then on its legs with the fans still turning.
+    let (mut f, _) = hovering(&loading(), "calm");
+    climb_to(&mut f, 6.0);
+    let l = fly(&mut f, 8.0, Sticks { throttle: -1.0, ..HANDS_OFF }, Mode::Steady);
+    assert!(l.pieces.is_none() && l.phase != Phase::Crashed, "{:?}", l.events);
+}
+
+#[test]
+fn blades_that_hit_a_tree_break_and_it_falls() {
+    let (mut f, _) = hovering(&loading(), "calm");
+    climb_to(&mut f, 3.0);
+    f.surround(vec![Solid::Round {
+        x: 0.0,
+        z: -6.0,
+        low: 0.0,
+        high: 9.0,
+        low_radius: 0.2,
+        high_radius: 0.2,
+    }]);
+    let l = fly(&mut f, 10.0, Sticks { pitch: 0.4, ..HANDS_OFF }, Mode::Steady);
+    assert!(l.phase == Phase::Crashed && l.events.contains(&Event::HitObject), "{:?}", l.events);
+    let first = &l.joints.as_ref().unwrap()[0];
+    assert!(first.broke && first.name.contains("propeller") && first.how == How::Twist, "{first:?}");
+    assert!(l.position.z > -6.0 && l.height_m < 0.5, "{:?}", l.position);
+}
+
+/// It can stand on a roof and take off again.
+#[test]
+fn a_roof_carries_it() {
+    let (mut f, start) = hovering(&loading(), "calm");
+    climb_to(&mut f, 6.0);
+    let p = start.position;
+    f.surround(vec![Solid::Box { x: p.x, z: p.z, low: 0.0, high: 4.0, half_x: 3.0, half_z: 3.0, turn: 0.3 }]);
+    f.order(Order::Land);
+    let l = fly(&mut f, 12.0, HANDS_OFF, Mode::Steady);
+    assert_eq!(l.phase, Phase::Off, "{:?}", l.events);
+    assert!(l.pieces.is_none() && (l.height_m - 4.0).abs() < 0.05, "{}", l.height_m);
+    f.order(Order::TakeOff);
+    let l = fly(&mut f, 5.0, HANDS_OFF, Mode::Steady);
+    assert!(l.phase == Phase::Flying && (l.height_m - 5.5).abs() < 0.2, "{} {:?}", l.height_m, l.events);
+}
+
+/// By hand: two M3 screws, 40 mm apart, hold an arm. Each shears at 0.577 x 800 MPa x 5.03 mm^2 = 2,322 N.
+#[test]
+fn joints_are_as_strong_as_their_screws() {
+    let d = Drone::new(&Loading { cargo_kg: 0.5, ..loading() }).unwrap();
+    let r = d.report(1.225);
+    let find = |n: &str| r.joints.iter().find(|j| j.name == n).unwrap();
+    close(find("Arm screws").holds.bend_nm[0], 2322.0 * 0.04, 0.002);
+    assert_eq!(r.joints.len(), 7);
+    // Full thrust must not break the blades that make it, nor the arms that carry it.
+    assert!(find("Propeller blades").holds.pull_n > 1.5 * r.most_thrust_n);
+    assert!(find("Arm screws").push_n > 5.0 * r.most_thrust_n);
 }
 
 /// Charge used, volts and time have to add up, and a full battery lasts long.

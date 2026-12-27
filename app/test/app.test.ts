@@ -149,3 +149,41 @@ test('a damaged saved drone becomes a usable one', async () => {
     const s = drone.readSetup(bad); assert.deepEqual((await core.droneReport(s.loading, drone.siteFor(s))).problems, []);
   }
 });
+
+test('every joint of every ready-made rocket has a breaking force', async () => {
+  for (const p of kit.presets) {
+    const s = new shop.Store(core, shop.fromPreset(p.id)); await s.refresh();
+    const joints = s.facts.report!.joints, stages = s.design.build.stages;
+    // Everything hangs together: one joint less than there are parts, a set of fins counted once.
+    assert.equal(joints.length, stages.reduce((n, x) => n + x.stack.length + (x.surface?.length ?? 0), 0) - 1, p.id);
+    for (const { holds: x } of joints) for (const n of [x.pull_n, x.push_n, x.side_n, ...x.bend_nm, x.twist_nm]) assert.ok(n === null || n > 0, p.id);
+  }
+});
+
+test('a rocket with packed parachutes breaks, and every piece belongs to a part that can be drawn', async () => {
+  const s = new shop.Store(core, shop.fromPreset('first_flight')); await s.refresh();
+  const app = { core, store: s } as unknown as import('../src/main.ts').App;
+  const fall = async (parachutes: boolean) => {
+    let l = await core.launch('live', { ...flight.request(app), parachutes }); await core.command('live', { type: 'ignite' });
+    for (let t = 0; t < 400 && !l.bodies[0]!.down; t++) l = await core.run('live', 1);
+    return l.bodies[0]!.landing!;
+  };
+  const soft = await fall(true), hard = await fall(false), parts = s.facts.layout!.parts;
+  assert.equal(soft.joints.filter(j => j.broke).length, 0);
+  const broken = hard.joints.filter(j => j.broke);
+  assert.ok(broken.length > 0); for (const j of broken) assert.ok(j.load > j.limit * 0.5, JSON.stringify(j));
+  for (const p of hard.pieces) assert.ok(parts.some(x => x.stage === p.stage && x.index === p.index && x.surface === p.surface));
+});
+
+test('the drone breaks on what stands on the field', async () => {
+  const field = await vite.ssrLoadModule('/src/field.ts') as typeof import('../src/field.ts');
+  const s = drone.savedSetup(), site = drone.siteFor({ ...s, wind: 'calm' }), wall = { shape: 'box', x: 0, z: -12, low: 0, high: 10, half_x: 5, half_z: 1, turn: 0 } as const;
+  const fly = async (solids: import('../src/contract.ts').Solid[]) => {
+    await core.droneReady(s.loading, site, solids); await core.droneOrder('take_off'); await core.droneFly(4, { throttle: 0, yaw: 0, pitch: 0, roll: 0 }, 'steady');
+    return core.droneFly(4, { throttle: 0, yaw: 0, pitch: 1, roll: 0 }, 'steady');
+  };
+  assert.equal((await fly([])).pieces, null);
+  const hit = await fly([wall]); assert.equal(hit.phase, 'crashed'); assert.ok(hit.events.includes('hit_object')); assert.ok(hit.joints!.some(j => j.broke)); assert.equal(hit.pieces!.length, s.loading.cargo_kg ? 20 : 19);
+  // The start stays clear on every kind of ground.
+  for (const ground of ['coast', 'desert_soil', 'dry_lakebed']) for (const x of field.fieldSolids(ground)) assert.ok(Math.hypot(x.x, x.z) > 7, ground);
+});

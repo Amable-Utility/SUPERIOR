@@ -5,14 +5,18 @@
 //! Rockets sit on top: `rocket`, `propulsion`, `aero`. `path` is the route a player draws and
 //! `guidance` steers along it. `world` flies them.
 //! `drone` is the other thing that flies: four fans, a battery and a flight controller in the same world.
+//! `breakup` is what happens when something hits the ground: stiff pieces held by joints that can break.
+//! `joints` works out how strong those of a rocket are.
 
 pub mod aero;
 pub mod atmosphere;
 pub mod body;
+pub mod breakup;
 pub mod drone;
 pub mod earth;
 pub mod environment;
 pub mod guidance;
+pub mod joints;
 pub mod math;
 pub mod path;
 pub mod propulsion;

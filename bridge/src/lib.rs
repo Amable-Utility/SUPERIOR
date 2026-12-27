@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
+use superior_core::breakup::Solid;
 use superior_core::drone::{Drone, Flight, Loading, Mode, Order, Sticks};
 use superior_core::environment::Environment;
 use superior_core::path::{Goal, Path, estimate};
@@ -64,6 +65,9 @@ enum Question {
         rail_length_m: f64,
         elevation_deg: f64,
         azimuth_deg: f64,
+        /// False leaves them packed: a crash test.
+        #[serde(default = "yes")]
+        parachutes: bool,
     },
     Run {
         slot: Slot,
@@ -82,6 +86,9 @@ enum Question {
     DroneReady {
         loading: Loading,
         site: Site,
+        /// What stands around it.
+        #[serde(default)]
+        solids: Vec<Solid>,
     },
     DroneOrder {
         order: Order,
@@ -92,6 +99,10 @@ enum Question {
         sticks: Sticks,
         mode: Mode,
     },
+}
+
+fn yes() -> bool {
+    true
 }
 
 pub struct Bridge {
@@ -168,6 +179,7 @@ impl Bridge {
                 rail_length_m,
                 elevation_deg,
                 azimuth_deg,
+                parachutes,
             } => {
                 let rocket = self.catalog.assemble(&build).map_err(|e| e.join("; "))?;
                 let mut world = World::new(
@@ -176,6 +188,7 @@ impl Bridge {
                     pad(&site, rail_length_m, elevation_deg, azimuth_deg),
                 );
                 world.autopilot.limit_g = limit_g;
+                world.autopilot.parachutes = parachutes;
                 if let Some(p) = path {
                     world.follow(&p)?;
                 }
@@ -201,13 +214,14 @@ impl Bridge {
                 let env = environment(&site)?;
                 to_json(Drone::new(&loading)?.report(env.atmosphere.at(env.ground_m).density_kg_m3))
             }
-            Question::DroneReady { loading, site } => {
-                let flight = Flight::new(
+            Question::DroneReady { loading, site, solids } => {
+                let mut flight = Flight::new(
                     Drone::new(&loading)?,
                     environment(&site)?,
                     site.latitude_deg,
                     site.longitude_deg,
                 );
+                flight.surround(solids);
                 to_json(self.drone.insert(flight).look())
             }
             Question::DroneOrder { order } => {

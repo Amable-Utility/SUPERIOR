@@ -1,10 +1,10 @@
 // The one 3D picture behind every screen.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import type { DroneLook, Layout, Moment, Site, V3 } from '../contract.ts';
+import type { BodyPose, DroneLook, Layout, Moment, Site, V3 } from '../contract.ts';
 import { DroneModel } from './drone.ts';
 import { Fire } from './fire.ts';
-import { add, clamp, cross, len, padAxes, scale, smooth, sub, turn, unit, upAt, v } from './math.ts';
+import { add, clamp, cross, len, mix, padAxes, scale, smooth, sub, turn, unit, upAt, v } from './math.ts';
 import { GROUND, SHADOW } from './outline.ts';
 import { Rocket } from './rocket.ts';
 import { Field, Place } from './site.ts';
@@ -43,7 +43,9 @@ export class View {
   private origin = v();
   private axes: [V3, V3, V3] = padAxes(28.6, -80.6);
   private shaded = '';
-  private mid = 0; private canopy = 0;
+  private mid = 0; private canopy = 0; private ruin: V3 | null = null; private swing: { yaw: number; pitch: number } | null = null;
+  /** The land around the pad is painted by the sky and takes no shadows. This sheet lays them under a wreck. */
+  private shadowed = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.42 }));
   private live = false;
   private dirty = true;
   private quality = 2; private slow = 0; private quick = 0;
@@ -65,6 +67,7 @@ export class View {
     // The map is made again only when what it shows has changed.
     this.sun.shadow.autoUpdate = false; this.sun.shadow.camera.layers.set(SHADOW);
     this.scene.add(this.sky.mesh, this.sun, this.sun.target, this.fill, this.rocket.group, this.place.group, this.fire.group, this.drone.group, this.field.group);
+    this.shadowed.receiveShadow = true; this.shadowed.visible = false; this.scene.add(this.shadowed);
     this.drone.group.visible = this.field.group.visible = false;
     this.setQuality(location.search === '?test' ? 0 : matchMedia('(pointer: coarse)').matches ? 1 : 2);
     this.listen();
@@ -149,7 +152,7 @@ export class View {
         const [a, b] = [...down.values()] as [{ x: number; y: number }, { x: number; y: number }], g = Math.hypot(a.x - b.x, a.y - b.y);
         if (gap) this.zoom(gap / g); gap = g; this.slide(dy / 2);
       } else if (e.buttons & 6 || e.shiftKey) this.slide(dy);
-      else { this.yaw -= dx * 0.006; this.pitch = clamp(this.pitch + dy * 0.005, this.moment && !this.flyer ? -1.4 : -0.05, 1.5); }
+      else { this.swing = null; this.yaw -= dx * 0.006; this.pitch = clamp(this.pitch + dy * 0.005, this.moment && !this.flyer ? -1.4 : -0.05, 1.5); }
       this.redraw();
     });
     const up = (e: PointerEvent) => {
@@ -201,16 +204,26 @@ export class View {
     this.renderer.render(this.scene, this.camera);
   }
 
+  /** The pad stands above the ground around it. A body coming down needs that height back before it lands. */
+  private sunk(b: BodyPose, groundY: number): number {
+    const k = b.landing || b.down ? 1 : b.velocity.y < 0 && !b.engine_on ? 1 - smooth(20, 400, b.position.y) : 0;
+    return -groundY * k * (1 - smooth(1500, 6000, len(b.position)));
+  }
+  private settle(b: BodyPose, groundY: number): BodyPose {
+    const low = (p: V3) => v(p.x, p.y - by, p.z), by = this.sunk(b, groundY);
+    return by ? { ...b, position: low(b.position), landing: b.landing && { ground: low(b.landing.ground), pieces: b.landing.pieces.map(p => ({ ...p, position: low(p.position) })) } } : b;
+  }
+
   /** Put everything in its place for this instant. */
   private arrange(): boolean {
     const { clientWidth: w, clientHeight: h } = this.canvas; if (!w || !h) return false;
     const ratio = Math.min(devicePixelRatio, [0.8, 1.5, 2][this.quality]!), size = this.renderer.getSize(new THREE.Vector2());
     if (size.x !== w || size.y !== h || this.renderer.getPixelRatio() !== ratio) { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); }
-    const cam = this.camera, l = this.rocket.layout, m = this.moment, b = m?.bodies[0], groundY = this.place.ground_y;
+    const cam = this.camera, l = this.rocket.layout, groundY = this.place.ground_y, m = this.moment && { ...this.moment, bodies: this.moment.bodies.map(b => this.settle(b, groundY)) }, b = m?.bodies[0];
     cam.aspect = w / h;
     const i = this.insets;
     cam.setViewOffset(w, h, (i.right - i.left) / 2, (i.bottom - i.top) / 2, w, h);
-    if (this.flyer) return this.arrangeDrone(this.flyer);
+    if (this.flyer) { this.shadowed.visible = false; return this.arrangeDrone(this.flyer); }
 
     // Where the ground is: straight below the rocket by its real height, whatever the shape of the Earth.
     let up = v(0, 1, 0), centre = v(0, groundY - EARTH_R, 0), target = v(0, this.look, 0);
@@ -225,6 +238,18 @@ export class View {
       if (this.mode === 'chase') target = add(target, v(0, 1, 0), this.canopy * 0.45);
       up = upAt(this.axes, m.latitude_deg, m.longitude_deg);
       centre = add(b.position, up, -(EARTH_R + m.height_m - groundY * (1 - smooth(1500, 6000, len(b.position)))));
+      if (b.landing) {
+        // Look at the middle of what is left, and stand on the ground it hit.
+        const all = b.landing.pieces.filter(p => !p.surface).map(p => this.rocket.middle(p)).filter(p => p !== null), mid = scale(all.reduce((a, p) => add(a, p), v()), 1 / all.length);
+        if (!this.ruin && this.mode === 'chase') {
+          // See the rocket from its side and a little from above.
+          const a = turn(b.attitude, v(0, 1, 0)), side = Math.atan2(a.z, -a.x);
+          this.swing = { yaw: side + Math.round((this.yaw - side) / Math.PI) * Math.PI, pitch: Math.max(this.pitch, 0.38) };
+        }
+        if (this.swing) { const k = calm.matches ? 1 : 1 - Math.exp(-this.step * 4); this.yaw += (this.swing.yaw - this.yaw) * k; this.pitch += (this.swing.pitch - this.pitch) * k; }
+        this.ruin = this.ruin && len(sub(mid, this.ruin)) < 1e3 ? mix(this.ruin, mid, 0.15) : mid; target = this.ruin;
+        centre = add(b.landing.ground, up, -EARTH_R);
+      } else { this.ruin = this.swing = null; centre = add(centre, up, this.sunk(b, groundY)); }
       if (this.mode === 'orbit') target = v(0, this.look, 0);
     } else this.mid = this.canopy = 0;
 
@@ -256,6 +281,8 @@ export class View {
 
     if (this.place.arm) this.place.arm.rotation.y += ((m ? 1.9 : 0) - this.place.arm.rotation.y) * (calm.matches ? 1 : 0.03);
     this.rocket.pose(m?.bodies ?? null, o);
+    const under = b?.landing?.ground; this.shadowed.visible = !!under;
+    if (under) { this.shadowed.position.set(under.x - o.x, under.y - o.y, under.z - o.z); this.shadowed.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(up.x, up.y, up.z)); this.shadowed.scale.setScalar((l?.length_m ?? 20) * 12); }
     this.place.group.position.set(-o.x, -o.y, -o.z);
     this.place.group.visible = len(sub(eye, v())) < 6e4;
     if (this.rocket.isOpen) {
@@ -329,7 +356,7 @@ export class View {
     this.field.group.position.set(-o.x, -o.y, -o.z);
     // The sun's rays are parallel, so the drone's shadow falls inside the same narrow beam however high it is.
     const high = Math.max(0, p.y), far = 8 * 1.35 ** Math.ceil(Math.log(1 + high / this.sunDir.y / 4) / Math.log(1.35));
-    this.shine(this.mode === 'onboard' ? 2.6 : 1, far); this.sun.shadow.camera.layers.enable(GROUND);
+    this.shine(l.pieces ? 3 : this.mode === 'onboard' ? 2.6 : 1, far); this.sun.shadow.camera.layers.enable(GROUND);
     this.sun.shadow.needsUpdate = true;
     return true;
   }

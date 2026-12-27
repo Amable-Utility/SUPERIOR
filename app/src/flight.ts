@@ -1,6 +1,7 @@
 // Asking the core to fly: requests, quick test flights, and turning its answers into something to draw.
-import type { BodyPose, FlightEvent, LaunchRequest, Look, Moment, Summary } from './contract.ts';
+import type { BodyPose, BodyView, FlightEvent, How, JointLoad, LaunchRequest, Look, Moment, Summary } from './contract.ts';
 import type { App } from './main.ts';
+import { h, num, short } from './ui.ts';
 import { blend, mix, scale, sub } from './view/math.ts';
 
 export function request(app: App): LaunchRequest {
@@ -66,6 +67,12 @@ export async function flyTest(app: App, wanted: () => boolean): Promise<TestFlig
   return out;
 }
 
+function landing(a: BodyView, b: BodyView | undefined, k: number): BodyPose['landing'] {
+  if (!a.landing) return null;
+  const to = b?.landing?.pieces;
+  return { ground: a.landing.ground, pieces: to ? a.landing.pieces.map((p, i) => { const q = to[i]!; return { ...p, position: mix(p.position, q.position, k), attitude: blend(p.attitude, q.attitude, k), crushed_m: q.crushed_m }; }) : a.landing.pieces };
+}
+
 /** The picture between two looks, k from 0 to 1. */
 export function between(a: Look, b: Look, k: number): Moment {
   const dt = Math.max(b.time_s - a.time_s, 1e-6), t = a.bodies[0]!.telemetry!, u = b.bodies[0]!.telemetry ?? t, m = (x: number, y: number) => x + (y - x) * k;
@@ -74,7 +81,7 @@ export function between(a: Look, b: Look, k: number): Moment {
     return {
       stages: x.stages, position: same ? mix(x.position_scene_m, y.position_scene_m, k) : x.position_scene_m, attitude: same ? blend(x.attitude_scene, y.attitude_scene, k) : x.attitude_scene,
       engine_on: x.engine_on, engines: x.engines, throttle: x.throttle, swivel: x.swivel, parachute: x.parachute, escape_tower: x.escape_tower, down: x.down,
-      velocity: y ? scale(sub(y.position_scene_m, x.position_scene_m), 1 / dt) : { x: 0, y: 0, z: 0 },
+      velocity: y ? scale(sub(y.position_scene_m, x.position_scene_m), 1 / dt) : { x: 0, y: 0, z: 0 }, landing: landing(x, y, k),
     };
   });
   return { time_s: m(a.time_s, b.time_s), bodies, latitude_deg: m(t.latitude_deg, u.latitude_deg), longitude_deg: Math.abs(u.longitude_deg - t.longitude_deg) > 180 ? t.longitude_deg : m(t.longitude_deg, u.longitude_deg),
@@ -94,6 +101,21 @@ export function headline(e: FlightEvent): string | null {
     case 'apogee': return e.body ? null : 'Highest point';
     case 'parachute': return e.body ? null : e.index ? 'Main parachutes open' : 'First parachute open';
     case 'touchdown': return e.body ? 'A dropped stage hit the ground' : 'Touchdown';
+    case 'broke': return e.body ? null : 'It is breaking apart';
     default: return null;
   }
+}
+
+const push = (n: number) => n >= 1e6 ? `${short(n / 1e6)} MN` : n >= 1e3 ? `${short(n / 1e3)} kN` : `${num(n)} N`;
+/** A load on a joint: newtons, or newton metres for bending and twisting. */
+export const force = (x: number, how: How = 'pull') => how === 'bend' || how === 'twist' ? `${x < 10 ? num(x, 1) + ' N' : push(x)} m` : push(x);
+export const howWords: Record<How, string> = { pull: 'pulled apart', push: 'squeezed', side: 'pushed sideways', bend: 'bent', twist: 'twisted' };
+
+/** What gave way in a crash, in the order it happened, and how close the rest came. */
+export function damage(joints: JointLoad[]): HTMLElement {
+  if (!joints.length) return h('p', { class: 'hint' }, 'It came down as one part, so there was no joint to break.');
+  const broken = joints.filter(j => j.broke), held = joints.filter(j => !j.broke), worst = held[0];
+  const list = h('ol', { class: 'broken' }, broken.map(j => h('li', {}, h('b', {}, j.name), h('span', {}, `${howWords[j.how]} with ${force(j.load, j.how)}, holds ${force(j.limit, j.how)}`))));
+  return h('section', { class: 'damage' }, h('h3', {}, broken.length ? `${broken.length} of ${joints.length} joints broke` : 'Every joint held'), broken.length > 0 && list,
+    worst && worst.load > 0 && h('p', { class: 'hint' }, `${broken.length ? 'Closest of those that held' : 'Closest to breaking'}: ${worst.name}, ${worst.load / worst.limit < 0.005 ? 'under 1' : num(worst.load / worst.limit * 100)}% of what it can take.`));
 }

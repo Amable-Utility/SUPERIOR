@@ -1,6 +1,7 @@
 //! Turn a player's build, or a reference vehicle file, into something that can fly.
 //! Stations run from the nose tip towards the tail, as in the asset files.
 
+use crate::joints::{JointReport, Section, Strengths, Wall, is_wall};
 use crate::math::interp;
 use crate::propulsion::{Class, Engine, EngineFile, Kind};
 use core::f64::consts::PI;
@@ -25,6 +26,7 @@ pub struct Catalog {
     parts: Vec<Part>,
     engines: Vec<Engine>,
     drag: Vec<DragTable>,
+    strengths: Strengths,
 }
 
 /// A lump of mass shaped like a cylinder, solid or hollow.
@@ -45,7 +47,7 @@ pub struct Load {
 }
 
 impl Load {
-    fn at(&self, share_left: f64) -> Lump {
+    pub(crate) fn at(&self, share_left: f64) -> Lump {
         let mut l = self.full;
         l.mass *= share_left;
         if self.settles {
@@ -72,6 +74,8 @@ pub struct Fins {
     /// Radius of the body they stand on.
     #[serde(rename = "body_radius_m", default)]
     pub body_radius: f64,
+    #[serde(rename = "thickness_m", default)]
+    pub thickness: f64,
     /// A pair of wings in one plane. They lift one way only.
     #[serde(default)]
     pub planar: bool,
@@ -151,6 +155,8 @@ pub struct Rocket {
     pub parachute_station: f64,
     /// Added up once, when the parts are joined. Flights read weights from here on, never volumes.
     pub volume: Option<Volume>,
+    /// Every part in its place, for when it comes apart. Empty for the reference rockets.
+    pub sections: Vec<Section>,
 }
 
 /// What a finished rocket is filled with, and the weight that follows from it.
@@ -289,6 +295,7 @@ impl Rocket {
             length_m: self.length,
             ideal_delta_v_m_s: delta_v,
             volume: self.volume.clone(),
+            joints: self.joint_report(),
             firing_order: stages,
         }
     }
@@ -317,6 +324,7 @@ pub struct Report {
     pub ideal_delta_v_m_s: f64,
     /// None for the reference rockets, whose weights are measured.
     pub volume: Option<Volume>,
+    pub joints: Vec<JointReport>,
     pub firing_order: Vec<StageReport>,
 }
 
@@ -425,6 +433,7 @@ impl Catalog {
             parts: parts.parts,
             engines: engines.engines.into_iter().map(Engine::try_from).collect::<Result<_, _>>()?,
             drag: drag.tables,
+            strengths: Strengths::bundled(),
         })
     }
 
@@ -450,6 +459,18 @@ impl Catalog {
             volume.add(&m.material, m.volume_m3, self.densities[&m.material] * (mass / own));
         }
         (mass, height)
+    }
+
+    /// Everything that holds the part together, spread evenly along its length.
+    fn wall(&self, p: &Part, length: f64) -> Wall {
+        let mut out = Wall::default();
+        for m in p.made_of.iter().filter(|m| is_wall(&m.what)) {
+            if let Some(strength) = self.strengths.strength_pa.get(&m.material) {
+                out.area_m2 += m.volume_m3 / length;
+                out.tears_n += m.volume_m3 / length * strength;
+            }
+        }
+        out
     }
 
     fn weigh_part(&self, p: &Part) -> (f64, f64) {
@@ -593,7 +614,9 @@ impl Catalog {
         let mut outline = vec![(0.0, 0.0)];
         let mut shoulders = vec![];
         let (mut volume, mut fin_m3) = (Volume::default(), 0.0);
+        let mut sections: Vec<Section> = vec![];
         for (si, bs) in build.stages.iter().enumerate() {
+            let first = sections.len();
             let (mut dry, mut loads, mut fins, mut fronts) = (vec![], vec![], vec![], vec![]);
             let front = station;
             let mut engine = Engine::none();
@@ -611,6 +634,19 @@ impl Catalog {
                 fronts.push(station);
                 let (mass, height) = self.put_in(p, bs.set_weight(on), &mut volume);
                 let lump = Lump { mass, station: station + length - height, length, radius, hollow: true };
+                sections.push(Section {
+                    stage: si,
+                    index: on,
+                    surface: false,
+                    name: p.display.clone(),
+                    front: station,
+                    length,
+                    radius,
+                    lump,
+                    wall: self.wall(p, length),
+                    tower: p.category == "escape",
+                    fins: None,
+                });
                 if p.category == "escape" {
                     escape_tower = Some(lump);
                 } else {
@@ -673,7 +709,7 @@ impl Catalog {
                 volume.propellant_kg += l.full.mass;
                 volume.add(material, m3, self.densities[material]);
             }
-            for s in &bs.surface {
+            for (index, s) in bs.surface.iter().enumerate() {
                 let p = part(&s.part)?;
                 fin_m3 += p.made_of.iter().map(|m| m.volume_m3).sum::<f64>();
                 let (mass, _) = self.put_in(p, s.dry_kg, &mut volume);
@@ -684,7 +720,21 @@ impl Catalog {
                 if f.body_radius == 0.0 {
                     f.body_radius = p.diameter_m / 2.0;
                 }
-                dry.push(fin_lump(&f, mass));
+                let lump = fin_lump(&f, mass);
+                sections.push(Section {
+                    stage: si,
+                    index,
+                    surface: true,
+                    name: p.display.clone(),
+                    front: f.leading_edge,
+                    length: p.length_m,
+                    radius: f.body_radius,
+                    lump,
+                    wall: self.wall(p, p.length_m),
+                    tower: false,
+                    fins: Some((f, first + on)),
+                });
+                dry.push(lump);
                 fins.push(f);
             }
             stages.push(Stage { engine, dry, loads, fins, front, back: station, radius: widest });
@@ -710,6 +760,7 @@ impl Catalog {
             stages,
             parachutes,
             parachute_station,
+            sections,
         })
     }
 
@@ -785,6 +836,7 @@ impl Catalog {
             }],
             parachutes: v.recovery,
             parachute_station: bay.map_or(nose, |c| c.station_front_m),
+            sections: vec![],
         })
     }
 }
@@ -841,6 +893,7 @@ impl Fins {
 #[derive(Clone, Debug, Deserialize)]
 struct Part {
     id: String,
+    display: String,
     category: String,
     made_of: Vec<Piece>,
     length_m: f64,
@@ -872,6 +925,7 @@ struct Part {
 /// One entry of a part's bill of materials.
 #[derive(Clone, Debug, Deserialize)]
 struct Piece {
+    what: String,
     material: String,
     volume_m3: f64,
     at_m: f64,

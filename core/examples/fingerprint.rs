@@ -35,7 +35,7 @@ pub extern "C" fn fingerprint() -> u64 {
             wind.at(z).into_iter().for_each(&mut add);
         }
     }
-    // Whole flights: launch, staging, parachutes and landing.
+    // Whole flights: launch, staging, parachutes, landing and what breaks in it.
     for text in BUILDS {
         let rocket = Catalog::bundled().assemble(&Build::from_json(text).unwrap()).unwrap();
         let pad = LaunchPad {
@@ -53,6 +53,10 @@ pub extern "C" fn fingerprint() -> u64 {
                 for b in world.sync_out().bodies {
                     let (p, q) = (b.position_planet_m, b.attitude_scene);
                     [p.x, p.y, p.z, q.w, q.x, q.y, q.z, b.mass_kg].into_iter().for_each(&mut add);
+                    for x in b.landing.iter().flat_map(|l| &l.pieces) {
+                        let (p, q) = (x.position, x.attitude);
+                        [p.x, p.y, p.z, q.w, q.x, q.y, q.z].into_iter().for_each(&mut add);
+                    }
                 }
             }
         }
@@ -76,6 +80,10 @@ pub extern "C" fn fingerprint() -> u64 {
         let l = drone.look();
         let (p, q) = (l.position, l.attitude);
         [p.x, p.y, p.z, q.w, q.x, q.y, q.z, l.battery.left, l.battery.volts].into_iter().for_each(&mut add);
+    }
+    for x in drone.look().pieces.expect("it crashed").iter() {
+        let (p, q) = (x.position, x.attitude);
+        [p.x, p.y, p.z, q.w, q.x, q.y, q.z].into_iter().for_each(&mut add);
     }
     hash
 }

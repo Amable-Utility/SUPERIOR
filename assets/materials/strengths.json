@@ -1,0 +1,33 @@
+{
+ "schema": "superior/strengths@1",
+ "unit": "Pa",
+ "note": "Set in tools/assetgen/weights.py. Breaking strength when pulled. Joints and crumpling use these.",
+ "provenance": "Metals: handbook values at room temperature, the same ones that size the walls. Screws: ISO 898-1 class 8.8. Hook and loop tape: 3M data sheet SJ3533N. Carbon fibre, sandwich panel, glass fibre, blade nylon and rubber: estimates.",
+ "strength_pa": {
+  "aluminum_2014": 483000000.0,
+  "aluminum_2219": 455000000.0,
+  "aluminum_5052": 262000000.0,
+  "aluminum_6061_t6": 310000000.0,
+  "aluminum_7075": 572000000.0,
+  "aluminum_lithium": 570000000.0,
+  "titanium": 950000000.0,
+  "stainless_304": 1100000000.0,
+  "case_steel": 1340000000.0,
+  "nickel_alloy": 1100000000.0,
+  "carbon_steel": 1200000000.0,
+  "copper": 220000000.0,
+  "niobium": 380000000.0,
+  "magnesium": 260000000.0,
+  "carbon_fibre": 400000000.0,
+  "carbon_nomex_panel": 70000000.0,
+  "fiberglass_panel": 260000000.0,
+  "nylon_blade": 120000000.0,
+  "rubber": 15000000.0,
+  "beryllium": 370000000.0,
+  "steel_screw": 800000000.0,
+  "hook_and_loop": 152000.0
+ },
+ "buckling_share": 0.25,
+ "riveted_share": 0.7,
+ "shear_share": 0.577
+}

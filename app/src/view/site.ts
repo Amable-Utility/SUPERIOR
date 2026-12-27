@@ -3,6 +3,7 @@ import { GROUND } from './outline.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Layout, Site, Wind } from '../contract.ts';
+import { FIELD, dice, growth, scatter } from '../field.ts';
 import { model } from './models.ts';
 
 /** NASA's mobile launcher: its deck is this high, and the hole for the flames is this far west of its middle. */
@@ -83,15 +84,12 @@ function patches(spots: THREE.Matrix4[], wide: number, tall: number, low: number
 
 /** Plants and rocks from `from` metres outwards, denser near the middle. */
 function plant(g: THREE.Group, surface: string, low: number, sun: { x: number; y: number; z: number }, from: number, reach: number, more: number, shrubs = true): Promise<unknown>[] {
-  const plants: [string, number][] = surface === 'coast' ? [['tree', 150], ['shrub', 700]] : surface === 'desert_soil' ? [['shrub', 380], ['rock', 160]] : surface === 'dry_lakebed' ? [['rock', 60]] : [];
-  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  return plants.filter(([name]) => shrubs || name !== 'shrub').map(([name, count]) => model(`models/scenery/${name}.glb`).then(m => {
+  const plants = growth(surface);
+  return plants.filter(([name]) => shrubs || name !== 'shrub').map(([name, count], i) => model(`models/scenery/${name}.glb`).then(m => {
     // The kit's plants are bright. Coastal scrub is dull.
     const dull = (c: THREE.Mesh) => { const x = (c.material as THREE.MeshStandardMaterial).clone(); if (name !== 'rock') x.color.multiplyScalar(0.5).lerp(new THREE.Color(0x3a3a20), 0.45); return x; };
-    const spots = Array.from({ length: Math.round(count * more) }, () => {
-      const a = rnd() * Math.PI * 2, d = from + (name === 'tree' && from < 40 ? from : 0) + rnd() ** 1.6 * reach;
-      return new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(a) * d, low, Math.sin(a) * d), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6), new THREE.Vector3().setScalar(0.6 + rnd() * 0.9));
-    }).filter(q => !(q.elements[12]! < 0 && Math.abs(q.elements[14]!) < 34 && from > 40));
+    const spots = scatter(name, Math.round(count * more), from, reach, dice(7 + i * 1000)).filter(p => !(p.x < 0 && Math.abs(p.z) < 34 && from > 40))
+      .map(p => new THREE.Matrix4().compose(new THREE.Vector3(p.x, low, p.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.turn), new THREE.Vector3().setScalar(p.size)));
     for (const c of m.children as THREE.Mesh[]) {
       const many = new THREE.InstancedMesh(name === 'shrub' ? shrub() : c.geometry, dull(c), spots.length);
       spots.forEach((q, i) => many.setMatrixAt(i, q));
@@ -162,12 +160,12 @@ export class Field {
   }
   async set(site: Site, sun: { x: number; y: number; z: number }) {
     if (site.surface === this.key) return; this.key = site.surface;
-    const mine = ++this.turnNo, g = new THREE.Group(), jobs: Promise<unknown>[] = plant(g, site.surface, 0, sun, 11, 420, 1.3, false), dry = site.surface !== 'coast';
+    const mine = ++this.turnNo, g = new THREE.Group(), jobs: Promise<unknown>[] = plant(g, site.surface, 0, sun, FIELD.from, FIELD.reach, FIELD.more, false), dry = site.surface !== 'coast';
     if (site.surface !== 'dry_lakebed') g.add(...bunches('bush', dry, dry ? 420 : 760, 9, 400, sun), ...bunches('grass', dry, dry ? 900 : 5200, 1.1, 85, sun));
     const put = async (path: string, x: number, z: number, turn = 0) => { const m = await model(path); m.position.set(x, 0, z); m.rotation.y = turn; g.add(m); return m; };
-    jobs.push(put('models/scenery/windsock.glb', 7, -8).then(m => { if (mine === this.turnNo) { this.sock = m; this.blow(this.wind); } }), put('models/scenery/hangar.glb', -46, -66, 0.6), put('models/scenery/ground_station.glb', 38, -52, 0.4));
+    jobs.push(put('models/scenery/windsock.glb', FIELD.sock.x, FIELD.sock.z).then(m => { if (mine === this.turnNo) { this.sock = m; this.blow(this.wind); } }), put('models/scenery/hangar.glb', FIELD.hangar.x, FIELD.hangar.z, FIELD.hangar.turn), put('models/scenery/ground_station.glb', FIELD.station.x, FIELD.station.z, FIELD.station.turn));
     // Pairs of cones every so far to the north, to judge distance by.
-    const cones = [10, 20, 40, 80, 160].flatMap(d => [-2.5, 2.5].map(x => new THREE.ConeGeometry(0.15, 0.5, 16).translate(x, 0.25, -d)));
+    const cones = FIELD.cones.flatMap(d => [-FIELD.conesApart, FIELD.conesApart].map(x => new THREE.ConeGeometry(0.15, 0.5, 16).translate(x, 0.25, -d)));
     g.add(new THREE.Mesh(mergeGeometries(cones), paint(0xe24a0c)), mat());
     try { await Promise.all(jobs); } catch (e) { this.key = ''; throw e; }
     if (mine !== this.turnNo) return;

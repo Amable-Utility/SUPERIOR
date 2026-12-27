@@ -2,7 +2,7 @@
 import type { FlightEvent, Look } from '../contract.ts';
 import type { App } from '../main.ts';
 import type { CameraMode } from '../view/view.ts';
-import { between, headline, place, request } from '../flight.ts';
+import { between, damage, headline, place, request } from '../flight.ts';
 import { choice, clock, far, h, icon, iconButton, num, short } from '../ui.ts';
 import { Rumble } from '../sound.ts';
 
@@ -11,7 +11,7 @@ const COUNT_S = 5;
 
 export function flyScreen(app: App, root: HTMLElement) {
   const { core, store, view } = app, sound = new Rumble();
-  let state: State = 'wait', looks: Look[] = [], shown = 0, warp = 1, paused = false, asking = false, visit = 0, plan: [number, number][] = [], ended = false;
+  let state: State = 'wait', looks: Look[] = [], shown = 0, warp = 1, paused = false, asking = false, visit = 0, plan: [number, number][] = [], ended = false, slowed = false;
   let events: FlightEvent[] = [], told = 0, countdown = 0, flown: [number, number][] = [], textClock = 0;
 
   // ---- on the page ----
@@ -29,26 +29,27 @@ export function flyScreen(app: App, root: HTMLElement) {
   const go = h('button', { type: 'button', class: 'primary big', onclick: () => launch() }, 'Launch');
   const act = (label: string, type: 'stage' | 'shutdown' | 'deploy_parachute' | 'ignite', done: string) => h('button', { type: 'button', onclick: () => { if (state === 'fly') void core.command('live', { type }).then(() => app.say(done)); } }, label);
   const hands = h('details', { class: 'hands' }, h('summary', {}, 'Take over by hand'), h('div', {}, act('Drop this stage', 'stage', 'Stage dropped.'), act('Stop engine', 'shutdown', 'Engine told to stop. Solid motors cannot stop.'), act('Relight engine', 'ignite', 'Engine told to light.'), act('Open parachute', 'deploy_parachute', 'Parachute told to open.')));
+  const crash = h('input', { type: 'checkbox', id: 'crash-test', onchange: () => void ready() }), crashRow = h('label', { class: 'check', for: 'crash-test' }, crash, 'Crash test: parachutes stay packed');
   const seek = h('input', { type: 'range', id: 'replay', min: 0, max: 1, step: 0.1, value: 0, 'aria-label': 'Replay: time in the flight', oninput: () => { shown = Number(seek.value); setPause(true); view.fire.clear(); view.redraw(); } });
   const seekRow = h('label', { class: 'seek', for: 'replay' }, 'Replay', seek);
-  const controls = h('section', { class: 'panel controls', 'aria-label': 'Flight controls' }, seekRow, h('div', { class: 'row' }, go, pause, speeds.el, cams.el, mute, hands));
+  const controls = h('section', { class: 'panel controls', 'aria-label': 'Flight controls' }, seekRow, h('div', { class: 'row' }, go, crashRow, pause, speeds.el, cams.el, mute, hands));
   const card = h('section', { class: 'panel card', 'aria-label': 'Result' });
   root.append(read, title, controls, card);
   cams.set('chase'); speeds.set(1);
 
   const setPause = (p: boolean) => { paused = p; pause.replaceChildren(icon(p ? 'play' : 'pause') as unknown as Node); pause.setAttribute('aria-label', p ? 'Go on' : 'Pause'); pause.title = p ? 'Go on' : 'Pause'; };
-  const show = () => { root.dataset.state = state; go.hidden = state !== 'wait'; pause.hidden = speeds.el.hidden = state === 'wait' || state === 'count'; hands.hidden = state !== 'fly'; seekRow.hidden = state !== 'done'; card.hidden = state !== 'done'; };
+  const show = () => { root.dataset.state = state; go.hidden = state !== 'wait'; pause.hidden = speeds.el.hidden = state === 'wait' || state === 'count'; hands.hidden = state !== 'fly'; crashRow.hidden = state !== 'wait' || !store.facts?.layout.parts.some(p => p.part.recovery?.length); seekRow.hidden = state !== 'done'; card.hidden = state !== 'done'; };
 
   async function ready() {
     const mine = ++visit;
-    state = 'wait'; looks = []; events = []; told = 0; flown = []; shown = 0; warp = 1; ended = false; speeds.set(1); setPause(false); title.textContent = ''; view.fire.clear(); show();
+    state = 'wait'; looks = []; events = []; told = 0; flown = []; shown = 0; warp = 1; ended = slowed = false; speeds.set(1); setPause(false); title.textContent = ''; view.fire.clear(); show();
     go.disabled = true;
     const bad = store.facts.problems;
     if (bad.length) { title.textContent = bad[0]!; view.moment = null; return; }
     try {
       if (store.facts.steers && !store.design.path) { app.busy('Estimating the path'); await app.plan(); app.busy(null); }
       plan = store.design.path && store.facts.steers ? await core.curve(store.design.path) : [];
-      const l = await core.launch('live', request(app));
+      const l = await core.launch('live', { ...request(app), parachutes: !crash.checked });
       if (mine !== visit) return;
       looks = [l]; view.moment = between(l, l, 0); go.disabled = false; tanks(l); readout(l); drawMini(); time.textContent = clock(-COUNT_S); view.setLive(true);
     } catch (e) { app.busy(null); title.textContent = (e as Error).message; }
@@ -88,7 +89,9 @@ export function flyScreen(app: App, root: HTMLElement) {
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (looks[m]!.time_s <= shown) lo = m; else hi = m; }
     const a = looks[lo]!, b = looks[hi]!;
     view.moment = between(a, b, Math.min(1, Math.max(0, (shown - a.time_s) / Math.max(b.time_s - a.time_s, 1e-6))));
-    const near = shown >= b.time_s - 1e-6 ? b : a;
+    const near = shown >= b.time_s - 1e-6 ? b : a, t = near.bodies[0]!.telemetry;
+    // Nobody should miss the landing: back to real speed shortly before it. Faster again is one click away.
+    if (state === 'fly' && !slowed && warp > 1 && t && t.climb_m_s < -2 && t.height_m < -t.climb_m_s * (3 + warp * 0.15)) { slowed = true; warp = 1; speeds.set(1); }
     while (told < events.length && events[told]!.time_s <= shown + 0.02) { const t = headline(events[told]!); if (t) { title.textContent = t; title.classList.remove('go'); void title.offsetWidth; title.classList.add('go'); } if (events[told]!.type === 'liftoff') sound.start(); told++; }
     const thrust = a.bodies.reduce((s, x) => s + (x.engine_on ? 1 : 0), 0);
     sound.set(thrust && !paused ? store.facts.layout.diameter_m : 0, view.listener, Math.exp(-Math.max(view.moment.height_m, 0) / 7200), view.mode === 'onboard');
@@ -127,12 +130,12 @@ export function flyScreen(app: App, root: HTMLElement) {
     const l = looks.at(-1)!, s = l.summary, o = events.find(e => e.type === 'orbit'), d = events.find(e => e.type === 'touchdown' && !e.body), no = events.some(e => e.type === 'no_liftoff');
     readout(l); time.textContent = clock(l.time_s);
     state = 'done'; seek.max = String(l.time_s); seek.value = seek.max; show(); fit(); sound.set(0, 1, 0, false);
-    const hard = d?.type === 'touchdown' && d.speed_m_s > 12, end = place(l);
-    const name = o?.type === 'orbit' ? 'You are in orbit' : no ? 'It stayed on the pad' : hard ? 'A hard landing' : d ? 'Safe landing' : 'End of the flight';
+    const joints = l.bodies[0]!.landing?.joints, lost = joints?.filter(j => j.broke).length ?? 0, hard = d?.type === 'touchdown' && d.speed_m_s > 12, end = place(l);
+    const name = o?.type === 'orbit' ? 'You are in orbit' : no ? 'It stayed on the pad' : lost ? `It broke into ${lost + 1} pieces` : hard ? 'A hard landing' : d ? 'Safe landing' : 'End of the flight';
     const rows: [string, string][] = [...(o?.type === 'orbit' ? [['Orbit', `${num(o.low_m / 1000)} by ${num(o.high_m / 1000)} km`], ['Tilt to the equator', `${num(o.inclination_deg, 1)}°`]] as [string, string][] : [['Highest point', far(s.apogee_m)] as [string, string]]),
-      ['Top speed', `${num(s.max_speed_m_s)} m/s`], ['Most the crew felt', `${num(s.max_felt_acceleration_m_s2 / 9.80665, 1)} g`], ['Most air pressure', `${short(s.max_dynamic_pressure_pa / 1000)} kPa`],
+      ['Top speed', `${num(s.max_speed_m_s)} m/s`], ['Most the crew felt in flight', `${num(s.max_felt_acceleration_m_s2 / 9.80665, 1)} g`], ['Most air pressure', `${short(s.max_dynamic_pressure_pa / 1000)} kPa`],
       ...(d?.type === 'touchdown' ? [['Touchdown speed', `${num(d.speed_m_s, 1)} m/s`], ['Distance from the pad', far(Math.abs(end[0]))]] as [string, string][] : []), ['Flight time', clock(l.time_s, false)]];
-    card.replaceChildren(h('h2', {}, name), h('dl', {}, rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))), h('div', { class: 'row' },
+    card.replaceChildren(h('h2', {}, name), h('dl', {}, rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))), joints ? damage(joints) : '', h('div', { class: 'row' },
       h('button', { type: 'button', class: 'primary', onclick: () => void ready() }, 'Fly again'), h('button', { type: 'button', onclick: () => app.go('path') }, 'Edit path'), h('button', { type: 'button', onclick: () => app.go('build') }, 'Edit rocket'),
       h('button', { type: 'button', onclick: () => { card.hidden = true; shown = 0; told = events.length; view.fire.clear(); setPause(false); } }, 'Replay')));
   }

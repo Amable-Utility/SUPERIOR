@@ -5,8 +5,8 @@ Status: `done`, `next`, `todo`, `blocked`.
 
 ## Now
 **Online as a private page** (`app/`): a main menu with ROCKET TEST (Build, Path and Fly screens) and DRONE TEST.
-Next, only if the owner agrees: drag from each rocket's own shape and the missing parts, then flying on after
-reaching orbit, ground contacts for rockets, and gusts.
+Next: the graphics round, planned in `docs/GRAPHICS.md`. After that, only if the owner agrees: drag from each
+rocket's own shape and the missing parts, flying on after reaching orbit, and gusts.
 Rule for this phase (owner): prove the world physics alone, then compare rockets with their sources and
 trace every mismatch. Never tune to match.
 
@@ -46,7 +46,8 @@ trace every mismatch. Never tune to match.
 | Volume and weight of a finished rocket, added up once | done, `Volume` in `core/src/rocket.rs` |
 | Path planning, hand-edited curves and steering | done, `path.rs`, `guidance.rs` |
 | Calls from the app to the core | done, `bridge/` |
-| Rapier contacts: pad, ground, stage separation, tip-over | next. For now a body stops where it touches down |
+| Joints that break, and hitting the ground | done, `core/src/breakup.rs`, `joints.rs`. Our own code, not Rapier |
+| Stages bumping into each other or the tower | todo |
 | Seeded Dryden turbulence | todo |
 | Free-molecular drag for thin air (`Air::flow_regime` already says when) | todo |
 | Drag worked out from the actual parts | todo |
@@ -63,7 +64,8 @@ Speed: about 3 microseconds per step natively, so a 5-minute flight takes 0.2 s.
 | Weight anywhere on the drone: balance point and turning inertia from battery and cargo position | done |
 | Flight controller and mixer: sticks -> wanted lean and climb -> each fan. It is not told where the weight is | done |
 | PS4 controller (mode 2, like most drone transmitters), keyboard, on-screen sticks | done, `app/src/gamepad.ts`, `app/src/screens/drone.ts` |
-| Hitting trees and buildings, gusts, uneven ground | todo |
+| Hitting trees, rocks and buildings, breaking apart | done, `core/src/drone/rig.rs`, `app/src/field.ts` |
+| Gusts, uneven ground | todo |
 
 `cargo test --test drone`. Numbers in still air with no cargo:
 
@@ -74,6 +76,40 @@ Speed: about 3 microseconds per step natively, so a 5-minute flight takes 0.2 s.
 | Extra long | 2.32 kg | 233 W | 67 min |
 
 In flight each fan settles within 0.6% of the speed worked out on paper, also with lopsided loads.
+
+## Joints that break
+Each part is stiff. Joints between parts have a strength for pulling, squeezing, pushing sideways, bending and
+twisting. At every step the core cuts each joint on paper, works out the load that goes through it, and breaks it
+when the loads together pass its strength. `cargo test --test breakup`, `cargo run --release --example drop`,
+`--example bump` (drone), `--example crash -- first_flight packed`.
+
+- **Rocket joints** get their strength from the weaker wall next to them: diameter, thickness and metal, less 30%
+  for the rivets. Fins break at their root. In the game: Build, tab "Joints".
+- **Drone joints** come from screw sizes, tape and blade roots in `assets/drone/kestrel.json`. In the game: "How much force breaks it".
+- **Known values**: M3 screws of class 8.8 (ISO 898-1, 4,020 N), 3M tape SJ3533N (15.2 N/cm2 sliding), handbook metals.
+- **Estimates**: carbon, panels, glass fibre, blade nylon, rubber, how springy each part is, firm clay soil (it gives way at 1.03 MPa).
+
+| Drone joint, 0.3 kg cargo | Push at the far end that breaks it |
+|---|---|
+| Propeller blade | 20 N |
+| Battery strap | 87 N |
+| Camera mount | 93 N |
+| Cargo strap | 117 N |
+| Leg | 157 N |
+| Arm | 488 N |
+| Motor | 2,897 N |
+
+| Rocket | Way down | Hits at | Joints broken |
+|---|---|---|---|
+| First Flight | parachute | 6.5 m/s | 0 |
+| Two Step | parachute | 6.5 m/s | 0 |
+| Hybrid Hauler | parachute | 8.2 m/s | 5 |
+| Space Shot | parachute | 11.2 m/s | 7 |
+| First Flight | parachutes packed | 25.6 m/s | 5 |
+| Hybrid Hauler | parachutes packed | 27.2 m/s | 6 |
+| Space Shot | parachutes packed | 29.3 m/s | 8 |
+
+A rocket standing under its own weight, or dropped at 0.5 m/s, breaks nothing. No strength was changed to get these results.
 
 ## World physics checks (no rocket involved)
 `cargo test --test world`. All pass.
@@ -158,8 +194,13 @@ Weights are ours, paths are planned by the core and flown in calm air.
 12. **The PS4 controller was only tested with a simulated one**, not a real one. The web page is allowed to use controllers in
     Chrome-like browsers. Firefox and Safari are not checked.
 13. **Several drone values are estimates**: how much power the propellers waste, motor losses and body drag. They are
-    marked in `assets/drone/kestrel.json`. The drone flies through trees and buildings.
+    marked in `assets/drone/kestrel.json`.
 14. **The ground is a level surface** at the launch site's height. Terrain is not used yet.
+15. **Crashes are simplified.** Parts do not bend or dent before they break, only ends crumple. Loose parts pass through each
+    other. All ground is firm clay, also where the picture shows sea. There is no fire or explosion. Joints break only on
+    hitting something, not from air pressure in flight.
+16. **Hybrid Hauler and Space Shot break some joints under their parachutes.** They come down at 8.2 and 11.2 m/s. Their
+    parachutes are too small for their weight, or the strength of their joints is too low. Cause not checked.
 
 ## Log
 - **2026-12-27** Read the handoff and idea files. Studied PSAS and OpenRocket sources. Chose the
@@ -189,3 +230,7 @@ Weights are ours, paths are planned by the core and flown in calm air.
   the rockets; rocket flights stayed bit-identical. The sticks go to a flight controller, which decides the
   speed of each fan. Moving the battery or cargo makes the nearest fans work harder. The rocket's models are now
   only loaded when someone picks ROCKET TEST.
+- **2026-12-27** Every part now has joints that break in a hard crash, for rockets and the drone. The first version broke
+  rockets that landed safely under a parachute. Cause: the ground was as hard as rock. Soil now gives way at a textbook strength.
+  The game shows what force each joint takes, and after a crash which ones broke and with how much load. Added a crash test
+  that keeps the parachutes packed. The browser still gives bit-identical results. Planned the graphics round.

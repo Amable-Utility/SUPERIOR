@@ -1,6 +1,6 @@
 // The rocket, assembled from its parts: one moving group per stage, a cutaway, and parachutes.
 import * as THREE from 'three';
-import type { BodyPose, Layout } from '../contract.ts';
+import type { BodyPose, Layout, PieceView, V3 } from '../contract.ts';
 import { model } from './models.ts';
 import { SHADOW, bells, castAll, outline } from './outline.ts';
 import { add, len, scale, sub, turn, unit, v } from './math.ts';
@@ -12,6 +12,11 @@ export class Rocket {
   layout: Layout | null = null;
   stages: THREE.Group[] = [];
   private shells: THREE.Mesh[] = [];
+  /** One for each part of the layout. In a crash they leave their stage and go their own ways. */
+  private holders: THREE.Group[] = [];
+  /** Fins of a set, one by one. Made when the first one breaks off. */
+  private fins = new Map<number, THREE.Group[]>();
+  private scattered = false;
   private cutters: THREE.Material[] = [];
   private caps: THREE.Object3D[] = [];
   private tower: THREE.Object3D[] = [];
@@ -54,6 +59,8 @@ export class Rocket {
     for (const m of this.cutters) m.dispose();
     this.layout = layout;
     this.stages = layout.stages.map(() => new THREE.Group());
+    for (const all of this.fins.values()) for (const f of all) { this.group.remove(f); f.children.forEach(m => (m as THREE.Mesh).geometry.dispose()); }
+    this.holders = []; this.fins.clear(); this.scattered = false;
     this.shells = []; this.cutters = []; this.caps = []; this.tower = []; this.chutes = []; this.insides = []; this.outsides = []; this.hidden = [];
     this.version++;
     const own = new Map<string, THREE.Material>();
@@ -76,7 +83,7 @@ export class Rocket {
       const shell = new THREE.Mesh(new THREE.CylinderGeometry(s, s, p.part.length_m, 12), new THREE.MeshBasicMaterial({ visible: false }));
       shell.position.y = p.part.length_m / 2; shell.userData.part = i;
       g.add(shell); this.shells.push(shell);
-      this.stages[p.stage]!.add(g);
+      this.stages[p.stage]!.add(g); this.holders.push(g);
       (p.part.recovery ?? []).forEach((r, index) => {
         const group = new THREE.Group(); group.visible = false;
         this.chutes.push({ stage: p.stage, index, group });
@@ -93,7 +100,11 @@ export class Rocket {
         });
       });
     });
-    for (const e of layout.engines) this.stages[e.stage]!.add(...bells(e.mouths, e.mouth_radius_m, layout.stages[e.stage]!.bottom_m + 0.3, this.shade));
+    for (const e of layout.engines) {
+      const i = layout.parts.findIndex(p => p.part === e.part && p.stage === e.stage), all = new THREE.Group();
+      all.position.y = -layout.parts[i]!.base_m; all.add(...bells(e.mouths, e.mouth_radius_m, layout.stages[e.stage]!.bottom_m + 0.3, this.shade));
+      this.holders[i]!.add(all);
+    }
     this.group.add(...this.stages);
     if (this.open) { this.open = false; await this.setCut(true); }
     this.select(null);
@@ -120,8 +131,6 @@ export class Rocket {
       if (mine !== this.turnNo) return;
       got.forEach((g, i) => {
         if (!g) return;
-        const p = this.layout!.parts[i]!;
-        g.position.y = p.base_m;
         g.traverse(o => {
           if (!(o instanceof THREE.Mesh)) return;
           o.receiveShadow = true;
@@ -129,7 +138,7 @@ export class Rocket {
             if (n.userData.cut) { this.sliceable(o, own); break; }
           }
         });
-        this.stages[p.stage]!.add(g); this.insides.push(g);
+        this.holders[i]!.add(g); this.insides.push(g);
       });
     }
     for (const g of this.insides) g.visible = this.open;
@@ -180,12 +189,13 @@ export class Rocket {
       if (b) { s.position.set(b.position.x - origin.x, b.position.y - origin.y, b.position.z - origin.z); s.quaternion.set(b.attitude.x, b.attitude.y, b.attitude.z, b.attitude.w); }
       else { s.position.set(-origin.x, -origin.y, -origin.z); s.quaternion.identity(); }
     });
+    this.spread(bodies, origin);
     // The top of a stage is in the open once what stood on it has gone.
-    for (const h of this.hidden) h.m.visible = this.open || !!bodies?.some(b => b.stages[0] === h.stage);
+    for (const h of this.hidden) h.m.visible = this.open || !!bodies?.some(b => b.stages[0] === h.stage || b.landing);
     this.mark.position.set(-origin.x, -origin.y, -origin.z);
     for (const t of this.tower) t.visible = !bodies || (bodies[0]?.escape_tower ?? true);
     for (const b of bodies ?? []) {
-      if (b.parachute === null || b.down) continue;
+      if (b.parachute === null || b.down || b.landing) continue;
       const c = this.chutes.find(c => c.stage >= b.stages[0] && c.stage < b.stages[1] && c.index === b.parachute) ?? this.chutes.find(c => c.stage >= b.stages[0] && c.stage < b.stages[1]);
       if (!c || !this.layout) continue;
       const top = this.layout.stages[b.stages[0]]!.top_m - (b.escape_tower ? 0 : this.tower.length && b.stages[0] === 0 ? this.towerLength() : 0);
@@ -196,6 +206,51 @@ export class Rocket {
       c.group.position.set(at.x, at.y, at.z);
       c.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(up.x, up.y, up.z));
     }
+  }
+  /** Parts of bodies that hit the ground lie where the flight core says. All others stand in their stage. */
+  private spread(bodies: BodyPose[] | null, origin: V3) {
+    const down = (bodies ?? []).filter(b => b.landing);
+    if (!down.length && !this.scattered) return;
+    this.scattered = down.length > 0;
+    this.holders.forEach((g, i) => { g.position.set(0, this.layout!.parts[i]!.base_m, 0); g.quaternion.identity(); g.scale.setScalar(1); });
+    for (const [i, all] of this.fins) { this.outer(i).visible = true; for (const f of all) f.visible = false; }
+    for (const b of down) {
+      for (let s = b.stages[0]; s < b.stages[1]; s++) { this.stages[s]!.position.set(0, 0, 0); this.stages[s]!.quaternion.identity(); }
+      for (const p of b.landing!.pieces) {
+        const i = this.layout!.parts.findIndex(x => x.stage === p.stage && x.index === p.index && x.surface === p.surface); if (i < 0) continue;
+        const { base_m, part } = this.layout!.parts[i]!, fin = p.surface ? this.oneFin(i, p.fin) : null;
+        // Crushed ends make the part shorter.
+        const [low, high] = p.crushed_m, k = Math.max(0.1, 1 - (low + high) / part.length_m), at = sub(add(p.position, turn(p.attitude, v(0, base_m + low, 0))), origin), g = fin ?? this.holders[i]!;
+        g.position.set(at.x, at.y, at.z); g.quaternion.set(p.attitude.x, p.attitude.y, p.attitude.z, p.attitude.w); g.scale.set(1, k, 1); g.visible = true;
+        if (fin) this.outer(i).visible = false;
+      }
+    }
+  }
+  private outer(i: number) { return this.holders[i]!.children[0]!; }
+  /** One fin cut out of the model of the whole set. */
+  private oneFin(i: number, k: number): THREE.Group {
+    let all = this.fins.get(i);
+    if (!all) {
+      const p = this.layout!.parts[i]!, n = p.part.fins!.count, home = this.holders[i]!, step = Math.PI * 2 / n, first = p.part.fins!.planar ? 0 : step / 2;
+      all = Array.from({ length: n }, () => new THREE.Group()); this.fins.set(i, all);
+      home.updateWorldMatrix(true, true); const back = home.matrixWorld.clone().invert(), c = new THREE.Vector3(), a = new THREE.Vector3();
+      this.outer(i).traverse(o => {
+        if (!(o instanceof THREE.Mesh)) return;
+        const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(back.clone().multiply(o.matrixWorld)) as THREE.BufferGeometry, pos = g.attributes.position!, mine: number[][] = all!.map(() => []);
+        for (let t = 0; t < pos.count; t += 3) {
+          c.set(0, 0, 0); for (let j = 0; j < 3; j++) c.add(a.fromBufferAttribute(pos, t + j));
+          mine[(Math.round((Math.atan2(c.z, c.x) - first) / step) % n + n) % n]!.push(t, t + 1, t + 2);
+        }
+        mine.forEach((ix, f) => { if (!ix.length) return; const own = new THREE.BufferGeometry(); for (const [name, x] of Object.entries(g.attributes)) own.setAttribute(name, x); own.setIndex(ix); const m = new THREE.Mesh(own, o.material); castAll(m); m.receiveShadow = o.receiveShadow; all![f]!.add(m); });
+      });
+      this.group.add(...all);
+    }
+    return all[k]!;
+  }
+  /** Middle of a part that hit the ground. */
+  middle(p: PieceView): V3 | null {
+    const x = this.layout?.parts.find(x => x.stage === p.stage && x.index === p.index && x.surface === p.surface);
+    return x ? add(p.position, turn(p.attitude, v(0, x.base_m + x.part.length_m / 2, 0))) : null;
   }
   private towerLength() { return this.layout!.parts.filter(p => p.part.category === 'escape').reduce((a, p) => a + p.part.length_m, 0); }
 }

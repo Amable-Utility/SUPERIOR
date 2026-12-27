@@ -23,15 +23,18 @@ Core loop: Build -> Check -> Fly -> Read results -> Improve -> Share
 | Rocket weights | Volume x density for every piece, metric. Published weights are only a check. The volumes are added up once, when a rocket is finished; the inside of the rocket is what fills that sum | owner, 27 Dec 2026 |
 | Interiors | Basic, life size. They exist to get volume and weight right, not for show | owner, 27 Dec 2026 |
 | Drone | A second thing to test, next to the rocket: main menu with ROCKET TEST and DRONE TEST, PS4 controller mapped like a real transmitter, slow battery drain | owner, 27 Dec 2026 |
+| Breakable joints | Every part, of rockets and drone, is held by joints that break in a hard crash. The force each one takes is worked out from its metal and shown in the game | owner, 27 Dec 2026 |
+| Breakable joints, details | Our own contact and joint code instead of Rapier; stiff parts; a crash test that keeps parachutes packed | delegated to Claude |
+| Graphics round | Procedural generation, PBR textures, ambience, volumetrics, environmental blend. Comes after the joints | owner, 27 Dec 2026, plan in `docs/GRAPHICS.md` |
 | Drone details | Our own design "Kestrel", mode 2 sticks, three flight modes (Steady, Tilt, Manual) | delegated to Claude |
-| Tech stack | Rust core to WASM and native, Rapier contacts, TypeScript + Three.js | delegated to Claude, see `docs/TECH_STACK.md` |
+| Tech stack | Rust core to WASM and native, TypeScript + Three.js | delegated to Claude, see `docs/TECH_STACK.md` |
 
 "Hyper-realistic" describes how faithful the physics is. It does not make a result safe to use for
 real hardware, so the game should still say it is not a hardware design tool.
 
 ## Development order
 1. **Build layer** (data done): parts kit, snap rules, shareable build files, 4 starter rockets.
-2. **Flight core** (flies whole missions; ground contacts and gusts still to do): Rust `World` with sync in, fixed step, sync out. 6-DOF flight on full-scale Earth.
+2. **Flight core** (flies whole missions and breaks on landing; gusts still to do): Rust `World` with sync in, fixed step, sync out. 6-DOF flight on full-scale Earth.
 3. **Builder screen**: 3D part picker with live mass, thrust-to-weight, stability and delta-v.
 4. **Flight view**: launch, staging, parachutes, graphs, replay.
 5. **Failure physics**: heating, buckling, flutter, over-pressure.

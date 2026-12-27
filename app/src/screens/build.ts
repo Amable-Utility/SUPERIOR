@@ -2,6 +2,7 @@
 import type { Design, Part } from '../contract.ts';
 import type { App } from '../main.ts';
 import { fitsAt, goodWeight, isSurface, partList, parts, placeFor, toBuild, toItems, type Item } from '../kit.ts';
+import { force } from '../flight.ts';
 import { h, icon, iconButton, mass, num, short, volume, choice } from '../ui.ts';
 
 const kinds: [string, string][] = [['', 'All kinds'], ['nose', 'Noses'], ['escape', 'Escape towers'], ['capsule', 'Capsules'], ['tank', 'Fuel tanks'], ['engine', 'Engines'],
@@ -25,9 +26,9 @@ export function buildScreen(app: App, root: HTMLElement) {
   const left = h('section', { class: 'panel left', 'aria-label': 'Add parts' }, h('div', { class: 'fields' }, find, pickKind, h('label', { class: 'check', for: 'part-fits' }, fitBox, 'Only parts that fit')), where, list);
 
   // ---- the rocket ----
-  const facts = h('div', { class: 'facts' }), stack = h('ol', { class: 'stack' }), stuff = h('div', { class: 'stuff' }), problems = h('div', { class: 'problems', role: 'status' });
-  const tabs = choice<'stack' | 'stuff'>('Show', [['stack', 'Parts'], ['stuff', 'Materials']], t => { right.dataset.tab = t; tabs.set(t); });
-  const right = h('section', { class: 'panel right', 'aria-label': 'Your rocket', 'data-tab': 'stack' }, facts, problems, tabs.el, stack, stuff);
+  const facts = h('div', { class: 'facts' }), stack = h('ol', { class: 'stack' }), stuff = h('div', { class: 'stuff' }), seams = h('div', { class: 'seams' }), problems = h('div', { class: 'problems', role: 'status' });
+  const tabs = choice<'stack' | 'stuff' | 'seams'>('Show', [['stack', 'Parts'], ['stuff', 'Materials'], ['seams', 'Joints']], t => { right.dataset.tab = t; tabs.set(t); });
+  const right = h('section', { class: 'panel right', 'aria-label': 'Your rocket', 'data-tab': 'stack' }, facts, problems, tabs.el, stack, stuff, seams);
   tabs.set('stack');
 
   const side = choice<'left' | 'right'>('Panel', [['right', 'Rocket'], ['left', 'Add parts']], s => { root.dataset.side = s; side.set(s); fitPanels(); });
@@ -169,6 +170,17 @@ export function buildScreen(app: App, root: HTMLElement) {
       }), ...(used.length ? [] : [h('p', { class: 'hint' }, 'Fix the rocket first, then its materials show here.')]));
   }
 
+  /** What it takes to break the rocket apart, joint by joint from the nose down. */
+  function drawSeams() {
+    const r = store.facts.report, name = (p: { stage: number; index: number; surface: boolean }) => { const s = store.design.build.stages[p.stage]!; return parts.get(p.surface ? s.surface![p.index]!.part : s.stack[p.index]!)?.display ?? ''; };
+    seams.replaceChildren(h('p', { class: 'hint' }, r ? 'The force that breaks each joint, worked out from the metal in its walls. A crash is felt here first.' : 'Fix the rocket first, then its joints show here.'),
+      ...(r?.joints ?? []).map(({ above, below, holds: x }) => {
+        const one = (k: string, n: number | null, how: 'pull' | 'bend' = 'pull') => h('div', {}, h('dt', {}, k), h('dd', {}, n === null ? '–' : force(n, how)));
+        return h('div', { class: 'seam' }, h('b', {}, below.surface ? `${name(below)}, each` : `${name(above)} to ${name(below)}`),
+          h('dl', {}, one('Pull', x.pull_n), one('Squeeze', x.push_n), one('Sideways', x.side_n), one('Bend', x.bend_nm[0], 'bend')));
+      }));
+  }
+
   function fitPanels() {
     const wide = innerWidth > 1040, phone = innerWidth <= 640, box = (root.dataset.side === 'left' ? left : right).getBoundingClientRect();
     view.setInsets(phone ? { left: 0, right: 0, top: 60, bottom: innerHeight - box.top } : wide ? { left: left.getBoundingClientRect().right, right: innerWidth - right.getBoundingClientRect().left, top: 60, bottom: 10 } : { left: 0, right: innerWidth - box.left, top: 60, bottom: 10 });
@@ -177,7 +189,7 @@ export function buildScreen(app: App, root: HTMLElement) {
   store.on(() => {
     if (!store.facts) return;
     if (picked !== null && picked >= items().length) picked = null;
-    drawFacts(); drawStack(); drawParts(); drawStuff();
+    drawFacts(); drawStack(); drawParts(); drawStuff(); drawSeams();
   });
   return {
     enter() { view.mode = 'orbit'; view.moment = null; view.setLive(false); fitPanels(); view.frame(); if (picked !== null) select(picked); },

@@ -78,6 +78,15 @@ STRENGTH = {"aluminum_2014": 483e6, "aluminum_2219": 455e6, "aluminum_5052": 262
             "aluminum_6061_t6": 310e6, "aluminum_7075": 572e6, "aluminum_lithium": 570e6,
             "titanium": 950e6, "stainless_304": 1100e6, "case_steel": 1340e6, "nickel_alloy": 1100e6,
             "carbon_steel": 1200e6, "copper": 220e6, "niobium": 380e6, "magnesium": 260e6}
+# Used only for joints and crumpling, never for sizing walls. The first five are estimates or typical values:
+# woven carbon laminates are sold from about 200 to 600 MPa; the panel counts only its two carbon faces, which
+# are 18% of its thickness by weight; the blade is nylon with some glass in it.
+STRENGTH_OF_JOINED = {"carbon_fibre": 400e6, "carbon_nomex_panel": 70e6, "fiberglass_panel": 260e6,
+                      "nylon_blade": 120e6, "rubber": 15e6, "beryllium": 370e6,
+                      "steel_screw": 800e6,           # class 8.8 in ISO 898-1: 4,020 N for an M3
+                      "hook_and_loop": 0.152e6}       # sliding, 3M data sheet SJ3533N: 15.2 N per cm2
+RIVETED = 0.7          # a riveted seam keeps this much of the plate's strength: tests give 0.56 to 0.85
+SHEAR = 0.577          # sideways strength of a metal, as a share of its pulling strength (von Mises)
 SAFETY = 1.4           # crewed rockets are built to carry 1.4 times the worst load
 BUCKLING = 0.25        # a stiffened skin buckles at about a quarter of its breaking stress
 STIFFENING = 1.30      # frames, welds and joints on top of the plain wall

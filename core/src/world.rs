@@ -9,6 +9,7 @@
 use crate::aero;
 use crate::atmosphere::{FlowRegime, Region};
 use crate::body::{self, Inertia, State};
+use crate::breakup::{JointLoad, Lines, Wreck};
 use crate::earth::Compass;
 use crate::environment::{Environment, Surroundings};
 use crate::guidance::{Guide, Sight, swivel};
@@ -40,6 +41,8 @@ pub struct LaunchPad {
 pub struct Autopilot {
     /// Drop each spent stage and light the next.
     pub staging: bool,
+    /// Open parachutes when they are due. Without it, only a command opens them.
+    pub parachutes: bool,
     /// Wait between burnout and staging.
     pub staging_delay_s: f64,
     /// Shut the middle engine of an odd cluster, or throttle back, when the push exceeds this many g.
@@ -48,7 +51,7 @@ pub struct Autopilot {
 
 impl Default for Autopilot {
     fn default() -> Self {
-        Self { staging: true, staging_delay_s: 0.5, limit_g: None }
+        Self { staging: true, parachutes: true, staging_delay_s: 0.5, limit_g: None }
     }
 }
 
@@ -123,6 +126,10 @@ pub enum EventKind {
     Touchdown {
         speed_m_s: f64,
     },
+    /// A joint gave way on the ground.
+    Broke {
+        joint: usize,
+    },
 }
 
 /// Best and worst values of the flight so far, for the body that carries the nose.
@@ -154,6 +161,8 @@ enum Phase {
         speed: f64,
     },
     Flying,
+    /// On the ground, but still sliding, falling over or breaking up.
+    Crashing,
     Down,
 }
 
@@ -187,6 +196,19 @@ struct Body {
     region: Region,
     /// Sideways share of thrust, body x and z.
     swivel: [f64; 2],
+    landing: Option<Box<Landing>>,
+}
+
+/// A body since it touched the ground, in a flat world around that place.
+#[derive(Clone, Debug)]
+struct Landing {
+    wreck: Wreck,
+    /// Section and fin number of every piece.
+    from: Vec<(usize, usize)>,
+    /// The place on the ground, planet-fixed, and its axes: x east, y up, z south.
+    origin: Vec3,
+    axes: Quat,
+    seen: usize,
 }
 
 /// One step's worth of engine behaviour.
@@ -248,6 +270,7 @@ impl World {
             past_apogee: false,
             region: environment.atmosphere.region(environment.ground_m),
             swivel: [0.0, 0.0],
+            landing: None,
         };
         let mut world = Self {
             left: rocket.full_tanks(),
@@ -372,7 +395,7 @@ impl World {
             Ignition::Stopped if b.restarts > 0 => b.restarts -= 1,
             _ => return,
         }
-        if b.phase != Phase::Down {
+        if !matches!(b.phase, Phase::Down | Phase::Crashing) {
             b.ignition = Ignition::Burning;
             let stage = b.stages.end - 1;
             self.events.push(Event { time_s, body: 0, kind: EventKind::Ignition { stage } });
@@ -437,8 +460,10 @@ impl World {
     // ---- motion ----
 
     fn advance(&mut self, i: usize) {
-        if self.bodies[i].phase == Phase::Down {
-            return;
+        match self.bodies[i].phase {
+            Phase::Down => return,
+            Phase::Crashing => return self.crash(i),
+            _ => {}
         }
         if i == 0 {
             self.steer();
@@ -817,7 +842,7 @@ impl World {
             self.bodies[i].past_apogee = true;
             self.emit(i, EventKind::Apogee { height_m: height });
         }
-        if i == 0 && self.bodies[0].past_apogee {
+        if i == 0 && self.autopilot.parachutes && self.bodies[0].past_apogee {
             let due = self.rocket.parachutes.get(b.released).is_some_and(|p| match p.deploy {
                 Deploy::Apogee => true,
                 Deploy::DescentBelowAgl { altitude_m } => height < altitude_m,
@@ -831,11 +856,84 @@ impl World {
             let still = self.environment.planet_attitude(self.time() + DT).conj();
             self.bodies[i].rest = (still.rotate(self.tail(&b)), still * b.state.attitude);
             self.bodies[i].phase = Phase::Down;
+            if !self.rocket.sections.is_empty() {
+                self.land(i, still);
+            }
             if i == 0 {
                 self.summary.touchdown_speed_m_s = Some(speed_m_s);
             }
             self.emit(i, EventKind::Touchdown { speed_m_s });
         }
+    }
+
+    /// From here on the ground pushes on every part, and the joints have to stand it.
+    fn land(&mut self, i: usize, still: Quat) {
+        let b = &self.bodies[i];
+        let (position, turned) = b.rest;
+        let (height, c) = self.environment.planet.locate(position);
+        let axes = Quat::from_axes(c.east, c.up, -c.north);
+        let origin = position - c.up * (height - self.environment.ground_m);
+        let to_flat = axes.conj();
+        let m = self.rocket.mass(b.stages.clone(), &self.left);
+        // The planet's own turning is not part of the crash.
+        let spin = b.state.spin - b.state.attitude.conj().rotate(self.environment.spin());
+        let tail = vec3(0.0, m.station - self.rocket.length, 0.0);
+        let here = self.environment.at(b.state.position);
+        let velocity =
+            still.rotate(b.state.velocity - here.ground_velocity) + turned.rotate(spin.cross(tail));
+        let r = self.rocket.rig(b.stages.clone(), &self.left);
+        let mut wreck = Wreck::new(
+            r.rig,
+            to_flat.rotate(position - origin),
+            to_flat.rotate(velocity),
+            to_flat * turned,
+            spin,
+        );
+        wreck.clear_ground();
+        let canopy = self.canopy(i, velocity.norm());
+        let holds = |&(s, _): &(usize, usize)| {
+            let c = &self.rocket.sections[s];
+            let at = self.rocket.parachute_station;
+            c.fins.is_none() && at >= c.front && at < c.front + c.length
+        };
+        if let Some(piece) = r.from.iter().position(holds).filter(|_| canopy > 0.0) {
+            let at = vec3(0.0, self.rocket.length - self.rocket.parachute_station, 0.0);
+            wreck.hang_from(Lines { piece, at, drag_area: canopy });
+        }
+        self.bodies[i].landing = Some(Box::new(Landing { wreck, from: r.from, origin, axes, seen: 0 }));
+        self.bodies[i].phase = Phase::Crashing;
+        self.bodies[i].ignition = Ignition::Spent;
+    }
+
+    fn crash(&mut self, i: usize) {
+        let Some(mut l) = self.bodies[i].landing.take() else { return };
+        let turn = self.environment.planet_attitude(self.time() + DT);
+        let here = self.environment.at(turn.rotate(l.origin));
+        let wind = l.axes.conj().rotate(turn.conj().rotate(here.air_velocity - here.ground_velocity));
+        l.wreck.tick(DT, &[], wind, here.air.density_kg_m3, &[]);
+        // The body goes where its first part goes.
+        let p = l.wreck.pose(0);
+        let (tail, attitude) = (l.origin + l.axes.rotate(p.position), l.axes * p.attitude);
+        let m = self.rocket.mass(self.bodies[i].stages.clone(), &self.left);
+        let arm = vec3(0.0, self.rocket.length - m.station, 0.0);
+        let spin = l.wreck.spin(0);
+        let b = &mut self.bodies[i];
+        b.rest = (tail, attitude);
+        let position = turn.rotate(tail + attitude.rotate(arm));
+        let velocity = turn.rotate(l.axes.rotate(p.velocity + p.attitude.rotate(spin.cross(arm))));
+        b.state = State {
+            position,
+            velocity: velocity + self.environment.spin().cross(position),
+            attitude: turn * attitude,
+            spin: spin + (turn * attitude).conj().rotate(self.environment.spin()),
+        };
+        if l.wreck.at_rest() {
+            b.phase = Phase::Down;
+        }
+        let new: Vec<usize> = l.wreck.breaks()[l.seen..].iter().map(|x| x.joint).collect();
+        l.seen += new.len();
+        self.bodies[i].landing = Some(l);
+        new.into_iter().for_each(|joint| self.emit(i, EventKind::Broke { joint }));
     }
 
     /// The point where the tail of the complete rocket would be. Part models are placed from here.
@@ -882,7 +980,28 @@ impl World {
         let from_pad = tail - self.foot;
         let m = self.rocket.mass(b.stages.clone(), &self.left);
         let telemetry = (b.phase != Phase::Down).then(|| self.telemetry(b, &m));
+        let place = |l: &Landing| {
+            let pieces = l.from.iter().enumerate().map(|(k, &(s, fin))| {
+                let (p, c) = (l.wreck.pose(k), &self.rocket.sections[s]);
+                let at = l.origin + l.axes.rotate(p.position);
+                PieceView {
+                    stage: c.stage,
+                    index: c.index,
+                    surface: c.surface,
+                    fin,
+                    position: to_scene.rotate(at - self.foot),
+                    attitude: (to_scene * l.axes * p.attitude).unit(),
+                    crushed_m: l.wreck.crushed(k),
+                }
+            });
+            LandingView {
+                ground: to_scene.rotate(l.origin - self.foot),
+                pieces: pieces.collect(),
+                joints: l.wreck.loads(),
+            }
+        };
         BodyView {
+            landing: b.landing.as_deref().map(place),
             stages: [b.stages.start, b.stages.end],
             position_planet_m: tail,
             position_scene_m: to_scene.rotate(from_pad),
@@ -971,6 +1090,31 @@ pub struct BodyView {
     pub mass_kg: f64,
     pub propellant_kg: f64,
     pub telemetry: Option<Telemetry>,
+    /// From the first touch of the ground on.
+    pub landing: Option<LandingView>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LandingView {
+    /// Where it first touched, on the ground, from the pad.
+    pub ground: Vec3,
+    pub pieces: Vec<PieceView>,
+    /// Broken ones first, in the order they went. Then the rest, hardest pressed first.
+    pub joints: Vec<JointLoad>,
+}
+
+/// One part, or one fin of a set.
+#[derive(Clone, Debug, Serialize)]
+pub struct PieceView {
+    pub stage: usize,
+    pub index: usize,
+    pub surface: bool,
+    pub fin: usize,
+    /// Where the tail of the complete rocket would be if the part were still in its place on it, from the pad.
+    pub position: Vec3,
+    pub attitude: Quat,
+    /// Length crushed away at its lower and upper end.
+    pub crushed_m: [f64; 2],
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]

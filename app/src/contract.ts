@@ -84,7 +84,24 @@ export interface StageReport {
   inertia_transverse_kg_m2: number;
 }
 /** `firing_order[0]` is the stage that lifts off. `stage` counts from the nose. */
-export interface Report { length_m: number; ideal_delta_v_m_s: number; volume: Volume | null; firing_order: StageReport[] }
+export interface Report { length_m: number; ideal_delta_v_m_s: number; volume: Volume | null; joints: { above: PartPlace; below: PartPlace; holds: Strength }[]; firing_order: StageReport[] }
+/** Where a part is listed in a build. */
+export interface PartPlace { stage: number; index: number; surface: boolean }
+
+/** The most a joint can carry, one kind of load at a time: N, and N m for bending and twisting. Null: it cannot break that way. */
+export interface Strength { pull_n: number | null; push_n: number | null; side_n: number | null; bend_nm: [number, number]; twist_nm: number }
+export type How = 'pull' | 'push' | 'side' | 'bend' | 'twist';
+/** Hardest load on a joint in a crash, and the most it can take. */
+export interface JointLoad { name: string; broke: boolean; how: How; load: number; limit: number }
+/** One part of a rocket that touched the ground, or one fin of a set. */
+export interface PieceView extends PartPlace {
+  fin: number;
+  /** Where the tail of the complete rocket would be if the part were still in place on it, from the pad. */
+  position: V3;
+  attitude: Quat;
+  /** Length crushed away at the lower and upper end. */
+  crushed_m: [number, number];
+}
 
 /** Added up once, when the rocket is finished. Weight is volume times density, piece by piece. */
 export interface Volume {
@@ -156,6 +173,8 @@ export interface BodyView {
   mass_kg: number;
   propellant_kg: number;
   telemetry: Telemetry | null;
+  /** From the first touch of the ground on. `ground` is that place. Broken joints come first. */
+  landing: { ground: V3; pieces: PieceView[]; joints: JointLoad[] } | null;
 }
 
 export type FlightEvent = { time_s: number; body: number } & (
@@ -173,6 +192,7 @@ export type FlightEvent = { time_s: number; body: number } & (
   | { type: 'apogee'; height_m: number }
   | { type: 'parachute'; index: number }
   | { type: 'touchdown'; speed_m_s: number }
+  | { type: 'broke'; joint: number }
 );
 
 export interface Summary {
@@ -210,6 +230,8 @@ export interface LaunchRequest {
   rail_length_m: number;
   elevation_deg: number;
   azimuth_deg: number;
+  /** False leaves them packed: a crash test. */
+  parachutes?: boolean;
 }
 
 /** 'live' is the flight on screen. 'test' is a quick run that shows where an edited path leads. */
@@ -271,7 +293,7 @@ export interface Part {
   recovery?: { id: string; count?: number; diameter_m: number; cd: number }[];
   crew?: number;
   crew_limit_g?: number;
-  fins?: { count: number; root_chord_m: number; tip_chord_m: number; span_m: number };
+  fins?: { count: number; root_chord_m: number; tip_chord_m: number; span_m: number; planar?: boolean };
   /** Body width that fins or wings are made for. */
   fits?: number;
   published?: { mass_kg: number; note?: string; source: string };
@@ -371,6 +393,8 @@ export interface BodyPose {
   down: boolean;
   /** m/s, in pad axes. */
   velocity: V3;
+  /** Once it has touched the ground. */
+  landing: { ground: V3; pieces: PieceView[] } | null;
 }
 
 /** One instant of a flight, ready to draw. */
@@ -401,6 +425,8 @@ export interface DroneReport {
   hover_w: number;
   hover_minutes: number;
   energy_wh: number;
+  /** `push_n` is the smallest push on the far end of the part that breaks the joint. */
+  joints: { name: string; count: number; holds: Strength; push_n: number }[];
   problems: string[];
 }
 /** -1 to 1 each. Up, right, forward and right are positive. */
@@ -408,7 +434,11 @@ export interface Sticks { throttle: number; yaw: number; pitch: number; roll: nu
 export type FlyMode = 'steady' | 'tilt' | 'manual';
 export type DroneOrder = 'start' | 'stop' | 'take_off' | 'land';
 export type DronePhase = 'off' | 'idle' | 'flying' | 'landing' | 'crashed';
-export type DroneEvent = 'started' | 'stopped' | 'took_off' | 'landed' | 'battery_low' | 'landing_itself' | 'battery_empty' | 'hard_landing' | 'hit_ground';
+export type DroneEvent = 'started' | 'stopped' | 'took_off' | 'landed' | 'battery_low' | 'landing_itself' | 'battery_empty' | 'hit_ground' | 'hit_object' | 'tipped_over';
+/** Something the drone can fly into. Heights are from the ground. */
+export type Solid =
+  | { shape: 'round'; x: number; z: number; low: number; high: number; low_radius: number; high_radius: number }
+  | { shape: 'box'; x: number; z: number; low: number; high: number; half_x: number; half_z: number; turn: number };
 export interface DroneLook {
   time_s: number;
   phase: DronePhase;
@@ -425,5 +455,8 @@ export interface DroneLook {
   /** `share` is of the fastest it could turn now. */
   fans: { rpm: number; share: number; thrust_n: number }[];
   battery: { left: number; volts: number; watts: number; used_wh: number; minutes: number | null };
+  /** Once something broke: frame, 4 arms, 4 motors, 4 propellers, 4 legs, battery, camera, cargo. Each carries the frame's axes with it. */
+  pieces: { position: V3; attitude: Quat; velocity: V3 }[] | null;
+  joints: JointLoad[] | null;
   events: DroneEvent[];
 }

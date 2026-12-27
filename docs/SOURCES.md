@@ -42,6 +42,16 @@ Sizes of what is inside each rocket, with a mark for how well each is known, are
 | [RotorPy](https://github.com/spencerfolk/rotorpy) (AscTec Hummingbird values) | Thrust coefficient of the propellers | MIT | No |
 | [RotorS](https://github.com/ethz-asl/rotors_simulator) (ETH Zurich) | Sideways drag of a turning propeller | Apache 2.0 | No |
 
+### Strength of joints
+| Source | Used for | Copied files? |
+|---|---|---|
+| [ISO 898-1 bolt loads](https://www.engineeringtoolbox.com/metric-bolts-minimum-ultimate-tensile-proof-loads-d_2026.html) | Screws of class 8.8 | No |
+| [3M SJ3533N data sheet](https://multimedia.3m.com/mws/media/1582655O/3m-fastener-sj3533n.pdf) | Hook and loop straps | No |
+
+Riveted seams keep 70% of the plate's strength; published tests give 56 to 85%. Soil strength is the textbook formula for
+stiff clay (Prandtl). Carbon, nylon, rubber and the springiness of parts are estimates, marked in `tools/assetgen/weights.py`
+and `assets/drone/kestrel.json`.
+
 Propeller power, motor and body drag values are estimates, marked in `assets/drone/kestrel.json`.
 
 ## Conflicts found in the sources

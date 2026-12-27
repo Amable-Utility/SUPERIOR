@@ -39,33 +39,59 @@ export class DroneModel {
   private eye = new THREE.Group();
   private lights: THREE.MeshStandardMaterial[] = [];
   version = 0;
+  /** Frame, 4 arms, 4 motors, 4 propellers, 4 legs, battery, camera, cargo, in the order of the flight core. */
+  private pieces = Array.from({ length: 20 }, () => new THREE.Group());
+  /** The fixed parts as few large meshes while it is whole, and piece by piece once it is not. */
+  private whole = new THREE.Group(); private apart: THREE.Mesh[] = [];
+  private fixed: [number, THREE.BufferGeometry, THREE.Material][] = [];
 
   constructor() {
-    const { rotors, feet } = machine, g = this.group, dark: THREE.BufferGeometry[] = [slab(0.14, 0.004, 0.2, 0.03).translate(0, 0.019, 0), slab(0.14, 0.004, 0.2, 0.03).translate(0, -0.019, 0)], bright: THREE.BufferGeometry[] = [slab(0.128, 0.034, 0.19, 0.03)], metal: THREE.BufferGeometry[] = [], black: THREE.BufferGeometry[] = [], marks: THREE.BufferGeometry[] = [];
+    const { rotors, feet } = machine, g = this.group, put = (piece: number, m: THREE.Material, ...list: THREE.BufferGeometry[]) => { for (const x of list) this.fixed.push([piece, x, m]); };
+    put(0, carbon, slab(0.14, 0.004, 0.2, 0.03).translate(0, 0.019, 0), slab(0.14, 0.004, 0.2, 0.03).translate(0, -0.019, 0)); put(0, shell, slab(0.128, 0.034, 0.19, 0.03));
     rotors.at.forEach(([x, y, z], i) => {
       const out = p3(x, 0, z).normalize(), hub = p3(x, 0, z), front = z < 0;
-      dark.push(rod(p3(0, 0, 0).addScaledVector(out, 0.075), hub, 0.0115, 0.009));
+      put(1 + i, carbon, rod(p3(0, 0, 0).addScaledVector(out, 0.075), hub, 0.0115, 0.009));
       // Orange ends show which way is forward.
-      if (front) marks.push(rod(hub.clone().addScaledVector(out, -0.075), hub.clone().addScaledVector(out, -0.035), 0.0118, 0.0112));
-      metal.push(new THREE.CylinderGeometry(0.0175, 0.0175, 0.02, 24).translate(x, y - 0.02, z), new THREE.CylinderGeometry(0.004, 0.004, 0.016, 10).translate(x, y + 0.002, z));
-      black.push(new THREE.CylinderGeometry(0.0145, 0.019, 0.012, 24).translate(x, y - 0.036, z), new THREE.CylinderGeometry(0.0185, 0.0185, 0.006, 24).translate(x, y - 0.0125, z));
+      if (front) put(1 + i, orange, rod(hub.clone().addScaledVector(out, -0.075), hub.clone().addScaledVector(out, -0.035), 0.0118, 0.0112));
+      put(5 + i, steel, new THREE.CylinderGeometry(0.0175, 0.0175, 0.02, 24).translate(x, y - 0.02, z), new THREE.CylinderGeometry(0.004, 0.004, 0.016, 10).translate(x, y + 0.002, z));
+      put(5 + i, rubber, new THREE.CylinderGeometry(0.0145, 0.019, 0.012, 24).translate(x, y - 0.036, z), new THREE.CylinderGeometry(0.0185, 0.0185, 0.006, 24).translate(x, y - 0.0125, z));
       const lamp = glow(front ? 0xff2a12 : 0x22ff55); this.lights.push(lamp);
-      g.add(new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8).translate(x + out.x * 0.012, y - 0.045, z + out.z * 0.012), lamp));
+      this.pieces[1 + i]!.add(new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8).translate(x + out.x * 0.012, y - 0.045, z + out.z * 0.012), lamp));
       const turn = new THREE.Group(), way = rotors.spin[i]!, m = (front ? orange : carbon).clone(); turn.position.set(x, y + 0.004, z); m.side = THREE.DoubleSide;
       const b = new THREE.Mesh(blades(rotors.radius_m, way), m); turn.add(b, new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.01, 16), carbon));
       const blur = new THREE.Mesh(new THREE.CircleGeometry(rotors.radius_m, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: front ? 0xe07040 : 0x35383c, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
-      blur.position.copy(turn.position); g.add(turn, blur); this.props.push({ turn, blur, way });
+      blur.position.copy(turn.position); this.pieces[9 + i]!.add(turn, blur); this.props.push({ turn, blur, way });
     });
-    for (const [x, y, z] of feet) { const foot = p3(x, y + 0.006, z); dark.push(rod(p3(x * 0.62, -0.012, z * 0.62), foot, 0.007, 0.005)); black.push(new THREE.SphereGeometry(0.0085, 10, 8).translate(foot.x, foot.y + 0.002, foot.z)); }
-    dark.push(rod(p3(0.03, 0.02, 0.085), p3(0.05, 0.12, 0.11), 0.0025, 0.002, 6), rod(p3(-0.03, 0.02, 0.085), p3(-0.05, 0.12, 0.11), 0.0025, 0.002, 6));
-    dark.push(slab(0.03, 0.03, 0.02, 0.005).translate(0, -0.034, -0.105));
-    for (const [list, m] of [[dark, carbon], [bright, shell], [metal, steel], [black, rubber], [marks, orange]] as const) if (list.length) g.add(new THREE.Mesh(mergeGeometries(list.map(x => { const y = x.index ? x.toNonIndexed() : x; for (const k of Object.keys(y.attributes)) if (k !== 'position' && k !== 'normal') y.deleteAttribute(k); return y; })), m));
+    feet.forEach(([x, y, z], i) => { const foot = p3(x, y + 0.006, z); put(13 + i, carbon, rod(p3(x * 0.62, -0.012, z * 0.62), foot, 0.007, 0.005)); put(13 + i, rubber, new THREE.SphereGeometry(0.0085, 10, 8).translate(foot.x, foot.y + 0.002, foot.z)); });
+    put(0, carbon, rod(p3(0.03, 0.02, 0.085), p3(0.05, 0.12, 0.11), 0.0025, 0.002, 6), rod(p3(-0.03, 0.02, 0.085), p3(-0.05, 0.12, 0.11), 0.0025, 0.002, 6));
+    put(0, carbon, slab(0.03, 0.03, 0.02, 0.005).translate(0, -0.034, -0.105));
+    this.fixed = this.fixed.map(([i, x, m]) => { const y = x.index ? x.toNonIndexed() : x; for (const k of Object.keys(y.attributes)) if (k !== 'position' && k !== 'normal') y.deleteAttribute(k); return [i, y, m]; });
+    this.whole.add(...this.merged(this.fixed)); g.add(this.whole, ...this.pieces);
     this.eye.position.set(0, -0.055, -0.125);
     this.eye.add(new THREE.Mesh(slab(0.05, 0.044, 0.044, 0.01), shell), new THREE.Mesh(new THREE.CylinderGeometry(0.0165, 0.0165, 0.014, 24).rotateX(Math.PI / 2).translate(0, 0, -0.027), rubber), new THREE.Mesh(new THREE.SphereGeometry(0.0135, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2.4).rotateX(-Math.PI / 2).translate(0, 0, -0.024), lens));
-    g.add(this.eye, this.battery, this.strap, this.cargo, this.tape);
+    this.pieces[17]!.add(this.battery, this.strap); this.pieces[18]!.add(this.eye); this.pieces[19]!.add(this.cargo, this.tape);
     const [cw, ch, cd] = machine.cargo.size_m; this.tape.geometry = new THREE.BoxGeometry(0.018, ch + 0.0015, cd + 0.0015).translate(0, 0, 0); void cw;
+    this.shadows(g);
+    for (const p of this.props) { p.blur.castShadow = false; p.blur.layers.set(0); (p.turn.children[0] as THREE.Mesh).receiveShadow = false; }
+  }
+  private shadows(g: THREE.Object3D) {
     g.traverse(o => { if (o instanceof THREE.Mesh) o.receiveShadow = !(o.material as THREE.Material).transparent; });
-    castAll(g); for (const p of this.props) { p.blur.castShadow = false; p.blur.layers.set(0); (p.turn.children[0] as THREE.Mesh).receiveShadow = false; }
+    castAll(g);
+  }
+  /** One mesh for each material. */
+  private merged(list: [number, THREE.BufferGeometry, THREE.Material][]): THREE.Mesh[] {
+    return [...new Set(list.map(x => x[2]))].map(m => new THREE.Mesh(mergeGeometries(list.filter(x => x[2] === m).map(x => x[1])), m));
+  }
+  /** Whole again, or every piece where the flight core says it is. */
+  private spread(l: DroneLook, origin: V3) {
+    const broken = l.pieces;
+    this.whole.visible = !broken; for (const m of this.apart) m.visible = !!broken;
+    if (broken && !this.apart.length) this.pieces.forEach((g, i) => { const mine = this.fixed.filter(x => x[0] === i); if (!mine.length) return; const list = this.merged(mine); list.forEach(m => this.shadows(m)); g.add(...list); this.apart.push(...list); });
+    this.pieces.forEach((g, i) => {
+      const p = broken?.[i];
+      if (p) { g.position.set(p.position.x - origin.x, p.position.y - origin.y, p.position.z - origin.z); g.quaternion.set(p.attitude.x, p.attitude.y, p.attitude.z, p.attitude.w); }
+      else { g.position.set(0, 0, 0); g.quaternion.identity(); }
+    });
   }
 
   load(l: Loading) {
@@ -79,7 +105,8 @@ export class DroneModel {
   }
 
   pose(l: DroneLook, origin: V3, dt: number, time: number, tilt: number, onboard: boolean) {
-    const g = this.group, a = l.attitude; g.position.set(l.position.x - origin.x, l.position.y - origin.y, l.position.z - origin.z); g.quaternion.set(a.x, a.y, a.z, a.w);
+    const g = this.group, a = l.attitude; if (l.pieces) { g.position.set(0, 0, 0); g.quaternion.identity(); } else { g.position.set(l.position.x - origin.x, l.position.y - origin.y, l.position.z - origin.z); g.quaternion.set(a.x, a.y, a.z, a.w); }
+    this.spread(l, origin);
     this.props.forEach((p, i) => {
       const w = l.fans[i]!.rpm * Math.PI / 30;
       // Real speeds would seem to stand still or run backwards on a screen, so fast blades turn into a disc.
