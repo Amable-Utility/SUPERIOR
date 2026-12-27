@@ -1,0 +1,30 @@
+{
+ "schema": "superior/planet@1",
+ "id": "earth",
+ "display": "Earth (full-scale physics, low-detail model)",
+ "default": true,
+ "provenance": "published: WGS-84 defining constants; EGM-96 zonal harmonics",
+ "model": {
+  "glb": "models/planet/earth.glb",
+  "scale_m": 6378137.0,
+  "note": "The mesh has unit radius. Scale it by scale_m."
+ },
+ "mu_m3_s2": 398600441800000.0,
+ "equatorial_radius_m": 6378137.0,
+ "inverse_flattening": 298.257223563,
+ "rotation_rad_s": 7.292115e-05,
+ "zonal_harmonics": {
+  "J2": 0.00108262668,
+  "J3": -2.53265649e-06,
+  "J4": -1.61962159e-06,
+  "J5": -2.27296083e-07,
+  "J6": 5.40681239e-07
+ },
+ "g0": 9.80665,
+ "atmosphere": "environment/atmosphere.json",
+ "axes": {
+  "physics": "ECEF: x at lat 0 lon 0, y at lat 0 lon 90E, z north",
+  "gltf": "+Y north, +X lat 0 lon 0, -Z lat 0 lon 90E",
+  "ecef_to_gltf": "(x, y, z) -> (x, z, -y)"
+ }
+}

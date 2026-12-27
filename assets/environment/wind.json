@@ -1,0 +1,52 @@
+{
+ "schema": "superior/wind@1",
+ "id": "wind_profiles",
+ "provenance": {
+  "profiles": "estimated: representative mid-latitude shapes authored for SUPERIOR",
+  "turbulence": "published: Dryden spectra, MIL-F-8785C low-altitude model"
+ },
+ "convention": "direction_deg is where the wind blows FROM, clockwise from north; altitude_m is above the ground",
+ "boundary_layer": {
+  "model": "u(z) = u(top_m) * (z / top_m)^alpha below top_m",
+  "alpha": 0.143,
+  "top_m": 300
+ },
+ "profiles": [
+  {
+   "id": "calm",
+   "turbulence": "none",
+   "altitude_m": [0, 20000],
+   "speed_m_s": [0, 0],
+   "direction_deg": [0, 0]
+  },
+  {
+   "id": "light",
+   "turbulence": "light",
+   "altitude_m": [10, 300, 1500, 5000, 11000, 16000, 25000, 50000, 80000],
+   "speed_m_s": [2, 3.3, 5, 9, 15, 9, 5, 20, 10],
+   "direction_deg": [225, 230, 240, 255, 265, 270, 270, 270, 270]
+  },
+  {
+   "id": "jet_stream",
+   "turbulence": "moderate",
+   "altitude_m": [10, 300, 1500, 5000, 9000, 11000, 14000, 20000, 50000, 80000],
+   "speed_m_s": [6, 9.8, 14, 28, 48, 55, 38, 14, 45, 20],
+   "direction_deg": [250, 255, 260, 265, 270, 270, 270, 275, 270, 270]
+  }
+ ],
+ "turbulence": {
+  "model": "dryden_mil_f_8785c_low_altitude",
+  "valid_altitude_m": [3, 305],
+  "wind_20ft_m_s": {
+   "none": 0,
+   "light": 7.72,
+   "moderate": 15.43,
+   "severe": 23.15
+  },
+  "sigma_w": "0.1 * W20",
+  "sigma_u_v": "sigma_w / (0.177 + 0.000823 h_ft)^0.4",
+  "length_scale_w_ft": "h_ft",
+  "length_scale_u_v_ft": "h_ft / (0.177 + 0.000823 h_ft)^1.2",
+  "seeded": true
+ }
+}

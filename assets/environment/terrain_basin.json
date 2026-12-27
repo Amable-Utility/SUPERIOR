@@ -1,0 +1,17 @@
+{
+ "schema": "superior/heightfield@1",
+ "id": "terrain_basin",
+ "provenance": "estimated: synthetic desert basin, not surveyed terrain",
+ "data": "environment/terrain_basin.f32",
+ "format": "float32 little-endian, metres",
+ "layout": "row i is x, column j is z: height[i * columns + j]",
+ "rows": 65,
+ "columns": 65,
+ "size_m": [2000.0, 2000.0],
+ "min_m": -18.177000045776367,
+ "max_m": 122.43199920654297,
+ "flat_radius_m": 90,
+ "model": "models/scenery/terrain_basin.glb",
+ "surface": "desert_soil",
+ "triangulation": "each cell splits on the (i, j) to (i+1, j+1) diagonal"
+}

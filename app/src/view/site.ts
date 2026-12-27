@@ -1,0 +1,176 @@
+// What stands around the rocket: pad, tower, buildings and plants, life size. The ground itself is drawn by the sky.
+import { GROUND } from './outline.ts';
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Layout, Site, Wind } from '../contract.ts';
+import { FIELD } from '../field.ts';
+import { model } from './models.ts';
+import { Grove } from './plants.ts';
+import { GroundShade, STILL, still } from './shade.ts';
+import { Coat, blowing, dress } from './surface.ts';
+
+/** NASA's mobile launcher: its deck is this high, and the hole for the flames is this far west of its middle. */
+const DECK_M = 14.6, HOLE_M = 10.3;
+
+const paint = (color: number, metalness = 0, roughness = 0.85) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
+const concrete = paint(0x9b978e), dark = paint(0x55524c), red = paint(0xb5341c, 0.2, 0.55), grey = paint(0x7d868c, 0.5, 0.5);
+const cone = paint(0xe24a0c); dress(cone);
+dress(concrete, { look: [Coat.concrete, 4, 0.8] }); dress(dark, { look: [Coat.concrete, 4, 0.8] }); dress(red, { look: [Coat.steel, 1.4, 0.5] }); dress(grey, { look: [Coat.steel, 2.2, 0.4] });
+
+function box(w: number, h: number, d: number, x: number, y: number, z: number) { return new THREE.BoxGeometry(w, h, d).translate(x, y, z); }
+function bar(a: THREE.Vector3, b: THREE.Vector3, t: number) {
+  const d = b.clone().sub(a), g = new THREE.BoxGeometry(t, d.length(), t);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
+  return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+}
+const mesh = (g: THREE.BufferGeometry[], m: THREE.Material) => { const o = new THREE.Mesh(mergeGeometries(g), m); o.castShadow = o.receiveShadow = true; return o; };
+
+/** Marks where a slab lies, so that the ground around it is worn. Never seen itself. */
+function footprint(w: number, d: number, y: number, turn = 0) { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).rotateY(turn).translate(0, y, 0), dark); o.layers.set(STILL); return o; }
+
+/** A square steel tower of crossed bars, with a floor and an arm at the top. */
+function tower(height: number, half: number, reach: number, low: number): THREE.Group {
+  const bars: THREE.BufferGeometry[] = [], floors: THREE.BufferGeometry[] = [], n = Math.max(3, Math.round(height / (half * 2.4))), t = half * 0.13;
+  const at = (c: number, y: number) => new THREE.Vector3([-half, half, half, -half][c % 4]!, y, [-half, -half, half, half][c % 4]!);
+  for (let i = 0; i < n; i++) {
+    const y0 = low + height * i / n, y1 = low + height * (i + 1) / n;
+    for (let c = 0; c < 4; c++) {
+      bars.push(bar(at(c, y0), at(c, y1), t), bar(at(c, y1), at(c + 1, y1), t * 0.7), bar(at(c + (i % 2), y0), at(c + 1 - (i % 2), y1), t * 0.55));
+    }
+    floors.push(box(half * 2, t * 0.6, half * 2, 0, y1, 0));
+  }
+  for (const f of [0.55, 0.86]) {
+    const y = low + height * f;
+    for (const s of [-1, 1]) { bars.push(bar(new THREE.Vector3(-half, y, s * half * 0.35), new THREE.Vector3(-reach, y, s * half * 0.35), t * 0.6), bar(new THREE.Vector3(-half, y - half, s * half * 0.35), new THREE.Vector3(-reach, y, s * half * 0.35), t * 0.5)); }
+    floors.push(box(reach - half, t * 0.5, half * 0.8, -(reach + half) / 2, y, 0));
+  }
+  const g = new THREE.Group();
+  g.add(mesh(bars, red), mesh(floors, grey));
+  return g;
+}
+
+/** Cut the walkway to the capsule loose from the launcher's model, so that it can swing out of the way. */
+function freeArm(g: THREE.Group): THREE.Group {
+  const arm = new THREE.Group(), pivot = new THREE.Vector3(16.5, 0, 8), v = new THREE.Vector3();
+  arm.position.copy(pivot); g.updateMatrixWorld(true);
+  const inverse = g.matrixWorld.clone().invert();
+  for (const m of g.children.flatMap(c => c.type === 'Group' ? c.children : []) as THREE.Mesh[]) {
+    if (!m.isMesh || !m.geometry.index) continue;
+    const at = inverse.clone().multiply(m.matrixWorld), p = m.geometry.attributes.position!, ix = m.geometry.index.array, stay: number[] = [], go: number[] = [];
+    for (let i = 0; i < ix.length; i += 3) {
+      let x = 1e9, low = 1e9, high = -1e9;
+      for (let k = 0; k < 3; k++) { v.fromBufferAttribute(p, ix[i + k]!).applyMatrix4(at); x = Math.min(x, v.x); low = Math.min(low, v.y); high = Math.max(high, v.y); }
+      (x < 14.9 && x > -8 && low > 85 && high < 102 ? go : stay).push(ix[i]!, ix[i + 1]!, ix[i + 2]!);
+    }
+    if (!go.length) continue;
+    const part = m.geometry.clone(), rest = m.geometry.clone(); part.setIndex(go); rest.setIndex(stay); m.geometry = rest;
+    const a = new THREE.Mesh(part.applyMatrix4(at).translate(-pivot.x, 0, -pivot.z), m.material); a.castShadow = a.receiveShadow = true; arm.add(a);
+  }
+  g.add(arm);
+  return arm;
+}
+
+/** The cloth disc a drone starts from, 1.5 m across. */
+function mat(): THREE.Mesh {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d')!;
+  x.fillStyle = '#e24a0c'; x.beginPath(); x.arc(256, 256, 256, 0, 7); x.fill();
+  x.strokeStyle = '#f4f2ee'; x.lineWidth = 16; x.beginPath(); x.arc(256, 256, 222, 0, 7); x.stroke();
+  x.lineWidth = 34; x.beginPath(); x.moveTo(190, 160); x.lineTo(190, 352); x.moveTo(322, 160); x.lineTo(322, 352); x.moveTo(190, 256); x.lineTo(322, 256); x.stroke();
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  const cloth = new THREE.MeshStandardMaterial({ map, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }); dress(cloth);
+  const m = new THREE.Mesh(new THREE.CircleGeometry(0.75, 48).rotateX(-Math.PI / 2), cloth); m.position.y = 0.004; m.receiveShadow = true;
+  return m;
+}
+
+/** Which way the wind blows near the ground, degrees clockwise from north, and how far the windsock hangs down (as in assets/environment/wind.json). */
+const SOCK: Record<Wind, [number, number]> = { calm: [45, 1.4], light: [45, 0.75], jet_stream: [70, 0.1] };
+
+/** How hard it blows near the ground, 0 to 1. */
+export const WIND: Record<Wind, number> = { calm: 0.12, light: 0.45, jet_stream: 1 };
+/** Lean plants with the wind at the pad. */
+export const blow = (wind: Wind) => blowing(SOCK[wind][0], WIND[wind]);
+
+/** An open field to fly the drone in. Heights are from the ground. */
+export class Field {
+  readonly group = new THREE.Group();
+  private key = ''; private turnNo = 0; private sock: THREE.Object3D | null = null; private wind: Wind = 'light';
+  readonly shade = new GroundShade(110, 960); grove: Grove | null = null;
+  constructor() { this.shade.mesh.position.y = 0.002; }
+  /** Turns the windsock with the wind and lets it hang when there is little. */
+  blow(wind: Wind) {
+    this.wind = wind; blowing(SOCK[wind][0], WIND[wind]); if (!this.sock) return;
+    this.shade.stale();
+    const [to, droop] = SOCK[wind], c = Math.cos(droop), n = Math.sin(droop), y = 5.64;
+    this.sock.rotation.y = Math.PI / 2 - to * Math.PI / 180;
+    // Everything but the pole turns about the top of the pole.
+    this.sock.traverse(o => { if (!(o instanceof THREE.Mesh)) return; o.geometry.computeBoundingBox(); if (o.geometry.boundingBox!.min.y > 1) { o.rotation.z = -droop; o.position.set(-n * y, y - c * y, 0); } });
+  }
+  async set(site: Site) {
+    if (site.id === this.key) return; this.key = site.id;
+    const mine = ++this.turnNo, g = new THREE.Group(), jobs: Promise<unknown>[] = [], grove = new Grove(site, 0, FIELD.from, FIELD.reach, FIELD.more, true); g.add(grove.group);
+    const put = async (path: string, x: number, z: number, turn = 0) => { const m = await model(path); m.position.set(x, 0, z); m.rotation.y = turn; still(m); g.add(m); return m; };
+    jobs.push(put('models/scenery/windsock.glb', FIELD.sock.x, FIELD.sock.z).then(m => { if (mine === this.turnNo) { this.sock = m; this.blow(this.wind); } }), put('models/scenery/hangar.glb', FIELD.hangar.x, FIELD.hangar.z, FIELD.hangar.turn), put('models/scenery/ground_station.glb', FIELD.station.x, FIELD.station.z, FIELD.station.turn));
+    // Pairs of cones every so far to the north, to judge distance by.
+    const cones = FIELD.cones.flatMap(d => [-FIELD.conesApart, FIELD.conesApart].map(x => new THREE.ConeGeometry(0.15, 0.5, 16).translate(x, 0.25, -d)));
+    const row = new THREE.Mesh(mergeGeometries(cones), cone); still(row); g.add(row, mat());
+    try { await Promise.all(jobs); } catch (e) { this.key = ''; throw e; }
+    if (mine !== this.turnNo) return;
+    this.grove = grove; this.group.clear(); this.group.add(g, this.shade.mesh); this.shade.stale();
+  }
+}
+
+export class Place {
+  version = 0;
+  /** The walkway to the capsule, if this pad has one. */
+  arm: THREE.Group | null = null;
+  readonly group = new THREE.Group();
+  /** Height of the ground, from the rocket's tail. */
+  ground_y = 0;
+  private key = '';
+  private turnNo = 0;
+  readonly shade = new GroundShade(300, 2100); grove: Grove | null = null;
+  /** What stands close to the rocket. */
+  around(): THREE.Object3D[] { const out: THREE.Object3D[] = []; this.group.traverse(o => { if (o instanceof THREE.Mesh && o.layers.isEnabled(GROUND)) out.push(o); }); return out; }
+
+  async set(site: Site, layout: Layout) {
+    const wide = layout.diameter_m, big = wide > 5, mid = !big && wide > 1;
+    const key = [site.id, big ? 'big' : mid ? Math.round(layout.length_m / 4) + '/' + wide : 'small'].join();
+    if (key === this.key) return;
+    this.key = key; this.arm = null;
+    const mine = ++this.turnNo, g = new THREE.Group();
+    const put = async (path: string, x: number, y: number, z: number, turn = 0) => {
+      const m = await model(path); m.position.set(x, y, z); m.rotation.y = turn; g.add(m); return m;
+    };
+    const jobs: Promise<unknown>[] = [];
+    let low: number;
+    if (big) {
+      low = -DECK_M - 2;
+      jobs.push(put('nasa/mobile_launcher.glb', HOLE_M, -DECK_M, 0).then(() => { const a = freeArm(g); if (mine === this.turnNo) this.arm = a; }));
+      // The concrete hill of the pad, with a trench for the flames running north to south.
+      const h = 2, side = (s: number) => box(62, h, 130, HOLE_M + s * 42 - 10.3, low + h / 2, 0);
+      g.add(mesh([side(-1), side(1), box(190, 0.3, 190, 0, low + 0.16, 0)], concrete), mesh([box(22, 0.1, 130, 0, low + 0.4, 0)], dark), footprint(190, 190, low));
+    } else if (mid) {
+      low = -Math.max(1.6, wide * 0.9) - layout.engines.reduce((a, e) => Math.max(a, e.stage === layout.stages.length - 1 ? e.part.overhang_m ?? 0 : 0), 0);
+      const r = wide * 0.62, legs = [0, 1, 2, 3].map(i => box(wide * 0.16, -low, wide * 0.16, Math.cos(i * Math.PI / 2 + Math.PI / 4) * r, low / 2, Math.sin(i * Math.PI / 2 + Math.PI / 4) * r));
+      const ring = new THREE.TorusGeometry(r, wide * 0.08, 8, 40).rotateX(Math.PI / 2).translate(0, -wide * 0.1, 0);
+      g.add(mesh(legs, grey), mesh([ring], grey), mesh([box(60, 0.3, 60, 0, low + 0.16, 0)], concrete), mesh([box(wide * 1.6, 0.05, wide * 8, 0, low + 0.34, 0)], dark), footprint(60, 60, low));
+      const half = Math.max(1.1, wide * 0.55), t = tower(layout.length_m * 0.98 - low, half, wide * 1.4 + half, low);
+      t.position.x = wide * 2.1 + half; g.add(t);
+    } else {
+      low = -1;
+      jobs.push(put('models/scenery/launch_pad.glb', 0, low, 0, -Math.PI / 4), put('models/scenery/windsock.glb', 9, low, 6)); g.add(footprint(14, 14, low, -Math.PI / 4));
+    }
+    // Buildings: on the coast at their real distance, elsewhere a small camp.
+    if (site.surface === 'coast') jobs.push(put('nasa/vab.glb', -5000, low, 180, Math.PI / 2));
+    else if (site.surface !== 'concrete') jobs.push(put('models/scenery/hangar.glb', -70, low, -50, 0.9).then(still), put('models/scenery/ground_station.glb', 46, low, -42, 0.4).then(still));
+    const grove = new Grove(site, low, big ? 150 : 45, 900, 1, false); g.add(grove.group);
+    await Promise.all(jobs);
+    if (mine !== this.turnNo) return;
+    this.ground_y = low; this.grove = grove;
+    this.group.clear(); this.version++;
+    // The tower and the pad cast real shadows, plants and far buildings do not.
+    g.traverse(o => { if (o.castShadow && !(o instanceof THREE.InstancedMesh) && Math.abs(o.getWorldPosition(new THREE.Vector3()).x) < 300 && !o.layers.isEnabled(STILL)) o.layers.enable(GROUND); });
+    this.shade.mesh.position.y = low + 0.02;
+    this.group.add(g, this.shade.mesh); this.shade.stale();
+  }
+}

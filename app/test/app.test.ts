@@ -1,0 +1,212 @@
+// Checks the parts of the app that need no screen, against the real flight core.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { createServer, type ViteDevServer } from 'vite';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+let vite: ViteDevServer, kit: typeof import('../src/kit.ts'), shop: typeof import('../src/store.ts'), path: typeof import('../src/screens/path.ts'), flight: typeof import('../src/flight.ts'), pad: typeof import('../src/gamepad.ts'), drone: typeof import('../src/drone.ts'), core: import('../src/core.ts').Core;
+
+before(async () => {
+  vite = await createServer({ root, logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  kit = await vite.ssrLoadModule('/src/kit.ts') as typeof kit;
+  shop = await vite.ssrLoadModule('/src/store.ts') as typeof shop;
+  path = await vite.ssrLoadModule('/src/screens/path.ts') as typeof path;
+  flight = await vite.ssrLoadModule('/src/flight.ts') as typeof flight;
+  pad = await vite.ssrLoadModule('/src/gamepad.ts') as typeof pad;
+  drone = await vite.ssrLoadModule('/src/drone.ts') as typeof drone;
+  const { startEngine } = await vite.ssrLoadModule('/src/engine.ts') as typeof import('../src/engine.ts');
+  const { Core } = await vite.ssrLoadModule('/src/core.ts') as typeof import('../src/core.ts');
+  const file = process.env.CORE_WASM ?? fileURLToPath(new URL('../../target/wasm32-unknown-unknown/release/superior_bridge.wasm', import.meta.url));
+  const ask = await startEngine('data:application/wasm;base64,' + (await readFile(file)).toString('base64'));
+  core = new Core(async (q: string) => ask(q));
+});
+after(() => vite.close());
+
+test('every ready-made rocket is accepted, weighed and can lift off', async () => {
+  for (const p of kit.presets) {
+    const s = new shop.Store(core, shop.fromPreset(p.id));
+    await s.refresh();
+    assert.deepEqual(s.facts.problems, [], p.id);
+    assert.ok(s.facts.report!.firing_order[0]!.twr > 1, p.id);
+  }
+});
+
+test('a rocket taken apart into a list and put together again is the same rocket', () => {
+  for (const p of kit.presets) {
+    const b = shop.fromPreset(p.id).build, again = kit.toBuild(kit.toItems(b));
+    assert.deepEqual(again.stages.map(s => s.stack), b.stages.map(s => s.stack), p.id);
+  }
+});
+
+test('every ready-made rocket flies its own path', async () => {
+  for (const p of kit.presets) {
+    const s = new shop.Store(core, shop.fromPreset(p.id)); await s.refresh();
+    const app = { core, store: s } as unknown as import('../src/main.ts').App;
+    if (s.facts.steers) {
+      const q = flight.request(app), d = s.design;
+      await s.setPath('test', (await core.estimate({ build: q.build, site: q.site, limit_g: d.limit_g, azimuth_deg: d.azimuth_deg, goal: d.goal })).path);
+    }
+    const f = await flight.flyTest(app, () => true);
+    assert.ok(f?.lifted, p.id);
+    if (s.design.goal.aim === 'orbit') { assert.ok(f.orbit, p.id); assert.ok(Math.abs(f.orbit.low_m - s.design.goal.height_m) < 15_000, `${p.id} ${JSON.stringify(f.orbit)}`); }
+    else assert.ok(f.landed, p.id);
+  }
+});
+
+test('a changed density changes the weight, and undo brings it back', async () => {
+  const s = new shop.Store(core, shop.fromPreset('first_flight')); await s.refresh();
+  const kg = () => s.facts.report!.volume!.total_kg, was = kg(), [id] = Object.keys(s.facts.report!.volume!.materials);
+  await s.edit('test', d => { d.densities[id!] = 20_000; });
+  assert.ok(kg() > was + 1);
+  await s.undo(); assert.ok(Math.abs(kg() - was) < 1e-6);
+  await s.redo(); assert.ok(kg() > was + 1);
+  await s.undo();
+});
+
+test('an undo right after a change does not leave the core behind', async () => {
+  const s = new shop.Store(core, shop.fromPreset('first_flight')); await s.refresh();
+  const was = s.facts.report!.volume!.total_kg, ids = Object.keys(s.facts.report!.volume!.materials);
+  const edit = s.edit('test', d => { for (const id of ids) d.densities[id] = 20_000; });
+  await Promise.all([edit, s.undo()]);
+  await s.refresh();
+  assert.ok(Math.abs(s.facts.report!.volume!.total_kg - was) < 1e-6);
+});
+
+test('a weight typed in for one part stays with it', async () => {
+  const s = new shop.Store(core, shop.fromPreset('saturn_v')); await s.refresh();
+  const kg = () => s.facts.report!.volume!.dry_kg, was = kg(), at = s.items.findIndex(i => i.surface.length), it = s.items[at]!;
+  const own = (id: string) => s.facts.weights.parts[id]![0];
+  await s.restack('test', x => { x[at]!.dry_kg = own(it.part) + 1000; x[at]!.surface[0]!.dry_kg = own(it.surface[0]!.part) + 10; });
+  assert.ok(Math.abs(kg() - was - 1010) < 1e-6);
+  // Kept when saved and opened again, and when a part above it goes.
+  assert.deepEqual(shop.readDesign(JSON.stringify(s.design))!.build, s.design.build);
+  await s.restack('test', x => { x.splice(0, 1); });
+  assert.equal(s.items[at - 1]!.dry_kg, own(it.part) + 1000);
+  await s.undo(); await s.undo(); assert.ok(Math.abs(kg() - was) < 1e-6);
+  const bad = structuredClone(s.design); bad.build.stages[0]!.set_weights = [{ on: 0, dry_kg: -5 }, { on: 99, dry_kg: 5 }];
+  assert.deepEqual(shop.readDesign(bad)!.build.stages[0]!.set_weights, []);
+});
+
+test('damaged designs are refused or repaired', () => {
+  for (const bad of ['', 'x', '{}', '[]', 'null', '{"build":{"stages":[]}}', '{"build":{"stages":[{"stack":["nonsense"]}]}}']) assert.equal(shop.readDesign(bad), null, bad);
+  const d = { ...shop.fromPreset('saturn_v'), site: 'moon', wind: 3, path: { points: 'x' }, densities: { steel: 'heavy' }, goal: null };
+  const r = shop.readDesign(JSON.stringify(d))!;
+  assert.equal(r.site, 'lc_39a'); assert.equal(r.wind, 'light'); assert.equal(r.path, null); assert.deepEqual(r.densities, {}); assert.equal(r.goal.aim, 'orbit');
+});
+
+test('stages in messages are counted from the ground', () => {
+  assert.equal(kit.inWords('stage 1 needs a fuel tank', 4), 'Stage 4 needs a fuel tank');
+});
+
+test('a hand-drawn line keeps its shape with few points, and the lasso knows inside from outside', () => {
+  const line = Array.from({ length: 200 }, (_, i) => [i, 100 * Math.sin(i / 40)] as [number, number]), few = path.thin(line, 2);
+  assert.ok(few.length < 20 && few.length > 4);
+  for (const p of line) assert.ok(flight.offLine(p, few) <= 2.01);
+  const loop: [number, number][] = [[0, 0], [10, 0], [10, 10], [0, 10]];
+  assert.ok(path.insideLoop([5, 5], loop)); assert.ok(!path.insideLoop([15, 5], loop));
+});
+
+/** What the browser reports for a PS4 controller. */
+const ps4 = (axes: number[], down: number[] = []) => ({ id: 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)', mapping: 'standard', axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i) })) });
+
+test('a PS4 controller works like a drone transmitter, mode 2', () => {
+  // The browser gives -1 for a stick pushed away from you.
+  assert.deepEqual(pad.read(ps4([0, -1, 0, 0])).sticks, { throttle: 1, yaw: 0, pitch: 0, roll: 0 });
+  assert.deepEqual(pad.read(ps4([1, 0, 0, 0])).sticks, { throttle: 0, yaw: 1, pitch: 0, roll: 0 });
+  assert.deepEqual(pad.read(ps4([0, 0, 0, -1])).sticks, { throttle: 0, yaw: 0, pitch: 1, roll: 0 });
+  assert.deepEqual(pad.read(ps4([0, 0, -1, 0])).sticks, { throttle: 0, yaw: 0, pitch: 0, roll: -1 });
+  // A worn stick that does not quite centre must not move the drone.
+  assert.deepEqual(pad.read(ps4([0.05, -0.06, 0.04, 0.03])).sticks, { throttle: 0, yaw: 0, pitch: 0, roll: 0 });
+  assert.deepEqual([...pad.read(ps4([0, 0, 0, 0], [0, 3, 12])).held], ['cross', 'triangle', 'up']);
+});
+
+test('the controller sticks move the drone and its fans the right way', async () => {
+  const s = drone.savedSetup(), site = drone.siteFor({ ...s, wind: 'calm' });
+  const after = async (axes: number[]) => {
+    await core.droneReady(s.loading, site); await core.droneOrder('take_off');
+    await core.droneFly(10, pad.read(ps4([0, 0, 0, 0])).sticks, 'steady');
+    const fans = (await core.droneFly(0.05, pad.read(ps4(axes)).sticks, 'steady')).fans.map(f => f.rpm);
+    return { fans, end: await core.droneFly(2, pad.read(ps4(axes)).sticks, 'steady') };
+  };
+  const up = await after([0, -1, 0, 0]), ahead = await after([0, 0, 0, -1]), right = await after([0, 0, 1, 0]), turned = await after([1, 0, 0, 0]);
+  assert.ok(up.end.climb_m_s > 4);
+  assert.ok(ahead.end.velocity.z < -5 && ahead.fans[1]! > ahead.fans[0]! && ahead.fans[3]! > ahead.fans[2]!, 'back fans tip it forward');
+  assert.ok(right.end.velocity.x > 5 && right.fans[2]! > right.fans[0]!, 'left fans tip it right');
+  assert.ok(turned.end.heading_deg > 60 && turned.end.heading_deg < 300 && turned.fans[0]! > turned.fans[2]!, 'one pair turns it');
+});
+
+test('moving the battery balances an uneven load', async () => {
+  const s = drone.savedSetup(), l = { ...s.loading, cargo_kg: 0.3, cargo_at: [0.05, -0.06] as [number, number] }, site = drone.siteFor(s), r = await core.droneReport(l, site);
+  assert.ok(Math.hypot(r.balance_m[0], r.balance_m[2]) > 0.008 && r.fans[0]!.rpm > r.fans[1]!.rpm);
+  const b = await core.droneReport({ ...l, battery_at: drone.balanced(l, r.mass_kg, r.weights.find(w => w.name === 'Battery')!.kg, r.balance_m) }, site);
+  assert.ok(Math.hypot(b.balance_m[0], b.balance_m[2]) < 1e-6, JSON.stringify(b.balance_m));
+});
+
+test('a damaged saved drone becomes a usable one', async () => {
+  for (const bad of ['', '{', 'null', '{"loading":{"battery":"x","battery_at":[9,"a"],"cargo_kg":-4,"cargo_at":null},"wind":"gale","mode":1,"site":"mars"}']) {
+    const s = drone.readSetup(bad); assert.deepEqual((await core.droneReport(s.loading, drone.siteFor(s))).problems, []);
+  }
+});
+
+test('every joint of every ready-made rocket has a breaking force', async () => {
+  for (const p of kit.presets) {
+    const s = new shop.Store(core, shop.fromPreset(p.id)); await s.refresh();
+    const joints = s.facts.report!.joints, stages = s.design.build.stages;
+    // Everything hangs together: one joint less than there are parts, a set of fins counted once.
+    assert.equal(joints.length, stages.reduce((n, x) => n + x.stack.length + (x.surface?.length ?? 0), 0) - 1, p.id);
+    for (const { holds: x } of joints) for (const n of [x.pull_n, x.push_n, x.side_n, ...x.bend_nm, x.twist_nm]) assert.ok(n === null || n > 0, p.id);
+  }
+});
+
+test('a rocket with packed parachutes breaks, and every piece belongs to a part that can be drawn', async () => {
+  const s = new shop.Store(core, shop.fromPreset('first_flight')); await s.refresh();
+  const app = { core, store: s } as unknown as import('../src/main.ts').App;
+  const fall = async (parachutes: boolean) => {
+    let l = await core.launch('live', { ...flight.request(app), parachutes }); await core.command('live', { type: 'ignite' });
+    for (let t = 0; t < 400 && !l.bodies[0]!.down; t++) l = await core.run('live', 1);
+    return l.bodies[0]!.landing!;
+  };
+  const soft = await fall(true), hard = await fall(false), parts = s.facts.layout!.parts;
+  assert.equal(soft.joints.filter(j => j.broke).length, 0);
+  const broken = hard.joints.filter(j => j.broke);
+  assert.ok(broken.length > 0); for (const j of broken) assert.ok(j.load > j.limit * 0.5, JSON.stringify(j));
+  for (const p of hard.pieces) assert.ok(parts.some(x => x.stage === p.stage && x.index === p.index && x.surface === p.surface));
+});
+
+test('the drone breaks on what stands on the field', async () => {
+  const field = await vite.ssrLoadModule('/src/field.ts') as typeof import('../src/field.ts');
+  const s = drone.savedSetup(), site = drone.siteFor({ ...s, wind: 'calm' }), wall = { shape: 'box', x: 0, z: -12, low: 0, high: 10, half_x: 5, half_z: 1, turn: 0 } as const;
+  const fly = async (solids: import('../src/contract.ts').Solid[]) => {
+    await core.droneReady(s.loading, site, solids); await core.droneOrder('take_off'); await core.droneFly(4, { throttle: 0, yaw: 0, pitch: 0, roll: 0 }, 'steady');
+    return core.droneFly(4, { throttle: 0, yaw: 0, pitch: 1, roll: 0 }, 'steady');
+  };
+  assert.equal((await fly([])).pieces, null);
+  const hit = await fly([wall]); assert.equal(hit.phase, 'crashed'); assert.ok(hit.events.includes('hit_object')); assert.ok(hit.joints!.some(j => j.broke)); assert.equal(hit.pieces!.length, s.loading.cargo_kg ? 20 : 19);
+  // The start stays clear on every kind of ground.
+  for (const p of drone.places) for (const x of field.fieldSolids(p)) assert.ok(Math.hypot(x.x, x.z) > 7, p.id);
+});
+
+test('the sun stands where the time of day says, and is weaker and redder when low', async () => {
+  const { sunAt, lightAt } = await import('../src/view/light.ts');
+  const noon = sunAt(28.6, 'midday'), late = sunAt(28.6, 'evening'), early = sunAt(28.6, 'early');
+  assert.ok(Math.abs(Math.asin(noon.y) * 180 / Math.PI - (90 - 28.6)) < 0.01 && noon.z > 0, 'highest at noon, in the south');
+  assert.ok(early.x > 0.9 && late.x < -0.9, 'rises in the east, sets in the west');
+  const a = lightAt(0, noon.y), b = lightAt(0, late.y), space = lightAt(2e5, 0.6);
+  assert.ok(b.sun[0] < a.sun[0] && b.sun[2] / b.sun[0] < a.sun[2] / a.sun[0]);
+  assert.ok(space.sun[2] > 20.9 && space.sky[2] < 0.01, 'no air, no blue');
+});
+
+test('the place sounds as it should', async () => {
+  const { levels } = await import('../src/sound.ts'), here = { surface: 'coast', time: 'morning', wind: 0.45, height_m: 2, speed_m_s: 0, beach_m: 1250, noisy: false } as const;
+  const l = levels(here);
+  assert.ok(l.birds > 0 && l.crickets === 0 && l.sea > 0 && l.wind > 0);
+  assert.equal(levels({ ...here, noisy: true }).birds, 0);
+  const night = levels({ ...here, time: 'evening' }); assert.ok(night.birds === 0 && night.crickets > 0);
+  assert.ok(levels({ ...here, beach_m: 20 }).sea > 5 * l.sea);
+  assert.ok(levels({ ...here, speed_m_s: 20 }).wind > l.wind);
+  // Nothing carries sound in space.
+  const up = levels({ ...here, height_m: 120_000, speed_m_s: 7000 }); assert.ok(up.wind < 1e-6 && up.birds < 1e-6 && up.sea < 1e-3);
+  const dry = levels({ ...here, surface: 'dry_lakebed' }); assert.ok(dry.birds === 0 && dry.sea === 0);
+});

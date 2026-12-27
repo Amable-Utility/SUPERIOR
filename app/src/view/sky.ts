@@ -1,0 +1,340 @@
+// Sky, clouds, sea and land, all worked out by the graphics card for each pixel: an exactly round Earth at
+// full size that looks right from the pad and from orbit, with almost no work for the processor.
+import * as THREE from 'three';
+import { assetUrl } from '../kit.ts';
+import { drawPuffs } from './clouds.ts';
+import { air, hazeGlsl } from './light.ts';
+import { skin } from './surface.ts';
+
+export const EARTH_R = 6_371_000;
+
+const vertex = /* glsl */`
+varying vec3 vRay;
+void main() {
+  vec4 near = inverse(projectionMatrix) * vec4(position.xy, 0.5, 1.0);
+  vRay = mat3(inverse(viewMatrix)) * (near.xyz / near.w);
+  gl_Position = vec4(position.xy, 1.0, 1.0);
+}`;
+
+/** Everything the sky knows about light, air and ground, also for the hills. */
+export const groundGlsl = /* glsl */`
+precision highp float;
+precision highp int;
+varying vec3 vRay;
+uniform vec3 uUp, uSun, uPad;   // up at the camera, towards the sun, camera from the pad
+uniform float uH, uPix, uTime, uFlat;  // camera height, angle of a pixel, seconds, ground height below the pad's zero
+uniform mat3 uPlanet;            // pad axes to planet axes
+uniform vec3 uBlue;              // light of the sky on level ground here
+uniform bool uAll;               // seen as light for other things: without the sun itself, which is a lamp of its own
+uniform sampler2D uMask;
+uniform highp sampler2DArray uSkin; uniform float uDetail;
+uniform int uLand, uSteps, uOct, uWalk;
+uniform sampler2D uClouds, uShafts; uniform vec4 uPix2;
+const float R = ${EARTH_R}.0, HR = 8000.0, HM = 1200.0, TOP = 90000.0, DECK = 3200.0;
+const vec3 BR = vec3(5.8e-6, 13.5e-6, 33.1e-6);
+const float BM = 5.0e-6, SUN = 21.0;
+
+float hash(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float noise(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float fbm(vec3 p, int n) { float a = .5, s = 0.0; for (int i = 0; i < 6; i++) { if (i >= n) break; s += a * noise(p); p = p * 2.03 + 17.1; a *= .5; } return s / (1.0 - 2.0 * a * .5); }
+
+// Distance along the ray to a shell h above the ground. Written so that small heights keep their precision.
+float shell(float b, float h, bool far) {
+  float c = (uH - h) / R * (2.0 + (uH + h) / R), d = b * b - c;
+  if (d < 0.0) return -1.0;
+  d = sqrt(d);
+  if (far) return (b > 0.0 ? -c / (b + d) : -b + d) * R;
+  return (b < 0.0 ? c / (-b + d) : -b - d) * R;
+}
+float heightAt(float b, float t) { float x = t / R, k = uH / R, q = k * (2.0 + k) + 2.0 * x * b + x * x; return R * q / (1.0 + sqrt(max(1.0 + q, 0.0))); }
+float airmass(float mu) { float deg = degrees(acos(clamp(mu, -.05, 1.0))); return 1.0 / (max(mu, 0.0) + .15 * pow(max(93.9 - deg, .4), -1.253)); }
+vec3 sunlight(float h, float mu) {
+  h = max(h, 0.0);
+  float shade = smoothstep(-sqrt(2.0 * h / R) - .06, -sqrt(2.0 * h / R) + .04, mu);
+  return shade * exp(-(BR * HR * exp(-h / HR) + BM * HM * exp(-h / HM)) * airmass(mu));
+}
+float phaseM(float c) { return .0597 * (1.0 - .6241) * (1.0 + c * c) / pow(1.6241 - 1.58 * c, 1.5) / .5 ; }
+
+// Two sizes of the same picture of the ground, turned against each other. Slope, then brightness.
+vec3 bare(vec2 p, float kind, float foot) {
+  float lod = log2(max(foot * 512.0, 1e-3)); vec4 a = textureLod(uSkin, vec3(p / 2.3, kind), max(lod - 1.2, 0.0)), b = textureLod(uSkin, vec3(mat2(.8, .6, -.6, .8) * p / 13.0, kind), max(lod - 3.7, 0.0));
+  return vec3((a.xy - .5) * 1.5 + (b.xy - .5) * .9, (a.w + b.w * .8) / .9);
+}
+
+${hazeGlsl}
+// How far the ground leans out of level here.
+vec3 tilt_ = vec3(0.0);
+// How shallow the sea is here, 0 to 1, and foam on it.
+float shoal_ = 0.0, foam_ = 0.0;
+vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
+  float lat = asin(clamp(n.z, -1.0, 1.0)), lon = atan(n.y, n.x);
+  float mask = textureLod(uMask, vec2(lon / 6.2831853 + .5, lat / 3.1415927 + .5), 0.0).r;
+  float away = length(p.xz), foot = t * uPix;
+  float rough = fbm(n * 160.0, uOct);
+  float land = smoothstep(.46, .54, mask + (rough - .5) * .45);
+  float warm = abs(degrees(lat));
+  // How much light each kind of ground gives back.
+  vec3 green = mix(vec3(.085, .125, .042), vec3(.16, .185, .072), rough);
+  vec3 sand = mix(vec3(.33, .25, .15), vec3(.42, .33, .21), rough);
+  float dry = smoothstep(.42, .62, fbm(n * 9.0 + 4.0, 4) + .22 * exp(-pow((warm - 24.0) / 9.0, 2.0)) - .06);
+  vec3 col = mix(green, sand, dry);
+  col = mix(col, vec3(.75, .8, .85), smoothstep(62.0, 72.0, warm + (rough - .5) * 14.0));
+  // Around the pad, where the map is far too coarse.
+  float near = 1.0 - smoothstep(18000.0, 70000.0, away + (rough - .5) * 20000.0);
+  vec3 slope = vec3(0.0);
+  if (near > 0.0) {
+    float k1 = 1.0 - smoothstep(.2, 1.4, foot / 8.0), k2 = 1.0 - smoothstep(.1, .9, foot);
+    vec3 q = vec3(p.xz, 3.0);
+    float big = fbm(q / 420.0, uOct), mid = mix(.5, fbm(q / 23.0, 4), k1), fine = mix(.5, noise(q * 1.7) * .6 + noise(q * 5.3) * .4, k2);
+    // Grit and blades of grass, only for a camera close to the ground.
+    float k3 = 1.0 - smoothstep(.006, .05, foot);
+    if (k3 > 0.0) fine = mix(fine, fine * .45 + noise(q * 13.0) * .25 + noise(q * 41.0) * .3, k3);
+    float here = 1.0; vec3 c;
+    if (uLand == 0) {          // Florida coast: scrub, lagoons, a beach and the Atlantic
+      float shore = 1250.0 + 260.0 * (fbm(vec3(p.z / 900.0, 0.0, 1.0), 3) - .5) + p.z * .12;
+      here = 1.0 - smoothstep(-4.0, 4.0, p.x - shore);
+      // Lagoons keep away from the pad and from the beach.
+      float wet = fbm(vec3(p.xz / 2600.0, 9.0), uOct) - .4 * (1.0 - smoothstep(700.0, 1500.0, away)) - .4 * smoothstep(-420.0, -120.0, p.x - shore), lagoon = smoothstep(.57, .575, wet);
+      here *= 1.0 - lagoon;
+      c = mix(vec3(.070, .105, .036), vec3(.19, .21, .082), big * .6 + mid * .5 - .05);
+      // Loose sand with the last plants on it, then wet sand, then foam that comes and goes with each wave.
+      float out_ = p.x - shore, tide = 5.0 * sin(uTime * .32 + 5.0 * noise(vec3(p.z / 60.0, 2.0, uTime * .05)));
+      c = mix(c, vec3(.48, .41, .30), smoothstep(-150.0, -20.0, out_ + (mid - .5) * 130.0));
+      c = mix(c, vec3(.23, .185, .13), smoothstep(-16.0, -7.0, out_ - tide * .6) * .85);
+      c = mix(c, vec3(.17, .145, .09), smoothstep(.545, .57, wet) * .8);
+      shoal_ = near * exp(-max(out_, 0.0) / 90.0);
+      if (out_ > -30.0 && out_ < 130.0) { float wave_ = fract(out_ / 34.0 + uTime * .055 + noise(vec3(p.z / 45.0, out_ / 60.0, 4.0)) * .9); foam_ = near * smoothstep(.45, .7, noise(vec3(p.xz / 3.1, uTime * .25)) * .6 + smoothstep(.0, .08, wave_) * smoothstep(.45, .08, wave_) * .62) * smoothstep(130.0, 20.0, out_); foam_ = max(foam_, near * (1.0 - smoothstep(1.5, 5.0, abs(out_ - tide))) * .8); }
+      float track = (1.0 - smoothstep(22.0, 28.0, abs(p.z) + (mid - .5) * 9.0 + (fine - .5) * 7.0)) * smoothstep(-22.0, -34.0, p.x + (mid - .5) * 12.0) * step(-5200.0, p.x);
+      c = mix(c, vec3(.36, .31, .24), track * .9);
+    } else if (uLand == 1) {   // dry lake bed
+      float crack = smoothstep(.0, .05, abs(noise(q / 1.6) - .5));
+      c = mix(vec3(.42, .385, .33), vec3(.50, .47, .41), mid) * mix(1.0, .82 + .18 * crack, k2);
+      c = mix(c, vec3(.20, .17, .11), smoothstep(3200.0, 5200.0, away + (big - .5) * 2600.0));
+    } else if (uLand == 2) {   // desert
+      c = mix(vec3(.27, .185, .112), vec3(.38, .28, .18), big * .6 + mid * .4);
+      c = mix(c, vec3(.12, .125, .06), smoothstep(.60, .74, mid) * .6);
+    } else { here = 0.0; c = vec3(.3); }
+    if (uDetail > 0.0 && foot < .35 && uLand < 3) {
+      // Close by, real soil, sand, cracked mud or turf.
+      float flatly = foot / sqrt(max(-d.y, .06)), show = 1.0 - smoothstep(.05, .35, foot); vec3 s;
+      if (uLand == 0) { float dune = smoothstep(150.0, 20.0, 1250.0 - p.x); s = mix(bare(p.xz, 10.0, flatly), bare(p.xz, 8.0, flatly), dune); }
+      else if (uLand == 1) s = bare(p.xz, 9.0, flatly);
+      else s = mix(bare(p.xz, 7.0, flatly), bare(p.xz, 8.0, flatly), smoothstep(.45, .6, big));
+      c *= mix(1.0, s.z, show); slope = vec3(s.x, 0.0, s.y) * show; fine = mix(fine, .5, show * .7);
+    }
+    c *= .72 + .56 * fine;
+    // Bare rock where it is steep.
+    c = mix(c, vec3(.24, .185, .14) * (.7 + .6 * fine), smoothstep(.16, .42, length(tilt_)) * .8);
+    col = mix(col, c, near); land = mix(land, here, near);
+  }
+  water = 1.0 - land;
+  float mu = dot(up, uSun); vec3 sunny = sunlight(0.0, mu) * SUN * (uVol > .5 && uH < 30000.0 && !uAll ? mix(1.0, gaps_(p, uSun), smoothstep(500.0, 1800.0, away) * smoothstep(60000.0, 30000.0, away)) : 1.0), blue = uBlue * smoothstep(-.12, .1, mu);
+  vec3 sea = mix(mix(mix(vec3(.004, .018, .036), vec3(.007, .030, .046), rough), vec3(.05, .13, .12), shoal_), vec3(.62, .64, .64), foam_) * (sunny * max(mu, 0.0) + blue) / 3.1416;
+  // Small waves near by, a broad shine from afar.
+  vec3 wave = vec3(noise(vec3(p.xz / 5.0, uTime * .6)) - .5, 0.0, noise(vec3(p.zx / 5.0, uTime * .5 + 9.0)) - .5) * .35 / (1.0 + foot * .5);
+  vec3 nn = normalize(up + wave);
+  float graze = pow(1.0 - max(dot(-d, nn), 0.0), 5.0);
+  vec3 shine = blue / 3.1416 * (1.0 + 1.4 * graze) * (.02 + .98 * graze) + sunny * .55 * (.02 + .98 * graze) * pow(max(dot(reflect(d, nn), uSun), 0.0), 90.0);
+  col *= (sunny * max(dot(normalize(up + slope * near + tilt_), uSun), 0.0) + blue) / 3.1416;
+  return mix(sea + shine, col, land);
+}
+`;
+
+const fragment = groundGlsl + /* glsl */`
+void main() {
+  vec3 d = normalize(vRay);
+  float b = dot(d, uUp) * (1.0 + uH / R), muS = dot(uUp, uSun), cs = dot(d, uSun);
+  float tg = uH > .0 && b < 0.0 ? shell(b, 0.0, false) : -1.0;
+  bool hit = tg > 0.0;
+  float t1 = hit ? tg : shell(b, TOP, true), t0 = uH > TOP ? max(shell(b, TOP, false), 0.0) : 0.0;
+  bool air = t1 > 0.0 && (uH < TOP || hit || shell(b, TOP, false) > 0.0);
+  vec3 col = vec3(0.0), T = vec3(1.0), S = vec3(0.0);
+
+  // Light scattered by the air along the ray.
+  if (air) {
+    float sr = 0.0, sm = 0.0, last = t0, shaft = uVol > .5 && uSteps > 12 && uH < 60000.0 && !uAll ? texture2D(uShafts, gl_FragCoord.xy * uPix2.xy).r : 1.0;
+    for (int i = 0; i < 24; i++) {
+      if (i >= uSteps) break;
+      float u = (float(i) + 1.0) / float(uSteps); if (uH < TOP) u *= u;
+      float e = t0 + (t1 - t0) * u, dt = e - last, t = last + dt * .5; last = e;
+      float h = max(heightAt(b, t), 0.0), r = exp(-h / HR) * dt, m = exp(-h / HM) * dt;
+      vec3 Ti = exp(-(BR * (sr + r * .5) + BM * (sm + m * .5)));
+      sr += r; sm += m;
+      float mu = (muS * (R + uH) + t * cs) / (R + h);
+      vec3 L = sunlight(h, mu);
+      // Shafts of light between the clouds.
+      if (h < LOW_ && t < 40000.0) L *= shaft;
+      S += Ti * (L * (BR * r * .0597 * (1.0 + cs * cs) + BM * m * phaseM(cs)) + BR * r * .045 * smoothstep(-.1, .2, mu));
+    }
+    T = exp(-(BR * sr + BM * sm));
+    S *= SUN;
+  }
+  if (hit) {
+    vec3 p = uPad + d * t1, up = normalize(uUp * (R + uH) + d * t1); float w;
+    col = ground(p, uPlanet * up, up, d, t1, w) * T;
+  } else {
+    float dark = 1.0 - smoothstep(.0, .12, S.g);
+    vec3 q = d * 420.0, id = floor(q);
+    float star = step(.9965, hash(id)) * smoothstep(.35, .0, length(fract(q) - .5)) * (.3 + hash(id + 7.0));
+    col = vec3(star) * dark * 4.0 + (uAll ? vec3(0.0) : vec3(1.0, .95, .85) * T * (smoothstep(.99995, .99997, cs) * 300.0 + pow(max(cs, 0.0), 1800.0) * 4.0));
+  }
+  col += S;
+
+  // One layer of clouds, seen from below or above.
+  float tc = uH < DECK ? (hit ? -1.0 : shell(b, DECK, true)) : (b < 0.0 ? shell(b, DECK, false) : -1.0);
+  if (tc > 0.0 && tc < 9.0e6) {
+    vec3 up = normalize(uUp * (R + uH) + d * tc), n = uPlanet * up;
+    float foot = tc * uPix, much = fbm(n * 14.0 + 2.0, 4) * .62 + fbm(n * 90.0 + 5.0, 3) * .38;
+    float k = 1.0 - smoothstep(300.0, 9000.0, foot);
+    vec3 q = n * 1500.0 + uTime * .0015;
+    // Near by, the clouds with depth take over.
+    float puff = mix(.5, fbm(q, uOct), k), a = smoothstep(.635, .82, much * .62 + puff * .62) * (uVol > .5 && !uAll ? smoothstep(38000.0, 70000.0, tc) : 1.0);
+    a *= smoothstep(20.0, 500.0, abs(uH - DECK)) * (uH < DECK ? smoothstep(.0, .09, dot(d, uUp)) : 1.0);
+    if (a > .003) {
+      float lit = puff - mix(.5, fbm(q + uPlanet * uSun * .7, max(uOct - 2, 2)), k);
+      float mu = dot(up, uSun);
+      vec3 c = sunlight(DECK, mu) * SUN / 3.1416 * (uH < DECK ? .55 : .75) * (1.0 + lit * 1.6) + uBlue * .28 * smoothstep(-.1, .2, mu);
+      vec3 haze = pow(T, vec3(clamp(tc / max(t1, 1.0), 0.0, 1.0)));
+      if (!hit) haze = exp(-(BR * HR + BM * HM) * .33 / max(abs(b), .03));
+      col = mix(col, c * haze + S * (1.0 - haze.b) , a * .93);
+    }
+  }
+  if (uVol > .5 && !uAll) {
+    vec4 c = texture2D(uClouds, gl_FragCoord.xy * uPix2.xy - .5 * uPix2.zw);
+    col = col * (1.0 - c.a) + c.rgb;
+  }
+  if (uMist > 0.0 || uVol > .5) col = veil_(col, d * (hit ? t1 : 9000.0), uSun, uAirSun);
+  gl_FragColor = vec4(min(col, vec3(300.0)), 1.0);
+}`;
+
+/** How much sunlight reaches the air along the way, below the clouds. It has no sharp edges, so it is drawn smaller still. */
+const shafts = groundGlsl + /* glsl */`
+void main() {
+  vec3 d = normalize(vRay); float b = dot(d, uUp) * (1.0 + uH / R), tg = b < 0.0 ? shell(b, 0.0, false) : -1.0, t0 = 0.0, t1;
+  if (uH < LOW_) t1 = tg > 0.0 ? tg : shell(b, LOW_, true); else { t0 = b < 0.0 ? shell(b, LOW_, false) : -1.0; t1 = tg > 0.0 ? tg : shell(b, LOW_, true); }
+  gl_FragColor = vec4(1.0); t1 = min(t1, 40000.0); if (t0 < 0.0 || t1 <= t0) return;
+  ivec2 at = ivec2(gl_FragCoord.xy) & 3; int k = at.x ^ at.y; float off = (float(((k & 1) << 3) | ((at.y & 1) << 2) | (k & 2) | ((at.y & 2) >> 1)) + .5) / 16.0, s = 0.0;
+  for (int i = 0; i < 8; i++) { float t = mix(t0, t1, (float(i) + off) / 8.0); vec3 g = uPad + d * t; g.y = heightAt(b, t); s += gaps_(g, uSun); }
+  gl_FragColor = vec4(s / 8.0);
+}`;
+
+/** The clouds near by, drawn small. A walk through them in steps, and at each a short walk towards the sun. */
+const clouds = groundGlsl + /* glsl */`
+void main() {
+  vec3 d = normalize(vRay); gl_FragColor = vec4(0.0);
+  float b = dot(d, uUp) * (1.0 + uH / R), tg = b < 0.0 ? shell(b, 0.0, false) : -1.0, t0, t1;
+  if (uH < LOW_) { if (tg > 0.0) return; t0 = shell(b, LOW_, true); t1 = shell(b, HIGH_, true); }
+  else { float under = b < 0.0 ? shell(b, LOW_, false) : -1.0; t0 = uH > HIGH_ ? shell(b, HIGH_, false) : 0.0; t1 = under > 0.0 ? under : shell(b, HIGH_, true); }
+  if (t0 < 0.0 || t0 > 70000.0 || t1 <= t0 || uH > HIGH_ && b >= 0.0) return;
+  t1 = min(t1, t0 + (uH > LOW_ && uH < HIGH_ ? 16000.0 : 14000.0));
+  // Each of 4 x 4 neighbours starts a little further along.
+  ivec2 at = ivec2(gl_FragCoord.xy) & 3; int k = at.x ^ at.y; float off = (float(((k & 1) << 3) | ((at.y & 1) << 2) | (k & 2) | ((at.y & 2) >> 1)) + .5) / 16.0;
+  float many = float(uWalk), cs = dot(d, uSun), T = 1.0, mean = 0.0, sum = 0.0, last = t0; vec3 S = vec3(0.0);
+  // Forwards, clouds are bright around the sun. Seen from the sun's side they are plain white.
+  float phase = mix(.0597 * 1.44 / pow(1.36 - 1.2 * cs, 1.5) * .7, .11, .55);
+  vec3 L = sunlight(LOW_, dot(uUp, uSun)) * SUN, blue = mix(vec3(dot(uBlue, vec3(.3, .5, .2))), uBlue, .55) / 3.1416 + L * max(uSun.y, 0.0) * .012;
+  bool among = t0 == 0.0;
+  for (int i = 0; i < 48; i++) {
+    if (i >= uWalk || T < .03) break;
+    float u = (float(i) + 1.0) / many; if (among) u *= u; float e = t0 + (t1 - t0) * u, dt = e - last, t = last + dt * off; last = e;
+    vec3 p = uPad + d * t; p.y = heightAt(b, t); float c = cloud_(p, true); if (c <= 0.0) continue;
+    float deep = 0.0, h = (p.y - LOW_) / (HIGH_ - LOW_); for (int j = 0; j < 3; j++) { float s = 60.0 + 190.0 * float(j * j); deep += cloud_(p + uSun * s, false) * (110.0 + 190.0 * float(j)); }
+    deep *= THICK_; vec3 lit = L * phase * (exp(-deep) + .45 * exp(-deep * .22)) * (1.0 - .55 * exp(-c * 6.0)) * 1.7 + blue * (.45 + .75 * h);
+    float a = 1.0 - exp(-c * THICK_ * dt); S += T * a * lit; mean += T * a * t; sum += T * a; T *= 1.0 - a;
+  }
+  if (sum < .004) return;
+  float a = (1.0 - T) * (1.0 - smoothstep(38000.0, 70000.0, t0)); mean /= sum;
+  // The air in front of them.
+  vec3 way = d * mean; float cloudy = uH + dot(way, uUp), dh = cloudy - uH; vec2 H = vec2(HR, HM), lo = exp(-uH / H), hi = exp(-cloudy / H), much = (abs(dh) < 30.0 ? lo : (lo - hi) * H / dh) * mean;
+  vec3 br = BR * much.x, all = br + BM * much.y, Ta = exp(-all), Sa = uAirSun * (br * .0597 * (1.0 + cs * cs) + BM * much.y * phaseM(cs)) + br * uAirDim;
+  gl_FragColor = vec4((S / sum * Ta + Sa * (1.0 - Ta) / max(all, vec3(1e-7))) * a, a);
+}`;
+
+const lands: Record<string, number> = { coast: 0, dry_lakebed: 1, desert_soil: 2 };
+
+/** Drawn at its own, coarser size first, because it covers every pixel. Then laid behind everything else. */
+export class Sky {
+  readonly mesh: THREE.Mesh;
+  private own = new THREE.Scene();
+  private target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
+  private grain = 1; private clear = false;
+  private near = new THREE.Scene();
+  /** Light of the clouds near by, and how much they hide. */
+  private clouds = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }); private rough = this.clouds.clone();
+  /** Adds up blocks of 4 x 4, which wipes out the grain of the coarse steps. */
+  private shafts = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }); private roughShafts = this.shafts.clone(); private rays = new THREE.Scene(); private sun = false;
+  private wipe = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vU; void main() { vU = position.xy * .5 + .5; gl_Position = vec4(position.xy, 1.0, 1.0); }', depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { uT: { value: this.rough.texture }, uS: { value: new THREE.Vector2() } },
+    fragmentShader: 'varying vec2 vU; uniform sampler2D uT; uniform vec2 uS; void main() { gl_FragColor = (texture2D(uT, vU + uS * vec2(-.5, -.5)) + texture2D(uT, vU + uS * vec2(1.5, -.5)) + texture2D(uT, vU + uS * vec2(-.5, 1.5)) + texture2D(uT, vU + uS * 1.5)) * .25; }' }); private sheet = new THREE.Scene();
+  readonly u = {
+    uUp: { value: new THREE.Vector3(0, 1, 0) }, uSun: { value: new THREE.Vector3() }, uPad: { value: new THREE.Vector3() },
+    uH: { value: 10 }, uPix: { value: 0.001 }, uTime: { value: 0 }, uFlat: { value: 0 }, uPlanet: { value: new THREE.Matrix3() },
+    uBlue: { value: new THREE.Vector3() }, uAll: { value: false },
+    uMask: { value: null as THREE.Texture | null }, uLand: { value: 0 }, uSteps: { value: 14 }, uOct: { value: 5 }, uWalk: { value: 24 }, uClouds: { value: this.clouds.texture as THREE.Texture }, uShafts: { value: this.shafts.texture as THREE.Texture }, uPix2: { value: new THREE.Vector4() }, uSkin: skin.uSkin, uDetail: skin.uDetail, ...air,
+  };
+  constructor(redraw: () => void) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+    const full = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms: this.u, depthWrite: false, depthTest: false }));
+    full.frustumCulled = false;
+    this.own.add(full);
+    const c = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: clouds, uniforms: this.u, depthWrite: false, depthTest: false, blending: THREE.NoBlending })); c.frustumCulled = false; this.near.add(c);
+    const y = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: shafts, uniforms: this.u, depthWrite: false, depthTest: false, blending: THREE.NoBlending })); y.frustumCulled = false; this.rays.add(y);
+    const s = new THREE.Mesh(g, this.wipe); s.frustumCulled = false; this.sheet.add(s);
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      vertexShader: 'varying vec2 vU; void main() { vU = position.xy * .5 + .5; gl_Position = vec4(position.xy, 1.0, 1.0); }',
+      fragmentShader: 'varying vec2 vU; uniform sampler2D uSky; void main() { gl_FragColor = vec4(texture2D(uSky, vU).rgb, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
+      uniforms: { uSky: { value: this.target.texture } }, depthWrite: false, depthTest: false }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = -100;
+    this.u.uMask.value = new THREE.TextureLoader().load(assetUrl('environment/land_mask.png'), redraw);
+    this.u.uMask.value.wrapS = THREE.RepeatWrapping;
+    this.u.uMask.value.generateMipmaps = false;
+    this.u.uMask.value.minFilter = THREE.LinearFilter;
+  }
+  setSurface(surface: string) { this.u.uLand.value = lands[surface] ?? 3; }
+  quality(q: number) { this.u.uSteps.value = [8, 12, 16][q]!; this.u.uOct.value = [3, 4, 5][q]!; this.grain = [0.38, 0.7, 1][q]!; this.u.uWalk.value = [0, 14, 26][q]!; air.uVol.value = q ? 1 : 0; this.sun = q > 1; }
+  /** Draw something small, and wipe out its grain. */
+  private small(r: THREE.WebGLRenderer, camera: THREE.Camera, what: THREE.Scene, rough: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget) {
+    r.setRenderTarget(rough); r.render(what, camera); const u = this.wipe.uniforms; u.uT!.value = rough.texture; (u.uS!.value as THREE.Vector2).set(1 / rough.width, 1 / rough.height); r.setRenderTarget(to); r.render(this.sheet, camera);
+  }
+  private cube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, depthBuffer: false });
+  private around = new THREE.CubeCamera(0.1, 10, this.cube);
+  private soften: THREE.PMREMGenerator | null = null; private soft: THREE.WebGLCubeRenderTarget | null = null;
+  private side = 0;
+  /**
+   * The whole sky and ground as seen from here, as light and reflections for everything else. One side of the
+   * surrounding cube a call, so that no single picture takes long, and null until all are done. `atOnce` does it all.
+   */
+  capture(r: THREE.WebGLRenderer, atOnce: boolean): THREE.Texture | null {
+    // An empty look around first: it points the six cameras the right way.
+    if (!this.soften) { this.soften = new THREE.PMREMGenerator(r); this.around.update(r, new THREE.Scene()); }
+    if (atOnce) this.side = 0;
+    if (this.side < 6) {
+      const u = this.u, was = [u.uSteps.value, u.uOct.value, u.uPix.value] as const;
+      u.uSteps.value = 8; u.uOct.value = 3; u.uPix.value = Math.PI / 512; u.uAll.value = true;
+      do { r.setRenderTarget(this.cube, this.side); r.render(this.own, this.around.children[this.side] as THREE.Camera); } while (++this.side < 6 && atOnce);
+      r.setRenderTarget(null); u.uAll.value = false;
+      [u.uSteps.value, u.uOct.value, u.uPix.value] = was;
+      if (!atOnce) return null;
+    }
+    this.side = 0; this.soft = this.soften.fromCubemap(this.cube.texture, this.soft);
+    return this.soft.texture;
+  }
+  render(r: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, w: number, h: number) {
+    const W = Math.round(w * this.grain), H = Math.round(h * this.grain);
+    if (this.target.width !== W || this.target.height !== H) this.target.setSize(W, H);
+    this.u.uPix.value = camera.fov * Math.PI / 180 / H;
+    if (air.uVol.value) {
+      drawPuffs(r); const a = Math.ceil(W * 0.42), b = Math.ceil(H * 0.42), high = this.u.uH.value;
+      if (this.clouds.width !== a || this.clouds.height !== b) { this.clouds.setSize(a, b); this.rough.setSize(a, b); this.shafts.setSize(a >> 1, b >> 1); this.roughShafts.setSize(a >> 1, b >> 1); }
+      this.u.uPix2.value.set(1 / W, 1 / H, 1 / a, 1 / b);
+      // From far above, the flat sheet does.
+      if (high < 60_000) { this.small(r, camera, this.near, this.rough, this.clouds); if (this.sun) this.small(r, camera, this.rays, this.roughShafts, this.shafts); this.clear = false; } else if (!this.clear) { r.setRenderTarget(this.clouds); r.clear(); this.clear = true; }
+    }
+    r.setRenderTarget(this.target); r.render(this.own, camera); r.setRenderTarget(null);
+  }
+}

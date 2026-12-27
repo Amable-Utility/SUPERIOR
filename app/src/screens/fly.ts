@@ -1,0 +1,158 @@
+// Fly: countdown, flight, cameras, instruments, and the replay afterwards.
+import type { FlightEvent, Look } from '../contract.ts';
+import type { App } from '../main.ts';
+import type { CameraMode } from '../view/view.ts';
+import { between, damage, headline, place, request } from '../flight.ts';
+import { choice, clock, far, h, icon, iconButton, num, short } from '../ui.ts';
+import { BEACH_M, Rumble, ambience } from '../sound.ts';
+import { WIND } from '../view/site.ts';
+
+type State = 'wait' | 'count' | 'fly' | 'done';
+const COUNT_S = 5;
+
+export function flyScreen(app: App, root: HTMLElement) {
+  const { core, store, view } = app, sound = new Rumble();
+  let state: State = 'wait', looks: Look[] = [], shown = 0, warp = 1, paused = false, asking = false, visit = 0, plan: [number, number][] = [], ended = false, slowed = false;
+  let events: FlightEvent[] = [], told = 0, countdown = 0, flown: [number, number][] = [], textClock = 0;
+
+  // ---- on the page ----
+  const time = h('output', { class: 'clock' }, 'T−00:05');
+  const title = h('p', { class: 'headline', role: 'status' });
+  const cell = (k: string) => { const v = h('b', {}, '–'), u = h('small'); return { el: h('div', {}, h('span', {}, k), h('p', {}, v, u)), set(a: string, b: string) { if (v.textContent !== a) v.textContent = a; if (u.textContent !== b) u.textContent = b; } }; };
+  const c = { alt: cell('Height'), speed: cell('Speed'), g: cell('Crew feels'), mach: cell('Mach'), q: cell('Air pressure on it'), orbit: cell('Orbit if engines stop') };
+  const fuel = h('div', { class: 'tanks', 'aria-label': 'Propellant left' });
+  const mini = h('canvas', { class: 'mini', 'aria-label': 'Planned and flown path' });
+  const read = h('div', { class: 'read', 'aria-label': 'Instruments' }, time, h('div', { class: 'cells' }, c.alt.el, c.speed.el, c.g.el, c.mach.el, c.q.el, c.orbit.el), fuel, mini);
+  const cams = choice<CameraMode>('Camera', [['chase', 'Follow'], ['ground', 'From the ground'], ['onboard', 'On board']], m => { view.setMode(m); cams.set(m); });
+  const speeds = choice<number>('Speed of time', [[1, '1×'], [2, '2×'], [5, '5×'], [20, '20×'], [60, '60×']], w => { warp = w; speeds.set(w); });
+  const pause = iconButton('pause', 'Pause', () => setPause(!paused));
+  const mute = iconButton('sound', 'Sound off', () => { sound.on = ambience.on = !sound.on; hear(0, false); mute.replaceChildren(icon(sound.on ? 'sound' : 'mute') as unknown as Node); mute.setAttribute('aria-label', sound.on ? 'Sound off' : 'Sound on'); mute.title = sound.on ? 'Sound off' : 'Sound on'; });
+  const go = h('button', { type: 'button', class: 'primary', onclick: () => launch() }, 'Launch');
+  const act = (label: string, type: 'stage' | 'shutdown' | 'deploy_parachute' | 'ignite', done: string) => h('button', { type: 'button', onclick: () => { if (state === 'fly') void core.command('live', { type }).then(() => app.say(done)); } }, label);
+  const hands = h('details', { class: 'hands' }, h('summary', {}, 'Take over by hand'), h('div', {}, act('Drop this stage', 'stage', 'Stage dropped.'), act('Stop engine', 'shutdown', 'Engine told to stop. Solid motors cannot stop.'), act('Relight engine', 'ignite', 'Engine told to light.'), act('Open parachute', 'deploy_parachute', 'Parachute told to open.')));
+  const crash = h('input', { type: 'checkbox', id: 'crash-test', onchange: () => void ready() }), crashRow = h('label', { class: 'check', for: 'crash-test' }, crash, 'Crash test: parachutes stay packed');
+  const seek = h('input', { type: 'range', id: 'replay', min: 0, max: 1, step: 0.1, value: 0, 'aria-label': 'Replay: time in the flight', oninput: () => { shown = Number(seek.value); setPause(true); view.fire.clear(); view.redraw(); } });
+  const seekRow = h('label', { class: 'seek', for: 'replay' }, 'Replay', seek);
+  const buttons = h('div', { class: 'controls' }, seekRow, h('div', { class: 'row' }, go, crashRow, pause, speeds.el, cams.el, mute, hands));
+  const card = h('section', { class: 'card', 'aria-label': 'Result' }), controls = h('section', { class: 'panel dock', 'aria-label': 'Flight' }, card, read, buttons);
+  root.append(title, controls);
+  cams.set('chase'); speeds.set(1);
+
+  const setPause = (p: boolean) => { paused = p; pause.replaceChildren(icon(p ? 'play' : 'pause') as unknown as Node); pause.setAttribute('aria-label', p ? 'Go on' : 'Pause'); pause.title = p ? 'Go on' : 'Pause'; };
+  const show = () => { root.dataset.state = state; go.hidden = state !== 'wait'; pause.hidden = speeds.el.hidden = state === 'wait' || state === 'count'; hands.hidden = state !== 'fly'; crashRow.hidden = state !== 'wait' || !store.facts?.layout.parts.some(p => p.part.recovery?.length); seekRow.hidden = state !== 'done'; card.hidden = state !== 'done'; read.hidden = state === 'done'; };
+
+  async function ready() {
+    const mine = ++visit;
+    state = 'wait'; looks = []; events = []; told = 0; flown = []; shown = 0; warp = 1; ended = slowed = false; speeds.set(1); setPause(false); title.textContent = ''; view.fire.clear(); show();
+    go.disabled = true;
+    const bad = store.facts.problems;
+    if (bad.length) { title.textContent = bad[0]!; view.moment = null; return; }
+    try {
+      if (store.facts.steers && !store.design.path) { app.busy('Estimating the path'); await app.plan(); app.busy(null); }
+      plan = store.design.path && store.facts.steers ? await core.curve(store.design.path) : [];
+      const l = await core.launch('live', { ...request(app), parachutes: !crash.checked });
+      if (mine !== visit) return;
+      looks = [l]; view.moment = between(l, l, 0); go.disabled = false; tanks(l); readout(l); drawMini(); time.textContent = clock(-COUNT_S); view.setLive(true);
+    } catch (e) { app.busy(null); title.textContent = (e as Error).message; }
+  }
+  function launch() { if (state !== 'wait' || !looks.length) return; sound.start(); countdown = COUNT_S; state = 'count'; show(); fit(); }
+
+  /** Keep a little flight ahead of what is on screen, so drawing never waits for the core. */
+  function feed(mine: number) {
+    if (asking || ended || state !== 'fly') return;
+    const last = looks.at(-1)!, piece = Math.min(5, Math.max(1 / 30, warp / 30));
+    if (last.time_s - shown > piece * 2.5) return;
+    asking = true;
+    void core.run('live', piece).then(l => {
+      asking = false; if (mine !== visit) return;
+      events.push(...l.events); looks.push(l);
+      // Older flight is kept more coarsely, for the replay.
+      const old = looks.length - 200;
+      if (old > 1 && looks[old]!.time_s - looks[old - 1]!.time_s < 0.19 && looks[old + 1]!.time_s - looks[old - 1]!.time_s < 0.21) looks.splice(old, 1);
+      if (l.finished || l.bodies[0]!.down || l.events.some(e => e.type === 'no_liftoff') || l.time_s > 21600) ended = true;
+    }, e => { asking = false; ended = true; app.say((e as Error).message); });
+  }
+
+  view.onFrame(dt => {
+    if (root.hidden || !looks.length) return;
+    if (state === 'count') {
+      countdown -= dt; time.textContent = clock(-Math.ceil(countdown));
+      if (countdown <= 0) { state = 'fly'; show(); fit(); void core.command('live', { type: 'ignite' }); }
+      return;
+    }
+    if (state === 'wait') return;
+    const mine = visit, last = looks.at(-1)!;
+    feed(mine);
+    if (!paused) shown = Math.min(last.time_s, shown + dt * warp);
+    // Find the two looks around the time on screen.
+    let lo = 0, hi = looks.length - 1;
+    if (state === 'fly' && hi > 60 && looks[hi - 60]!.time_s < shown) lo = hi - 60;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (looks[m]!.time_s <= shown) lo = m; else hi = m; }
+    const a = looks[lo]!, b = looks[hi]!;
+    view.moment = between(a, b, Math.min(1, Math.max(0, (shown - a.time_s) / Math.max(b.time_s - a.time_s, 1e-6))));
+    const near = shown >= b.time_s - 1e-6 ? b : a, t = near.bodies[0]!.telemetry;
+    // Nobody should miss the landing: back to real speed shortly before it. Faster again is one click away.
+    if (state === 'fly' && !slowed && warp > 1 && t && t.climb_m_s < -2 && t.height_m < -t.climb_m_s * (3 + warp * 0.15)) { slowed = true; warp = 1; speeds.set(1); }
+    while (told < events.length && events[told]!.time_s <= shown + 0.02) { const t = headline(events[told]!); if (t) { title.textContent = t; title.classList.remove('go'); void title.offsetWidth; title.classList.add('go'); } if (events[told]!.type === 'liftoff') sound.start(); told++; }
+    const thrust = a.bodies.reduce((s, x) => s + (x.engine_on ? 1 : 0), 0);
+    sound.set(thrust && !paused ? store.facts.layout.diameter_m : 0, view.listener, Math.exp(-Math.max(view.moment.height_m, 0) / 7200), view.mode === 'onboard', view.ears.y);
+    hear(t && !paused ? t.speed_m_s : 0, !!thrust && !paused);
+    if ((textClock += dt) > 0.1) { textClock = 0; time.textContent = clock(shown); readout(near); tanks(near); if (state === 'fly') flown.push(place(near)); drawMini(place(near)); if (!paused && state === 'done') seek.value = String(shown); }
+    if (state === 'fly' && ended && shown >= last.time_s - 1e-6) finish();
+  });
+
+  function readout(l: Look) {
+    const t = l.bodies[0]!.telemetry; if (!t) return;
+    // The core measures from the balance point. On the pad that should read zero.
+    const first = looks[0]!.bodies[0]!, whole = l.bodies[0]!.stages[1] === first.stages[1], up = Math.max(0, t.height_m - (whole ? first.telemetry?.height_m ?? 0 : 0)), km = up >= 10_000;
+    c.alt.set(km ? short(up / 1000) : num(up), km ? 'km' : 'm');
+    c.speed.set(num(t.speed_m_s), 'm/s'); c.g.set(num(t.felt_g, 1), 'g'); c.mach.set(t.altitude_m > 100_000 ? '–' : num(t.mach, 2), ''); c.q.set(short(t.dynamic_pressure_pa / 1000), 'kPa');
+    const [lo, hi] = t.orbit_m; c.orbit.set(hi > 0 && hi < 1e9 && t.height_m > 1000 ? `${lo < -2e6 ? 'none' : num(lo / 1000) + ' by ' + num(hi / 1000)}` : '–', lo >= -2e6 && t.height_m > 1000 ? 'km' : '');
+  }
+  function tanks(l: Look) {
+    const order = store.facts.report?.firing_order ?? [], b = l.bodies[0]!;
+    // The core reports the lowest stage; those above it are still full.
+    fuel.replaceChildren(...order.map((s, i) => {
+      const gone = s.stage >= b.stages[1], left = gone ? 0 : s.stage === b.stages[1] - 1 ? Math.min(1, b.propellant_kg / s.propellant_kg) : 1;
+      return h('div', { class: gone ? 'gone' : '' }, h('span', {}, `Stage ${i + 1}`), h('i', {}, h('u', { style: `width:${left * 100}%` })), h('span', {}, gone ? 'dropped' : `${num(left * 100)}%`));
+    }));
+  }
+  function drawMini(at?: [number, number]) {
+    const w = mini.clientWidth, H = mini.clientHeight, k = devicePixelRatio; if (!w) return;
+    if (mini.width !== Math.round(w * k)) { mini.width = Math.round(w * k); mini.height = Math.round(H * k); }
+    const x = mini.getContext('2d')!, st = getComputedStyle(document.documentElement), all = [...plan, ...flown], mx = Math.max(200, ...all.map(p => p[0])) * 1.04, my = Math.max(200, ...all.map(p => p[1])) * 1.12;
+    x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, w, H);
+    const line = (pts: [number, number][], color: string, width: number, dash: number[]) => { x.strokeStyle = color; x.lineWidth = width; x.setLineDash(dash); x.beginPath(); pts.forEach((p, i) => { const X = 4 + p[0] / mx * (w - 8), Y = H - 4 - p[1] / my * (H - 8); if (i) x.lineTo(X, Y); else x.moveTo(X, Y); }); x.stroke(); };
+    line([[0, 0], [mx, 0]], st.getPropertyValue('--rule'), 1, []);
+    line(plan, st.getPropertyValue('--ink'), 1.5, [4, 4]); line(flown, st.getPropertyValue('--hot'), 3, []); x.setLineDash([]);
+    if (at) { x.fillStyle = st.getPropertyValue('--hot'); x.beginPath(); x.arc(4 + at[0] / mx * (w - 8), H - 4 - at[1] / my * (H - 8), 5, 0, 7); x.fill(); }
+  }
+
+  /** What the place sounds like from where the camera is. */
+  function hear(speed_m_s: number, noisy: boolean) {
+    const e = view.ears; ambience.set({ surface: store.site.surface, time: view.time, wind: WIND[store.design.wind], height_m: e.y, speed_m_s: view.mode === 'onboard' ? speed_m_s : view.mode === 'chase' ? speed_m_s * 0.2 : 0, beach_m: BEACH_M - e.x, noisy });
+  }
+
+  function finish() {
+    const l = looks.at(-1)!, s = l.summary, o = events.find(e => e.type === 'orbit'), d = events.find(e => e.type === 'touchdown' && !e.body), no = events.some(e => e.type === 'no_liftoff');
+    readout(l); time.textContent = clock(l.time_s);
+    state = 'done'; seek.max = String(l.time_s); seek.value = seek.max; show(); fit(); sound.set(0, 1, 0, false);
+    const joints = l.bodies[0]!.landing?.joints, lost = joints?.filter(j => j.broke).length ?? 0, hard = d?.type === 'touchdown' && d.speed_m_s > 12, end = place(l);
+    const name = o?.type === 'orbit' ? 'You are in orbit' : no ? 'It stayed on the pad' : lost ? `It broke into ${lost + 1} pieces` : hard ? 'A hard landing' : d ? 'Safe landing' : 'End of the flight';
+    const rows: [string, string][] = [...(o?.type === 'orbit' ? [['Orbit', `${num(o.low_m / 1000)} by ${num(o.high_m / 1000)} km`], ['Tilt to the equator', `${num(o.inclination_deg, 1)}°`]] as [string, string][] : [['Highest point', far(s.apogee_m)] as [string, string]]),
+      ['Top speed', `${num(s.max_speed_m_s)} m/s`], ['Most the crew felt in flight', `${num(s.max_felt_acceleration_m_s2 / 9.80665, 1)} g`], ['Most air pressure', `${short(s.max_dynamic_pressure_pa / 1000)} kPa`],
+      ...(d?.type === 'touchdown' ? [['Touchdown speed', `${num(d.speed_m_s, 1)} m/s`], ['Distance from the pad', far(Math.abs(end[0]))]] as [string, string][] : []), ['Flight time', clock(l.time_s, false)]];
+    card.replaceChildren(h('h2', {}, name), h('dl', {}, rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))), joints ? damage(joints) : '', h('div', { class: 'row' },
+      h('button', { type: 'button', class: 'primary', onclick: () => void ready() }, 'Fly again'), h('button', { type: 'button', onclick: () => app.go('path') }, 'Edit path'), h('button', { type: 'button', onclick: () => app.go('build') }, 'Edit rocket'),
+      h('button', { type: 'button', onclick: () => { card.hidden = true; read.hidden = false; fit(); shown = 0; told = events.length; view.fire.clear(); setPause(false); } }, 'Replay'))); fit();
+  }
+
+  function fit() {
+    view.setInsets({ left: 0, right: 0, top: innerWidth <= 640 ? 110 : 40, bottom: (innerHeight - controls.getBoundingClientRect().top) * 0.9 }); }
+  return {
+    enter() { ambience.on = sound.on; hear(0, false); ambience.start(); show(); fit(); cams.set('chase'); view.setMode('chase'); void ready().then(() => { fit(); if (view.mode === 'chase' && state === 'wait') view.setMode('chase'); }); },
+    leave() { visit++; state = 'wait'; looks = []; view.moment = null; view.setLive(false); sound.set(0, 1, 0, false); ambience.stop(); view.mode = 'orbit'; },
+    resize() { fit(); drawMini(); },
+    key(k: string) { if (k === ' ') { if (state === 'wait') launch(); else setPause(!paused); return true; } const i = ['1', '2', '3'].indexOf(k); if (i >= 0) { const m = (['chase', 'ground', 'onboard'] as const)[i]!; view.setMode(m); cams.set(m); return true; } return false; },
+  };
+}

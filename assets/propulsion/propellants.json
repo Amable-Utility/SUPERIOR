@@ -1,0 +1,48 @@
+{
+ "schema": "superior/propellants@1",
+ "notice": "Preset cards. Players pick one; compositions are never shown or editable.",
+ "propellants": [
+  {
+   "id": "lox_alcohol",
+   "display": "LOX / alcohol",
+   "engine_type": "liquid",
+   "card": "Clean and forgiving. Medium Isp."
+  },
+  {
+   "id": "composite_solid",
+   "display": "Composite solid",
+   "engine_type": "solid",
+   "card": "High thrust, no throttle."
+  },
+  {
+   "id": "lox_kerosene",
+   "display": "LOX / kerosene",
+   "engine_type": "liquid",
+   "card": "Dense and powerful. For first stages."
+  },
+  {
+   "id": "lox_hydrogen",
+   "display": "LOX / hydrogen",
+   "engine_type": "liquid",
+   "card": "Highest Isp, huge light tanks."
+  },
+  {
+   "id": "storable",
+   "display": "Storable pair",
+   "engine_type": "liquid",
+   "card": "Lights on contact and keeps for months."
+  },
+  {
+   "id": "nitrous_hybrid",
+   "display": "Nitrous hybrid",
+   "engine_type": "hybrid",
+   "card": "Throttles. Lower Isp."
+  },
+  {
+   "id": "xenon",
+   "display": "Xenon",
+   "engine_type": "electric",
+   "card": "Tiny thrust, very high Isp. Space only."
+  }
+ ]
+}

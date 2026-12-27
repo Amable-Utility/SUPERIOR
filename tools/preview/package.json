@@ -1,0 +1,7 @@
+{
+  "name": "superior-asset-preview",
+  "private": true,
+  "type": "module",
+  "scripts": { "render": "node render.mjs", "validate": "node validate.mjs" },
+  "dependencies": { "gltf-validator": "2.0.0-dev.3.10", "playwright": "*", "three": "0.188.0" }
+}
