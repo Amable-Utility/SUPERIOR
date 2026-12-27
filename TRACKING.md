@@ -4,8 +4,9 @@ Update this file whenever something is finished, decided or found broken.
 Status: `done`, `next`, `todo`, `blocked`.
 
 ## Now
-**The first playable version is online as a private page** (`app/`: Build, Path and Fly screens). Next: side
-boosters and flying on after reaching orbit. After that: ground contacts and gusts.
+**Online as a private page** (`app/`): a main menu with ROCKET TEST (Build, Path and Fly screens) and DRONE TEST.
+Next, only if the owner agrees: drag from each rocket's own shape and the missing parts, then flying on after
+reaching orbit, ground contacts for rockets, and gusts.
 Rule for this phase (owner): prove the world physics alone, then compare rockets with their sources and
 trace every mismatch. Never tune to match.
 
@@ -52,6 +53,27 @@ trace every mismatch. Never tune to match.
 | WASM build running in a Web Worker | todo. The core already gives identical results in WASM |
 
 Speed: about 3 microseconds per step natively, so a 5-minute flight takes 0.2 s.
+
+## Drone test
+| Step | Status |
+|---|---|
+| "Kestrel", our own four-fan drone: sizes, weights, motors, 3 batteries, cargo | done, `assets/drone/kestrel.json` |
+| Fans: thrust and power from blade and air-flow theory, climb, sinking, wind, ground effect | done, `core/src/drone.rs` |
+| Motors and battery: voltage drops under load, slow drain, warning at 20%, lands itself at 6% | done, `core/src/drone.rs` |
+| Weight anywhere on the drone: balance point and turning inertia from battery and cargo position | done |
+| Flight controller and mixer: sticks -> wanted lean and climb -> each fan. It is not told where the weight is | done |
+| PS4 controller (mode 2, like most drone transmitters), keyboard, on-screen sticks | done, `app/src/gamepad.ts`, `app/src/screens/drone.ts` |
+| Hitting trees and buildings, gusts, uneven ground | todo |
+
+`cargo test --test drone`. Numbers in still air with no cargo:
+
+| Battery | Weight | Hover power | Hover time |
+|---|---|---|---|
+| Small | 1.43 kg | - | 42 min |
+| Long flight | 1.88 kg | 175 W | 59 min |
+| Extra long | 2.32 kg | 233 W | 67 min |
+
+In flight each fan settles within 0.6% of the speed worked out on paper, also with lopsided loads.
 
 ## World physics checks (no rocket involved)
 `cargo test --test world`. All pass.
@@ -133,7 +155,11 @@ Weights are ours, paths are planned by the core and flown in calm air.
    engines stop at orbital speed while it is still climbing. Up to 400 km it is within about 15 km.
 10. **A few rivets float beside the Mercury capsule** in the game.
 11. Not tested in the game yet: sound, replays, dragging single path points, speed on a real graphics card.
-12. **The ground is a level surface** at the launch site's height. Terrain is not used yet.
+12. **The PS4 controller was only tested with a simulated one**, not a real one. The web page is allowed to use controllers in
+    Chrome-like browsers. Firefox and Safari are not checked.
+13. **Several drone values are estimates**: how much power the propellers waste, motor losses and body drag. They are
+    marked in `assets/drone/kestrel.json`. The drone flies through trees and buildings.
+14. **The ground is a level surface** at the launch site's height. Terrain is not used yet.
 
 ## Log
 - **2026-12-27** Read the handoff and idea files. Studied PSAS and OpenRocket sources. Chose the
@@ -159,3 +185,7 @@ Weights are ours, paths are planned by the core and flown in calm air.
   that reached the orbit's height, for Gemini at 200 km a detour up to 583 km. Its end was also only checked
   every quarter second, which threw the search off. "In orbit" now also needs a low point above 100 km. An
   undo right after a change could leave the old density in the core; fixed.
+- **2026-12-27** Added a drone to fly and a main menu. The drone uses the same air, gravity and motion code as
+  the rockets; rocket flights stayed bit-identical. The sticks go to a flight controller, which decides the
+  speed of each fan. Moving the battery or cargo makes the nearest fans work harder. The rocket's models are now
+  only loaded when someone picks ROCKET TEST.

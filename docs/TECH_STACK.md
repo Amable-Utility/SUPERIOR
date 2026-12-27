@@ -57,6 +57,12 @@ Rules: the host never changes state mid-step; time step is fixed; random numbers
 stored with the flight; the core never reads the clock. Use `libm` for `exp`, `pow`, `sin` and similar:
 the standard library's versions can differ between platforms.
 
+## Drone
+`Flight` in `core/src/drone.rs` uses the same `Environment` and `step` as the rocket `World`, also at 1/240 s.
+The app sends the four stick values and a flight mode for each slice of time. The core runs flight controller ->
+mixer -> motors and battery -> fans -> motion. When a fan is at its limit, staying level comes first, then height,
+then heading. The browser's Gamepad API reads the controller; nothing needs installing.
+
 ## Atmosphere
 Air is looked up, not simulated: `atmosphere.at(altitude)` is called inside every step.
 

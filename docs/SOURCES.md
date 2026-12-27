@@ -36,6 +36,14 @@ files. If a CAD file is ever copied in, its licence comes with it; get that revi
 Sizes of what is inside each rocket, with a mark for how well each is known, are in
 `docs/ROCKET_INTERIOR.txt`.
 
+### Drone
+| Source | Used for | Licence | Copied files? |
+|---|---|---|---|
+| [RotorPy](https://github.com/spencerfolk/rotorpy) (AscTec Hummingbird values) | Thrust coefficient of the propellers | MIT | No |
+| [RotorS](https://github.com/ethz-asl/rotors_simulator) (ETH Zurich) | Sideways drag of a turning propeller | Apache 2.0 | No |
+
+Propeller power, motor and body drag values are estimates, marked in `assets/drone/kestrel.json`.
+
 ## Conflicts found in the sources
 - **LV3.1 mass.** Modules add up to 25.61 kg but the file sets the stage to 20.87 kg. The stage value
   gives the published lift-off mass, so we use it. The main parachute can (6.48 kg listed, 2.26 kg in

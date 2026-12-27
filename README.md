@@ -2,6 +2,7 @@
 Superior is a simulation software for testing out space related technologies and ideas.
 
 Build a rocket from parts, fly it in a realistic simulation, improve it and share it.
+Or fly a four-fan drone with a PS4 controller.
 Virtual designs only: not a tool for designing real hardware.
 
 ![Starter rockets](docs/previews/builds.jpg)
@@ -29,6 +30,12 @@ Test the simulation core (Rust):
 
 ```bash
 cargo test
+```
+
+Run the game (Node, and Rust with the `wasm32-unknown-unknown` target):
+
+```bash
+cd app && npm install && npm run dev
 ```
 
 Fly the reference rockets and compare them with their sources:

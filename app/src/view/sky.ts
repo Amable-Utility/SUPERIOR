@@ -69,6 +69,9 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
     float k1 = 1.0 - smoothstep(.2, 1.4, foot / 8.0), k2 = 1.0 - smoothstep(.1, .9, foot);
     vec3 q = vec3(p.xz, 3.0);
     float big = fbm(q / 420.0, uOct), mid = mix(.5, fbm(q / 23.0, 4), k1), fine = mix(.5, noise(q * 1.7) * .6 + noise(q * 5.3) * .4, k2);
+    // Grit and blades of grass, only for a camera close to the ground.
+    float k3 = 1.0 - smoothstep(.006, .05, foot);
+    if (k3 > 0.0) fine = mix(fine, fine * .45 + noise(q * 13.0) * .25 + noise(q * 41.0) * .3, k3);
     float here = 1.0; vec3 c;
     if (uLand == 0) {          // Florida coast: scrub, lagoons, a beach and the Atlantic
       float shore = 1250.0 + 260.0 * (fbm(vec3(p.z / 900.0, 0.0, 1.0), 3) - .5) + p.z * .12;

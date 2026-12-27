@@ -1,4 +1,5 @@
-//! Rigid-body motion. The body's long axis is y, nose at +y, and it is symmetric about y.
+//! Rigid-body motion. A rocket's long axis is y, nose at +y, and it is symmetric about y.
+//! Other bodies give their full `Tensor`.
 
 use crate::math::{Quat, Vec3, vec3};
 
@@ -22,16 +23,72 @@ pub struct Inertia {
     pub axial: f64,
 }
 
+/// How a body's mass is spread out. All in the body frame, about the centre of gravity.
+pub trait Mass {
+    fn mass(&self) -> f64;
+    /// Turning momentum at this spin.
+    fn momentum(&self, spin: Vec3) -> Vec3;
+    /// How fast the spin changes under this torque.
+    fn yields(&self, torque: Vec3) -> Vec3;
+}
+
+impl Mass for Inertia {
+    fn mass(&self) -> f64 {
+        self.mass
+    }
+    fn momentum(&self, v: Vec3) -> Vec3 {
+        vec3(v.x * self.transverse, v.y * self.axial, v.z * self.transverse)
+    }
+    fn yields(&self, t: Vec3) -> Vec3 {
+        vec3(t.x / self.transverse, t.y / self.axial, t.z / self.transverse)
+    }
+}
+
+/// A body of any shape, such as a drone with its battery off to one side.
+#[derive(Clone, Copy, Debug)]
+pub struct Tensor {
+    mass: f64,
+    /// Symmetric, by rows.
+    rows: [Vec3; 3],
+    inverse: [Vec3; 3],
+}
+
+impl Tensor {
+    /// `rows` must belong to a real body, so that it can be inverted.
+    pub fn new(mass: f64, rows: [Vec3; 3]) -> Self {
+        let [a, b, c] = rows;
+        let k = 1.0 / a.dot(b.cross(c));
+        // The matrix is symmetric, so its inverse is too, and rows and columns are the same.
+        Self { mass, rows, inverse: [b.cross(c) * k, c.cross(a) * k, a.cross(b) * k] }
+    }
+    /// Turning inertia about x, y and z.
+    pub fn diagonal(&self) -> Vec3 {
+        vec3(self.rows[0].x, self.rows[1].y, self.rows[2].z)
+    }
+}
+
+impl Mass for Tensor {
+    fn mass(&self) -> f64 {
+        self.mass
+    }
+    fn momentum(&self, v: Vec3) -> Vec3 {
+        vec3(self.rows[0].dot(v), self.rows[1].dot(v), self.rows[2].dot(v))
+    }
+    fn yields(&self, t: Vec3) -> Vec3 {
+        vec3(self.inverse[0].dot(t), self.inverse[1].dot(t), self.inverse[2].dot(t))
+    }
+}
+
 /// What acts on a body at one instant.
 #[derive(Clone, Copy, Debug)]
-pub struct Load {
+pub struct Load<M = Inertia> {
     /// Everything except gravity, body frame, newtons.
     pub force: Vec3,
     /// About the centre of gravity, body frame.
     pub torque: Vec3,
     /// Non-rotating frame, m/s^2.
     pub gravity: Vec3,
-    pub inertia: Inertia,
+    pub inertia: M,
 }
 
 #[derive(Clone, Copy)]
@@ -42,14 +99,13 @@ struct Rate {
     spin: Vec3,
 }
 
-fn rate(s: &State, l: &Load) -> Rate {
-    let i = |v: Vec3| vec3(v.x * l.inertia.transverse, v.y * l.inertia.axial, v.z * l.inertia.transverse);
-    let t = l.torque - s.spin.cross(i(s.spin));
+fn rate<M: Mass>(s: &State, l: &Load<M>) -> Rate {
+    let t = l.torque - s.spin.cross(l.inertia.momentum(s.spin));
     Rate {
         velocity: s.velocity,
-        acceleration: s.attitude.rotate(l.force) * (1.0 / l.inertia.mass) + l.gravity,
+        acceleration: s.attitude.rotate(l.force) * (1.0 / l.inertia.mass()) + l.gravity,
         attitude: s.attitude.rate(s.spin),
-        spin: vec3(t.x / l.inertia.transverse, t.y / l.inertia.axial, t.z / l.inertia.transverse),
+        spin: l.inertia.yields(t),
     }
 }
 
@@ -71,7 +127,12 @@ const MAX_SPLITS: f64 = 200.0;
 ///
 /// `load` gives the forces at a trial state and at a fraction (0 to 1) of the way through `dt`.
 /// `settling` is the fastest rate, per second, at which those forces damp motion; 0 if gentle.
-pub fn step(s: &State, dt: f64, settling: f64, mut load: impl FnMut(&State, f64) -> Load) -> State {
+pub fn step<M: Mass>(
+    s: &State,
+    dt: f64,
+    settling: f64,
+    mut load: impl FnMut(&State, f64) -> Load<M>,
+) -> State {
     // Damping stays accurate at larger steps than spin does.
     let need = (s.spin.norm() * dt / FASTEST).max(settling * dt / 0.5);
     let n = libm::ceil(need).clamp(1.0, MAX_SPLITS);
@@ -84,7 +145,7 @@ pub fn step(s: &State, dt: f64, settling: f64, mut load: impl FnMut(&State, f64)
     out
 }
 
-fn runge_kutta(s: &State, dt: f64, mut load: impl FnMut(&State, f64) -> Load) -> State {
+fn runge_kutta<M: Mass>(s: &State, dt: f64, mut load: impl FnMut(&State, f64) -> Load<M>) -> State {
     let a = rate(s, &load(s, 0.0));
     let s2 = advance(s, &a, dt / 2.0);
     let b = rate(&s2, &load(&s2, 0.5));

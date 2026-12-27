@@ -52,6 +52,12 @@
    "sha256": "4245176f94f670ccb2b3e5cf0b458e9dbc43fa0744afdb1f6579faee9daf71f9"
   },
   {
+   "path": "drone/kestrel.json",
+   "kind": "data",
+   "bytes": 4242,
+   "sha256": "d58a2b618712dd5d194f378fa8e0032cff9fd1dd00ae6d5776a02db3cacce90e"
+  },
+  {
    "path": "environment/atmosphere.json",
    "kind": "data",
    "bytes": 70571,

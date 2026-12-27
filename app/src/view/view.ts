@@ -1,12 +1,13 @@
 // The one 3D picture behind every screen.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import type { Layout, Moment, Site, V3 } from '../contract.ts';
+import type { DroneLook, Layout, Moment, Site, V3 } from '../contract.ts';
+import { DroneModel } from './drone.ts';
 import { Fire } from './fire.ts';
 import { add, clamp, cross, len, padAxes, scale, smooth, sub, turn, unit, upAt, v } from './math.ts';
 import { GROUND, SHADOW } from './outline.ts';
 import { Rocket } from './rocket.ts';
-import { Place } from './site.ts';
+import { Field, Place } from './site.ts';
 import { EARTH_R, Sky } from './sky.ts';
 
 export type CameraMode = 'orbit' | 'chase' | 'ground' | 'onboard';
@@ -22,11 +23,18 @@ export class View {
   readonly rocket = new Rocket();
   readonly place = new Place();
   readonly fire = new Fire();
+  readonly drone = new DroneModel();
+  readonly field = new Field();
   readonly sky: Sky;
   readonly sunDir = unit(v(0.55, 0.62, 0.56));
   private sun = new THREE.DirectionalLight(0xfff1dc, 3.3);
   private fill = new THREE.HemisphereLight(0xa9c8ff, 0x6b6152, 0.7);
   moment: Moment | null = null;
+  /** The drone right now. While it is set, the picture shows the flying field instead of the pad. */
+  flyer: DroneLook | null = null;
+  /** Lean of the drone's camera, radians. Down is negative. */
+  gaze = -0.15;
+  private behind = 0; private step = 0;
   mode: CameraMode = 'orbit';
   yaw = 0.6; pitch = 0.08; dist = 200; private wantDist = 200;
   /** Height on the rocket that the camera looks at while it stands on the pad. */
@@ -56,7 +64,8 @@ export class View {
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048);
     // The map is made again only when what it shows has changed.
     this.sun.shadow.autoUpdate = false; this.sun.shadow.camera.layers.set(SHADOW);
-    this.scene.add(this.sky.mesh, this.sun, this.sun.target, this.fill, this.rocket.group, this.place.group, this.fire.group);
+    this.scene.add(this.sky.mesh, this.sun, this.sun.target, this.fill, this.rocket.group, this.place.group, this.fire.group, this.drone.group, this.field.group);
+    this.drone.group.visible = this.field.group.visible = false;
     this.setQuality(location.search === '?test' ? 0 : matchMedia('(pointer: coarse)').matches ? 1 : 2);
     this.listen();
     new ResizeObserver(() => this.redraw()).observe(canvas);
@@ -85,6 +94,18 @@ export class View {
     this.redraw();
   }
 
+  /** Go to the flying field, or back to the pad with null. */
+  async setField(site: Site | null, look: DroneLook | null) {
+    const on = !!site && !!look;
+    if (on) { this.axes = padAxes(site.latitude_deg, site.longitude_deg); this.sky.setSurface(site.surface); if (!this.flyer) { this.yaw = 0; this.pitch = 0.3; this.dist = this.wantDist = 2.2; } }
+    this.flyer = look; this.shaded = '';
+    this.drone.group.visible = this.field.group.visible = on; this.rocket.group.visible = this.place.group.visible = this.fire.group.visible = !on;
+    this.redraw();
+    if (on) { await this.field.set(site, this.sunDir); this.redraw(); }
+  }
+  /** After the field: the pad's own ground and light again. */
+  backToPad(site: Site) { void this.setField(null, null); this.axes = padAxes(site.latitude_deg, site.longitude_deg); this.sky.setSurface(site.surface); this.mode = 'orbit'; this.yaw = 0.6; this.pitch = 0.08; this.frame(true); }
+
   /** Show the whole rocket on the pad. */
   frame(jump = false) {
     const l = this.rocket.layout; if (!l) return;
@@ -105,6 +126,7 @@ export class View {
   }
   setMode(mode: CameraMode) {
     this.mode = mode;
+    if (this.flyer) { this.yaw = 0; this.pitch = 0.3; this.wantDist = 2.2; this.redraw(); return; }
     const l = this.rocket.layout;
     if (l && mode === 'chase') {
       // The rocket and as much again of its flame, in the part of the page that is free.
@@ -120,14 +142,14 @@ export class View {
     c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); down.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; gap = 0; });
     c.addEventListener('pointermove', e => {
       const was = down.get(e.pointerId);
-      if (!was) { if (e.pointerType === 'mouse') this.onHover?.(this.rocket.inside(this.ray(e.clientX, e.clientY)), e.clientX, e.clientY); return; }
+      if (!was) { if (e.pointerType === 'mouse' && !this.flyer) this.onHover?.(this.rocket.inside(this.ray(e.clientX, e.clientY)), e.clientX, e.clientY); return; }
       const dx = e.clientX - was.x, dy = e.clientY - was.y;
       down.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved += Math.abs(dx) + Math.abs(dy);
       if (down.size === 2) {
         const [a, b] = [...down.values()] as [{ x: number; y: number }, { x: number; y: number }], g = Math.hypot(a.x - b.x, a.y - b.y);
         if (gap) this.zoom(gap / g); gap = g; this.slide(dy / 2);
       } else if (e.buttons & 6 || e.shiftKey) this.slide(dy);
-      else { this.yaw -= dx * 0.006; this.pitch = clamp(this.pitch + dy * 0.005, this.moment ? -1.4 : -0.05, 1.5); }
+      else { this.yaw -= dx * 0.006; this.pitch = clamp(this.pitch + dy * 0.005, this.moment && !this.flyer ? -1.4 : -0.05, 1.5); }
       this.redraw();
     });
     const up = (e: PointerEvent) => {
@@ -146,7 +168,7 @@ export class View {
     r.setFromCamera(new THREE.Vector2((x - b.left) / b.width * 2 - 1, 1 - (y - b.top) / b.height * 2), this.camera);
     return r;
   }
-  zoom(k: number) { const l = this.rocket.layout?.length_m ?? 50; this.wantDist = clamp(this.wantDist * k, l * 0.03 + 0.4, this.mode === 'chase' ? l * 60 + 2000 : l * 12 + 60); this.redraw(); }
+  zoom(k: number) { if (this.flyer) { this.wantDist = clamp(this.wantDist * k, 0.7, 25); this.redraw(); return; } const l = this.rocket.layout?.length_m ?? 50; this.wantDist = clamp(this.wantDist * k, l * 0.03 + 0.4, this.mode === 'chase' ? l * 60 + 2000 : l * 12 + 60); this.redraw(); }
   private slide(px: number) {
     if (this.mode !== 'orbit') return;
     const l = this.rocket.layout?.length_m ?? 50;
@@ -163,7 +185,7 @@ export class View {
     // Too slow for a while: draw less. Smooth for long: draw more again, once.
     if (this.live && real > 45 && real < 1500) { this.quick = 0; if (++this.slow > 25 && this.quality) { this.setQuality(this.quality - 1); this.slow = 0; } }
     else if (real < 20) { this.slow = Math.max(0, this.slow - 0.5); this.quick++; }
-    this.clock += dt;
+    this.clock += dt; this.step = dt;
     const k = calm.matches ? 1 : 1 - Math.exp(-dt * 7);
     this.dist += (this.wantDist - this.dist) * k; this.look += (this.wantLook - this.look) * k;
     for (const f of this.frames) f(dt);
@@ -172,7 +194,7 @@ export class View {
 
   /** Move time on by hand, without drawing. For checks on slow machines. */
   held = false;
-  advance(dt: number) { this.clock += dt; for (const f of this.frames) f(dt); this.arrange(); }
+  advance(dt: number) { this.clock += dt; this.step = dt; for (const f of this.frames) f(dt); this.arrange(); }
 
   private paint() {
     this.sky.render(this.renderer, this.camera, this.canvas.clientWidth, this.canvas.clientHeight);
@@ -188,6 +210,7 @@ export class View {
     cam.aspect = w / h;
     const i = this.insets;
     cam.setViewOffset(w, h, (i.right - i.left) / 2, (i.bottom - i.top) / 2, w, h);
+    if (this.flyer) return this.arrangeDrone(this.flyer);
 
     // Where the ground is: straight below the rocket by its real height, whatever the shape of the Earth.
     let up = v(0, 1, 0), centre = v(0, groundY - EARTH_R, 0), target = v(0, this.look, 0);
@@ -227,15 +250,9 @@ export class View {
       const shake = Math.exp(-Math.max(m.height_m, 0) / 900) * (l?.diameter_m ?? 1) * (this.mode === 'ground' ? 0.02 : 0.012), t = this.clock * 60;
       eye = add(eye, v(Math.sin(t * 1.1), Math.sin(t * 1.7 + 1), Math.sin(t * 1.3 + 2)), shake);
     }
-    // Never look out from under the ground.
-    const high = len(sub(eye, centre)) - EARTH_R, lowest = Math.min(1.5, this.dist * 0.1 + 0.4);
-    if (high < lowest) eye = add(eye, up, lowest - high);
-    const above = sub(eye, centre), H = Math.max(len(above) - EARTH_R, 0.2), camRadial = unit(above);
-
-    this.origin = target;
-    const o = this.origin, e = sub(eye, o);
-    cam.fov = fov; cam.near = near; cam.far = Math.max(3e4, this.dist * 60) + (this.mode === 'ground' ? len(e) * 1.5 : 0);
-    cam.position.set(e.x, e.y, e.z); cam.up.set(camUp.x, camUp.y, camUp.z); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const lowest = Math.min(1.5, this.dist * 0.1 + 0.4);
+    const [e] = this.shoot(eye, target, camUp, up, centre, lowest, fov, near, groundY, m ? m.time_s : this.clock);
+    const o = this.origin; eye = add(o, e);
 
     if (this.place.arm) this.place.arm.rotation.y += ((m ? 1.9 : 0) - this.place.arm.rotation.y) * (calm.matches ? 1 : 0.03);
     this.rocket.pose(m?.bodies ?? null, o);
@@ -246,25 +263,74 @@ export class View {
       this.rocket.cut.setFromNormalAndCoplanarPoint(n, new THREE.Vector3(-o.x, -o.y, -o.z));
     }
 
-    const s = this.sunDir, u = this.sky.u, [ax, ay, az] = this.axes;
-    u.uUp.value.set(camRadial.x, camRadial.y, camRadial.z); u.uSun.value.set(s.x, s.y, s.z); u.uPad.value.set(eye.x, eye.y - groundY, eye.z);
-    u.uH.value = H; u.uTime.value = m ? m.time_s : this.clock;
-    u.uPlanet.value.set(ax.x, ay.x, az.x, ax.y, ay.y, az.y, ax.z, ay.z, az.z);
-
     // Sunlight, and shadows only around what the camera looks at.
     // In steps, so that zooming does not make a new map every frame.
     const span = 1.25 ** Math.ceil(Math.log(Math.max((l?.length_m ?? 20) * 0.75, Math.min(this.dist, (l?.length_m ?? 20) * 1.6))) / Math.log(1.25)), c = this.sun.shadow.camera;
-    this.sun.position.set(s.x * span * 3, s.y * span * 3, s.z * span * 3); this.sun.target.position.set(0, 0, 0);
-    if (c.right !== span) { c.left = c.bottom = -span; c.right = c.top = span; c.near = span * 0.5; c.far = span * 8; c.updateProjectionMatrix(); this.sun.shadow.normalBias = span / 900; }
+    this.shine(span, span * 8);
     // High up there is no ground to shade, only the rocket itself.
     const ground = !m || m.height_m < span * 4;
     if (ground) c.layers.enable(GROUND); else c.layers.disable(GROUND);
     const key = [this.rocket.version, this.place.version, span, ground, o.x, o.y, o.z, m?.time_s, this.place.arm?.rotation.y.toFixed(3), this.rocket.isOpen && [e.x, e.z].map(x => x.toFixed(2))].join();
     if (key !== this.shaded) { this.shaded = key; this.sun.shadow.needsUpdate = true; }
+    this.fire.update(m, o, this.clock, groundY, l, this.mode === 'ground' ? 60 : this.dist);
+    return true;
+  }
+
+  /** Point the camera, never from under the ground, and tell the sky about it. Gives the camera's place from the target and its height. */
+  private shoot(eye: V3, target: V3, camUp: V3, up: V3, centre: V3, lowest: number, fov: number, near: number, groundY: number, time: number): [V3, number] {
+    const high = len(sub(eye, centre)) - EARTH_R, cam = this.camera;
+    if (high < lowest) eye = add(eye, up, lowest - high);
+    const above = sub(eye, centre), H = Math.max(len(above) - EARTH_R, 0.2), r = unit(above), e = sub(eye, target);
+    this.origin = target;
+    cam.fov = fov; cam.near = near; cam.far = Math.max(3e4, this.dist * 60) + (this.mode === 'ground' ? len(e) * 1.5 : 0);
+    cam.position.set(e.x, e.y, e.z); cam.up.set(camUp.x, camUp.y, camUp.z); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const s = this.sunDir, u = this.sky.u, [ax, ay, az] = this.axes;
+    u.uUp.value.set(r.x, r.y, r.z); u.uSun.value.set(s.x, s.y, s.z); u.uPad.value.set(eye.x, eye.y - groundY, eye.z);
+    u.uH.value = H; u.uTime.value = time;
+    u.uPlanet.value.set(ax.x, ay.x, az.x, ax.y, ay.y, az.y, ax.z, ay.z, az.z);
     const air = Math.exp(-H / 9000);
     this.fill.intensity = 0.22 + 0.75 * air; this.fill.position.set(up.x, up.y, up.z);
     this.scene.environmentIntensity = 0.16 + 0.3 * air;
-    this.fire.update(m, o, this.clock, groundY, l, this.mode === 'ground' ? 60 : this.dist);
+    return [e, H];
+  }
+  /** Sunlight, with shadows this far around the target and as deep as `far`. */
+  private shine(span: number, far: number) {
+    const s = this.sunDir, c = this.sun.shadow.camera;
+    this.sun.position.set(s.x * span * 3, s.y * span * 3, s.z * span * 3); this.sun.target.position.set(0, 0, 0);
+    if (c.right !== span || c.far !== far) { c.left = c.bottom = -span; c.right = c.top = span; c.near = span * 0.5; c.far = far; c.updateProjectionMatrix(); this.sun.shadow.normalBias = span / 900; }
+  }
+
+  private arrangeDrone(l: DroneLook): boolean {
+    const p = l.position, q = l.attitude, up = v(0, 1, 0), dt = this.step, centre = v(0, -EARTH_R, 0), heading = l.heading_deg * Math.PI / 180;
+    const free = l.mode === 'manual' && l.phase === 'flying';
+    let eye: V3, target = p, camUp = up, fov = 55, near = 0.03;
+    if (this.mode === 'onboard') {
+      eye = add(p, turn(q, v(0, -0.055, -0.17)));
+      // The camera hangs level, except in manual flight, where it is fixed to the frame.
+      const h = heading, t = this.gaze, ahead = free ? turn(q, v(0, Math.sin(0.3), -Math.cos(0.3))) : v(Math.sin(h) * Math.cos(t), Math.sin(t), -Math.cos(h) * Math.cos(t));
+      target = add(eye, ahead, 2); if (free) camUp = turn(q, up);
+      fov = 78;
+    } else if (this.mode === 'ground') {
+      // Where the pilot stands.
+      eye = v(0.6, 1.7, 5); const d = len(sub(p, eye));
+      fov = clamp(2 * Math.atan(Math.max(1.6, d * 0.13) / d) * 180 / Math.PI * this.dist / 2.2, 1.5, 65);
+    } else {
+      let turnBy = (heading - this.behind) % (Math.PI * 2); if (turnBy > Math.PI) turnBy -= Math.PI * 2; if (turnBy < -Math.PI) turnBy += Math.PI * 2;
+      this.behind += turnBy * (calm.matches ? 1 : 1 - Math.exp(-dt * 4.5));
+      const a = this.behind + Math.PI + this.yaw;
+      target = add(p, v(0, 0.05, 0));
+      eye = add(target, v(Math.sin(a) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(a) * Math.cos(this.pitch)), this.dist);
+      // It pulls away a little as it speeds up.
+      eye = add(eye, l.velocity, -0.035);
+    }
+    this.shoot(eye, target, camUp, up, centre, this.mode === 'onboard' ? 0.06 : 0.25, fov, near, 0, this.clock);
+    const o = this.origin;
+    this.drone.pose(l, o, dt, this.clock, this.gaze, this.mode === 'onboard');
+    this.field.group.position.set(-o.x, -o.y, -o.z);
+    // The sun's rays are parallel, so the drone's shadow falls inside the same narrow beam however high it is.
+    const high = Math.max(0, p.y), far = 8 * 1.35 ** Math.ceil(Math.log(1 + high / this.sunDir.y / 4) / Math.log(1.35));
+    this.shine(this.mode === 'onboard' ? 2.6 : 1, far); this.sun.shadow.camera.layers.enable(GROUND);
+    this.sun.shadow.needsUpdate = true;
     return true;
   }
 

@@ -102,6 +102,12 @@ impl Quat {
         Self { w: libm::cos(angle / 2.0), x: 0.0, y: 0.0, z: libm::sin(angle / 2.0) }
     }
 
+    /// `axis` must have length 1.
+    pub fn about(axis: Vec3, angle: f64) -> Self {
+        let s = libm::sin(angle / 2.0);
+        Self { w: libm::cos(angle / 2.0), x: axis.x * s, y: axis.y * s, z: axis.z * s }
+    }
+
     pub fn conj(self) -> Self {
         Self { w: self.w, x: -self.x, y: -self.y, z: -self.z }
     }

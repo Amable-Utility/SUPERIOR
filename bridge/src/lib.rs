@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
+use superior_core::drone::{Drone, Flight, Loading, Mode, Order, Sticks};
 use superior_core::environment::Environment;
 use superior_core::path::{Goal, Path, estimate};
 use superior_core::rocket::{Build, Catalog};
@@ -72,9 +73,29 @@ enum Question {
         slot: Slot,
         command: Command,
     },
+    /// Weigh a drone and work out how hard each fan has to work.
+    DroneReport {
+        loading: Loading,
+        site: Site,
+    },
+    /// Put a drone on the ground, facing north, with a full battery.
+    DroneReady {
+        loading: Loading,
+        site: Site,
+    },
+    DroneOrder {
+        order: Order,
+    },
+    /// Fly on with the sticks held like this.
+    DroneFly {
+        seconds: f64,
+        sticks: Sticks,
+        mode: Mode,
+    },
 }
 
 pub struct Bridge {
+    drone: Option<Flight>,
     catalog: Catalog,
     real: BTreeMap<String, f64>,
     worlds: BTreeMap<Slot, World>,
@@ -83,7 +104,7 @@ pub struct Bridge {
 impl Default for Bridge {
     fn default() -> Self {
         let catalog = Catalog::bundled();
-        Self { real: catalog.densities.clone(), catalog, worlds: BTreeMap::new() }
+        Self { real: catalog.densities.clone(), catalog, worlds: BTreeMap::new(), drone: None }
     }
 }
 
@@ -175,6 +196,32 @@ impl Bridge {
             Question::Command { slot, command } => {
                 self.worlds.get_mut(&slot).ok_or("nothing is on the pad")?.sync_in(&[command]);
                 Ok(Value::Null)
+            }
+            Question::DroneReport { loading, site } => {
+                let env = environment(&site)?;
+                to_json(Drone::new(&loading)?.report(env.atmosphere.at(env.ground_m).density_kg_m3))
+            }
+            Question::DroneReady { loading, site } => {
+                let flight = Flight::new(
+                    Drone::new(&loading)?,
+                    environment(&site)?,
+                    site.latitude_deg,
+                    site.longitude_deg,
+                );
+                to_json(self.drone.insert(flight).look())
+            }
+            Question::DroneOrder { order } => {
+                self.drone.as_mut().ok_or("no drone is out")?.order(order);
+                Ok(Value::Null)
+            }
+            Question::DroneFly { seconds, sticks, mode } => {
+                let flight = self.drone.as_mut().ok_or("no drone is out")?;
+                let all = [sticks.throttle, sticks.yaw, sticks.pitch, sticks.roll];
+                if !(0.0..=LONGEST_RUN_S).contains(&seconds) || !all.iter().all(|s| s.abs() <= 1.0) {
+                    return Err("that is not a stick position".into());
+                }
+                flight.run(seconds, sticks, mode);
+                to_json(flight.look())
             }
         }
     }

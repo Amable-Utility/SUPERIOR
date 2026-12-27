@@ -4,10 +4,12 @@
 //! `environment` and `body`. `tests/world.rs` checks it against textbook answers.
 //! Rockets sit on top: `rocket`, `propulsion`, `aero`. `path` is the route a player draws and
 //! `guidance` steers along it. `world` flies them.
+//! `drone` is the other thing that flies: four fans, a battery and a flight controller in the same world.
 
 pub mod aero;
 pub mod atmosphere;
 pub mod body;
+pub mod drone;
 pub mod earth;
 pub mod environment;
 pub mod guidance;

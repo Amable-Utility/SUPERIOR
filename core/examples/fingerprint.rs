@@ -2,6 +2,7 @@
 //! `core/check-wasm.mjs` compares the WASM value with the one from `tests/environment.rs`.
 
 use superior_core::atmosphere::{Atmosphere, SolarActivity};
+use superior_core::drone::{Drone, Flight, Loading, Mode, Order, Sticks};
 use superior_core::environment::Environment;
 use superior_core::rocket::{Build, Catalog};
 use superior_core::wind::Wind;
@@ -57,6 +58,24 @@ pub extern "C" fn fingerprint() -> u64 {
         }
         add(world.time());
         add(world.summary().apogee_m);
+    }
+    // A drone with a lopsided load, flown in every mode until it crashes.
+    let load =
+        Loading { battery: "long".into(), battery_at: [0.0, 0.0], cargo_kg: 0.7, cargo_at: [0.1, -0.05] };
+    let mut drone = Flight::new(
+        Drone::new(&load).unwrap(),
+        Environment::earth("jet_stream", 1400.0).unwrap(),
+        32.94,
+        -106.92,
+    );
+    drone.order(Order::TakeOff);
+    for i in 0..1500 {
+        let mode = [Mode::Steady, Mode::Tilt, Mode::Manual][(i / 500) as usize];
+        let s = |k: i32| f64::from((i / 60 * k) % 5 - 2) / 2.0;
+        drone.run(1.0 / 60.0, Sticks { throttle: s(3).max(-0.4), yaw: s(7), pitch: s(1), roll: s(4) }, mode);
+        let l = drone.look();
+        let (p, q) = (l.position, l.attitude);
+        [p.x, p.y, p.z, q.w, q.x, q.y, q.z, l.battery.left, l.battery.volts].into_iter().for_each(&mut add);
     }
     hash
 }

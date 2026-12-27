@@ -2,7 +2,7 @@
 import { GROUND } from './outline.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { Layout, Site } from '../contract.ts';
+import type { Layout, Site, Wind } from '../contract.ts';
 import { model } from './models.ts';
 
 /** NASA's mobile launcher: its deck is this high, and the hole for the flames is this far west of its middle. */
@@ -81,6 +81,100 @@ function patches(spots: THREE.Matrix4[], wide: number, tall: number, low: number
   return many;
 }
 
+/** Plants and rocks from `from` metres outwards, denser near the middle. */
+function plant(g: THREE.Group, surface: string, low: number, sun: { x: number; y: number; z: number }, from: number, reach: number, more: number, shrubs = true): Promise<unknown>[] {
+  const plants: [string, number][] = surface === 'coast' ? [['tree', 150], ['shrub', 700]] : surface === 'desert_soil' ? [['shrub', 380], ['rock', 160]] : surface === 'dry_lakebed' ? [['rock', 60]] : [];
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  return plants.filter(([name]) => shrubs || name !== 'shrub').map(([name, count]) => model(`models/scenery/${name}.glb`).then(m => {
+    // The kit's plants are bright. Coastal scrub is dull.
+    const dull = (c: THREE.Mesh) => { const x = (c.material as THREE.MeshStandardMaterial).clone(); if (name !== 'rock') x.color.multiplyScalar(0.5).lerp(new THREE.Color(0x3a3a20), 0.45); return x; };
+    const spots = Array.from({ length: Math.round(count * more) }, () => {
+      const a = rnd() * Math.PI * 2, d = from + (name === 'tree' && from < 40 ? from : 0) + rnd() ** 1.6 * reach;
+      return new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(a) * d, low, Math.sin(a) * d), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6), new THREE.Vector3().setScalar(0.6 + rnd() * 0.9));
+    }).filter(q => !(q.elements[12]! < 0 && Math.abs(q.elements[14]!) < 34 && from > 40));
+    for (const c of m.children as THREE.Mesh[]) {
+      const many = new THREE.InstancedMesh(name === 'shrub' ? shrub() : c.geometry, dull(c), spots.length);
+      spots.forEach((q, i) => many.setMatrixAt(i, q));
+      many.frustumCulled = false; g.add(many);
+    }
+    g.add(patches(spots, name === 'tree' ? 1.2 : 0.75, name === 'tree' ? 5 : 0.7, low, sun));
+  }));
+}
+
+/** Leaves or grass painted on a small picture with holes. */
+function leaves(kind: 'bush' | 'grass', dry: boolean): THREE.Texture {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!;
+  let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, tint = (l: number) => dry ? `hsl(${46 + rnd() * 14} ${24 + rnd() * 12}% ${l + 12}%)` : `hsl(${72 + rnd() * 26} ${34 + rnd() * 16}% ${l}%)`;
+  if (kind === 'grass') for (let i = 0; i < 70; i++) {
+    const at = 20 + rnd() * 216, tall = 90 + rnd() * 150, lean = (rnd() - 0.5) * 110;
+    x.strokeStyle = tint(24 + rnd() * 12); x.lineWidth = 3 + rnd() * 4; x.beginPath(); x.moveTo(at, 256); x.quadraticCurveTo(at, 256 - tall * 0.6, at + lean, 256 - tall); x.stroke();
+  } else {
+    x.strokeStyle = '#3d3324'; for (let i = 0; i < 16; i++) { x.lineWidth = 2 + rnd() * 4; x.beginPath(); x.moveTo(128, 256); x.quadraticCurveTo(128 + (rnd() - 0.5) * 80, 190, 128 + (rnd() - 0.5) * 190, 70 + rnd() * 110); x.stroke(); }
+    for (let i = 0; i < 1500; i++) {
+      const a = Math.PI * (1 + rnd()), r = Math.sqrt(rnd()) * (96 + 26 * Math.sin(a * 7)), px = 128 + Math.cos(a) * r, py = 206 + Math.sin(a) * r * 1.35 + rnd() * 34;
+      // Lighter towards the top, where the sun is.
+      x.fillStyle = tint(10 + (1 - py / 256) * 22 + rnd() * 9); x.save(); x.translate(px, py); x.rotate(rnd() * 7); x.beginPath(); x.ellipse(0, 0, 3 + rnd() * 6, 2 + rnd() * 2.4, 0, 0, 7); x.fill(); x.restore();
+    }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+/** Many bunches of crossed pictures, a few faces each. */
+function bunches(kind: 'bush' | 'grass', dry: boolean, count: number, from: number, reach: number, sun: { x: number; y: number; z: number }): THREE.Object3D[] {
+  const sheets = kind === 'bush' ? 4 : 2, wide = kind === 'bush' ? 1.5 : 0.3, tall = kind === 'bush' ? 1.15 : 0.1;
+  const g = mergeGeometries(Array.from({ length: sheets * 2 }, (_, i) => new THREE.PlaneGeometry(wide, tall).translate(0, tall / 2 - tall * 0.03, 0).rotateY(i * Math.PI / sheets)));
+  // Each sheet has two faces, and all are lit from above like the ground, not like upright boards.
+  const n = g.attributes.normal!; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
+  const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ map: leaves(kind, dry), alphaTest: 0.45, roughness: 1 }), count);
+  let seed = 23; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const spots = Array.from({ length: count }, () => { const a = rnd() * 7, d = from + rnd() ** 1.5 * reach, k = 0.6 + rnd() * 0.8; return new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(a) * d, 0, Math.sin(a) * d), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6), new THREE.Vector3(k, k * (0.75 + rnd() * 0.5), k)); });
+  spots.forEach((q, i) => m.setMatrixAt(i, q)); m.frustumCulled = false;
+  return kind === 'bush' ? [m, patches(spots, 0.8, 0.9, 0, sun)] : [m];
+}
+
+/** The cloth disc a drone starts from, 1.5 m across. */
+function mat(): THREE.Mesh {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d')!;
+  x.fillStyle = '#e24a0c'; x.beginPath(); x.arc(256, 256, 256, 0, 7); x.fill();
+  x.strokeStyle = '#f4f2ee'; x.lineWidth = 16; x.beginPath(); x.arc(256, 256, 222, 0, 7); x.stroke();
+  x.lineWidth = 34; x.beginPath(); x.moveTo(190, 160); x.lineTo(190, 352); x.moveTo(322, 160); x.lineTo(322, 352); x.moveTo(190, 256); x.lineTo(322, 256); x.stroke();
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  const m = new THREE.Mesh(new THREE.CircleGeometry(0.75, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 })); m.position.y = 0.004; m.receiveShadow = true;
+  return m;
+}
+
+/** Which way the wind blows near the ground, degrees clockwise from north, and how far the windsock hangs down (as in assets/environment/wind.json). */
+const SOCK: Record<Wind, [number, number]> = { calm: [45, 1.4], light: [45, 0.75], jet_stream: [70, 0.1] };
+
+/** An open field to fly the drone in. Heights are from the ground. */
+export class Field {
+  readonly group = new THREE.Group();
+  private key = ''; private turnNo = 0; private sock: THREE.Object3D | null = null; private wind: Wind = 'light';
+  private shadow = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.5 }));
+  constructor() { this.shadow.receiveShadow = true; this.shadow.position.y = 0.002; }
+  /** Turns the windsock with the wind and lets it hang when there is little. */
+  blow(wind: Wind) {
+    this.wind = wind; if (!this.sock) return;
+    const [to, droop] = SOCK[wind], c = Math.cos(droop), n = Math.sin(droop), y = 5.64;
+    this.sock.rotation.y = Math.PI / 2 - to * Math.PI / 180;
+    // Everything but the pole turns about the top of the pole.
+    this.sock.traverse(o => { if (!(o instanceof THREE.Mesh)) return; o.geometry.computeBoundingBox(); if (o.geometry.boundingBox!.min.y > 1) { o.rotation.z = -droop; o.position.set(-n * y, y - c * y, 0); } });
+  }
+  async set(site: Site, sun: { x: number; y: number; z: number }) {
+    if (site.surface === this.key) return; this.key = site.surface;
+    const mine = ++this.turnNo, g = new THREE.Group(), jobs: Promise<unknown>[] = plant(g, site.surface, 0, sun, 11, 420, 1.3, false), dry = site.surface !== 'coast';
+    if (site.surface !== 'dry_lakebed') g.add(...bunches('bush', dry, dry ? 420 : 760, 9, 400, sun), ...bunches('grass', dry, dry ? 900 : 5200, 1.1, 85, sun));
+    const put = async (path: string, x: number, z: number, turn = 0) => { const m = await model(path); m.position.set(x, 0, z); m.rotation.y = turn; g.add(m); return m; };
+    jobs.push(put('models/scenery/windsock.glb', 7, -8).then(m => { if (mine === this.turnNo) { this.sock = m; this.blow(this.wind); } }), put('models/scenery/hangar.glb', -46, -66, 0.6), put('models/scenery/ground_station.glb', 38, -52, 0.4));
+    // Pairs of cones every so far to the north, to judge distance by.
+    const cones = [10, 20, 40, 80, 160].flatMap(d => [-2.5, 2.5].map(x => new THREE.ConeGeometry(0.15, 0.5, 16).translate(x, 0.25, -d)));
+    g.add(new THREE.Mesh(mergeGeometries(cones), paint(0xe24a0c)), mat());
+    try { await Promise.all(jobs); } catch (e) { this.key = ''; throw e; }
+    if (mine !== this.turnNo) return;
+    this.group.clear(); this.group.add(g, this.shadow);
+  }
+}
+
 export class Place {
   version = 0;
   /** The walkway to the capsule, if this pad has one. */
@@ -128,24 +222,7 @@ export class Place {
     // Buildings: on the coast at their real distance, elsewhere a small camp.
     if (site.surface === 'coast') jobs.push(put('nasa/vab.glb', -5000, low, 180, Math.PI / 2));
     else if (site.surface !== 'concrete') jobs.push(put('models/scenery/hangar.glb', -70, low, -50, 0.9), put('models/scenery/ground_station.glb', 46, low, -42, 0.4));
-    const plants: [string, number][] = site.surface === 'coast' ? [['tree', 150], ['shrub', 700]] : site.surface === 'desert_soil' ? [['shrub', 380], ['rock', 160]] : site.surface === 'dry_lakebed' ? [['rock', 60]] : [];
-    let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    for (const [name, count] of plants) {
-      jobs.push(model(`models/scenery/${name}.glb`).then(m => {
-        // The kit's plants are bright. Coastal scrub is dull.
-        const dull = (c: THREE.Mesh) => { const x = (c.material as THREE.MeshStandardMaterial).clone(); if (name !== 'rock') x.color.multiplyScalar(0.5).lerp(new THREE.Color(0x3a3a20), 0.45); return x; };
-        const spots = Array.from({ length: count }, () => {
-          const a = rnd() * Math.PI * 2, d = (big ? 150 : 45) + rnd() ** 1.6 * 900;
-          return new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(a) * d, low, Math.sin(a) * d), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6), new THREE.Vector3().setScalar(0.6 + rnd() * 0.9));
-        }).filter(q => !(q.elements[12]! < 0 && Math.abs(q.elements[14]!) < 34));
-        for (const c of m.children as THREE.Mesh[]) {
-          const many = new THREE.InstancedMesh(name === 'shrub' ? shrub() : c.geometry, dull(c), spots.length);
-          spots.forEach((q, i) => many.setMatrixAt(i, q));
-          many.frustumCulled = false; g.add(many);
-        }
-        g.add(patches(spots, name === 'tree' ? 1.2 : 0.75, name === 'tree' ? 5 : 0.7, low, sun));
-      }));
-    }
+    jobs.push(...plant(g, site.surface, low, sun, big ? 150 : 45, 900, 1));
     await Promise.all(jobs);
     if (mine !== this.turnNo) return;
     this.ground_y = low;
