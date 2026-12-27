@@ -1,0 +1,204 @@
+{
+ "schema": "superior/build@1",
+ "id": "saturn_v",
+ "name": "Saturn V",
+ "description": "Apollo 11's rocket: three stages to orbit, with the lunar module aboard.",
+ "author": "SUPERIOR",
+ "based_on": null,
+ "stages": [
+  {
+   "stack": [
+    "escape_apollo",
+    "capsule_apollo",
+    "service_module"
+   ]
+  },
+  {
+   "stack": [
+    "adapter_apollo_lander",
+    "saturn_instrument_unit",
+    "sivb_tank_fuel",
+    "sivb_tank_oxidizer",
+    "engine_j2"
+   ]
+  },
+  {
+   "stack": [
+    "interstage_sivb",
+    "sii_tank_fuel",
+    "sii_tank_oxidizer",
+    "engine_j2_cluster"
+   ]
+  },
+  {
+   "stack": [
+    "interstage_sii",
+    "sic_tank_oxidizer",
+    "sic_intertank",
+    "sic_tank_fuel",
+    "engine_f1_cluster"
+   ],
+   "surface": [
+    {
+     "part": "fins_saturn",
+     "on": 4,
+     "offset_y_m": 3.2
+    }
+   ]
+  }
+ ],
+ "flight": {
+  "site": "lc_39a",
+  "aim": "orbit",
+  "height_m": 185000,
+  "azimuth_deg": 72.058,
+  "limit_g": 4
+ },
+ "expected": {
+  "provenance": "derived: tools/assetgen/assembly.py",
+  "length_m": 110.63,
+  "ideal_delta_v_m_s": 17092.3,
+  "firing_order": [
+   {
+    "stage": 3,
+    "ignition_mass_kg": 2946724.64,
+    "burnout_mass_kg": 767623.03,
+    "twr": 1.17,
+    "cg_from_nose_m": 76.703,
+    "cp_from_nose_m": 47.886,
+    "static_margin_cal": -2.86,
+    "static_margin_cal_burnout": -1.15,
+    "inertia_transverse_kg_m2": 832658310.33,
+    "burnout_g": 5.2
+   },
+   {
+    "stage": 2,
+    "ignition_mass_kg": 637129.37,
+    "burnout_mass_kg": 191965.17,
+    "twr": 0.83,
+    "cg_from_nose_m": 52.776,
+    "cp_from_nose_m": 30.666,
+    "static_margin_cal": -2.2,
+    "static_margin_cal_burnout": -0.43,
+    "inertia_transverse_kg_m2": 131631044.64,
+    "burnout_g": 2.74
+   },
+   {
+    "stage": 1,
+    "ignition_mass_kg": 159265.98,
+    "burnout_mass_kg": 51953.01,
+    "twr": 0.66,
+    "cg_from_nose_m": 30.295,
+    "cp_from_nose_m": 16.991,
+    "static_margin_cal": -1.32,
+    "static_margin_cal_burnout": -0.25,
+    "inertia_transverse_kg_m2": 13285205.02,
+    "burnout_g": 2.03
+   },
+   {
+    "stage": 0,
+    "ignition_mass_kg": 27774.91,
+    "burnout_mass_kg": 8916.84,
+    "twr": 0.33,
+    "cg_from_nose_m": 13.557,
+    "cp_from_nose_m": 9.523,
+    "static_margin_cal": -0.4,
+    "static_margin_cal_burnout": -0.29,
+    "inertia_transverse_kg_m2": 99939.4,
+    "burnout_g": 1.04
+   }
+  ],
+  "placements": [
+   {
+    "part": "escape_apollo",
+    "stage": 0,
+    "base_y_m": 101.83
+   },
+   {
+    "part": "capsule_apollo",
+    "stage": 0,
+    "base_y_m": 98.83
+   },
+   {
+    "part": "service_module",
+    "stage": 0,
+    "base_y_m": 94.23
+   },
+   {
+    "part": "adapter_apollo_lander",
+    "stage": 1,
+    "base_y_m": 85.7
+   },
+   {
+    "part": "saturn_instrument_unit",
+    "stage": 1,
+    "base_y_m": 84.79
+   },
+   {
+    "part": "sivb_tank_fuel",
+    "stage": 1,
+    "base_y_m": 75.29
+   },
+   {
+    "part": "sivb_tank_oxidizer",
+    "stage": 1,
+    "base_y_m": 73.69
+   },
+   {
+    "part": "engine_j2",
+    "stage": 1,
+    "base_y_m": 72.73
+   },
+   {
+    "part": "interstage_sivb",
+    "stage": 2,
+    "base_y_m": 66.93
+   },
+   {
+    "part": "sii_tank_fuel",
+    "stage": 2,
+    "base_y_m": 50.43
+   },
+   {
+    "part": "sii_tank_oxidizer",
+    "stage": 2,
+    "base_y_m": 48.83
+   },
+   {
+    "part": "engine_j2_cluster",
+    "stage": 2,
+    "base_y_m": 47.53
+   },
+   {
+    "part": "interstage_sii",
+    "stage": 3,
+    "base_y_m": 42.06
+   },
+   {
+    "part": "sic_tank_oxidizer",
+    "stage": 3,
+    "base_y_m": 26.59
+   },
+   {
+    "part": "sic_intertank",
+    "stage": 3,
+    "base_y_m": 19.94
+   },
+   {
+    "part": "sic_tank_fuel",
+    "stage": 3,
+    "base_y_m": 13.74
+   },
+   {
+    "part": "engine_f1_cluster",
+    "stage": 3,
+    "base_y_m": -0.0
+   },
+   {
+    "part": "fins_saturn",
+    "stage": 3,
+    "base_y_m": 3.2
+   }
+  ]
+ }
+}

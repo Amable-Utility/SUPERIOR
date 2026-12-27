@@ -14,6 +14,10 @@ pub struct Engine {
     pub residual: f64,
     pub throttle: [f64; 2],
     pub restarts: u32,
+    /// How far the nozzle can swivel to steer. 0 if it is fixed.
+    pub gimbal_deg: f64,
+    /// Identical engines side by side. Thrust and flow below are for one of them.
+    pub count: u32,
     pub kind: Kind,
 }
 
@@ -24,10 +28,13 @@ pub enum Class {
     Liquid,
     Hybrid,
     Electric,
+    None,
 }
 
 #[derive(Clone, Debug)]
 pub enum Kind {
+    /// A capsule that rides without an engine of its own.
+    None,
     /// Thrust history, with the impulse delivered by each point.
     Solid {
         curve: Vec<(f64, f64)>,
@@ -47,8 +54,22 @@ pub enum Kind {
 }
 
 impl Engine {
+    pub fn none() -> Self {
+        Self {
+            id: "none".into(),
+            propellant_kg: 0.0,
+            residual: 0.0,
+            throttle: [1.0, 1.0],
+            restarts: 0,
+            gimbal_deg: 0.0,
+            count: 1,
+            kind: Kind::None,
+        }
+    }
+
     pub fn class(&self) -> Class {
         match self.kind {
+            Kind::None => Class::None,
             Kind::Solid { .. } => Class::Solid,
             Kind::Fluid { hybrid: true, .. } => Class::Hybrid,
             Kind::Fluid { .. } => Class::Liquid,
@@ -56,8 +77,10 @@ impl Engine {
         }
     }
 
+    /// Thrust of one engine of the cluster.
     pub fn thrust(&self, burn_time_s: f64, throttle: f64, ambient_pa: f64) -> f64 {
         match &self.kind {
+            Kind::None => 0.0,
             Kind::Solid { curve, .. } if burn_time_s < self.burn_time() => interp(curve, burn_time_s),
             Kind::Solid { .. } => 0.0,
             Kind::Fluid { gross_n, exit_area_m2, .. } => {
@@ -76,10 +99,10 @@ impl Engine {
         }
     }
 
-    /// Propellant flow for engines that draw from a tank.
+    /// Propellant flow of one engine that draws from a tank.
     pub fn flow(&self, throttle: f64) -> f64 {
         match self.kind {
-            Kind::Solid { .. } => 0.0,
+            Kind::None | Kind::Solid { .. } => 0.0,
             Kind::Fluid { flow_kg_s, .. } | Kind::Electric { flow_kg_s, .. } => flow_kg_s * throttle,
         }
     }
@@ -102,6 +125,7 @@ impl Engine {
     /// Effective exhaust speed in vacuum, for delta-v.
     pub fn exhaust_speed(&self) -> f64 {
         match &self.kind {
+            Kind::None => 0.0,
             Kind::Solid { impulse, .. } => impulse[impulse.len() - 1] / self.propellant_kg,
             Kind::Fluid { gross_n, flow_kg_s, .. } => gross_n / flow_kg_s,
             Kind::Electric { thrust_n, flow_kg_s } => thrust_n / flow_kg_s,
@@ -119,7 +143,10 @@ pub(crate) struct Record {
     id: String,
     #[serde(rename = "type")]
     class: Class,
-    propellant_mass_kg: f64,
+    /// Missing means the tanks decide.
+    propellant_mass_kg: Option<f64>,
+    #[serde(default)]
+    gimbal_deg: f64,
     #[serde(default)]
     residual_fraction: f64,
     throttle: [f64; 2],
@@ -164,14 +191,17 @@ impl TryFrom<Record> for Engine {
                 flow_kg_s: r.mass_flow_kg_s,
                 hybrid: r.class == Class::Hybrid,
             },
+            Class::None => Kind::None,
             Class::Electric => Kind::Electric { thrust_n: r.thrust_vacuum_n, flow_kg_s: r.mass_flow_kg_s },
         };
         Ok(Self {
             id: r.id,
-            propellant_kg: r.propellant_mass_kg,
+            propellant_kg: r.propellant_mass_kg.unwrap_or(f64::INFINITY),
             residual: r.residual_fraction,
             throttle: r.throttle,
             restarts: r.restarts,
+            gimbal_deg: r.gimbal_deg,
+            count: 1,
             kind,
         })
     }

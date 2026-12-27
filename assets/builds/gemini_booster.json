@@ -1,0 +1,103 @@
+{
+ "schema": "superior/build@1",
+ "id": "gemini_booster",
+ "name": "Gemini on a Shuttle booster",
+ "description": "Real parts, made-up mix: Gemini, a Centaur stage and one Shuttle booster.",
+ "author": "SUPERIOR",
+ "based_on": null,
+ "stages": [
+  {
+   "stack": [
+    "capsule_gemini"
+   ]
+  },
+  {
+   "stack": [
+    "adapter_305_305",
+    "centaur_tank_fuel",
+    "centaur_tank_oxidizer",
+    "engine_rl10"
+   ]
+  },
+  {
+   "stack": [
+    "adapter_305_371",
+    "booster_srb"
+   ]
+  }
+ ],
+ "flight": {
+  "site": "lc_39a",
+  "aim": "orbit",
+  "height_m": 200000,
+  "azimuth_deg": 90,
+  "limit_g": 6
+ },
+ "expected": {
+  "provenance": "derived: tools/assetgen/assembly.py",
+  "length_m": 59.56,
+  "ideal_delta_v_m_s": 12708.6,
+  "firing_order": [
+   {
+    "stage": 2,
+    "ignition_mass_kg": 596699.74,
+    "burnout_mass_kg": 97699.74,
+    "twr": 2.09,
+    "cg_from_nose_m": 38.571,
+    "cp_from_nose_m": 7.691,
+    "static_margin_cal": -8.32,
+    "static_margin_cal_burnout": -7.31,
+    "inertia_transverse_kg_m2": 80800209.88
+   },
+   {
+    "stage": 1,
+    "ignition_mass_kg": 23280.16,
+    "burnout_mass_kg": 4170.8,
+    "twr": 0.48,
+    "cg_from_nose_m": 12.014,
+    "cp_from_nose_m": 3.129,
+    "static_margin_cal": -2.39,
+    "static_margin_cal_burnout": -1.0,
+    "inertia_transverse_kg_m2": 289433.3,
+    "burnout_g": 2.69
+   }
+  ],
+  "placements": [
+   {
+    "part": "capsule_gemini",
+    "stage": 0,
+    "base_y_m": 54.23
+   },
+   {
+    "part": "adapter_305_305",
+    "stage": 1,
+    "base_y_m": 53.03
+   },
+   {
+    "part": "centaur_tank_fuel",
+    "stage": 1,
+    "base_y_m": 47.03
+   },
+   {
+    "part": "centaur_tank_oxidizer",
+    "stage": 1,
+    "base_y_m": 45.33
+   },
+   {
+    "part": "engine_rl10",
+    "stage": 1,
+    "base_y_m": 44.63
+   },
+   {
+    "part": "adapter_305_371",
+    "stage": 2,
+    "base_y_m": 40.23
+   },
+   {
+    "part": "booster_srb",
+    "stage": 2,
+    "base_y_m": 0.0
+   }
+  ]
+ }
+}

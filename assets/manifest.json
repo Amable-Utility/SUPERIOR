@@ -12,26 +12,44 @@
   {
    "path": "builds/first_flight.json",
    "kind": "data",
-   "bytes": 1500,
-   "sha256": "4f46e4b73c0a877f53c399f8c18f1dc9b01c0ccdf508368a0acd1e854281d656"
+   "bytes": 1502,
+   "sha256": "c3f55393ca8ff4fd712b9037a4e7149f0ca79daad6a6c36f800bba896398123a"
+  },
+  {
+   "path": "builds/gemini_booster.json",
+   "kind": "data",
+   "bytes": 1923,
+   "sha256": "c79af636e6da941c7af36d919c948fd5d1529f250ccccf7ca39441b643695f32"
   },
   {
    "path": "builds/hybrid_hauler.json",
    "kind": "data",
-   "bytes": 1600,
-   "sha256": "f4024566e926fb432bf312a6f72090b77afc2b27a7264814da07cd87e2e34067"
+   "bytes": 1622,
+   "sha256": "aecf79f39397860157e1668a83e67d7082403272e7f7be9a2dce548ca440a6b9"
+  },
+  {
+   "path": "builds/mercury_redstone.json",
+   "kind": "data",
+   "bytes": 1709,
+   "sha256": "7a46078384a8ed4d0556cb01c377185f1f0b7633214dd630be2f4468f855ad8b"
+  },
+  {
+   "path": "builds/saturn_v.json",
+   "kind": "data",
+   "bytes": 3796,
+   "sha256": "1775975afafb05946c88804219a311b80a81973fb63eaa13ffe7f619e6ff60eb"
   },
   {
    "path": "builds/space_shot.json",
    "kind": "data",
-   "bytes": 1989,
-   "sha256": "a30e7ba967853c9dad332e1bbd36c8963a28713a638c714fccd321dc019f98d2"
+   "bytes": 2014,
+   "sha256": "5c8e6e3bbe1e7466b5a11f2eeab11fece6b3c5ba10cc0b5a4de8c27de8dc714f"
   },
   {
    "path": "builds/two_step.json",
    "kind": "data",
-   "bytes": 2154,
-   "sha256": "e5b88ca978f443e5ce87132d7d7fe13ba9a4b03384b213baa40f3c82e70954c3"
+   "bytes": 2157,
+   "sha256": "4ba3c163831a70ea98087d49cb12512e257f9f4fd124c3174be0f1cda80717a0"
   },
   {
    "path": "environment/atmosphere.json",
@@ -60,8 +78,8 @@
   {
    "path": "environment/sites.json",
    "kind": "data",
-   "bytes": 924,
-   "sha256": "dbe0ca2bb53a68941354625719faf05ab3faf03f620d4c113ecd79989ba5e2a7"
+   "bytes": 1486,
+   "sha256": "276cdeae500d1b8f73f9e581d5c94df10ae2cb98f375bf4018d962c9657b306e"
   },
   {
    "path": "environment/surfaces.json",
@@ -88,10 +106,160 @@
    "sha256": "b74ab10ddaff3376a18d71eadde713b822526b73ece28869605c8b02a3ec814a"
   },
   {
+   "path": "materials/densities.json",
+   "kind": "data",
+   "bytes": 1398,
+   "sha256": "10d103d6c969ce0050466e37a4bcdef0603e2b53776aacd98af9246c3233b0b2"
+  },
+  {
    "path": "materials/materials.json",
    "kind": "data",
-   "bytes": 6725,
-   "sha256": "b3d5f462e95f5dbc0224aac6d5f7a4f4f4d918b14e3f42be6fe894ad5aebafee"
+   "bytes": 8970,
+   "sha256": "4989ee561d6a66cb931d378c9a399344a643b70bc71802fec63ccd84dfb523a3"
+  },
+  {
+   "path": "models/parts/adapter_152_178.glb",
+   "kind": "model",
+   "bytes": 46396,
+   "sha256": "a471ce0b78930d3fc6dd8413b5ea1a677f009a2dbbbe13b65bbaab6b8ba25c15",
+   "triangles": 1440,
+   "nodes": [
+    "adapter_152_178"
+   ],
+   "bounds_min": [-0.8936, 0.0, -0.8936],
+   "bounds_max": [0.8936, 2.6, 0.8936]
+  },
+  {
+   "path": "models/parts/adapter_152_305.glb",
+   "kind": "model",
+   "bytes": 46400,
+   "sha256": "f3c64dca15f8db0c4a9306c542a0f6c427a3ba4ae287564dedfa167e472cc7bf",
+   "triangles": 1440,
+   "nodes": [
+    "adapter_152_305"
+   ],
+   "bounds_min": [-1.5311, 0.0, -1.5311],
+   "bounds_max": [1.5311, 2.6, 1.5311]
+  },
+  {
+   "path": "models/parts/adapter_178_305.glb",
+   "kind": "model",
+   "bytes": 46396,
+   "sha256": "b20c7e41a6243d6efa5128aca5e412423be1dd78f8f290722e02ffb10e6cd65c",
+   "triangles": 1440,
+   "nodes": [
+    "adapter_178_305"
+   ],
+   "bounds_min": [-1.5311, 0.0, -1.5311],
+   "bounds_max": [1.5311, 2.2, 1.5311]
+  },
+  {
+   "path": "models/parts/adapter_305_305.glb",
+   "kind": "model",
+   "bytes": 46396,
+   "sha256": "a5778bf779aa4baae6381cf089ae4fe018ddc53db4cdc005434a72242148b643",
+   "triangles": 1440,
+   "nodes": [
+    "adapter_305_305"
+   ],
+   "bounds_min": [-1.5311, 0.0, -1.5311],
+   "bounds_max": [1.5311, 1.2, 1.5311]
+  },
+  {
+   "path": "models/parts/adapter_305_371.glb",
+   "kind": "model",
+   "bytes": 46400,
+   "sha256": "39f4d7c17ecc39c08259fe5836f1b4c3c32fa8a0fb31ff1cf84baac6c5a7e31d",
+   "triangles": 1440,
+   "nodes": [
+    "adapter_305_371"
+   ],
+   "bounds_min": [-1.8624, 0.0, -1.8624],
+   "bounds_max": [1.8624, 4.4, 1.8624]
+  },
+  {
+   "path": "models/parts/adapter_305_391.glb",
+   "kind": "model",
+   "bytes": 46396,
+   "sha256": "b1aed83b5fd906579fcd3f11284abb944465eb26980ec7a3bd3a3a6376d1bc6f",
+   "triangles": 1440,
+   "nodes": [
+    "adapter_305_391"
+   ],
+   "bounds_min": [-1.9628, 0.0, -1.9628],
+   "bounds_max": [1.9628, 4.4, 1.9628]
+  },
+  {
+   "path": "models/parts/adapter_305_660.glb",
+   "kind": "model",
+   "bytes": 46340,
+   "sha256": "7244e7e8360d0e7f69b8a3b067a2e72579e55d111190a9aaba881c6bf5d64d25",
+   "triangles": 1440,
+   "nodes": [
+    "adapter_305_660"
+   ],
+   "bounds_min": [-3.3132, 0.0, -3.3132],
+   "bounds_max": [3.3132, 5.0, 3.3132]
+  },
+  {
+   "path": "models/parts/adapter_391_371.glb",
+   "kind": "model",
+   "bytes": 46356,
+   "sha256": "ce8293705b226978ced469a4731256636f97dd9056db7053ab9432fa544de123",
+   "triangles": 1440,
+   "nodes": [
+    "adapter_391_371"
+   ],
+   "bounds_min": [-1.9628, 0.0, -1.9628],
+   "bounds_max": [1.9628, 4.0, 1.9628]
+  },
+  {
+   "path": "models/parts/adapter_660_371.glb",
+   "kind": "model",
+   "bytes": 46348,
+   "sha256": "4f143aae2146e39dd7bb284b3be8a77ae965438732da46b488e19e76a661c608",
+   "triangles": 1440,
+   "nodes": [
+    "adapter_660_371"
+   ],
+   "bounds_min": [-3.3132, 0.0, -3.3132],
+   "bounds_max": [3.3132, 5.0, 3.3132]
+  },
+  {
+   "path": "models/parts/adapter_660_841.glb",
+   "kind": "model",
+   "bytes": 46344,
+   "sha256": "6f9958a7d85682d8c952257882306b5d4f106f651f1cbb44b5e7791eae845a6a",
+   "triangles": 1440,
+   "nodes": [
+    "adapter_660_841"
+   ],
+   "bounds_min": [-4.2218, 0.0, -4.2218],
+   "bounds_max": [4.2218, 5.0, 4.2218]
+  },
+  {
+   "path": "models/parts/adapter_apollo.glb",
+   "kind": "model",
+   "bytes": 42060,
+   "sha256": "63624885d4c9845b6b705c51201c49bbe764c682c65830f04ea6b2363a6ada0b",
+   "triangles": 1296,
+   "nodes": [
+    "adapter_apollo"
+   ],
+   "bounds_min": [-3.3132, 0.0, -3.3132],
+   "bounds_max": [3.3132, 8.53, 3.3132]
+  },
+  {
+   "path": "models/parts/adapter_apollo_lander.glb",
+   "kind": "model",
+   "bytes": 42088,
+   "sha256": "0f5ec03e16e024d977acd673f0a6c95c57ba7b85a07d62219a1384dc65803d01",
+   "triangles": 1296,
+   "nodes": [
+    "adapter_apollo_lander"
+   ],
+   "bounds_min": [-3.3132, 0.0, -3.3132],
+   "bounds_max": [3.3132, 8.53, 3.3132]
   },
   {
    "path": "models/parts/avionics_bay.glb",
@@ -130,6 +298,54 @@
    "bounds_max": [0.1542, 0.3048, 0.1542]
   },
   {
+   "path": "models/parts/capsule_apollo.glb",
+   "kind": "model",
+   "bytes": 23072,
+   "sha256": "d6952cbe278ddac0912fcf31679a689849ac0b22ac401351a2e471c265d041ea",
+   "triangles": 1080,
+   "nodes": [
+    "heat_shield"
+   ],
+   "bounds_min": [-1.955, -0.5, -1.955],
+   "bounds_max": [1.955, -0.0, 1.955]
+  },
+  {
+   "path": "models/parts/centaur_tank_fuel.glb",
+   "kind": "model",
+   "bytes": 70228,
+   "sha256": "1c5662e9e465bdd3a19b14e6d091f4b7c382d021d66f25ecaa78c399429a7ce8",
+   "triangles": 2556,
+   "nodes": [
+    "centaur_tank_fuel"
+   ],
+   "bounds_min": [-1.5311, 0.0, -1.5311],
+   "bounds_max": [1.5311, 6.0, 1.5311]
+  },
+  {
+   "path": "models/parts/centaur_tank_oxidizer.glb",
+   "kind": "model",
+   "bytes": 61632,
+   "sha256": "af35e45422f30628fc2c76ba7fc78744e9fd1ad4c72fa75255f8c7d05dd573a9",
+   "triangles": 2268,
+   "nodes": [
+    "centaur_tank_oxidizer"
+   ],
+   "bounds_min": [-1.5311, 0.0, -1.5311],
+   "bounds_max": [1.5311, 1.7, 1.5311]
+  },
+  {
+   "path": "models/parts/engine_a7.glb",
+   "kind": "model",
+   "bytes": 124424,
+   "sha256": "83aa7367e4b735d534a6705f59361bbe3e4aab626206fdcdcc854ed1bd349fe0",
+   "triangles": 4936,
+   "nodes": [
+    "engine_a7"
+   ],
+   "bounds_min": [-0.8936, 0.0, -0.8936],
+   "bounds_max": [0.8936, 3.65, 0.8936]
+  },
+  {
    "path": "models/parts/engine_electric.glb",
    "kind": "model",
    "bytes": 43276,
@@ -140,6 +356,18 @@
    ],
    "bounds_min": [-0.1524, -0.0136, -0.1524],
    "bounds_max": [0.1524, 0.12, 0.1524]
+  },
+  {
+   "path": "models/parts/engine_f1_cluster.glb",
+   "kind": "model",
+   "bytes": 608320,
+   "sha256": "75b8ea982344cddbb7f8f73a2d20c3ed9441aee7b76052270579a24d1c40925a",
+   "triangles": 24264,
+   "nodes": [
+    "engine_f1_cluster"
+   ],
+   "bounds_min": [-5.1631, 0.0, -5.1631],
+   "bounds_max": [5.1631, 13.74, 5.1631]
   },
   {
    "path": "models/parts/engine_hybrid.glb",
@@ -154,6 +382,30 @@
    "bounds_max": [0.1542, 1.4, 0.1542]
   },
   {
+   "path": "models/parts/engine_j2.glb",
+   "kind": "model",
+   "bytes": 158412,
+   "sha256": "61f2a7c5593d050b2f08e869761748cbda274d2b88952060e85ef3c0e4154ccc",
+   "triangles": 6040,
+   "nodes": [
+    "engine_j2"
+   ],
+   "bounds_min": [-3.3132, -3.35, -3.3132],
+   "bounds_max": [3.3132, 0.96, 3.3132]
+  },
+  {
+   "path": "models/parts/engine_j2_cluster.glb",
+   "kind": "model",
+   "bytes": 614932,
+   "sha256": "8e932a58a8e568fcf783c17b8798d4396bd201a614cce8464d98c27cb1643377",
+   "triangles": 24920,
+   "nodes": [
+    "engine_j2_cluster"
+   ],
+   "bounds_min": [-5.0501, -3.35, -5.0501],
+   "bounds_max": [5.0501, 1.3, 5.0501]
+  },
+  {
    "path": "models/parts/engine_liquid.glb",
    "kind": "model",
    "bytes": 121804,
@@ -164,6 +416,66 @@
    ],
    "bounds_min": [-0.1542, -0.15, -0.1542],
    "bounds_max": [0.1542, 1.0801, 0.1542]
+  },
+  {
+   "path": "models/parts/engine_lmde.glb",
+   "kind": "model",
+   "bytes": 114904,
+   "sha256": "b4603f05e1666cf5bdbc4e5f252531018503b0ef5eeafd9b2e94a83b40617fa0",
+   "triangles": 4568,
+   "nodes": [
+    "engine_lmde"
+   ],
+   "bounds_min": [-1.5311, -2.3, -1.5311],
+   "bounds_max": [1.5311, 0.5, 1.5311]
+  },
+  {
+   "path": "models/parts/engine_nstar.glb",
+   "kind": "model",
+   "bytes": 74664,
+   "sha256": "dfaf5c37039e2549eed9302c3595751f1837a42d6d82cefa5ac7b7fc3d3ba77c",
+   "triangles": 2640,
+   "nodes": [
+    "engine_nstar"
+   ],
+   "bounds_min": [-0.765, -0.12, -0.765],
+   "bounds_max": [0.765, 0.6, 0.765]
+  },
+  {
+   "path": "models/parts/engine_oms.glb",
+   "kind": "model",
+   "bytes": 114960,
+   "sha256": "f837d052fd9a7bf31d856f1c44523071d862fd1563c649e4ab46046a0a1611a6",
+   "triangles": 4568,
+   "nodes": [
+    "engine_oms"
+   ],
+   "bounds_min": [-1.5311, -1.96, -1.5311],
+   "bounds_max": [1.5311, 0.5, 1.5311]
+  },
+  {
+   "path": "models/parts/engine_rl10.glb",
+   "kind": "model",
+   "bytes": 130656,
+   "sha256": "82e1cc1011de686c7551d0fce26249b832ff7d2b344879ec376d7850afe4cc7d",
+   "triangles": 5112,
+   "nodes": [
+    "engine_rl10"
+   ],
+   "bounds_min": [-1.5311, -3.4, -1.5311],
+   "bounds_max": [1.5311, 0.7, 1.5311]
+  },
+  {
+   "path": "models/parts/engine_rs25_cluster.glb",
+   "kind": "model",
+   "bytes": 541624,
+   "sha256": "81e43f5c4e21d1a77b970ac83a46d185e14f8957835ef6411ca7248281f9e92b",
+   "triangles": 21640,
+   "nodes": [
+    "engine_rs25_cluster"
+   ],
+   "bounds_min": [-4.2218, 0.0, -4.2218],
+   "bounds_max": [4.2218, 6.6, 4.2218]
   },
   {
    "path": "models/parts/engine_solid.glb",
@@ -178,6 +490,54 @@
    "bounds_max": [0.1542, 1.05, 0.1542]
   },
   {
+   "path": "models/parts/escape_apollo.glb",
+   "kind": "model",
+   "bytes": 67280,
+   "sha256": "af62bae80a2bff0e8aa6b8c014f5591d5d2aa461060f6cbde9fd2ad01d2eade7",
+   "triangles": 2336,
+   "nodes": [
+    "escape_apollo"
+   ],
+   "bounds_min": [-1.9746, 0.0, -1.9746],
+   "bounds_max": [1.9746, 8.8, 1.9746]
+  },
+  {
+   "path": "models/parts/escape_mercury.glb",
+   "kind": "model",
+   "bytes": 49064,
+   "sha256": "c693293e26bd8fc59518385d590306ca4daca7b7ff845f6cc87fd0beceb92209",
+   "triangles": 1664,
+   "nodes": [
+    "escape_mercury"
+   ],
+   "bounds_min": [-0.3511, -0.0073, -0.4129],
+   "bounds_max": [0.3908, 5.18, 0.2863]
+  },
+  {
+   "path": "models/parts/et_tank_fuel.glb",
+   "kind": "model",
+   "bytes": 62280,
+   "sha256": "d023bcaf14d364d5ca6923e9b6f48ab42a53703b36bfed9b859b491fe1401ef9",
+   "triangles": 2268,
+   "nodes": [
+    "et_tank_fuel"
+   ],
+   "bounds_min": [-4.2218, 0.0, -4.2218],
+   "bounds_max": [4.2218, 28.9, 4.2218]
+  },
+  {
+   "path": "models/parts/et_tank_oxidizer.glb",
+   "kind": "model",
+   "bytes": 62296,
+   "sha256": "8aef190387b5e283b5dd2b7a5d5c7d5bdad25f8f68cdc5fc1a995bcf6a91c2ff",
+   "triangles": 2268,
+   "nodes": [
+    "et_tank_oxidizer"
+   ],
+   "bounds_min": [-4.2218, 0.0, -4.2218],
+   "bounds_max": [4.2218, 9.1, 4.2218]
+  },
+  {
    "path": "models/parts/fins_large.glb",
    "kind": "model",
    "bytes": 17096,
@@ -188,6 +548,30 @@
    ],
    "bounds_min": [-0.3963, 0.0, -0.3963],
    "bounds_max": [0.3963, 0.762, 0.3963]
+  },
+  {
+   "path": "models/parts/fins_redstone.glb",
+   "kind": "model",
+   "bytes": 15272,
+   "sha256": "5210c276373a1650c366f7e65f848676011a1e99e4c627c2d97e398a44c04fde",
+   "triangles": 256,
+   "nodes": [
+    "fins_redstone"
+   ],
+   "bounds_min": [-1.393, 0.0, -1.393],
+   "bounds_max": [1.393, 1.9, 1.393]
+  },
+  {
+   "path": "models/parts/fins_saturn.glb",
+   "kind": "model",
+   "bytes": 15264,
+   "sha256": "08f8ccff06712cd2dd97b2778d789279e7095ff1494ef104e4a902f1b1c25304",
+   "triangles": 256,
+   "nodes": [
+    "fins_saturn"
+   ],
+   "bounds_min": [-6.0139, 0.0, -6.0139],
+   "bounds_max": [6.0139, 3.6, 6.0139]
   },
   {
    "path": "models/parts/fins_small.glb",
@@ -214,6 +598,30 @@
    "bounds_max": [0.1542, 0.4, 0.1542]
   },
   {
+   "path": "models/parts/interstage_sii.glb",
+   "kind": "model",
+   "bytes": 41308,
+   "sha256": "c3cdc60600fddfc9cf982b68f4bf255e6a776ce3b32f1dd30b4245a96ea330c7",
+   "triangles": 1296,
+   "nodes": [
+    "interstage_sii"
+   ],
+   "bounds_min": [-5.0501, 0.0, -5.0501],
+   "bounds_max": [5.0501, 5.47, 5.0501]
+  },
+  {
+   "path": "models/parts/interstage_sivb.glb",
+   "kind": "model",
+   "bytes": 42056,
+   "sha256": "9b90099f5d8e9c258f5dcad10277df2879eb7496b4bd46deff9e3932c8ba070a",
+   "triangles": 1296,
+   "nodes": [
+    "interstage_sivb"
+   ],
+   "bounds_min": [-5.0501, 0.0, -5.0501],
+   "bounds_max": [5.0501, 5.8, 5.0501]
+  },
+  {
    "path": "models/parts/nose_von_karman.glb",
    "kind": "model",
    "bytes": 97824,
@@ -236,6 +644,18 @@
    ],
    "bounds_min": [-0.1542, 0.0, -0.1542],
    "bounds_max": [0.1542, 0.6, 0.1542]
+  },
+  {
+   "path": "models/parts/rcs_apollo.glb",
+   "kind": "model",
+   "bytes": 95704,
+   "sha256": "c2f7f527c3d15a357b08cd9b905f551a0448fbdd8e9a8babd1fab64609e8213a",
+   "triangles": 3328,
+   "nodes": [
+    "rcs_apollo"
+   ],
+   "bounds_min": [-2.178, 0.0, -2.178],
+   "bounds_max": [2.178, 1.2, 2.178]
   },
   {
    "path": "models/parts/rcs_module.glb",
@@ -262,6 +682,138 @@
    "bounds_max": [0.1542, 0.8254, 0.1542]
   },
   {
+   "path": "models/parts/redstone_instruments.glb",
+   "kind": "model",
+   "bytes": 69984,
+   "sha256": "f85de41b8ae781fe3417e117d7c13bad636b4b2e11b5f00cc0a2f911d67a5907",
+   "triangles": 2568,
+   "nodes": [
+    "redstone_instruments"
+   ],
+   "bounds_min": [-0.8936, 0.0, -0.8936],
+   "bounds_max": [0.8936, 3.24, 0.8936]
+  },
+  {
+   "path": "models/parts/redstone_tank_fuel.glb",
+   "kind": "model",
+   "bytes": 71608,
+   "sha256": "3a9ae58f932011da0a0862ce1493d89d95d06e526c2a9535c68c4208a1f2cb0d",
+   "triangles": 2568,
+   "nodes": [
+    "redstone_tank_fuel"
+   ],
+   "bounds_min": [-0.8936, 0.0, -0.8936],
+   "bounds_max": [0.8936, 5.3, 0.8936]
+  },
+  {
+   "path": "models/parts/redstone_tank_oxidizer.glb",
+   "kind": "model",
+   "bytes": 67304,
+   "sha256": "3320a32fc2110e749ac02a875463835d5143b73750e670806aa5a42fb3586544",
+   "triangles": 2424,
+   "nodes": [
+    "redstone_tank_oxidizer"
+   ],
+   "bounds_min": [-0.8936, 0.0, -0.8936],
+   "bounds_max": [0.8936, 5.1, 0.8936]
+  },
+  {
+   "path": "models/parts/saturn_instrument_unit.glb",
+   "kind": "model",
+   "bytes": 60984,
+   "sha256": "ada66616d8d3b95662a6383487d951c72697aa5a979a8e868c40ebe5787b5b6f",
+   "triangles": 2256,
+   "nodes": [
+    "saturn_instrument_unit"
+   ],
+   "bounds_min": [-3.3132, -0.08, -3.3132],
+   "bounds_max": [3.3132, 0.99, 3.3132]
+  },
+  {
+   "path": "models/parts/sic_intertank.glb",
+   "kind": "model",
+   "bytes": 67224,
+   "sha256": "af5e1a78bd10b4239ee726a1f65721cbc3527c2deb35a15c2160dc455ada6f54",
+   "triangles": 2424,
+   "nodes": [
+    "sic_intertank"
+   ],
+   "bounds_min": [-5.074, 0.0, -5.0501],
+   "bounds_max": [5.0501, 6.65, 5.0501]
+  },
+  {
+   "path": "models/parts/sic_tank_fuel.glb",
+   "kind": "model",
+   "bytes": 66508,
+   "sha256": "9d3ef4eae47a3367864c23a2341b999e26a2d00131acc04831e882c5892bccff",
+   "triangles": 2424,
+   "nodes": [
+    "sic_tank_fuel"
+   ],
+   "bounds_min": [-5.074, 0.0, -5.0501],
+   "bounds_max": [5.0501, 6.2, 5.0501]
+  },
+  {
+   "path": "models/parts/sic_tank_oxidizer.glb",
+   "kind": "model",
+   "bytes": 68164,
+   "sha256": "bd2f0b6046c7b5394d23d4ad3ad0b438d57b77cf353b3b2f27a566e53d0f2764",
+   "triangles": 2424,
+   "nodes": [
+    "sic_tank_oxidizer"
+   ],
+   "bounds_min": [-5.074, 0.0, -5.0501],
+   "bounds_max": [5.0501, 15.47, 5.0501]
+  },
+  {
+   "path": "models/parts/sii_tank_fuel.glb",
+   "kind": "model",
+   "bytes": 67856,
+   "sha256": "671c3a176fabbc5b64ae114cf3c5f26a6c3f7b762c28eec4377eb2d181273bfd",
+   "triangles": 2436,
+   "nodes": [
+    "sii_tank_fuel"
+   ],
+   "bounds_min": [-5.0501, 0.0, -5.0501],
+   "bounds_max": [5.0501, 16.5, 5.0501]
+  },
+  {
+   "path": "models/parts/sii_tank_oxidizer.glb",
+   "kind": "model",
+   "bytes": 60940,
+   "sha256": "bc61485bd0506ee6e1e8d849d63f3706887fc3808e1fb090d64e8086144ad925",
+   "triangles": 2256,
+   "nodes": [
+    "sii_tank_oxidizer"
+   ],
+   "bounds_min": [-5.0501, 0.0, -5.0501],
+   "bounds_max": [5.0501, 1.6, 5.0501]
+  },
+  {
+   "path": "models/parts/sivb_tank_fuel.glb",
+   "kind": "model",
+   "bytes": 72252,
+   "sha256": "e89a8e81f8229cc8b843d22ecf618fa3b6056253b0dbd7d804624ab041cd50ba",
+   "triangles": 2568,
+   "nodes": [
+    "sivb_tank_fuel"
+   ],
+   "bounds_min": [-3.3132, 0.0, -3.3132],
+   "bounds_max": [3.3132, 9.5, 3.3132]
+  },
+  {
+   "path": "models/parts/sivb_tank_oxidizer.glb",
+   "kind": "model",
+   "bytes": 60948,
+   "sha256": "5efc268d4885eca4fdaa6864c6c6a3e8ea5c05950ed4ffce19b5cdc802ac341f",
+   "triangles": 2256,
+   "nodes": [
+    "sivb_tank_oxidizer"
+   ],
+   "bounds_min": [-3.3132, 0.0, -3.3132],
+   "bounds_max": [3.3132, 1.6, 3.3132]
+  },
+  {
    "path": "models/parts/tank_fuel.glb",
    "kind": "model",
    "bytes": 70368,
@@ -284,6 +836,42 @@
    ],
    "bounds_min": [-0.1542, 0.0, -0.1542],
    "bounds_max": [0.1542, 2.1543, 0.1542]
+  },
+  {
+   "path": "models/parts/tank_storable.glb",
+   "kind": "model",
+   "bytes": 66116,
+   "sha256": "dd6f3963a1886cab7211ae3334f401ce5fe7329f9cbe925225dea1370cc04d49",
+   "triangles": 2544,
+   "nodes": [
+    "tank_storable"
+   ],
+   "bounds_min": [-1.5311, 0.0, -1.5311],
+   "bounds_max": [1.5311, 1.6, 1.5311]
+  },
+  {
+   "path": "models/parts/wing_shuttle.glb",
+   "kind": "model",
+   "bytes": 3332,
+   "sha256": "b60e6c1230165a720ddabd5f1a6b6db69607fb17505a0f11fcdf39207cda6b6f",
+   "triangles": 32,
+   "nodes": [
+    "wing_shuttle"
+   ],
+   "bounds_min": [-11.905, 0.0, -0.75],
+   "bounds_max": [11.905, 13.3, 0.75]
+  },
+  {
+   "path": "models/parts/wing_x15.glb",
+   "kind": "model",
+   "bytes": 2672,
+   "sha256": "e262036b6d9ff7c25f598f0b8b012f33a95c9be855a94663104ddf7312f938fb",
+   "triangles": 32,
+   "nodes": [
+    "wing_x15"
+   ],
+   "bounds_min": [-3.322, 0.0, -0.09],
+   "bounds_max": [3.322, 3.1, 0.09]
   },
   {
    "path": "models/planet/earth.glb",
@@ -515,22 +1103,94 @@
    "bounds_max": [0.1686, 3.801, 0.2292]
   },
   {
+   "path": "nasa/agena.glb",
+   "kind": "model",
+   "bytes": 280192,
+   "sha256": "293ad706584a982d3e61cf16cc294e5a9e86dbc89971403b8efb2d49b8aad2ce"
+  },
+  {
+   "path": "nasa/apollo_command_module.glb",
+   "kind": "model",
+   "bytes": 30496,
+   "sha256": "4fd40012f2cadc08756a4f0008c4ca0d2c2938aaeed3cb8a5a64bce5bc7d2257"
+  },
+  {
+   "path": "nasa/apollo_service_module.glb",
+   "kind": "model",
+   "bytes": 150244,
+   "sha256": "0096fef11be9aec6214ff4d3b6f7aca4c8e6d4bdcb8b0688e59f8c0aa6e5e894"
+  },
+  {
+   "path": "nasa/capsule_gemini.glb",
+   "kind": "model",
+   "bytes": 425648,
+   "sha256": "16c6b69475517cf0bc417c71edbb5669b4308608fba320203b60d7c2d0deb935"
+  },
+  {
+   "path": "nasa/capsule_mercury.glb",
+   "kind": "model",
+   "bytes": 1021220,
+   "sha256": "e73bfa0e063a3feb591bfc260b41a0107f0b20ecd6028b6211a2f92a0587607f"
+  },
+  {
+   "path": "nasa/crawler.glb",
+   "kind": "model",
+   "bytes": 1400804,
+   "sha256": "dd8c35fb4b24b91799cb10979156c208d38a37b415a13cd3372e63cdd8314e82"
+  },
+  {
+   "path": "nasa/dsn_dish.glb",
+   "kind": "model",
+   "bytes": 1488088,
+   "sha256": "41336254c6f2810b431a558ffda3acefaf5b081fd9af05862546b950143fb31e"
+  },
+  {
+   "path": "nasa/external_tank.glb",
+   "kind": "model",
+   "bytes": 237824,
+   "sha256": "a23ad754dcfb3350172c090787499644c40fa90a42c567da84ee14cb61e43d72"
+  },
+  {
+   "path": "nasa/lunar_module.glb",
+   "kind": "model",
+   "bytes": 647356,
+   "sha256": "78dd721c3c38f6293981e1f3d2bb4485918366fcde302252e00b84c0b3a34956"
+  },
+  {
+   "path": "nasa/mobile_launcher.glb",
+   "kind": "model",
+   "bytes": 839200,
+   "sha256": "f5e554f970cad41a81f3e69f7209715cc0d5e6827723657a86212538cac8b8aa"
+  },
+  {
+   "path": "nasa/solid_booster.glb",
+   "kind": "model",
+   "bytes": 148476,
+   "sha256": "cba347b8e8d6e29d2aebe23b62915e4a4c5292cfefc125cb272ebbd8ea0db3c0"
+  },
+  {
+   "path": "nasa/vab.glb",
+   "kind": "model",
+   "bytes": 149704,
+   "sha256": "97e418924158a372e30ed5ef4b99a11c5e32d750ef7971c7b77982c7aed54bf7"
+  },
+  {
    "path": "parts/catalogue.json",
    "kind": "data",
-   "bytes": 11113,
-   "sha256": "441d2f97a389f86b41207bc940ad4d96f17f3057ecfdfbd7a66c7eead7e1b9a1"
+   "bytes": 108131,
+   "sha256": "e544f7fe4ec1691cdf3903669c4470f60030b01c656aa23c5c93232c01521f9b"
   },
   {
    "path": "propulsion/engines.json",
    "kind": "data",
-   "bytes": 5289,
-   "sha256": "f3196d64653a94b3afdf348abf64e37c2ad8537a4a959c4854b76ee3fc23366e"
+   "bytes": 12430,
+   "sha256": "1f3d0a7fd12d4f607059ee25a9eab928b54e1ea2681440ff3d798ca7091150b2"
   },
   {
    "path": "propulsion/propellants.json",
    "kind": "data",
-   "bytes": 687,
-   "sha256": "1f4c471036655e298c1afb40a3981a9420dd0e5273335ea9db4eaa274da73d28"
+   "bytes": 1112,
+   "sha256": "734daf2a2dd4ec51b5eec30cc1353bb95392faf784083cd7f4746757f5b8e8bc"
   },
   {
    "path": "vehicles/liquid_lv4.json",

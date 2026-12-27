@@ -2,14 +2,16 @@
 //! Stations run from the nose tip towards the tail, as in the asset files.
 
 use crate::math::interp;
-use crate::propulsion::{Class, Engine, EngineFile};
+use crate::propulsion::{Class, Engine, EngineFile, Kind};
 use core::f64::consts::PI;
 use libm::{log, sqrt};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 const PARTS_JSON: &str = include_str!("../../assets/parts/catalogue.json");
 const ENGINES_JSON: &str = include_str!("../../assets/propulsion/engines.json");
+const DENSITIES_JSON: &str = include_str!("../../assets/materials/densities.json");
 const DRAG_JSON: &str = include_str!("../../assets/aero/drag.json");
 /// Player builds borrow this table until drag is worked out from their parts.
 const BUILD_DRAG: &str = "hyak1";
@@ -18,6 +20,8 @@ const G0: f64 = 9.80665;
 /// Everything a build can refer to.
 #[derive(Clone, Debug)]
 pub struct Catalog {
+    /// kg per cubic metre. Every weight in a build is a volume times one of these.
+    pub densities: BTreeMap<String, f64>,
     parts: Vec<Part>,
     engines: Vec<Engine>,
     drag: Vec<DragTable>,
@@ -65,19 +69,30 @@ pub struct Fins {
     pub sweep: f64,
     #[serde(rename = "leading_edge_from_nose_m", default)]
     pub leading_edge: f64,
+    /// Radius of the body they stand on.
+    #[serde(rename = "body_radius_m", default)]
+    pub body_radius: f64,
+    /// A pair of wings in one plane. They lift one way only.
+    #[serde(default)]
+    pub planar: bool,
 }
 
+/// A place where the body widens or narrows. That is where a body makes lift.
 #[derive(Clone, Copy, Debug)]
-pub struct BoatTail {
+pub struct Shoulder {
+    pub stage: usize,
+    /// Where the lift acts.
     pub station: f64,
-    pub length: f64,
-    pub end_radius: f64,
+    /// Radius squared behind it, less radius squared in front, m2.
+    pub change: f64,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub struct Parachute {
     #[serde(rename = "diameter_m")]
     pub diameter: f64,
+    #[serde(default = "one")]
+    pub count: u32,
     pub cd: f64,
     pub deploy: Deploy,
     /// The same canopy opening further, not a second one.
@@ -87,7 +102,7 @@ pub struct Parachute {
 
 impl Parachute {
     pub fn drag_area(&self) -> f64 {
-        self.cd * PI * self.diameter * self.diameter / 4.0
+        f64::from(self.count) * self.cd * PI * self.diameter * self.diameter / 4.0
     }
 }
 
@@ -106,6 +121,8 @@ pub struct Stage {
     pub fins: Vec<Fins>,
     pub front: f64,
     pub back: f64,
+    /// Widest body radius of this stage.
+    pub radius: f64,
 }
 
 impl Stage {
@@ -120,8 +137,13 @@ pub struct Rocket {
     pub length: f64,
     pub radius: f64,
     pub area: f64,
-    pub nose: f64,
-    pub boat_tail: Option<BoatTail>,
+    pub shoulders: Vec<Shoulder>,
+    /// (station, body radius) from nose to tail.
+    pub outline: Vec<(f64, f64)>,
+    /// The tower that pulls a capsule clear in an emergency. Dropped once the climb is safe.
+    pub escape_tower: Option<Lump>,
+    /// How the top of the rocket falls once it is alone: a capsule settles blunt end first.
+    pub capsule: bool,
     pub drag: Vec<(f64, f64)>,
     pub stages: Vec<Stage>,
     pub parachutes: Vec<Parachute>,
@@ -154,13 +176,25 @@ pub fn mass_properties(lumps: impl Iterator<Item = Lump> + Clone) -> MassPropert
 impl Rocket {
     /// Mass properties of a run of stages. `left` is the propellant remaining in every stage, kg.
     pub fn mass(&self, stages: Range<usize>, left: &[f64]) -> MassProperties {
+        let tower = self.escape_tower.filter(|_| stages.start == 0);
         let lumps = stages.flat_map(|i| {
             let s = &self.stages[i];
             let full = s.propellant();
             let share = if full > 0.0 { left[i] / full } else { 0.0 };
             s.dry.iter().copied().chain(s.loads.iter().map(move |l| l.at(share)))
         });
-        mass_properties(lumps)
+        mass_properties(lumps.chain(tower))
+    }
+
+    /// Body radius at a station.
+    pub fn radius_at(&self, station: f64) -> f64 {
+        interp(&self.outline, station)
+    }
+
+    /// Widest cross-section of a run of stages.
+    pub fn frontal_area(&self, stages: Range<usize>) -> f64 {
+        let r = self.stages[stages].iter().map(|s| s.radius).fold(0.0, f64::max);
+        PI * r * r
     }
 
     pub fn full_tanks(&self) -> Vec<f64> {
@@ -169,33 +203,63 @@ impl Rocket {
 
     /// What the builder screen shows, stage by stage in firing order.
     pub fn report(&self) -> Report {
-        let air = [101_325.0, 0.0];
+        let mut rocket = self.clone();
         let full = self.full_tanks();
         let mut delta_v = 0.0;
-        let mut stages = vec![];
+        let mut stages: Vec<StageReport> = vec![];
         for i in (0..self.stages.len()).rev() {
             let s = &self.stages[i];
-            let loaded = self.mass(0..i + 1, &full);
+            if s.engine.class() == Class::None {
+                continue;
+            }
+            let loaded = rocket.mass(0..i + 1, &full);
             let mut after = full.clone();
             after[i] *= s.engine.residual;
-            let empty = self.mass(0..i + 1, &after);
+            let empty = rocket.mass(0..i + 1, &after);
             let (_, cp) = crate::aero::centre_of_pressure(self, 0..i + 1, 0.0);
             delta_v += s.engine.exhaust_speed() * log(loaded.mass / empty.mass);
             // Shortly after ignition; the first stage pushes against sea-level air.
-            let thrust = s.engine.thrust(0.34, 1.0, air[usize::from(!stages.is_empty())]);
+            let count = f64::from(s.engine.count);
+            let start = if stages.is_empty() { 101_325.0 } else { 0.0 };
+            let thrust = count * s.engine.thrust(0.34, 1.0, start);
+            let (peak_g, burn_time_s) = self.peak_acceleration(i, loaded.mass, empty.mass, start);
             stages.push(StageReport {
                 stage: i,
+                engine: s.engine.id.clone(),
+                engines: s.engine.count,
                 ignition_mass_kg: loaded.mass,
                 burnout_mass_kg: empty.mass,
+                propellant_kg: full[i],
+                thrust_n: thrust,
                 twr: thrust / (loaded.mass * G0),
+                start_acceleration_m_s2: thrust / loaded.mass
+                    - if stages.is_empty() { G0 } else { 0.0 },
+                burnout_g: count * s.engine.thrust(0.34, 1.0, 0.0) / (empty.mass * G0),
+                peak_g,
+                burn_time_s,
+                steers: s.engine.gimbal_deg > 0.0,
                 cg_from_nose_m: loaded.station,
                 cp_from_nose_m: cp,
                 static_margin_cal: (cp - loaded.station) / (2.0 * self.radius),
                 static_margin_cal_burnout: (cp - empty.station) / (2.0 * self.radius),
                 inertia_transverse_kg_m2: loaded.transverse,
             });
+            rocket.escape_tower = None;
         }
         Report { length_m: self.length, ideal_delta_v_m_s: delta_v, firing_order: stages }
+    }
+
+    /// Hardest push of a stage with no engine shut down early, in g, and how long it burns.
+    fn peak_acceleration(&self, stage: usize, full: f64, empty: f64, start_pa: f64) -> (f64, f64) {
+        let e = &self.stages[stage].engine;
+        let count = f64::from(e.count);
+        if let Kind::Solid { curve, .. } = &e.kind {
+            let g = |t: f64, f: f64| f / ((full - (full - empty) * e.burnt_share(t)) * G0);
+            return (curve.iter().map(|&(t, f)| count * g(t, f)).fold(0.0, f64::max), e.burn_time());
+        }
+        let first = e.thrust(0.0, 1.0, start_pa) / full;
+        let last = e.thrust(0.0, 1.0, 0.0) / empty;
+        (count * first.max(last) / G0, (full - empty) / (count * e.flow(1.0)))
     }
 
     pub fn drag_coefficient(&self, mach: f64) -> f64 {
@@ -213,9 +277,20 @@ pub struct Report {
 #[derive(Clone, Debug, Serialize)]
 pub struct StageReport {
     pub stage: usize,
+    pub engine: String,
+    pub engines: u32,
     pub ignition_mass_kg: f64,
     pub burnout_mass_kg: f64,
+    pub propellant_kg: f64,
+    pub thrust_n: f64,
     pub twr: f64,
+    /// How fast it picks up speed at ignition. The first stage has to beat gravity.
+    pub start_acceleration_m_s2: f64,
+    /// Felt by the crew as the tanks run dry, all engines still running.
+    pub burnout_g: f64,
+    pub peak_g: f64,
+    pub burn_time_s: f64,
+    pub steers: bool,
     pub cg_from_nose_m: f64,
     pub cp_from_nose_m: f64,
     pub static_margin_cal: f64,
@@ -236,6 +311,9 @@ pub struct BuildStage {
     pub stack: Vec<String>,
     #[serde(default)]
     pub surface: Vec<SurfacePart>,
+    /// Share of the liquid tanks that is filled.
+    #[serde(default = "full")]
+    pub fill: f64,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -254,15 +332,25 @@ impl Build {
 
 impl Catalog {
     pub fn bundled() -> Self {
-        Self::from_json(PARTS_JSON, ENGINES_JSON, DRAG_JSON).expect("bundled catalogue is valid")
+        Self::from_json(PARTS_JSON, ENGINES_JSON, DRAG_JSON, DENSITIES_JSON).expect("bundled catalogue is valid")
     }
 
-    pub fn from_json(parts: &str, engines: &str, drag: &str) -> Result<Self, String> {
+    pub fn from_json(parts: &str, engines: &str, drag: &str, densities: &str) -> Result<Self, String> {
         let err = |e: serde_json::Error| e.to_string();
         let parts: PartFile = serde_json::from_str(parts).map_err(err)?;
         let engines: EngineFile = serde_json::from_str(engines).map_err(err)?;
         let drag: DragFile = serde_json::from_str(drag).map_err(err)?;
+        let densities: DensityFile = serde_json::from_str(densities).map_err(err)?;
+        for p in &parts.parts {
+            let used = p.made_of.iter().map(|m| &m.material).chain(p.tanks.iter().map(|t| &t.material));
+            for m in used {
+                if !densities.density_kg_m3.contains_key(m) {
+                    return Err(format!("{} is made of {m}, which has no density", p.id));
+                }
+            }
+        }
         Ok(Self {
+            densities: densities.density_kg_m3,
             parts: parts.parts,
             engines: engines.engines.into_iter().map(Engine::try_from).collect::<Result<_, _>>()?,
             drag: drag.tables,
@@ -271,6 +359,22 @@ impl Catalog {
 
     fn part(&self, id: &str) -> Option<&Part> {
         self.parts.iter().find(|p| p.id == id)
+    }
+
+    pub fn ids(&self) -> impl Iterator<Item = &str> {
+        self.parts.iter().map(|p| p.id.as_str())
+    }
+
+    /// Dry weight of a part and its centre of gravity above the part's aft face.
+    pub fn weigh(&self, id: &str) -> Option<(f64, f64)> {
+        self.part(id).map(|p| self.weigh_part(p))
+    }
+
+    fn weigh_part(&self, p: &Part) -> (f64, f64) {
+        let of = |m: &Piece| self.densities[&m.material] * m.volume_m3;
+        let mass: f64 = p.made_of.iter().map(of).sum();
+        let moment: f64 = p.made_of.iter().map(|m| of(m) * m.at_m).sum();
+        (mass, moment / mass)
     }
 
     pub fn engine(&self, id: &str) -> Result<&Engine, String> {
@@ -295,20 +399,20 @@ impl Catalog {
         let flat: Vec<&Part> = build.stages.iter().flat_map(|s| s.stack.iter().map(part)).collect();
         for w in flat.windows(2) {
             let (upper, lower) = (w[0], w[1]);
-            let bottom = upper.node("bottom");
-            match (bottom, lower.node("top")) {
+            let over_interstage = upper.category == "engine" && lower.separates;
+            match (upper.node("bottom"), lower.node("top")) {
                 (_, None) => errors.push(format!("nothing can sit on top of {}", lower.id)),
-                (Some(a), Some(b)) if a.size_m != b.size_m => {
-                    errors.push(format!("{} and {} have different diameters", upper.id, lower.id));
-                }
-                (None, Some(_)) if !(upper.category == "engine" && lower.separates) => {
+                (None, Some(_)) if !over_interstage => {
                     errors
                         .push(format!("{} has no bottom node; put an interstage under an engine", upper.id));
+                }
+                (a, Some(b)) if a.or(upper.node("top")).is_some_and(|a| a.size_m != b.size_m) => {
+                    errors.push(format!("{} and {} have different diameters", upper.id, lower.id));
                 }
                 _ => {}
             }
         }
-        if flat.first().is_none_or(|p| p.category != "nose") {
+        if flat.first().is_none_or(|p| !["nose", "escape", "capsule"].contains(&p.category.as_str())) {
             errors.push("the first part must be a nose".into());
         }
         for (i, stage) in build.stages.iter().enumerate() {
@@ -316,13 +420,17 @@ impl Catalog {
             let engines: Vec<&&Part> = parts.iter().filter(|p| p.category == "engine").collect();
             let class = match engines[..] {
                 [e] => e.engine.as_ref().and_then(|id| self.engine(id).ok()).map(Engine::class),
+                // A capsule on top may ride without an engine of its own.
+                [] if i == 0 && build.stages.len() > 1 && parts.iter().any(|p| p.category == "capsule") => {
+                    Some(Class::None)
+                }
                 _ => None,
             };
             match class {
                 None => errors.push(format!("stage {} needs exactly one engine", i + 1)),
                 Some(Class::Liquid) => {
                     for kind in ["fuel", "oxidizer"] {
-                        if !parts.iter().any(|p| p.holds.as_deref() == Some(kind)) {
+                        if !parts.iter().any(|p| p.tanks.iter().any(|t| t.holds == kind)) {
                             errors.push(format!("stage {} needs a {kind} tank", i + 1));
                         }
                     }
@@ -331,6 +439,9 @@ impl Catalog {
                     errors.push("an electric engine cannot lift off".into());
                 }
                 _ => {}
+            }
+            if !(stage.fill > 0.0 && stage.fill <= 1.0) {
+                errors.push(format!("stage {} must be filled between 0 and 100%", i + 1));
             }
             for s in &stage.surface {
                 let host = usize::try_from(s.on).ok().and_then(|k| parts.get(k));
@@ -342,6 +453,9 @@ impl Catalog {
                     }
                     Some(_) if p.fins.is_none() => {
                         errors.push(format!("{} cannot be attached to a side", p.id));
+                    }
+                    Some(h) if p.fits.unwrap_or(p.diameter_m) != h.diameter_m => {
+                        errors.push(format!("{} is made for a different diameter than {}", p.id, h.id));
                     }
                     _ => {}
                 }
@@ -364,38 +478,73 @@ impl Catalog {
     fn join(&self, build: &Build) -> Result<Rocket, String> {
         let part = |id: &str| self.part(id).ok_or_else(|| format!("unknown part: {id}"));
         let mut station = 0.0;
-        let mut stages = vec![];
+        let mut stages: Vec<Stage> = vec![];
         let mut recovery = None;
-        for bs in &build.stages {
+        let mut escape_tower = None;
+        let mut capsule = false;
+        let mut outline = vec![(0.0, 0.0)];
+        let mut shoulders = vec![];
+        for (si, bs) in build.stages.iter().enumerate() {
             let (mut dry, mut loads, mut fins, mut fronts) = (vec![], vec![], vec![], vec![]);
             let front = station;
-            let mut engine = None;
+            let mut engine = Engine::none();
             for id in &bs.stack {
                 let p = part(id)?;
                 if let Some(e) = &p.engine {
-                    engine = Some(self.engine(e)?.clone());
+                    engine = Engine { count: p.count, ..self.engine(e)?.clone() };
                 }
             }
-            let engine = engine.ok_or("a stage has no engine")?;
+            let mut widest = 0.0;
             for id in &bs.stack {
                 let p = part(id)?;
-                let middle = station + p.length_m / 2.0;
                 let (length, radius) = (p.length_m, p.diameter_m / 2.0);
                 fronts.push(station);
-                dry.push(Lump { mass: p.dry_mass_kg, station: middle, length, radius, hollow: true });
-                if let Some(mass) = p.propellant_capacity_kg {
-                    let full =
-                        Lump { mass, station: middle, length: length * 0.92, radius: 0.146, hollow: false };
+                let (mass, height) = self.weigh_part(p);
+                let lump = Lump { mass, station: station + length - height, length, radius, hollow: true };
+                if p.category == "escape" {
+                    escape_tower = Some(lump);
+                } else {
+                    dry.push(lump);
+                }
+                capsule |= p.category == "capsule" && si == 0;
+                let base = station + length;
+                for t in &p.tanks {
+                    let depth = t.length_m * bs.fill;
+                    let full = Lump {
+                        mass: self.densities[&t.material] * t.volume_m3 * bs.fill,
+                        station: base - t.base_m - depth / 2.0,
+                        length: depth,
+                        radius: t.radius_m,
+                        hollow: false,
+                    };
                     loads.push(Load { full, settles: true });
                 }
-                if p.category == "engine" && matches!(engine.class(), Class::Solid | Class::Hybrid) {
-                    let mass = engine.propellant_kg;
-                    let full =
-                        Lump { mass, station: middle, length: length * 0.85, radius: 0.05, hollow: false };
+                if let Some(g) = &p.grain {
+                    let full = Lump {
+                        mass: engine.propellant_kg,
+                        station: base - g.base_m - g.length_m / 2.0,
+                        length: g.length_m,
+                        radius: g.radius_m,
+                        hollow: false,
+                    };
                     loads.push(Load { full, settles: false });
                 }
                 if !p.recovery.is_empty() && recovery.is_none() {
                     recovery = Some((station, p.recovery.clone()));
+                }
+                for &(s, r1) in &p.outline_m {
+                    let ((x0, r0), x1) = (outline[outline.len() - 1], station + s);
+                    widest = f64::max(widest, r1);
+                    if p.pointed && r1 > r0 {
+                        outline.extend(pointed_nose(x1 - x0, r1).into_iter().skip(1).map(|(x, r)| (x0 + x, r)));
+                    } else {
+                        outline.push((x1, r1));
+                    }
+                    if r1 != r0 {
+                        let share = if p.pointed { 0.5 } else { (1.0 + r1 / (r0 + r1)) / 3.0 };
+                        let change = r1 * r1 - r0 * r0;
+                        shoulders.push(Shoulder { stage: si, station: x0 + (x1 - x0) * share, change });
+                    }
                 }
                 station += length;
             }
@@ -411,20 +560,24 @@ impl Catalog {
                 let host = part(&bs.stack[on])?;
                 let mut f = p.fins.ok_or("only fins can be attached to a side")?;
                 f.leading_edge = fronts[on] + host.length_m - s.offset_y_m - p.length_m;
-                dry.push(fin_lump(&f, p.dry_mass_kg, p.diameter_m / 2.0));
+                if f.body_radius == 0.0 {
+                    f.body_radius = p.diameter_m / 2.0;
+                }
+                dry.push(fin_lump(&f, self.weigh_part(p).0));
                 fins.push(f);
             }
-            stages.push(Stage { engine, dry, loads, fins, front, back: station });
+            stages.push(Stage { engine, dry, loads, fins, front, back: station, radius: widest });
         }
         let (parachute_station, parachutes) = recovery.ok_or("no recovery bay")?;
-        let nose = part(&build.stages[0].stack[0])?;
-        let radius = nose.diameter_m / 2.0;
+        let radius = stages.iter().map(|s| s.radius).fold(0.0, f64::max);
         Ok(Rocket {
             length: station,
             radius,
             area: PI * radius * radius,
-            nose: nose.length_m,
-            boat_tail: None,
+            shoulders,
+            outline: tidy(outline),
+            escape_tower,
+            capsule,
             drag: self.drag(BUILD_DRAG)?,
             stages,
             parachutes,
@@ -447,8 +600,9 @@ impl Catalog {
                 hollow: true,
             })
             .collect();
+        let fins = Fins { body_radius: radius, ..v.fins.shape };
         if v.fins.mass_kg > 0.0 {
-            dry.push(fin_lump(&v.fins.shape, v.fins.mass_kg, radius));
+            dry.push(fin_lump(&fins, v.fins.mass_kg));
         }
         if let Some(c) = &v.motor_case {
             let (mass, station, length) = (c.mass_kg, c.cg_from_nose_m, c.length_m);
@@ -469,28 +623,36 @@ impl Catalog {
             })
             .collect();
         let nose = v.components.first().ok_or("vehicle has no components")?.length_m;
-        let boat_tail = v.components.iter().find_map(|c| {
-            c.aft_radius_m.map(|end_radius| BoatTail {
-                station: c.station_front_m,
-                length: c.length_m,
-                end_radius,
-            })
-        });
+        let nose_lift = Shoulder { stage: 0, station: nose / 2.0, change: radius * radius };
+        let mut shoulders = vec![nose_lift];
+        let mut outline = pointed_nose(nose, radius);
+        for c in &v.components {
+            if let Some(end) = c.aft_radius_m {
+                let station = c.station_front_m + c.length_m / 3.0 * (1.0 + end / (radius + end));
+                shoulders.push(Shoulder { stage: 0, station, change: end * end - radius * radius });
+                outline.push((c.station_front_m, radius));
+                outline.push((c.station_front_m + c.length_m, end));
+            }
+        }
+        outline.push((v.length_m, outline[outline.len() - 1].1));
         let bay = v.components.iter().find(|c| c.kind == "recovery");
         Ok(Rocket {
             length: v.length_m,
             radius,
             area: v.reference_area_m2,
-            nose,
-            boat_tail,
+            shoulders,
+            outline: tidy(outline),
+            escape_tower: None,
+            capsule: false,
             drag: self.drag(&v.aero_table)?,
             stages: vec![Stage {
                 engine: self.engine(&v.engine)?.clone(),
                 dry,
                 loads,
-                fins: vec![v.fins.shape],
+                fins: vec![fins],
                 front: 0.0,
                 back: v.length_m,
+                radius,
             }],
             parachutes: v.recovery,
             parachute_station: bay.map_or(nose, |c| c.station_front_m),
@@ -498,12 +660,41 @@ impl Catalog {
     }
 }
 
-fn fin_lump(f: &Fins, mass: f64, body_radius: f64) -> Lump {
+fn one() -> u32 {
+    1
+}
+
+fn full() -> f64 {
+    1.0
+}
+
+/// Outline points must move strictly tailwards. A step becomes a very short cone.
+fn tidy(points: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
+    let mut out: Vec<(f64, f64)> = vec![];
+    for (x, r) in points {
+        match out.last() {
+            Some(&(x0, r0)) if x <= x0 => {
+                if r != r0 {
+                    out.push((x0 + 1e-6, r));
+                }
+            }
+            _ => out.push((x, r)),
+        }
+    }
+    out
+}
+
+/// Width of a rounded nose grows roughly with the square root of the distance from its tip.
+fn pointed_nose(length: f64, radius: f64) -> Vec<(f64, f64)> {
+    (0..=16).map(|i| f64::from(i) / 16.0).map(|s| (s * length, radius * sqrt(s))).collect()
+}
+
+fn fin_lump(f: &Fins, mass: f64) -> Lump {
     Lump {
         mass,
         station: f.leading_edge + 0.6 * f.root,
         length: f.root,
-        radius: body_radius + 0.42 * f.span,
+        radius: f.body_radius + 0.42 * f.span,
         hollow: true,
     }
 }
@@ -522,18 +713,60 @@ impl Fins {
 struct Part {
     id: String,
     category: String,
-    dry_mass_kg: f64,
+    made_of: Vec<Piece>,
     length_m: f64,
     diameter_m: f64,
     attach_nodes: Vec<Node>,
-    propellant_capacity_kg: Option<f64>,
-    holds: Option<String>,
+    /// (distance from the front face, body radius)
+    #[serde(default)]
+    outline_m: Vec<(f64, f64)>,
+    /// A smooth nose rather than a cone.
+    #[serde(default)]
+    pointed: bool,
+    #[serde(default)]
+    tanks: Vec<Tank>,
+    grain: Option<Grain>,
     engine: Option<String>,
+    #[serde(default = "one")]
+    count: u32,
     fins: Option<Fins>,
+    /// Body diameter these fins are made for, if not their own.
+    fits: Option<f64>,
     #[serde(default)]
     separates: bool,
     #[serde(default)]
     recovery: Vec<Parachute>,
+}
+
+/// One entry of a part's bill of materials.
+#[derive(Clone, Debug, Deserialize)]
+struct Piece {
+    material: String,
+    volume_m3: f64,
+    at_m: f64,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct Tank {
+    holds: String,
+    material: String,
+    volume_m3: f64,
+    base_m: f64,
+    length_m: f64,
+    radius_m: f64,
+}
+
+/// Where a solid motor's propellant sits. How much there is comes from the engine preset.
+#[derive(Clone, Debug, Deserialize)]
+struct Grain {
+    base_m: f64,
+    length_m: f64,
+    radius_m: f64,
+}
+
+#[derive(Deserialize)]
+struct DensityFile {
+    density_kg_m3: BTreeMap<String, f64>,
 }
 
 impl Part {

@@ -7,6 +7,7 @@ import math
 
 import environment as env
 import physical as ph
+from weights import DENSITY
 
 MU, RE = 3.986004418e14, 6371000.0
 
@@ -31,6 +32,10 @@ def density_pressure_sound(z):
     return rho, p, a
 
 
+def node(part, which):
+    return next((n["size_m"] for n in part["attach_nodes"] if n["id"] == which), None)
+
+
 def check(build, parts):
     """Return a list of human-readable problems. Empty means the rocket can fly."""
     errors = []
@@ -40,77 +45,114 @@ def check(build, parts):
     if unknown:
         return [f"unknown part: {p}" for p in unknown]
     for upper, lower in zip(flat, flat[1:]):
-        a = {n["id"]: n for n in parts[upper]["attach_nodes"]}
-        b = {n["id"]: n for n in parts[lower]["attach_nodes"]}
+        a, b = node(parts[upper], "bottom"), node(parts[lower], "top")
         nozzle_over_interstage = parts[upper]["category"] == "engine" and parts[lower].get("separates")
-        if "top" not in b:
+        if b is None:
             errors.append(f"nothing can sit on top of {lower}")
-        elif "bottom" in a and a["bottom"]["size_m"] != b["top"]["size_m"]:
+        elif a is not None and a != b:
             errors.append(f"{upper} and {lower} have different diameters")
-        elif "bottom" not in a and not nozzle_over_interstage:
+        elif a is None and not nozzle_over_interstage:
             errors.append(f"{upper} has no bottom node; put an interstage under an engine")
-    if not flat or parts[flat[0]]["category"] != "nose":
+        elif a is None and node(parts[upper], "top") != b:
+            errors.append(f"{upper} and {lower} have different diameters")
+    if not flat or parts[flat[0]]["category"] not in ("nose", "escape", "capsule"):
         errors.append("the first part must be a nose")
     for i, st in enumerate(build["stages"]):
+        cats = [parts[p]["category"] for p in st["stack"]]
         engines = [p for p in st["stack"] if parts[p]["category"] == "engine"]
-        if len(engines) != 1:
+        # A capsule on top may ride without an engine of its own.
+        capsule_only = not engines and i == 0 and len(build["stages"]) > 1 and "capsule" in cats
+        if len(engines) != 1 and not capsule_only:
             errors.append(f"stage {i + 1} needs exactly one engine")
-        elif engines[0] == "engine_liquid":
-            held = {parts[p].get("holds") for p in st["stack"]}
+        elif engines and ENGINE_TYPES[parts[engines[0]]["engine"]] == "liquid":
+            held = {t["holds"] for p in st["stack"] for t in parts[p].get("tanks", [])}
             errors += [f"stage {i + 1} needs a {k} tank" for k in ("fuel", "oxidizer") if k not in held]
-        elif engines[0] == "engine_electric" and i == len(build["stages"]) - 1:
+        elif engines and ENGINE_TYPES[parts[engines[0]]["engine"]] == "electric" and i == len(build["stages"]) - 1:
             errors.append("an electric engine cannot lift off")
         for s in st.get("surface", []):
+            p = parts[s["part"]]
             if not 0 <= s["on"] < len(st["stack"]):
                 errors.append(f"{s['part']} is attached to a part that does not exist")
-            elif (s["offset_y_m"] < 0 or s["offset_y_m"] + parts[s["part"]]["length_m"]
-                  > parts[st["stack"][s["on"]]]["length_m"] + 1e-9):
+                continue
+            host = parts[st["stack"][s["on"]]]
+            if s["offset_y_m"] < 0 or s["offset_y_m"] + p["length_m"] > host["length_m"] + 1e-9:
                 errors.append(f"{s['part']} hangs off {st['stack'][s['on']]}")
-    if not any("parachutes" in parts[p] for p in flat):
+            if p.get("fits", p["diameter_m"]) != host["diameter_m"]:
+                errors.append(f"{s['part']} is made for a different diameter than {st['stack'][s['on']]}")
+    if not any("recovery" in parts[p] for p in flat):
         errors.append("add a recovery bay, or the rocket cannot land")
     return errors
+
+
+ENGINE_TYPES = {e["id"]: e["type"] for e in ph.engines()["engines"]}
+NO_ENGINE = {"id": "none", "type": "none", "propellant_mass_kg": 0.0}
+
+
+def weigh(part):
+    """Dry mass and its height above the part's aft face, from volumes and densities."""
+    items = [(DENSITY[i["material"]] * i["volume_m3"], i["at_m"]) for i in part["made_of"]]
+    m = sum(a for a, _ in items)
+    return m, sum(a * y for a, y in items) / m
 
 
 def assemble(build, parts, engines):
     """Stations run from the nose tip. Stages are listed top first and fire bottom first."""
     total = sum(parts[p]["length_m"] for st in build["stages"] for p in st["stack"])
-    x, placements, stages, fins = 0.0, [], [], []
+    x, placements, stages, fins, body, escape = 0.0, [], [], [], [], None
+    outline = [(0.0, 0.0)]
     for si, st in enumerate(build["stages"]):
-        dry, loads, front = [], [], x
-        engine = next(engines[parts[p]["engine"]] for p in st["stack"] if "engine" in parts[p])
-        fronts = []
+        dry, loads, front, fronts = [], [], x, []
+        engine, count, limit = NO_ENGINE, 1, math.inf
+        for p in st["stack"]:
+            if "engine" in parts[p]:
+                engine, count = engines[parts[p]["engine"]], parts[p].get("count", 1)
+                limit = engine.get("propellant_mass_kg", math.inf)
+        fill = st.get("fill", 1.0)
         for p in st["stack"]:
             d = parts[p]
-            length = d["length_m"]
+            length, r = d["length_m"], d["diameter_m"] / 2
             fronts.append(x)
-            dry.append((d["dry_mass_kg"], x + length / 2, length, ph_radius(d), True))
+            mass, height = weigh(d)
+            lump = (mass, x + length - height, length, r, True)
+            if d["category"] == "escape":
+                escape = lump
+            else:
+                dry.append(lump)
             placements.append({"part": p, "stage": si, "base_y_m": round(total - x - length, 5)})
-            cap = d.get("propellant_capacity_kg")
-            if cap:
-                loads.append([cap, x + length / 2, length * 0.92, 0.146, False])
+            for t in d.get("tanks", []):
+                loads.append([DENSITY[t["material"]] * t["volume_m3"] * fill,
+                              x + length - t["base_m"] - t["length_m"] * fill / 2, t["length_m"] * fill, t["radius_m"], False])
             if d["category"] == "engine" and engine["type"] in ("solid", "hybrid"):
-                loads.append([engine["propellant_mass_kg"], x + length / 2, length * 0.85, 0.05, False])
+                g = d["grain"]
+                loads.append([limit, x + length - g["base_m"] - g["length_m"] / 2, g["length_m"], g["radius_m"], False])
+            for s, r1 in d["outline_m"]:
+                (x0, r0), x1 = outline[-1], x + s
+                outline.append((x1, r1))
+                if r1 != r0:
+                    if d.get("pointed"):
+                        body.append((si, r1 * r1 - r0 * r0, x0 + (x1 - x0) / 2))
+                    else:
+                        body.append((si, r1 * r1 - r0 * r0, x0 + (x1 - x0) / 3 * (1 + r1 / (r0 + r1))))
             x += length
         if engine["type"] == "liquid":  # burn no more than the engine preset is rated for
-            k = min(1, engine["propellant_mass_kg"] / sum(l[0] for l in loads))
+            k = min(1, limit / sum(l[0] for l in loads))
             for l in loads:
                 l[0] *= k
         for s in st.get("surface", []):
             d, host = parts[s["part"]], parts[st["stack"][s["on"]]]
             le = fronts[s["on"]] + host["length_m"] - s["offset_y_m"] - d["length_m"]
-            f = d["fins"]
-            dry.append((d["dry_mass_kg"], le + 0.6 * f["root_chord_m"], f["root_chord_m"],
-                        ph_radius(d) + f["span_m"] * 0.42, True))
-            fins.append((si, {**f, "leading_edge_from_nose_m": le}))
+            f = {**d["fins"], "leading_edge_from_nose_m": le}
+            f.setdefault("body_radius_m", d["diameter_m"] / 2)
+            dry.append((weigh(d)[0], le + 0.6 * f["root_chord_m"], f["root_chord_m"],
+                        f["body_radius_m"] + f["span_m"] * 0.42, True))
+            fins.append((si, f))
             placements.append({"part": s["part"], "stage": si,
                                "base_y_m": round(total - le - d["length_m"], 5)})
-        stages.append({"usable": 1 - engine.get("residual_fraction", 0.0), "engine": engine, "dry": dry, "loads": [tuple(l) for l in loads],
+        stages.append({"usable": 1 - engine.get("residual_fraction", 0.0), "engine": engine, "count": count,
+                       "dry": dry, "loads": [tuple(l) for l in loads],
                        "propellant": sum(l[0] for l in loads), "front": front})
-    return total, placements, stages, fins
-
-
-def ph_radius(part):
-    return part["diameter_m"] / 2
+    return {"length": total, "radius": max(r for _, r in outline), "placements": placements, "stages": stages,
+            "fins": fins, "body": body, "escape": escape}
 
 
 def thrust(engine, t, pa):
@@ -157,39 +199,53 @@ def ascend(burns, area, cd_table, launch_alt, dt=0.01):
 
 
 def summarise(build, parts, engines, drag):
-    total, placements, stages, fins = assemble(build, parts, engines)
-    r = 0.1524
-    nose = parts[build["stages"][0]["stack"][0]]["length_m"]
+    a = assemble(build, parts, engines)
+    r, stages = a["radius"], a["stages"]
     out, burns, dv = [], [], 0.0
     for i in reversed(range(len(stages))):  # firing order
+        e, count = stages[i]["engine"], stages[i]["count"]
+        if e["type"] == "none":
+            continue
         above = stages[:i + 1]
-        items = [m for s in above for m in s["dry"] + s["loads"]]
+        tower = [a["escape"]] if a["escape"] and not out else []  # dropped soon after the first burnout
+        items = [m for s in above for m in s["dry"] + s["loads"]] + tower
         m, cg, long, axial = ph.mass_properties(items)
-        burnt = [m2 for s in above for m2 in s["dry"]] + [l for s in above[:-1] for l in s["loads"]]
+        burnt = [m2 for s in above for m2 in s["dry"]] + [l for s in above[:-1] for l in s["loads"]] + tower
         left = 1 - above[-1]["usable"]  # leftover liquid settles at the bottom of its tank
-        full = left if above[-1]["engine"]["type"] == "liquid" else 1
+        full = left if e["type"] == "liquid" else 1
         burnt += [(m0 * left, x + length * (1 - full) / 2, length * full, *rest)
                   for m0, x, length, *rest in above[-1]["loads"]]
         m1, cg1, _, _ = ph.mass_properties(burnt)
-        cn, moment = 2.0, 2.0 * 0.5 * nose
-        for si, f in fins:
+        cn = moment = 0.0
+        for si, change, at in a["body"]:
             if si <= i:
-                c, cp = ph.barrowman(nose, r, f)
-                cn += c - 2.0
-                moment += c * cp - 2.0 * 0.5 * nose
+                c = 2 * change / r ** 2
+                cn, moment = cn + c, moment + c * at
+        for si, f in a["fins"]:
+            if si <= i:
+                # barrowman() adds a nose of slope 2 at station 0; take it off again.
+                c, cp = ph.barrowman(0.0, f["body_radius_m"], f)
+                k = (f["body_radius_m"] / r) ** 2
+                cn, moment = cn + (c - 2.0) * k, moment + c * cp * k
         cp = moment / cn
-        e = stages[i]["engine"]
-        f0 = thrust(e, 0.34, 101325.0 if not out else 0.0)
+        f0 = count * thrust(e, 0.34, 101325.0 if not out else 0.0)
+        f1 = f0 if e["type"] == "solid" else count * thrust(e, 0.34, 0.0)
         ve = (ph.impulse(e["thrust_curve_s_N"]) / e["propellant_mass_kg"] if e["type"] == "solid"
               else e["thrust_vacuum_N"] / e["mass_flow_kg_s"])
         dv += ve * math.log(m / m1)
         burns.append((e, stages[i]["propellant"] * stages[i]["usable"], m))
-        out.append({"stage": i, "ignition_mass_kg": round(m, 2), "burnout_mass_kg": round(m1, 2),
-                    "twr": round(f0 / (m * env.G0), 2), "cg_from_nose_m": round(cg, 3),
-                    "cp_from_nose_m": round(cp, 3),
-                    "static_margin_cal": round((cp - cg) / (2 * r), 2),
-                    "static_margin_cal_burnout": round((cp - cg1) / (2 * r), 2),
-                    "inertia_transverse_kg_m2": round(long, 2)})
-    flight = ascend(burns, math.pi * r * r, drag, 0.0)
-    return {"length_m": round(total, 4), "ideal_delta_v_m_s": round(dv, 1), "firing_order": out,
-            "vertical_flight": {k: round(v, 2) for k, v in flight.items()}, "placements": placements}
+        report = {"stage": i, "ignition_mass_kg": round(m, 2), "burnout_mass_kg": round(m1, 2),
+                  "twr": round(f0 / (m * env.G0), 2), "cg_from_nose_m": round(cg, 3),
+                  "cp_from_nose_m": round(cp, 3),
+                  "static_margin_cal": round((cp - cg) / (2 * r), 2),
+                  "static_margin_cal_burnout": round((cp - cg1) / (2 * r), 2),
+                  "inertia_transverse_kg_m2": round(long, 2)}
+        if e["type"] != "solid":
+            report["burnout_g"] = round(f1 / (m1 * env.G0), 2)
+        out.append(report)
+    result = {"length_m": round(a["length"], 4), "ideal_delta_v_m_s": round(dv, 1), "firing_order": out,
+              "placements": a["placements"]}
+    if drag:
+        flight = ascend(burns, math.pi * r * r, drag, 0.0)
+        result["vertical_flight"] = {k: round(v, 2) for k, v in flight.items()}
+    return result

@@ -18,12 +18,13 @@ fn json(text: &str) -> Value {
 }
 
 const BUILDS: [&str; 4] = ["first_flight", "hybrid_hauler", "two_step", "space_shot"];
+const FULL_SIZE: [&str; 3] = ["mercury_redstone", "saturn_v", "gemini_booster"];
 const VEHICLES: [&str; 4] = ["sounding_lv31", "solid_hyak1", "solid_matterhorn", "liquid_lv4"];
 
 #[test]
 fn builds_match_the_reference_assembler() {
     let catalog = Catalog::bundled();
-    for id in BUILDS {
+    for id in BUILDS.into_iter().chain(FULL_SIZE) {
         let text = read(&format!("builds/{id}.json"));
         let want = json(&text)["expected"].clone();
         let rocket = catalog.assemble(&Build::from_json(&text).unwrap()).unwrap();
@@ -39,8 +40,9 @@ fn builds_match_the_reference_assembler() {
         assert_eq!(a.len(), b.len());
         for (a, b) in a.iter().zip(b) {
             for (key, want) in b.as_object().unwrap() {
-                let diff = (a[key].as_f64().unwrap() - want.as_f64().unwrap()).abs();
-                assert!(diff < 0.0051, "{id} {key}: {} vs {want}", a[key]);
+                let want = want.as_f64().unwrap();
+                let diff = (a[key].as_f64().unwrap() - want).abs();
+                assert!(diff < 0.0051 + 1e-6 * want.abs(), "{id} {key}: {} vs {want}", a[key]);
             }
         }
     }

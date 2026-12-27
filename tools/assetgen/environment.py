@@ -225,6 +225,10 @@ def sites():
         return {"id": i, "name": name, "latitude_deg": lat, "longitude_deg": lon,
                 "altitude_m": alt, "rail_length_m": rail, "surface": ground, "provenance": prov}
     return {"schema": "superior/sites@1", "sites": [
+        s("lc_39a", "Launch Complex 39A, Florida", 28.6082, -80.6041, 3, 1.0, "coast",
+          "commonly quoted coordinates, not checked against a source this time"),
+        s("lc_5", "Launch Complex 5, Florida", 28.4394, -80.5733, 3, 1.0, "coast",
+          "commonly quoted coordinates, not checked against a source this time"),
         s("alkali_lake", "Alkali Lake, Oregon", 42.977692, -120.028189, 1299, 9.8, "dry_lakebed",
           "published: PSAS liquid-engine-analysis, System_Definition"),
         s("spaceport_america", "Spaceport America area, New Mexico", 32.940664, -106.921705,

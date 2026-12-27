@@ -2,6 +2,26 @@
  "schema": "superior/sites@1",
  "sites": [
   {
+   "id": "lc_39a",
+   "name": "Launch Complex 39A, Florida",
+   "latitude_deg": 28.6082,
+   "longitude_deg": -80.6041,
+   "altitude_m": 3,
+   "rail_length_m": 1.0,
+   "surface": "coast",
+   "provenance": "commonly quoted coordinates, not checked against a source this time"
+  },
+  {
+   "id": "lc_5",
+   "name": "Launch Complex 5, Florida",
+   "latitude_deg": 28.4394,
+   "longitude_deg": -80.5733,
+   "altitude_m": 3,
+   "rail_length_m": 1.0,
+   "surface": "coast",
+   "provenance": "commonly quoted coordinates, not checked against a source this time"
+  },
+  {
    "id": "alkali_lake",
    "name": "Alkali Lake, Oregon",
    "latitude_deg": 42.977692,

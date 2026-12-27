@@ -1,0 +1,205 @@
+//! What the browser app may ask of the core. One JSON question in, one JSON answer out.
+//!
+//! `web` holds the only unsafe code: it moves bytes in and out of WASM memory.
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use superior_core::environment::Environment;
+use superior_core::path::{Goal, Path, estimate};
+use superior_core::rocket::{Build, Catalog};
+use superior_core::world::{Command, LaunchPad, World};
+
+/// Longest slice of flight one question may ask for, s.
+const LONGEST_RUN_S: f64 = 60.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Slot {
+    /// The flight on screen.
+    Live,
+    /// A quick run in the background that shows where an edited path really leads.
+    Test,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct Site {
+    latitude_deg: f64,
+    longitude_deg: f64,
+    altitude_m: f64,
+    wind: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "ask", rename_all = "snake_case")]
+enum Question {
+    /// Dry weight of every part, and the densities behind them.
+    Weights,
+    /// Change how heavy a material is. None puts the real value back.
+    SetDensity { material: String, kg_m3: Option<f64> },
+    Report { build: Build },
+    Estimate { build: Build, site: Site, azimuth_deg: f64, goal: Goal, limit_g: Option<f64> },
+    Curve { path: Path },
+    Launch {
+        slot: Slot,
+        build: Build,
+        site: Site,
+        path: Option<Path>,
+        limit_g: Option<f64>,
+        /// The rail a rocket without steering is aimed by.
+        rail_length_m: f64,
+        elevation_deg: f64,
+        azimuth_deg: f64,
+    },
+    Run { slot: Slot, seconds: f64 },
+    Command { slot: Slot, command: Command },
+}
+
+pub struct Bridge {
+    catalog: Catalog,
+    real: BTreeMap<String, f64>,
+    worlds: BTreeMap<Slot, World>,
+}
+
+impl Default for Bridge {
+    fn default() -> Self {
+        let catalog = Catalog::bundled();
+        Self { real: catalog.densities.clone(), catalog, worlds: BTreeMap::new() }
+    }
+}
+
+fn to_json(v: impl Serialize) -> Result<Value, String> {
+    serde_json::to_value(v).map_err(|e| e.to_string())
+}
+
+fn environment(s: &Site) -> Result<Environment, String> {
+    if !(s.latitude_deg.abs() <= 90.0 && s.longitude_deg.abs() <= 360.0 && s.altitude_m.abs() < 9000.0) {
+        return Err("that launch site is not on Earth".into());
+    }
+    Environment::earth(&s.wind, s.altitude_m)
+}
+
+impl Bridge {
+    /// Answers `{"ok": ...}` or `{"error": "plain words"}`.
+    pub fn answer(&mut self, question: &str) -> String {
+        let out = serde_json::from_str(question).map_err(|e| e.to_string()).and_then(|q| self.reply(q));
+        match out {
+            Ok(v) => json!({ "ok": v }),
+            Err(e) => json!({ "error": e }),
+        }
+        .to_string()
+    }
+
+    fn reply(&mut self, q: Question) -> Result<Value, String> {
+        match q {
+            Question::Weights => {
+                let parts: BTreeMap<&str, (f64, f64)> =
+                    self.catalog.ids().filter_map(|id| Some((id, self.catalog.weigh(id)?))).collect();
+                Ok(json!({ "parts": parts, "densities": self.catalog.densities, "real": self.real }))
+            }
+            Question::SetDensity { material, kg_m3 } => {
+                let real = *self.real.get(&material).ok_or("unknown material")?;
+                let value = kg_m3.unwrap_or(real);
+                if !(1.0..=25_000.0).contains(&value) {
+                    return Err("a density must be between 1 and 25,000 kg per cubic metre".into());
+                }
+                self.catalog.densities.insert(material, value);
+                Ok(Value::Null)
+            }
+            Question::Report { build } => {
+                let rocket = self.catalog.assemble(&build).map_err(|e| e.join("; "))?;
+                to_json(rocket.report())
+            }
+            Question::Estimate { build, site, azimuth_deg, goal, limit_g } => {
+                let rocket = self.catalog.assemble(&build).map_err(|e| e.join("; "))?;
+                let pad = pad(&site, 1.0, 90.0, azimuth_deg);
+                to_json(estimate(&rocket, &environment(&site)?, &pad, azimuth_deg, goal, limit_g)?)
+            }
+            Question::Curve { path } => {
+                let points: Vec<[f64; 2]> = path.curve()?.points.iter().map(|p| p.at).collect();
+                to_json(points)
+            }
+            Question::Launch { slot, build, site, path, limit_g, rail_length_m, elevation_deg, azimuth_deg } => {
+                let rocket = self.catalog.assemble(&build).map_err(|e| e.join("; "))?;
+                let mut world =
+                    World::new(rocket, environment(&site)?, pad(&site, rail_length_m, elevation_deg, azimuth_deg));
+                world.autopilot.limit_g = limit_g;
+                if let Some(p) = path {
+                    world.follow(&p)?;
+                }
+                self.worlds.insert(slot, world);
+                self.look(slot)
+            }
+            Question::Run { slot, seconds } => {
+                let world = self.worlds.get_mut(&slot).ok_or("nothing is on the pad")?;
+                if !(0.0..=LONGEST_RUN_S).contains(&seconds) {
+                    return Err("that is too long to run at once".into());
+                }
+                let end = world.time() + seconds - 1e-9;
+                while world.time() < end && !world.finished() {
+                    world.step();
+                }
+                self.look(slot)
+            }
+            Question::Command { slot, command } => {
+                self.worlds.get_mut(&slot).ok_or("nothing is on the pad")?.sync_in(&[command]);
+                Ok(Value::Null)
+            }
+        }
+    }
+
+    fn look(&mut self, slot: Slot) -> Result<Value, String> {
+        let world = self.worlds.get_mut(&slot).ok_or("nothing is on the pad")?;
+        let mut v = to_json(world.sync_out())?;
+        v["on_path"] = to_json(world.place_on_path())?;
+        v["finished"] = world.finished().into();
+        v["in_orbit"] = world.in_orbit().into();
+        Ok(v)
+    }
+}
+
+fn pad(s: &Site, rail_length_m: f64, elevation_deg: f64, azimuth_deg: f64) -> LaunchPad {
+    LaunchPad {
+        latitude_deg: s.latitude_deg,
+        longitude_deg: s.longitude_deg,
+        rail_length_m,
+        elevation_deg,
+        azimuth_deg,
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+mod web {
+    use super::Bridge;
+    use std::cell::RefCell;
+
+    thread_local! {
+        static BRIDGE: RefCell<Bridge> = RefCell::default();
+        static BYTES: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// Make room for a question of this many bytes and say where to write it.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn room(len: usize) -> *mut u8 {
+        BYTES.with_borrow_mut(|b| {
+            b.clear();
+            b.resize(len, 0);
+            b.as_mut_ptr()
+        })
+    }
+
+    /// Answer the question in the buffer. Returns the answer's length; `answer_at` says where it is.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn answer() -> usize {
+        BYTES.with_borrow_mut(|b| {
+            let question = String::from_utf8_lossy(b).into_owned();
+            *b = BRIDGE.with_borrow_mut(|x| x.answer(&question)).into_bytes();
+            b.len()
+        })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn answer_at() -> *const u8 {
+        BYTES.with_borrow(|b| b.as_ptr())
+    }
+}

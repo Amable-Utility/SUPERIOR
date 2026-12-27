@@ -15,6 +15,24 @@
    "card": "High thrust, no throttle."
   },
   {
+   "id": "lox_kerosene",
+   "display": "LOX / kerosene",
+   "engine_type": "liquid",
+   "card": "Dense and powerful. For first stages."
+  },
+  {
+   "id": "lox_hydrogen",
+   "display": "LOX / hydrogen",
+   "engine_type": "liquid",
+   "card": "Highest Isp, huge light tanks."
+  },
+  {
+   "id": "storable",
+   "display": "Storable pair",
+   "engine_type": "liquid",
+   "card": "Lights on contact and keeps for months."
+  },
+  {
    "id": "nitrous_hybrid",
    "display": "Nitrous hybrid",
    "engine_type": "hybrid",

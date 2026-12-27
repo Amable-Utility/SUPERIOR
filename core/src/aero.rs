@@ -14,6 +14,10 @@ use std::ops::Range;
 const CROSS_FLOW_CD: f64 = 1.1;
 /// Extra drag of a spent stage's open front end. Estimated.
 const BLUNT_FRONT_CD: f64 = 0.7;
+/// Drag of a blunt capsule, slow and supersonic. Handbook values for a round shield.
+const CAPSULE_CD: [f64; 2] = [0.95, 1.5];
+/// Radius of the heat shield's curve, in capsule diameters. 1.2 is the usual shape.
+const SHIELD_CURVATURE: f64 = 1.2;
 const BODY_SLICES: usize = 8;
 
 #[derive(Clone, Copy, Debug)]
@@ -31,17 +35,19 @@ struct Surface {
     station: f64,
     /// Fins still work when flying backwards; a nose or boat tail does not.
     either_way: bool,
+    /// Pushes along the body's z axis only.
+    planar: bool,
 }
 
 /// Subsonic: Barrowman with the Prandtl-Glauert correction. Supersonic: thin-wing theory with a
 /// tip loss, never more than the slender-wing limit the subsonic formula reaches at Mach 1.
-fn fin_surface(f: &Fins, body_radius: f64, area: f64, mach: f64) -> Surface {
+fn fin_surface(f: &Fins, area: f64, mach: f64) -> Surface {
+    let body_radius = f.body_radius;
     let n = f64::from(f.count);
     let beta = sqrt((1.0 - mach * mach).abs());
     let fin_area = f.span * (f.root + f.tip) / 2.0;
     let aspect = 2.0 * f.span * f.span / fin_area;
-    let across = f.span / (2.0 * body_radius);
-    let slender = 4.0 * n * across * across;
+    let slender = n * core::f64::consts::PI * f.span * f.span / area;
     let alone = if mach < 1.0 {
         let k = beta * 2.0 * f.mid_line() / (f.root + f.tip);
         slender / (1.0 + sqrt(1.0 + k * k))
@@ -62,19 +68,24 @@ fn fin_surface(f: &Fins, body_radius: f64, area: f64, mach: f64) -> Surface {
         slope: alone * (1.0 + body_radius / (f.span + body_radius)),
         station: chord_front + along * chord,
         either_way: true,
+        planar: f.planar,
     }
 }
 
 fn surfaces(r: &Rocket, stages: Range<usize>, mach: f64) -> impl Iterator<Item = Surface> {
-    let nose = (stages.start == 0).then(|| Surface { slope: 2.0, station: r.nose / 2.0, either_way: false });
-    let tail = r.boat_tail.filter(|_| stages.end == r.stages.len()).map(|b| {
-        let k = b.end_radius / r.radius;
-        let along = (1.0 + (1.0 - 1.0 / k) / (1.0 - 1.0 / (k * k))) / 3.0;
-        Surface { slope: 2.0 * (k * k - 1.0), station: b.station + b.length * along, either_way: false }
+    let r2 = r.radius * r.radius;
+    let body = r.shoulders.iter().filter({
+        let stages = stages.clone();
+        move |s| stages.contains(&s.stage)
+    });
+    let body = body.map(move |s| Surface {
+        slope: 2.0 * s.change / r2,
+        station: s.station,
+        either_way: false,
+        planar: false,
     });
     let fins = r.stages[stages].iter().flat_map(move |s| &s.fins);
-    let fins = fins.map(move |f| fin_surface(f, r.radius, r.area, mach));
-    nose.into_iter().chain(tail).chain(fins)
+    body.chain(fins.map(move |f| fin_surface(f, r.area, mach)))
 }
 
 /// Total lift slope per radian and centre of pressure from the nose tip, near zero angle.
@@ -101,6 +112,16 @@ pub fn air_load(
     let half_rho = 0.5 * air.density_kg_m3;
     let mach = air.mach(speed);
 
+    if r.capsule && stages == (0..1) {
+        // Pressure on the round heat shield acts through the centre of its sphere, well above the
+        // centre of gravity, so a lone capsule swings round to fall blunt end first.
+        let centre = r.stages[0].back - SHIELD_CURVATURE * 2.0 * r.stages[0].radius;
+        let cd = CAPSULE_CD[0] + (CAPSULE_CD[1] - CAPSULE_CD[0]) * smoothstep((mach - 0.6) / 0.8);
+        let v = through_air + spin.cross(vec3(0.0, cg - centre, 0.0));
+        let force = v * (-half_rho * cd * r.frontal_area(stages) * v.norm());
+        return AirLoad { force, torque: vec3(0.0, cg - centre, 0.0).cross(force) };
+    }
+
     // Sideways flow at a station, including the part caused by spin.
     let sideways = |station: f64| {
         let v = through_air + spin.cross(vec3(0.0, cg - station, 0.0));
@@ -113,28 +134,33 @@ pub fn air_load(
 
     for s in surfaces(r, stages.clone(), mach) {
         let ahead = if s.either_way { through_air.y.abs() } else { through_air.y.max(0.0) };
-        push(s.station, sideways(s.station) * (-half_rho * r.area * s.slope * ahead));
+        let mut v = sideways(s.station);
+        if s.planar {
+            // `slope` is averaged over all roll angles. Face on, a flat pair gives twice that.
+            v = vec3(0.0, 0.0, 2.0 * v.z);
+        }
+        push(s.station, v * (-half_rho * r.area * s.slope * ahead));
     }
 
     let (front, back) = (r.stages[stages.start].front, r.stages[stages.end - 1].back);
     let slice = (back - front) / BODY_SLICES as f64;
     for i in 0..BODY_SLICES {
         let station = front + (i as f64 + 0.5) * slice;
-        let width = 2.0 * r.radius * if station < r.nose { sqrt(station / r.nose) } else { 1.0 };
+        let width = 2.0 * r.radius_at(station);
         let v = sideways(station);
         push(station, v * (-half_rho * CROSS_FLOW_CD * width * slice * v.norm()));
     }
 
     let mut roll_damping = 0.0;
     for f in r.stages[stages.clone()].iter().flat_map(|s| &s.fins) {
-        let arm = r.radius + 0.42 * f.span;
-        let both = 1.0 + r.radius / (f.span + r.radius);
-        roll_damping += 2.0 * fin_surface(f, r.radius, r.area, mach).slope / both * arm * arm;
+        let arm = f.body_radius + 0.42 * f.span;
+        let both = 1.0 + f.body_radius / (f.span + f.body_radius);
+        roll_damping += 2.0 * fin_surface(f, r.area, mach).slope / both * arm * arm;
     }
     out.torque.y -= half_rho * speed * r.area * roll_damping * spin.y;
 
     let blunt = if stages.start == 0 { 0.0 } else { BLUNT_FRONT_CD };
-    out.force.y -= half_rho * r.area * (r.drag_coefficient(mach) + blunt) * speed * through_air.y;
+    out.force.y -= half_rho * r.frontal_area(stages) * (r.drag_coefficient(mach) + blunt) * speed * through_air.y;
     out
 }
 
@@ -144,7 +170,7 @@ pub fn settling_rate(r: &Rocket, stages: Range<usize>, m: &MassProperties, air: 
     let (slope, _) = centre_of_pressure(r, stages.clone(), 1.0);
     let k = air.density_kg_m3 * speed * r.area * slope.max(1.0);
     let arm =
-        r.stages[stages].iter().flat_map(|s| &s.fins).map(|f| r.radius + 0.42 * f.span).fold(0.0, f64::max);
+        r.stages[stages].iter().flat_map(|s| &s.fins).map(|f| f.body_radius + 0.42 * f.span).fold(0.0, f64::max);
     (k * length * length / (4.0 * m.transverse)).max(k * arm * arm / m.axial).max(k / m.mass)
 }
 

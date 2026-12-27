@@ -11,8 +11,10 @@ use crate::atmosphere::{FlowRegime, Region};
 use crate::body::{self, Inertia, State};
 use crate::earth::Compass;
 use crate::environment::{Environment, Surroundings};
+use crate::guidance::{Guide, Sight, swivel};
 use crate::math::{Quat, Vec3, vec3};
-use crate::propulsion::Kind;
+use crate::path::Path;
+use crate::propulsion::{Class, Kind};
 use crate::rocket::{Deploy, MassProperties, Parachute, Rocket};
 use libm::{cos, sin};
 use serde::{Deserialize, Serialize};
@@ -38,11 +40,13 @@ pub struct Autopilot {
     pub staging: bool,
     /// Wait between burnout and staging.
     pub staging_delay_s: f64,
+    /// Shut the middle engine of an odd cluster, or throttle back, when the push exceeds this many g.
+    pub limit_g: Option<f64>,
 }
 
 impl Default for Autopilot {
     fn default() -> Self {
-        Self { staging: true, staging_delay_s: 0.5 }
+        Self { staging: true, staging_delay_s: 0.5, limit_g: None }
     }
 }
 
@@ -86,9 +90,24 @@ pub enum EventKind {
     Burnout {
         stage: usize,
     },
+    /// Shut down on purpose, because the flight was fast enough.
+    EngineStop {
+        speed_m_s: f64,
+    },
     /// The dropped stages carry on as this new body.
     Separation {
         dropped: usize,
+    },
+    /// The middle engine was stopped to spare the crew.
+    EngineOut {
+        left: u32,
+    },
+    EscapeTowerAway,
+    /// Engines stopped in orbit. Heights above sea level of the lowest and highest points.
+    Orbit {
+        low_m: f64,
+        high_m: f64,
+        inclination_deg: f64,
     },
     Region {
         region: Region,
@@ -120,6 +139,8 @@ pub struct Summary {
     pub max_acceleration_m_s2: f64,
     /// Largest angle to the airflow under power or coasting up, once clear of the rail.
     pub max_angle_of_attack_deg: f64,
+    /// Hardest deceleration on the way down.
+    pub max_entry_g: f64,
     pub touchdown_speed_m_s: Option<f64>,
 }
 
@@ -155,11 +176,15 @@ struct Body {
     burn_time: f64,
     burnout_at: Option<f64>,
     throttle: f64,
+    /// Engines of the cluster still running.
+    engines: u32,
     /// How many parachutes have been released, and when the last was.
     released: usize,
     released_at: f64,
     past_apogee: bool,
     region: Region,
+    /// Sideways share of thrust, body x and z.
+    swivel: [f64; 2],
 }
 
 /// One step's worth of engine behaviour.
@@ -186,6 +211,8 @@ pub struct World {
     commands: Vec<Command>,
     events: Vec<Event>,
     summary: Summary,
+    guide: Option<Guide>,
+    in_orbit: bool,
     tick: u64,
 }
 
@@ -213,10 +240,12 @@ impl World {
             burn_time: 0.0,
             burnout_at: None,
             throttle: 1.0,
+            engines: rocket.stages[rocket.stages.len() - 1].engine.count,
             released: 0,
             released_at: 0.0,
             past_apogee: false,
             region: environment.atmosphere.region(environment.ground_m),
+            swivel: [0.0, 0.0],
         };
         let mut world = Self {
             left: rocket.full_tanks(),
@@ -232,10 +261,39 @@ impl World {
             commands: vec![],
             events: vec![],
             summary: Summary::default(),
+            guide: None,
+            in_orbit: false,
             tick: 0,
         };
         world.bodies[0].state = world.on_rail(0.0, 0.0, 0.0);
         world
+    }
+
+    /// Fly this path. Only engines that can swivel can follow it.
+    pub fn follow(&mut self, path: &Path) -> Result<(), String> {
+        let first = &self.rocket.stages[self.rocket.stages.len() - 1].engine;
+        if first.gimbal_deg <= 0.0 {
+            return Err("this rocket cannot steer: its first engine is fixed, so only the launch rail aims it".into());
+        }
+        let c = self.pad_compass;
+        self.guide = Some(Guide::new(path.curve()?, self.foot, c.east, c.north));
+        Ok(())
+    }
+
+    /// Distance along the drawn path's ground line, height, and distance off to the side.
+    pub fn place_on_path(&self) -> Option<[f64; 3]> {
+        let still = self.environment.planet_attitude(self.time()).conj();
+        let p = self.bodies[0].state.position;
+        let height = self.environment.planet.locate(p).0 - self.environment.ground_m;
+        self.guide.as_ref().map(|g| g.place(still.rotate(p), height))
+    }
+
+    pub fn rocket(&self) -> &Rocket {
+        &self.rocket
+    }
+
+    pub fn in_orbit(&self) -> bool {
+        self.in_orbit
     }
 
     pub fn time(&self) -> f64 {
@@ -248,7 +306,7 @@ impl World {
 
     /// Everything has come to rest.
     pub fn finished(&self) -> bool {
-        self.bodies.iter().all(|b| b.phase == Phase::Down)
+        self.in_orbit || self.bodies.iter().all(|b| b.phase == Phase::Down)
     }
 
     /// Queue commands. They take effect at the start of the next step, never during one.
@@ -302,6 +360,9 @@ impl World {
     fn ignite(&mut self) {
         let time_s = self.time();
         let b = &mut self.bodies[0];
+        if matches!(self.rocket.stages[b.stages.end - 1].engine.kind, Kind::None) {
+            return;
+        }
         match b.ignition {
             Ignition::Ready => {}
             Ignition::Stopped if b.restarts > 0 => b.restarts -= 1,
@@ -342,6 +403,7 @@ impl World {
         upper.ignition = Ignition::Ready;
         upper.restarts = engine.restarts;
         upper.throttle = engine.throttle[1];
+        upper.engines = engine.count;
         lower.ignition = Ignition::Spent;
         lower.released = 0;
         self.bodies[0] = upper;
@@ -374,6 +436,9 @@ impl World {
         if self.bodies[i].phase == Phase::Down {
             return;
         }
+        if i == 0 {
+            self.steer();
+        }
         let stage = self.bodies[i].stages.end - 1;
         let burn = self.plan_burn(i);
         let before = self.left[stage];
@@ -389,6 +454,113 @@ impl World {
         self.watch(i);
     }
 
+    /// Point the engine, spare the crew, drop the escape tower and stop in orbit.
+    fn steer(&mut self) {
+        let b = &self.bodies[0];
+        let stages = b.stages.clone();
+        if b.phase != Phase::Flying {
+            return;
+        }
+        let here = self.environment.at(b.state.position);
+        let wind = b.state.velocity - here.air_velocity;
+        let q = here.air.dynamic_pressure(wind.norm());
+        let first_spent = stages.end < self.rocket.stages.len() || b.ignition == Ignition::Spent;
+        if self.rocket.escape_tower.is_some() && first_spent && q < 100.0 {
+            self.drop_tower();
+        }
+        self.bodies[0].swivel = [0.0, 0.0];
+        let b = &self.bodies[0];
+        if b.ignition != Ignition::Burning {
+            return;
+        }
+        let m = self.rocket.mass(stages.clone(), &self.left);
+        let e = &self.rocket.stages[stages.end - 1].engine;
+        let burn = Burn { share: 1.0, running: true };
+        let thrust = self.thrust(0, &burn, 0.0, here.air.pressure_pa);
+        if let Some(limit) = self.autopilot.limit_g.map(|g| g * 9.80665)
+            && thrust / m.mass > limit
+        {
+            if e.count > 1 && e.count % 2 == 1 && b.engines == e.count {
+                self.bodies[0].engines -= 1;
+                let left = self.bodies[0].engines;
+                self.emit(0, EventKind::EngineOut { left });
+                return;
+            } else if e.throttle[0] < 1.0 {
+                let level = b.throttle * limit * m.mass / thrust;
+                self.bodies[0].throttle = level.clamp(e.throttle[0], e.throttle[1]);
+            }
+        }
+        let b = &self.bodies[0];
+        let Some(mut guide) = self.guide.take() else { return };
+        if guide.in_orbit(b.state.position, b.state.velocity, here.gravity.norm())
+            && !matches!(e.kind, Kind::Solid { .. })
+        {
+            let (low_m, high_m, inclination_deg) = self.orbit(&self.bodies[0].state);
+            self.bodies[0].ignition = Ignition::Stopped;
+            self.in_orbit = true;
+            self.emit(0, EventKind::Orbit { low_m, high_m, inclination_deg });
+            self.guide = Some(guide);
+            return;
+        }
+        let speed_m_s = (b.state.velocity - here.ground_velocity).norm();
+        if guide.stop_speed().is_some_and(|s| speed_m_s >= s) && !matches!(e.kind, Kind::Solid { .. }) {
+            let time = self.time();
+            self.bodies[0].ignition = Ignition::Spent;
+            self.bodies[0].burnout_at = Some(time);
+            self.emit(0, EventKind::EngineStop { speed_m_s });
+            self.guide = Some(guide);
+            return;
+        }
+        let (slope, _) = aero::centre_of_pressure(&self.rocket, stages.clone(), here.air.mach(wind.norm()));
+        let aim = guide.aim(&Sight {
+            here: &here,
+            ground_m: self.environment.ground_m,
+            position: b.state.position,
+            velocity: b.state.velocity,
+            spin_of_planet: self.environment.spin(),
+            turn: self.environment.planet_attitude(self.time()),
+            push: thrust / m.mass,
+            lift: q * self.rocket.area * slope / m.mass,
+        });
+        self.guide = Some(guide);
+        let arm = self.rocket.stages[stages.end - 1].back - m.station;
+        let aim_body = b.state.attitude.conj().rotate(aim);
+        self.bodies[0].swivel = swivel(aim_body, b.state.spin, e.gimbal_deg, thrust * arm, m.transverse);
+    }
+
+    /// A steered flight may dip on its way to orbit. It is only coming down once nothing is left to
+    /// burn, and in orbit it never does.
+    fn still_pushing(&self) -> bool {
+        let b = &self.bodies[0];
+        let more = self.rocket.stages[..b.stages.end - 1].iter().any(|s| s.engine.class() != Class::None);
+        let engine = self.rocket.stages[b.stages.end - 1].engine.class() != Class::None;
+        let lit = engine && matches!(b.ignition, Ignition::Ready | Ignition::Burning);
+        self.in_orbit || self.guide.is_some() && (lit || more && self.autopilot.staging)
+    }
+
+    fn drop_tower(&mut self) {
+        let stages = self.bodies[0].stages.clone();
+        let before = self.rocket.mass(stages.clone(), &self.left).station;
+        self.rocket.escape_tower = None;
+        let after = self.rocket.mass(stages, &self.left).station;
+        let s = &mut self.bodies[0].state;
+        let arm = vec3(0.0, before - after, 0.0);
+        s.position += s.attitude.rotate(arm);
+        s.velocity += s.attitude.rotate(s.spin.cross(arm));
+        self.emit(0, EventKind::EscapeTowerAway);
+    }
+
+    /// Lowest and highest heights of the present orbit, and its tilt to the equator.
+    fn orbit(&self, s: &State) -> (f64, f64, f64) {
+        let r = s.position.norm();
+        let mu = self.environment.planet.gravity(s.position).norm() * r * r;
+        let h = s.position.cross(s.velocity);
+        let a = 1.0 / (2.0 / r - s.velocity.dot(s.velocity) / mu);
+        let e = libm::sqrt((1.0 - h.dot(h) / (mu * a)).max(0.0));
+        let sea = r - self.environment.planet.locate(s.position).0;
+        (a * (1.0 - e) - sea, a * (1.0 + e) - sea, libm::acos(h.z / h.norm()).to_degrees())
+    }
+
     fn plan_burn(&self, i: usize) -> Burn {
         let b = &self.bodies[i];
         let stage = b.stages.end - 1;
@@ -396,7 +568,7 @@ impl World {
         if b.ignition != Ignition::Burning {
             return Burn { share: 0.0, running: false };
         }
-        let need = e.flow(b.throttle) * DT;
+        let need = e.flow(b.throttle) * f64::from(b.engines) * DT;
         let usable = self.left[stage] - self.unusable(stage);
         let share = if need > 0.0 { (usable / need).clamp(0.0, 1.0) } else { 1.0 };
         Burn { share, running: true }
@@ -416,7 +588,7 @@ impl World {
         } else if let Kind::Solid { .. } = s.engine.kind {
             s.propellant() * (1.0 - s.engine.burnt_share(b.burn_time + share_of_step * DT))
         } else {
-            before - s.engine.flow(b.throttle) * DT * burn.share * share_of_step
+            before - s.engine.flow(b.throttle) * f64::from(b.engines) * DT * burn.share * share_of_step
         }
     }
 
@@ -456,7 +628,7 @@ impl World {
             return 0.0;
         }
         let e = &self.rocket.stages[b.stages.end - 1].engine;
-        e.thrust(b.burn_time + share_of_step * DT, b.throttle, ambient_pa) * burn.share
+        e.thrust(b.burn_time + share_of_step * DT, b.throttle, ambient_pa) * f64::from(b.engines) * burn.share
     }
 
     fn slide(&mut self, i: usize, travel: f64, speed: f64, burn: &Burn) {
@@ -528,6 +700,7 @@ impl World {
         let nozzle = self.rocket.stages[stages.end - 1].back - m0.station;
         let jet_damping = (flow * nozzle * nozzle + (m1.transverse - m0.transverse) / DT).max(0.0);
 
+        let swivel = b.swivel;
         let mut settling = aero::settling_rate(&self.rocket, stages.clone(), &m0, &here.air, speed);
         let canopy = self.canopy(i, speed);
         let line = m0.station - self.rocket.parachute_station;
@@ -546,7 +719,11 @@ impl World {
             };
             let through_air = s.attitude.conj().rotate(s.velocity - here.air_velocity);
             let mut air = aero::air_load(&self.rocket, stages.clone(), cg, &here.air, through_air, s.spin);
-            air.force.y += self.thrust(i, burn, share, here.air.pressure_pa);
+            let thrust = self.thrust(i, burn, share, here.air.pressure_pa);
+            let [x, z] = swivel;
+            let push = vec3(x, libm::sqrt(1.0 - x * x - z * z), z) * thrust;
+            air.force += push;
+            air.torque += vec3(0.0, cg - self.rocket.stages[stages.end - 1].back, 0.0).cross(push);
             if canopy > 0.0 {
                 let arm = vec3(0.0, cg - self.rocket.parachute_station, 0.0);
                 let v = through_air + s.spin.cross(arm);
@@ -591,6 +768,8 @@ impl World {
             let s = &mut self.summary;
             s.max_felt_acceleration_m_s2 = s.max_felt_acceleration_m_s2.max(felt);
             s.max_acceleration_m_s2 = s.max_acceleration_m_s2.max(total);
+        } else if i == 0 {
+            self.summary.max_entry_g = self.summary.max_entry_g.max(felt / 9.80665);
         }
     }
 
@@ -629,7 +808,7 @@ impl World {
         if b.phase != Phase::Flying {
             return;
         }
-        if !b.past_apogee && climb <= 0.0 {
+        if !b.past_apogee && climb <= 0.0 && !(i == 0 && self.still_pushing()) {
             self.bodies[i].past_apogee = true;
             self.emit(i, EventKind::Apogee { height_m: height });
         }
@@ -706,6 +885,10 @@ impl World {
             parachute: b.released.checked_sub(1),
             down: b.phase == Phase::Down,
             engine_on: b.ignition == Ignition::Burning,
+            engines: b.engines,
+            throttle: b.throttle,
+            swivel: b.swivel,
+            escape_tower: b.stages.start == 0 && self.rocket.escape_tower.is_some(),
             mass_kg: m.mass,
             propellant_kg: self.left[b.stages.end - 1],
             telemetry,
@@ -723,6 +906,11 @@ impl World {
         let mach = here.air.mach(v);
         let (_, cp) = aero::centre_of_pressure(&self.rocket, b.stages.clone(), mach);
         let burn = Burn { share: 1.0, running: b.ignition == Ignition::Burning };
+        let thrust = self.thrust(0, &burn, 0.0, here.air.pressure_pa);
+        let wind = b.state.attitude.conj().rotate(through_air);
+        let mut drag = aero::air_load(&self.rocket, b.stages.clone(), m.station, &here.air, wind, b.state.spin).force;
+        drag.y += thrust;
+        let (low, high, _) = self.orbit(&b.state);
         Telemetry {
             latitude_deg,
             longitude_deg,
@@ -733,7 +921,9 @@ impl World {
             mach,
             dynamic_pressure_pa: here.air.dynamic_pressure(v),
             angle_of_attack_deg: angle_of_attack(&b.state, through_air),
-            thrust_n: self.thrust(0, &burn, 0.0, here.air.pressure_pa),
+            thrust_n: thrust,
+            felt_g: drag.norm() / (m.mass * 9.80665),
+            orbit_m: [low, high],
             static_margin_cal: (cp - m.station) / (2.0 * self.rocket.radius),
             region: b.region,
             flow: here.air.flow_regime(2.0 * self.rocket.radius),
@@ -767,6 +957,11 @@ pub struct BodyView {
     pub parachute: Option<usize>,
     pub down: bool,
     pub engine_on: bool,
+    pub engines: u32,
+    pub throttle: f64,
+    /// Sideways share of thrust in body x and z: tilt the exhaust by this.
+    pub swivel: [f64; 2],
+    pub escape_tower: bool,
     pub mass_kg: f64,
     pub propellant_kg: f64,
     pub telemetry: Option<Telemetry>,
@@ -787,6 +982,10 @@ pub struct Telemetry {
     pub dynamic_pressure_pa: f64,
     pub angle_of_attack_deg: f64,
     pub thrust_n: f64,
+    /// What the crew feels, engine and air together, in g.
+    pub felt_g: f64,
+    /// Lowest and highest points of the path if everything stopped now, above sea level.
+    pub orbit_m: [f64; 2],
     pub static_margin_cal: f64,
     pub region: Region,
     pub flow: FlowRegime,

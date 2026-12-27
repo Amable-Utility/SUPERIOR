@@ -1,6 +1,9 @@
 """Materials, propulsion presets, drag tables and vehicle physics helpers."""
 import math
 
+import realparts
+import weights
+
 PSAS31 = "PSAS lv3.1-airframe, LV3.1 Sim for Launch 14 2026.ork"
 PSAS4 = "PSAS liquid-engine-analysis, LV4_canonical"
 HYAK = "UVic Rocketry Hyak-1, Team 117 technical report, 2018 Spaceport America Cup"
@@ -37,6 +40,24 @@ MATERIALS = {
     "graphite": _m([0.03, 0.03, 0.032], 0.0, 0.8, (1800, 11e9, 40e6, 710, 100, 3000, HB)),
     "ripstop_nylon": _m([0.86, 0.17, 0.02], 0.0, 0.85,
                         (1140, 2.5e9, 70e6, 1700, 0.25, 420, HB), double_sided=True),
+    "tank_white": _m([0.80, 0.81, 0.80], 0.0, 0.42),
+    "tank_black": _m([0.018, 0.018, 0.02], 0.0, 0.45),
+    "tank_red": _m([0.42, 0.018, 0.012], 0.0, 0.45),
+    "stringer_white": _m([0.78, 0.79, 0.78], 0.0, 0.48),
+    "stringer_black": _m([0.02, 0.02, 0.022], 0.0, 0.5),
+    "foam_orange": _m([0.48, 0.145, 0.032], 0.0, 0.92),
+    "primer_green": _m([0.22, 0.27, 0.09], 0.1, 0.6),
+    "bare_metal": _m([0.60, 0.61, 0.63], 0.95, 0.34),
+    "base_shield": _m([0.36, 0.35, 0.33], 0.7, 0.5),
+    "engine_metal": _m([0.33, 0.31, 0.29], 0.95, 0.36),
+    "nozzle_skirt": _m([0.13, 0.12, 0.115], 0.6, 0.55),
+    "nozzle_carbon": _m([0.035, 0.035, 0.038], 0.1, 0.6),
+    "nozzle_inside": _m([0.05, 0.045, 0.042], 0.5, 0.65, double_sided=True),
+    "gold_foil": _m([0.80, 0.46, 0.10], 1.0, 0.28),
+    "heat_shield": _m([0.13, 0.075, 0.045], 0.0, 0.9),
+    "tile_black": _m([0.022, 0.023, 0.026], 0.0, 0.7),
+    "solar_cells": _m([0.012, 0.02, 0.09], 0.4, 0.22),
+    "ion_grid": _m([0.10, 0.28, 0.75], 0.0, 0.5, emissive=[0.05, 0.2, 0.6]),
     "ripstop_white": _m([0.85, 0.85, 0.83], 0.0, 0.85, double_sided=True),
     "kevlar_cord": _m([0.62, 0.50, 0.20], 0.0, 0.9, (1440, 112e9, 3000e6, 1420, 0.04, 443, HB)),
     "camera_glass": _m([0.01, 0.02, 0.04], 0.0, 0.05),
@@ -56,6 +77,10 @@ MATERIALS = {
     "cloud": _m([0.95, 0.96, 0.98], 0.0, 1.0, alpha=0.9),
     "atmosphere_shell": _m([0.25, 0.52, 0.95], 0.0, 1.0, alpha=0.14),
 }
+
+for _name, _entry in MATERIALS.items():
+    if "physical" in _entry:  # one density per material, set in weights.py
+        _entry["physical"]["density_kg_m3"] = weights.DENSITY.get(_name, _entry["physical"]["density_kg_m3"])
 
 N2501_RAW = [(0, 0), (0.01, 220), (0.04, 1540), (0.07, 2883), (0.1, 3122), (0.13, 3361),
              (0.16, 3438), (0.187, 3337), (0.224, 3220), (0.34, 3156), (0.64, 3118),
@@ -139,7 +164,7 @@ def engines():
         "thrust_model": "constant thrust; needs power and ambient pressure below 0.01 Pa",
         "propellant_mass_kg": 5.0, "gimbal_deg": 0.0, "throttle": [0.6, 1.0], "restarts": 5000}
     return {"schema": "superior/engines@1", "notice": VIRTUAL,
-            "engines": [liquid, *solids, hybrid, electric]}
+            "engines": [liquid, *solids, hybrid, electric, *realparts.engines()]}
 
 
 def propellants():
@@ -150,6 +175,9 @@ def propellants():
             "propellants": [
                 p("lox_alcohol", "LOX / alcohol", "liquid", "Clean and forgiving. Medium Isp."),
                 p("composite_solid", "Composite solid", "solid", "High thrust, no throttle."),
+                p("lox_kerosene", "LOX / kerosene", "liquid", "Dense and powerful. For first stages."),
+                p("lox_hydrogen", "LOX / hydrogen", "liquid", "Highest Isp, huge light tanks."),
+                p("storable", "Storable pair", "liquid", "Lights on contact and keeps for months."),
                 p("nitrous_hybrid", "Nitrous hybrid", "hybrid", "Throttles. Lower Isp."),
                 p("xenon", "Xenon", "electric", "Tiny thrust, very high Isp. Space only.")]}
 
@@ -207,6 +235,11 @@ def barrowman(nose_len, radius, fins, boat=None):
         cn += cn_b
         moment += cn_b * (x0 + length / 3 * (1 + (1 - 1 / k) / (1 - 1 / k ** 2)))
     return cn, moment / cn
+
+
+def cone_lift(x0, r0, x1, r1, radius):
+    """Lift slope of a widening or narrowing body between two stations, and where it acts (Barrowman)."""
+    return 2 * (r1 * r1 - r0 * r0) / radius ** 2, x0 + (x1 - x0) / 3 * (1 + r1 / (r0 + r1))
 
 
 def mass_properties(items):

@@ -82,6 +82,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "superior-bridge"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "superior-core",
+]
+
+[[package]]
 name = "superior-core"
 version = "0.1.0"
 dependencies = [

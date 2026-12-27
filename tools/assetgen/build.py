@@ -9,7 +9,9 @@ from pathlib import Path
 import assembly
 import environment as env
 import physical as ph
+import realparts
 import shapes as sh
+import weights as wt
 from meshlib import write_glb
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -329,76 +331,114 @@ def matterhorn():
 
 
 def parts():
-    """Builder kit on the 0.3048 m diameter, so parts match the LV4 reference data."""
-    d, catalogue = 2 * R4, []
+    """Two kits. The small one is 0.3048 m wide, so parts match the LV4 reference data. The full-size one is
+    in realparts.py. Every weight is volume x density (weights.py); published weights are only a check."""
+    catalogue = []
 
-    def part(pid, name, cat, length, mass, mesh, material, prov, attach=("top", "bottom"), **kw):
+    def part(pid, name, cat, bill, r, mesh, prov, *, family, top=None, bottom=None, r_top=None, model=None,
+             outline=None, surface=False, **kw):
+        length, r_top = bill.length, r if r_top is None else r_top
         nodes = []
-        if "top" in attach:
-            nodes.append({"id": "top", "position_m": [0, length, 0], "direction": [0, 1, 0], "size_m": d})
-        if "bottom" in attach:
-            nodes.append({"id": "bottom", "position_m": [0, 0, 0], "direction": [0, -1, 0], "size_m": d})
-        if "surface" in attach:
-            nodes.append({"id": "surface", "position_m": [R4, 0, 0], "direction": [-1, 0, 0],
-                          "size_m": 0})
-        shape = {"nose": "cone", "fins": "see_fins"}.get(cat, "cylinder")
-        col = {"shape": shape, "radius_m": R4, "height_m": length} if shape != "see_fins" else {
-            "shape": "convex_hull", "from": "fins planform"}
-        ml = AL if material not in ph.MATERIALS else material
-        catalogue.append({"id": pid, "display": name, "category": cat, "dry_mass_kg": mass,
-                          "length_m": length, "diameter_m": d, "material": ml,
-                          "model": f"models/parts/{pid}.glb", "attach_nodes": nodes,
-                          "collider": col, "provenance": prov, **kw})
-        save_glb(f"models/parts/{pid}.glb", [(pid, mesh, (0, 0, 0), {"part": pid})])
+        if top is not None:
+            nodes.append({"id": "top", "position_m": [0, length, 0], "direction": [0, 1, 0], "size_m": round(top, 4)})
+        if bottom is not None:
+            nodes.append({"id": "bottom", "position_m": [0, 0, 0], "direction": [0, -1, 0], "size_m": round(bottom, 4)})
+        if surface:
+            nodes.append({"id": "surface", "position_m": [r, 0, 0], "direction": [-1, 0, 0], "size_m": 0})
+        entry = {"id": pid, "display": name, "family": family, "category": cat, "length_m": length,
+                 "diameter_m": round(2 * r, 4), "made_of": bill.items, "model": model or f"models/parts/{pid}.glb",
+                 "attach_nodes": nodes, "provenance": prov, **kw}
+        if not surface:
+            # Body radius down the part, measured from its front face.
+            entry["outline_m"] = [list(p) for p in outline or [[0.0, r_top], [length, r]]]
+        catalogue.append(entry)
+        if mesh is not None:
+            save_glb(f"models/parts/{pid}.glb", [(pid, mesh, (0, 0, 0), {"part": pid})])
 
-    p4, est = f"dimensions published: {ph.PSAS4}; mass estimated", "estimated"
-    w = "painted_white"
-    part("nose_von_karman", "Von Karman nose", "nose", 1.13548, 11.0,
-         sh.nose(1.13548, R4, w, 0.12), CF, p4, ("bottom",))
-    part("payload_bay", "Payload bay", "payload", 0.60, 5.0,
-         sh.bay(0.60, R4, FG, stripe=(0.2, 0.4, "painted_orange")), FG, est, payload_capacity_kg=30)
-    part("avionics_bay", "Avionics bay", "avionics", 0.3048, 5.0, sh.bay(0.3048, R4, FG, windows=4), FG, p4)
-    part("recovery_bay", "Recovery bay", "recovery", 0.82542, 16.0,
-         sh.bay(0.82542, R4, w, stripe=(0.3, 0.45, "painted_orange")), AL, p4,
-         parachutes=["parachute_drogue", "parachute_main"],
-         recovery=[{"id": "drogue", "diameter_m": 1.524, "cd": 0.7854, "deploy": {"event": "apogee"}},
-                   {"id": "main", "diameter_m": 3.048, "cd": 2.2,
-                    "deploy": {"event": "descent_below_agl", "altitude_m": 500.0}}])
-    part("rcs_module", "Cold-gas RCS", "rcs", 0.1524, 7.0, sh.rcs_module(0.1524, R4), AL, p4,
-         thrusters={"count": 8, "thrust_N": 3.085, "total_impulse_ns": 1014.5})
-    part("body_short", "Body tube, short", "structure", 0.3048, 1.6, sh.bay(0.3048, R4, CF), CF, est)
-    part("body_long", "Body tube, long", "structure", 0.762, 3.0, sh.bay(0.762, R4, CF), CF, est)
-    part("interstage", "Interstage", "structure", 0.40, 4.5,
-         sh.bay(0.40, R4, AL, stripe=(0.17, 0.23, "warning_red")), AL, est, separates=True)
-    part("tank_fuel", "Fuel tank", "tank", 1.92712, 24.0, sh.tank(1.92712, R4, w, "painted_orange"), AL,
-         f"published: {ph.PSAS4}", propellant_capacity_kg=92.5, holds="fuel",
-         max_pressure_pa=1966743)
-    part("tank_oxidizer", "Oxidizer tank", "tank", 2.15428, 27.0, sh.tank(2.15428, R4, w, "solar_blue"), AL,
-         p4, propellant_capacity_kg=149.7, holds="oxidizer", max_pressure_pa=1966743)
-    part("engine_liquid", "Liquid engine, 14 kN", "engine", 1.08010, 30.382,
-         sh.liquid_engine(1.08010, R4, 0.069455, 0.09752), CF, p4, ("top",), engine="liquid_lfe_14kn")
-    motor = sh.bay(1.05, R4, CF).merge(sh.solid_motor(1.01, 0.049))
-    from meshlib import tube
-    for y in (0.02, 0.5, 1.03):
-        tube(motor, AL, R4 - 0.009, 0.0495, y, y + 0.01)
-    part("engine_solid", "Solid motor, N class", "engine", 1.05, 8.604, motor, CF,
-         "motor published; mount estimated", ("top",), engine="solid_n2501")
-    part("engine_hybrid", "Hybrid engine, 5 kN", "engine", 1.40, 21.0, sh.hybrid_engine(1.40, R4), FG, est,
-         ("top",), engine="hybrid_5kn")
-    part("engine_electric", "Hall thruster", "engine", 0.12, 3.5, sh.hall_thruster(R4), AL,
-         "thruster published (SPT-100 class); mount estimated", ("top",), engine="electric_hall_1350w")
-    for pid, name, spec, mass in (
-            ("fins_large", "Fin set, large (4)", (4, 0.762, 0.3302, 0.4064, 0.34101, 0.003175), 14.0),
-            ("fins_small", "Fin set, small (4)", (4, 0.42, 0.18, 0.24, 0.22, 0.003175), 5.5)):
-        planform = dict(zip(("count", "root_chord_m", "tip_chord_m", "span_m", "sweep_length_m",
-                             "thickness_m"), spec))
-        part(pid, name, "fins", spec[1], mass, sh.fins(*spec, R4, CF, 0, "painted_orange"), CF,
-             p4 if pid == "fins_large" else est, ("surface",), fins=planform)
+    small_kit(part)
+    realparts.add(part, lambda rel, name, mesh: save_glb(rel, [(name, mesh, (0, 0, 0), None)]))
     save_json("parts/catalogue.json", {
-        "schema": "superior/parts@1",
+        "schema": "superior/parts@2",
         "notice": "Virtual parts for simulation. Not a design for real hardware.",
+        "weights": "Dry weight is the sum of volume_m3 x density over made_of. Densities are in "
+                   "materials/densities.json. A published weight, where given, is a check and is not used.",
         "stacking": "Join a part's bottom node to the next part's top node; sizes must match.",
         "parts": catalogue})
+
+
+def small_kit(part):
+    est, p4, r, w = "estimated", f"dimensions published: {ph.PSAS4}", R4, "painted_white"
+    joint = {"top": 2 * R4, "bottom": 2 * R4}
+    # One set of coupling rings per joint end, 8 mm deep.
+    rings = lambda b, n=2: b.shell("coupling rings", AL, R4 - 0.004, 0.0188 * n, 0.008)
+
+    def p(pid, name, cat, bill, mesh, prov, **kw):
+        part(pid, name, cat, bill, R4, mesh, prov, family="Small rockets", **kw)
+
+    def tube_part(length, material=CF, wall=0.008255):
+        return rings(wt.Bill(length).shell("tube", material, r - wall / 2, length, wall))
+
+    b = rings(wt.Bill(1.13548), 1)
+    b.add("shell", CF, 2 * math.pi * r * 1.13548 * 0.68 * 0.008255, 0.42).add("metal tip", AL, 0.00035, 1.08)
+    b.add("camera and antennas", "electronics", 0.0030, 0.3)
+    p("nose_von_karman", "Von Karman nose", "nose", b, sh.nose(1.13548, r, w, 0.12), p4, bottom=2 * r,
+      outline=[[0.0, 0.0], [1.13548, r]], pointed=True)
+    b = tube_part(0.60).disc("shelf", AL, r - .01, 0.003).add("experiment", "electronics", 0.0040)
+    p("payload_bay", "Payload bay", "payload", b, sh.bay(0.60, r, FG, stripe=(0.2, 0.4, "painted_orange")), est, **joint)
+    b = tube_part(0.3048, FG, 0.0016).add("flight computer, radios and battery", "electronics", 0.0040)
+    p("avionics_bay", "Avionics bay", "avionics", b, sh.bay(0.3048, r, FG, windows=4), p4, **joint)
+    b = tube_part(0.82542, AL, 0.0032).add("parachutes", "ripstop_nylon", 0.0021).add("lines", "kevlar_cord", 0.0010)
+    p("recovery_bay", "Recovery bay", "recovery", b.disc("bulkheads", AL, r - .004, 0.012),
+      sh.bay(0.82542, r, w, stripe=(0.3, 0.45, "painted_orange")), p4, **joint,
+      recovery=[{"id": "drogue", "diameter_m": 1.524, "cd": 0.7854, "deploy": {"event": "apogee"}},
+                {"id": "main", "diameter_m": 3.048, "cd": 2.2,
+                 "deploy": {"event": "descent_below_agl", "altitude_m": 500.0}}])
+    b = tube_part(0.1524).add("gas bottle and valves", "titanium", 0.0011).add("driver", "electronics", 0.001)
+    p("rcs_module", "Cold-gas RCS", "rcs", b, sh.rcs_module(0.1524, r), p4, **joint,
+      thrusters={"count": 8, "thrust_N": 3.085, "total_impulse_ns": 1014.5})
+    p("body_short", "Body tube, short", "structure", tube_part(0.3048), sh.bay(0.3048, r, CF), est, **joint)
+    p("body_long", "Body tube, long", "structure", tube_part(0.762), sh.bay(0.762, r, CF), est, **joint)
+    p("interstage", "Interstage", "structure", tube_part(0.40, AL, 0.0032).add("release springs", "carbon_steel", 0.00012),
+      sh.bay(0.40, r, AL, stripe=(0.17, 0.23, "warning_red")), est, separates=True, **joint)
+    # The wall is standard 1/8 inch tube. Pressure alone would need less.
+    for pid, name, holds, liquid, length, load, colour, real in (
+            ("tank_fuel", "Fuel tank", "fuel", "alcohol", 1.92712, 92.5, "painted_orange", 24.0),
+            ("tank_oxidizer", "Oxidizer tank", "oxidizer", "liquid_oxygen", 2.15428, 149.7, "solar_blue", 27.0)):
+        b = wt.Bill(length).shell("wall", AL, r - .0016, length, 0.003175)
+        for at in (0.05, length - 0.05):
+            b.dome("dome", AL, r - .003, 0.35 * r, 0.006, at)
+        rings(b)
+        p(pid, name, "tank", b, sh.tank(length, r, w, colour), p4, max_pressure_pa=1966743, **joint,
+          published={"mass_kg": real, "source": ph.PSAS4 if holds == "fuel" else est},
+          tanks=[{"holds": holds, "material": liquid, "volume_m3": round(load / wt.DENSITY[liquid], 6),
+                  "base_m": round(0.04 * length, 4), "length_m": round(0.92 * length, 4), "radius_m": 0.146}])
+    b = tube_part(1.08010).add("chamber and nozzle", "nickel_alloy", 0.00075, 0.2)
+    b.add("pumps and valves", "stainless_304", 0.0010, 0.5).add("thrust frame", AL, 0.0013, 0.6)
+    b.add("motor drive and batteries", "electronics", 0.0060, 0.7)
+    p("engine_liquid", "Liquid engine, 14 kN", "engine", b, sh.liquid_engine(1.08010, r, 0.069455, 0.09752), p4, top=2 * r,
+      engine="liquid_lfe_14kn", published={"mass_kg": 30.382, "source": ph.PSAS4})
+    motor = sh.bay(1.05, r, CF).merge(sh.solid_motor(1.01, 0.049))
+    from meshlib import tube
+    for y in (0.02, 0.5, 1.03):
+        tube(motor, AL, r - 0.009, 0.0495, y, y + 0.01)
+    b = tube_part(1.05).add("centring plates", AL, 3 * 0.01 * math.pi * (r ** 2 - 0.049 ** 2) * 0.35)
+    b.add("motor hardware, from its published 4.604 kg", AL, 4.604 / wt.DENSITY[AL])
+    p("engine_solid", "Solid motor, N class", "engine", b, motor, "motor published; mount estimated", top=2 * r,
+      engine="solid_n2501", grain={"base_m": 0.0788, "length_m": 0.8925, "radius_m": 0.05})
+    b = tube_part(1.40).add("oxidizer tank and case", AL, 0.0042, 0.8).add("nozzle", "graphite", 0.0009, 0.1)
+    b.add("valves", "stainless_304", 0.0003, 0.5)
+    p("engine_hybrid", "Hybrid engine, 5 kN", "engine", b, sh.hybrid_engine(1.40, r), est, top=2 * r, engine="hybrid_5kn",
+      grain={"base_m": 0.105, "length_m": 1.19, "radius_m": 0.05})
+    b = wt.Bill(0.12).disc("plate", AL, r, 0.004, 0.11).add("thruster", "stainless_304", 0.00030, 0.04)
+    p("engine_electric", "Hall thruster", "engine", b.add("power unit", "electronics", 0.0005, 0.1), sh.hall_thruster(r),
+      "thruster published (SPT-100 class); mount estimated", top=2 * r, engine="electric_hall_1350w")
+    for pid, name, spec in (("fins_large", "Fin set, large (4)", (4, 0.762, 0.3302, 0.4064, 0.34101, 0.003175)),
+                            ("fins_small", "Fin set, small (4)", (4, 0.42, 0.18, 0.24, 0.22, 0.003175))):
+        area = 4 * spec[3] * (spec[1] + spec[2]) / 2
+        b = wt.Bill(spec[1]).add("aluminium plates", AL, area * spec[5], 0.4 * spec[1])
+        b.add("root fittings", AL, 4 * 0.72 * spec[1] * 2 * 0.012 * 0.010, 0.48 * spec[1])
+        p(pid, name, "fins", b, sh.fins(*spec, r, CF, 0, "painted_orange"), p4 if pid == "fins_large" else est,
+          surface=True, fins=realparts.planform(spec))
 
 
 def builds():
@@ -423,6 +463,26 @@ def builds():
          [stage(["nose_von_karman", "body_short", "recovery_bay", "rcs_module", "body_long",
                  "avionics_bay", "tank_fuel", "tank_oxidizer", "engine_liquid"], "fins_large",
                 offset=0.0916)])]
+    full_size = [
+        ("mercury_redstone", "Mercury-Redstone", "The rocket that flew the first American into space, 1961.", "SUPERIOR",
+         [{"stack": ["escape_mercury", "capsule_mercury"]},
+          stage(["redstone_instruments", "redstone_tank_fuel", "redstone_tank_oxidizer", "engine_a7"], "fins_redstone")],
+         # Mercury-Redstone 3: height and speed over the ground from NASA SP-4001, appendix 3.
+         {"site": "lc_5", "aim": "height", "height_m": 187500, "stop_speed_m_s": 1996.4, "azimuth_deg": 105, "limit_g": None}),
+        ("saturn_v", "Saturn V", "Apollo 11's rocket: three stages to orbit, with the lunar module aboard.", "SUPERIOR",
+         [{"stack": ["escape_apollo", "capsule_apollo", "service_module"]},
+          {"stack": ["adapter_apollo_lander", "saturn_instrument_unit", "sivb_tank_fuel", "sivb_tank_oxidizer", "engine_j2"]},
+          {"stack": ["interstage_sivb", "sii_tank_fuel", "sii_tank_oxidizer", "engine_j2_cluster"]},
+          stage(["interstage_sii", "sic_tank_oxidizer", "sic_intertank", "sic_tank_fuel", "engine_f1_cluster"], "fins_saturn",
+                offset=3.2)],
+         # Apollo 11: launch direction and orbit height from NASA SP-4029.
+         {"site": "lc_39a", "aim": "orbit", "height_m": 185000, "azimuth_deg": 72.058, "limit_g": 4}),
+        ("gemini_booster", "Gemini on a Shuttle booster", "Real parts, made-up mix: Gemini, a Centaur stage and one Shuttle booster.",
+         "SUPERIOR",
+         [{"stack": ["capsule_gemini"]},
+          {"stack": ["adapter_305_305", "centaur_tank_fuel", "centaur_tank_oxidizer", "engine_rl10"]},
+          {"stack": ["adapter_305_371", "booster_srb"]}],
+         {"site": "lc_39a", "aim": "orbit", "height_m": 200000, "azimuth_deg": 90, "limit_g": 6})]
     for bid, name, blurb, stages in starters:
         b = {"schema": "superior/build@1", "id": bid, "name": name, "description": blurb,
              "author": "SUPERIOR", "based_on": None, "stages": stages}
@@ -433,6 +493,15 @@ def builds():
             "provenance": "derived: tools/assetgen/assembly.py; vertical, windless, sea-level "
                           "launch on a non-rotating Earth with the hyak1 drag table",
             **assembly.summarise(b, parts_by_id, engines, ph.HYAK_CD)}
+        save_json(f"builds/{bid}.json", b)
+    for bid, name, blurb, author, stages, flight in full_size:
+        b = {"schema": "superior/build@1", "id": bid, "name": name, "description": blurb,
+             "author": author, "based_on": None, "stages": stages, "flight": flight}
+        problems = assembly.check(b, parts_by_id)
+        if problems:
+            raise SystemExit(f"{bid}: {problems}")
+        b["expected"] = {"provenance": "derived: tools/assetgen/assembly.py",
+                         **assembly.summarise(b, parts_by_id, engines, None)}
         save_json(f"builds/{bid}.json", b)
 
 
@@ -502,6 +571,10 @@ def main():
     environment_dir.mkdir(parents=True, exist_ok=True)
     save_json("materials/materials.json", {"schema": "superior/materials@1", "colour_space": "linear",
                                            "materials": ph.MATERIALS})
+    save_json("materials/densities.json", {
+        "schema": "superior/densities@1", "unit": "kg per cubic metre",
+        "note": "Set in tools/assetgen/weights.py. Every weight in the game is volume x one of these.",
+        "density_kg_m3": wt.DENSITY, "propellants_and_gases": list(wt.FLUIDS)})
     save_json("propulsion/engines.json", ph.engines())
     save_json("propulsion/propellants.json", ph.propellants())
     save_json("aero/drag.json", ph.aero())

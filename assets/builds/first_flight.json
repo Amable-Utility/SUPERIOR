@@ -25,27 +25,20 @@
  "expected": {
   "provenance": "derived: tools/assetgen/assembly.py; vertical, windless, sea-level launch on a non-rotating Earth with the hyak1 drag table",
   "length_m": 3.3157,
-  "ideal_delta_v_m_s": 304.8,
+  "ideal_delta_v_m_s": 370.9,
   "firing_order": [
    {
     "stage": 0,
-    "ignition_mass_kg": 54.8,
-    "burnout_mass_kg": 46.1,
-    "twr": 5.87,
-    "cg_from_nose_m": 1.966,
+    "ignition_mass_kg": 45.86,
+    "burnout_mass_kg": 37.16,
+    "twr": 7.02,
+    "cg_from_nose_m": 2.112,
     "cp_from_nose_m": 2.416,
-    "static_margin_cal": 1.48,
-    "static_margin_cal_burnout": 1.99,
-    "inertia_transverse_kg_m2": 47.3
+    "static_margin_cal": 1.0,
+    "static_margin_cal_burnout": 1.52,
+    "inertia_transverse_kg_m2": 31.66
    }
   ],
-  "vertical_flight": {
-   "apogee_agl_m": 2052.37,
-   "time_to_apogee_s": 21.07,
-   "max_speed_m_s": 205.68,
-   "max_mach": 0.61,
-   "max_dynamic_pressure_pa": 24311.79
-  },
   "placements": [
    {
     "part": "nose_von_karman",
@@ -72,6 +65,13 @@
     "stage": 0,
     "base_y_m": 0.03
    }
-  ]
+  ],
+  "vertical_flight": {
+   "apogee_agl_m": 2367.39,
+   "time_to_apogee_s": 21.56,
+   "max_speed_m_s": 242.14,
+   "max_mach": 0.72,
+   "max_dynamic_pressure_pa": 33339.22
+  }
  }
 }

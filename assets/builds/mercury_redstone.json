@@ -1,0 +1,95 @@
+{
+ "schema": "superior/build@1",
+ "id": "mercury_redstone",
+ "name": "Mercury-Redstone",
+ "description": "The rocket that flew the first American into space, 1961.",
+ "author": "SUPERIOR",
+ "based_on": null,
+ "stages": [
+  {
+   "stack": [
+    "escape_mercury",
+    "capsule_mercury"
+   ]
+  },
+  {
+   "stack": [
+    "redstone_instruments",
+    "redstone_tank_fuel",
+    "redstone_tank_oxidizer",
+    "engine_a7"
+   ],
+   "surface": [
+    {
+     "part": "fins_redstone",
+     "on": 3,
+     "offset_y_m": 0.03
+    }
+   ]
+  }
+ ],
+ "flight": {
+  "site": "lc_5",
+  "aim": "height",
+  "height_m": 187500,
+  "stop_speed_m_s": 1996.4,
+  "azimuth_deg": 105,
+  "limit_g": null
+ },
+ "expected": {
+  "provenance": "derived: tools/assetgen/assembly.py",
+  "length_m": 24.96,
+  "ideal_delta_v_m_s": 4570.8,
+  "firing_order": [
+   {
+    "stage": 1,
+    "ignition_mass_kg": 29473.86,
+    "burnout_mass_kg": 4310.55,
+    "twr": 1.21,
+    "cg_from_nose_m": 15.812,
+    "cp_from_nose_m": 17.266,
+    "static_margin_cal": 0.77,
+    "static_margin_cal_burnout": 2.76,
+    "inertia_transverse_kg_m2": 543851.09,
+    "burnout_g": 9.34
+   }
+  ],
+  "placements": [
+   {
+    "part": "escape_mercury",
+    "stage": 0,
+    "base_y_m": 19.78
+   },
+   {
+    "part": "capsule_mercury",
+    "stage": 0,
+    "base_y_m": 17.29
+   },
+   {
+    "part": "redstone_instruments",
+    "stage": 1,
+    "base_y_m": 14.05
+   },
+   {
+    "part": "redstone_tank_fuel",
+    "stage": 1,
+    "base_y_m": 8.75
+   },
+   {
+    "part": "redstone_tank_oxidizer",
+    "stage": 1,
+    "base_y_m": 3.65
+   },
+   {
+    "part": "engine_a7",
+    "stage": 1,
+    "base_y_m": -0.0
+   },
+   {
+    "part": "fins_redstone",
+    "stage": 1,
+    "base_y_m": 0.03
+   }
+  ]
+ }
+}
