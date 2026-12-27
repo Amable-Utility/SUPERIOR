@@ -2,6 +2,7 @@
 // full size that looks right from the pad and from orbit, with almost no work for the processor.
 import * as THREE from 'three';
 import { assetUrl } from '../kit.ts';
+import { skin } from './surface.ts';
 
 export const EARTH_R = 6_371_000;
 
@@ -23,6 +24,7 @@ uniform mat3 uPlanet;            // pad axes to planet axes
 uniform vec3 uBlue;              // light of the sky on level ground here
 uniform bool uAll;               // seen as light for other things: without the sun itself, which is a lamp of its own
 uniform sampler2D uMask;
+uniform highp sampler2DArray uSkin; uniform float uDetail;
 uniform int uLand, uSteps, uOct;
 const float R = ${EARTH_R}.0, HR = 8000.0, HM = 1200.0, TOP = 90000.0, DECK = 3200.0;
 const vec3 BR = vec3(5.8e-6, 13.5e-6, 33.1e-6);
@@ -53,6 +55,12 @@ vec3 sunlight(float h, float mu) {
 }
 float phaseM(float c) { return .0597 * (1.0 - .6241) * (1.0 + c * c) / pow(1.6241 - 1.58 * c, 1.5) / .5 ; }
 
+// Two sizes of the same picture of the ground, turned against each other. Slope, then brightness.
+vec3 bare(vec2 p, float kind, float foot) {
+  float lod = log2(max(foot * 512.0, 1e-3)); vec4 a = textureLod(uSkin, vec3(p / 2.3, kind), max(lod - 1.2, 0.0)), b = textureLod(uSkin, vec3(mat2(.8, .6, -.6, .8) * p / 13.0, kind), max(lod - 3.7, 0.0));
+  return vec3((a.xy - .5) * 1.5 + (b.xy - .5) * .9, (a.w + b.w * .8) / .9);
+}
+
 vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   float lat = asin(clamp(n.z, -1.0, 1.0)), lon = atan(n.y, n.x);
   float mask = textureLod(uMask, vec2(lon / 6.2831853 + .5, lat / 3.1415927 + .5), 0.0).r;
@@ -68,6 +76,7 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   col = mix(col, vec3(.75, .8, .85), smoothstep(62.0, 72.0, warm + (rough - .5) * 14.0));
   // Around the pad, where the map is far too coarse.
   float near = 1.0 - smoothstep(18000.0, 70000.0, away + (rough - .5) * 20000.0);
+  vec3 slope = vec3(0.0);
   if (near > 0.0) {
     float k1 = 1.0 - smoothstep(.2, 1.4, foot / 8.0), k2 = 1.0 - smoothstep(.1, .9, foot);
     vec3 q = vec3(p.xz, 3.0);
@@ -93,6 +102,14 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
       c = mix(vec3(.27, .185, .112), vec3(.38, .28, .18), big * .6 + mid * .4);
       c = mix(c, vec3(.12, .125, .06), smoothstep(.60, .74, mid) * .6);
     } else { here = 0.0; c = vec3(.3); }
+    if (uDetail > 0.0 && foot < .35 && uLand < 3) {
+      // Close by, real soil, sand, cracked mud or turf.
+      float flatly = foot / sqrt(max(-d.y, .06)), show = 1.0 - smoothstep(.05, .35, foot); vec3 s;
+      if (uLand == 0) { float dune = smoothstep(150.0, 20.0, 1250.0 - p.x); s = mix(bare(p.xz, 10.0, flatly), bare(p.xz, 8.0, flatly), dune); }
+      else if (uLand == 1) s = bare(p.xz, 9.0, flatly);
+      else s = mix(bare(p.xz, 7.0, flatly), bare(p.xz, 8.0, flatly), smoothstep(.45, .6, big));
+      c *= mix(1.0, s.z, show); slope = vec3(s.x, 0.0, s.y) * show; fine = mix(fine, .5, show * .7);
+    }
     c *= .72 + .56 * fine;
     col = mix(col, c, near); land = mix(land, here, near);
   }
@@ -104,7 +121,7 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   vec3 nn = normalize(up + wave);
   float graze = pow(1.0 - max(dot(-d, nn), 0.0), 5.0);
   vec3 shine = blue / 3.1416 * (1.0 + 1.4 * graze) * (.02 + .98 * graze) + sunny * .55 * (.02 + .98 * graze) * pow(max(dot(reflect(d, nn), uSun), 0.0), 90.0);
-  col *= (sunny * max(mu, 0.0) + blue) / 3.1416;
+  col *= (sunny * max(dot(normalize(up + slope * near), uSun), 0.0) + blue) / 3.1416;
   return mix(sea + shine, col, land);
 }
 
@@ -178,7 +195,7 @@ export class Sky {
     uUp: { value: new THREE.Vector3(0, 1, 0) }, uSun: { value: new THREE.Vector3() }, uPad: { value: new THREE.Vector3() },
     uH: { value: 10 }, uPix: { value: 0.001 }, uTime: { value: 0 }, uFlat: { value: 0 }, uPlanet: { value: new THREE.Matrix3() },
     uBlue: { value: new THREE.Vector3() }, uAll: { value: false },
-    uMask: { value: null as THREE.Texture | null }, uLand: { value: 0 }, uSteps: { value: 14 }, uOct: { value: 5 },
+    uMask: { value: null as THREE.Texture | null }, uLand: { value: 0 }, uSteps: { value: 14 }, uOct: { value: 5 }, uSkin: skin.uSkin, uDetail: skin.uDetail,
   };
   constructor(redraw: () => void) {
     const g = new THREE.BufferGeometry();

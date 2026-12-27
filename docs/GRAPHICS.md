@@ -32,7 +32,7 @@ What holds the picture back:
 | # | Step | Status | What it is | Main cost |
 |---|---|---|---|---|
 | 1 | Ambience: light | done | Reflections and soft light taken from our own sky, redone only when sun or height changes. Time of day. Darkening in corners and under things | Graphics card, small |
-| 2 | PBR textures | todo | Colour, bumps, roughness and metal for about 12 surfaces: bare aluminium, white paint, black panels, steel, rubber, carbon, concrete, soil, sand, dry lake, grass, bark. Drawn into textures at start and laid on by position, so no model has to change. Seams, rivets, frost and soot come from the same maps | Graphics memory, about 30 MB |
+| 2 | PBR textures | done | Colour, bumps, roughness and metal for about 12 surfaces: bare aluminium, white paint, black panels, steel, rubber, carbon, concrete, soil, sand, dry lake, grass, bark. Drawn into textures at start and laid on by position, so no model has to change. Seams, rivets, frost and soot come from the same maps | Graphics memory, about 30 MB |
 | 3 | Procedural generation | todo | From one seed for each place: hills, rocks, several tree shapes in three levels of detail, grass that moves in the wind | Triangles |
 | 4 | Environmental blend | todo | The sky's haze on every object. Ground colour and dust creeping up what stands on it, worn edges around the pad, scorch marks, shoreline, plants thinning out instead of stopping | Almost nothing |
 | 5 | Volumetrics | todo | Clouds with depth to fly through, ground mist, sun rays, launch smoke that the flame lights up. Drawn small and spread over several frames | Graphics card, the largest. Off at the lowest quality |
@@ -51,6 +51,14 @@ surfaces and land. Volumetrics cost the most, so they get what is left of the bu
 - Shadows of trees, rocks and buildings are drawn once from above (`shade.ts`).
 - Dark corners are worked out once after something is built, from 48 directions (`corners.ts`).
 
+## How step 2 works
+- `app/src/view/surface.ts` draws twelve repeating pictures of 512 x 512 on the graphics card at the start: 22 MB of its memory.
+  Each holds bumps, roughness and brightness. They are laid on from three sides by position.
+- Large rockets get sheets with seams and rows of rivets, worked out from the position on the skin.
+- Oxygen tanks are frosted on the pad and lose most of it on the way up. Soot settles around the engines.
+- The ground near the camera uses the same pictures, inside the sky's shader.
+- At the lowest quality all of this is off.
+
 ## Hills touch the physics
 Rockets, wrecks and the drone stand on a level surface today. A hill that is only painted would let them sink in or float.
 So the height of the land is worked out by one function in the Rust core, and the picture asks it. The land stays
@@ -58,5 +66,5 @@ level within 1.5 km of the start and rises gently beyond it. Trees and rocks kee
 which the drone's collisions already use.
 
 ## Also in this round
-- The rivets that float beside the Mercury capsule.
+- The rivets that float beside the Mercury capsule: removed, along with doubled ones (`tools/nasa/tidy.mjs`).
 - Real speed can only be judged on a real graphics card. Checks here run without one, so frame rates need the owner's machine.

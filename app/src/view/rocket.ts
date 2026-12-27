@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { BodyPose, Layout, PieceView, V3 } from '../contract.ts';
 import { model } from './models.ts';
 import { SHADOW, bells, castAll, outline } from './outline.ts';
+import { dress, skin, type Dress } from './surface.ts';
 import { add, len, scale, sub, turn, unit, v } from './math.ts';
 
 const whole = /engine_metal|nozzle|copper|tank_red/;
@@ -70,7 +71,9 @@ export class Rocket {
       got[i]!.forEach((m, k) => {
         if (!k) { m.position.y = p.part.model_base_m ?? 0; m.scale.setScalar(p.part.model_scale ?? 1); }
         const stays = k > 0;
-        if (!stays) m.traverse(o => this.sliceable(o, own));
+        // Oxygen this cold turns the damp air around the tank to frost. Smoke darkens what stands around the engines.
+        const last = p.stage === layout.stages.length - 1, look: Dress = { cold: /tank_oxidizer/.test(p.part.id), ...(last && (p.part.category === 'engine' || p.part.fins) ? { hot_m: Math.max(p.part.diameter_m * 0.7, 0.3) } : {}) };
+        if (!stays) m.traverse(o => this.sliceable(o, own, look));
         g.add(m);
         if (stays) this.hidden.push({ stage: p.stage, m });
         if (!stays) this.outsides.push(m);
@@ -111,13 +114,13 @@ export class Rocket {
     return true;
   }
 
-  private sliceable(o: THREE.Object3D, own: Map<string, THREE.Material>) {
+  private sliceable(o: THREE.Object3D, own: Map<string, THREE.Material>, look: Dress = {}) {
     if (!(o instanceof THREE.Mesh)) return;
     const m = o.material as THREE.Material;
     if (m.name === 'end_cap') this.caps.push(o);
     if (whole.test(m.name)) return;
-    let c = own.get(m.uuid);
-    if (!c) { c = m.clone(); c.name = m.name; own.set(m.uuid, c); this.cutters.push(c); c.userData.side = c.side; }
+    const key = m.uuid + (look.cold ? 'cold' : '') + (look.hot_m ?? ''); let c = own.get(key);
+    if (!c) { c = m.clone(); c.name = m.name; own.set(key, c); dress(c, look); this.cutters.push(c); c.userData.side = c.side; }
     o.material = c;
   }
 
@@ -181,6 +184,7 @@ export class Rocket {
 
   /** Stand still on the pad, or follow the bodies of a flight. */
   pose(bodies: BodyPose[] | null, origin: { x: number; y: number; z: number }) {
+    this.weather(bodies);
     this.canopy_m = 0;
     for (const c of this.chutes) c.group.visible = false;
     this.stages.forEach((s, i) => {
@@ -206,6 +210,12 @@ export class Rocket {
       c.group.position.set(at.x, at.y, at.z);
       c.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(up.x, up.y, up.z));
     }
+  }
+  /** Frost shakes off after liftoff, soot settles while the engines burn. */
+  private weather(bodies: BodyPose[] | null) {
+    const b = bodies?.at(-1), high = b ? Math.max(b.position.y, 0) : 0;
+    skin.uFrost.value = bodies ? Math.max(0.25, 1 - high / 6000) : 1;
+    skin.uSoot.value = bodies ? Math.min(0.75, high / 4000) : 0;
   }
   /** Parts of bodies that hit the ground lie where the flight core says. All others stand in their stage. */
   private spread(bodies: BodyPose[] | null, origin: V3) {

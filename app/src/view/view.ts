@@ -6,6 +6,7 @@ import { corners } from './corners.ts';
 import { Fire } from './fire.ts';
 import { lightAt, saveTime, savedTime, sunAt, veil } from './light.ts';
 import type { Light, TimeOfDay } from './light.ts';
+import { drawSkins, skin } from './surface.ts';
 import { add, clamp, cross, dot, len, mix, padAxes, scale, smooth, sub, turn, unit, upAt, v } from './math.ts';
 import { GROUND, SHADOW } from './outline.ts';
 import { Rocket } from './rocket.ts';
@@ -66,7 +67,7 @@ export class View {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: location.search === '?test' });
     const r = this.renderer;
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = this.light.exposure;
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = this.light.exposure; drawSkins(r);
     r.shadowMap.enabled = true; r.localClippingEnabled = true;
     this.sky = new Sky(() => this.redraw());
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048);
@@ -88,7 +89,7 @@ export class View {
 
   private setQuality(q: number) {
     this.quality = q; this.sky.quality(q); this.fire.amount = [0.4, 0.7, 1][q]!;
-    this.place.shade.quality(q); this.field.shade.quality(q);
+    skin.uDetail.value = q; this.place.shade.quality(q); this.field.shade.quality(q);
     this.sun.shadow.mapSize.setScalar(q ? 2048 : 1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.shaded = '';
   }
 

@@ -2,6 +2,7 @@
 // of a model, by looking at it from many sides on the graphics card, and then kept with the model. Nothing per frame.
 import * as THREE from 'three';
 import { GROUND, SHADOW } from './outline.ts';
+import { dress } from './surface.ts';
 
 const N = 384, WIDE = 512;
 /** Seen from one side: how far away the nearest thing is, for every direction of view. */
@@ -30,20 +31,6 @@ const finish = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, u
 
 /** Points spread evenly over a ball. */
 const ways = (n: number) => Array.from({ length: n }, (_, i) => { const y = 1 - (i + 0.5) * 2 / n, r = Math.sqrt(1 - y * y), a = i * 2.39996; return new THREE.Vector3(r * Math.cos(a), y, r * Math.sin(a)); });
-
-/** Makes a material use what was worked out. Points without a value stay as bright as before. */
-function listen(m: THREE.Material) {
-  if (m.userData.corners || !(m instanceof THREE.MeshStandardMaterial)) return;
-  m.userData.corners = true;
-  m.onBeforeCompile = s => {
-    s.vertexShader = s.vertexShader.replace('void main() {', 'attribute float aShut; varying float vShut;\nvoid main() { vShut = aShut;');
-    s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vShut;\nvoid main() {').replace('#include <aomap_fragment>', `#include <aomap_fragment>
-	float open_ = 1.0 - .85 * vShut; reflectedLight.indirectDiffuse *= open_;
-	reflectedLight.indirectSpecular *= saturate(pow(saturate(dot(geometryNormal, geometryViewDir)) + open_, exp2(-16.0 * material.roughness - 1.0)) - 1.0 + open_);`);
-  };
-  m.customProgramCacheKey = () => 'corners';
-  m.needsUpdate = true;
-}
 
 /**
  * Work it out for every mesh under `models`, with everything in `scene` that throws a shadow in the way.
@@ -91,6 +78,6 @@ export function corners(r: THREE.WebGLRenderer, scene: THREE.Scene, models: THRE
     for (let i = 0; i < n; i++) shut[i] = got[k++ * 4]!;
     for (const [name, x] of Object.entries(old.attributes)) if (name !== 'aShut') g.setAttribute(name, x);
     g.setIndex(old.index); g.groups = old.groups; g.boundingSphere = old.boundingSphere; g.boundingBox = old.boundingBox;
-    g.setAttribute('aShut', new THREE.BufferAttribute(shut, 1, true)); m.geometry = g; listen(m.material as THREE.Material);
+    g.setAttribute('aShut', new THREE.BufferAttribute(shut, 1, true)); m.geometry = g; dress(m.material as THREE.Material);
   }
 }

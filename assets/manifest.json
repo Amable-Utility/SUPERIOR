@@ -1920,8 +1920,8 @@
   {
    "path": "nasa/capsule_mercury.glb",
    "kind": "model",
-   "bytes": 1021568,
-   "sha256": "6e1d73ce0df9e045fb967cb30a3818e317c0754b1dadcf01228a1b27debd7810"
+   "bytes": 883960,
+   "sha256": "27452e0d88dd65ef3b1d43641d9a4d9c8d7e31d19f248a6c9ed4ac2368fcdd38"
   },
   {
    "path": "nasa/crawler.glb",

@@ -6,12 +6,14 @@ import type { Layout, Site, Wind } from '../contract.ts';
 import { FIELD, dice, growth, scatter } from '../field.ts';
 import { model } from './models.ts';
 import { GroundShade, STILL, still } from './shade.ts';
+import { Coat, dress } from './surface.ts';
 
 /** NASA's mobile launcher: its deck is this high, and the hole for the flames is this far west of its middle. */
 const DECK_M = 14.6, HOLE_M = 10.3;
 
 const paint = (color: number, metalness = 0, roughness = 0.85) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
 const concrete = paint(0x9b978e), dark = paint(0x55524c), red = paint(0xb5341c, 0.2, 0.55), grey = paint(0x7d868c, 0.5, 0.5);
+dress(concrete, { look: [Coat.concrete, 4, 0.8] }); dress(dark, { look: [Coat.concrete, 4, 0.8] }); dress(red, { look: [Coat.steel, 1.4, 0.5] }); dress(grey, { look: [Coat.steel, 2.2, 0.4] });
 
 function box(w: number, h: number, d: number, x: number, y: number, z: number) { return new THREE.BoxGeometry(w, h, d).translate(x, y, z); }
 function bar(a: THREE.Vector3, b: THREE.Vector3, t: number) {
@@ -74,7 +76,7 @@ function plant(g: THREE.Group, surface: string, low: number, from: number, reach
   const plants = growth(surface);
   return plants.filter(([name]) => shrubs || name !== 'shrub').map(([name, count], i) => model(`models/scenery/${name}.glb`).then(m => {
     // The kit's plants are bright. Coastal scrub is dull.
-    const dull = (c: THREE.Mesh) => { const x = (c.material as THREE.MeshStandardMaterial).clone(); if (name !== 'rock') x.color.multiplyScalar(0.5).lerp(new THREE.Color(0x3a3a20), 0.45); return x; };
+    const dull = (c: THREE.Mesh) => { const x = (c.material as THREE.MeshStandardMaterial).clone(); if (name !== 'rock') x.color.multiplyScalar(0.5).lerp(new THREE.Color(0x3a3a20), 0.45); dress(x); return x; };
     const spots = scatter(name, Math.round(count * more), from, reach, dice(7 + i * 1000)).filter(p => !(p.x < 0 && Math.abs(p.z) < 34 && from > 40))
       .map(p => new THREE.Matrix4().compose(new THREE.Vector3(p.x, low, p.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.turn), new THREE.Vector3().setScalar(p.size)));
     for (const c of m.children as THREE.Mesh[]) {

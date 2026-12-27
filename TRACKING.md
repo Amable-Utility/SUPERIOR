@@ -189,7 +189,7 @@ Weights are ours, paths are planned by the core and flown in calm air.
 8. **The Mercury capsule comes back at 14.9 g.** Shepard's flight was about 11 g (not checked against a source).
 9. **High orbits come out lopsided for the Saturn V**: asked for 800 km it gets 514 x 1,117 km, because the
    engines stop at orbital speed while it is still climbing. Up to 400 km it is within about 15 km.
-10. **A few rivets float beside the Mercury capsule** in the game.
+10. (Solved: rivets floating beside the Mercury capsule.)
 11. Not tested in the game yet: sound, replays, dragging single path points, speed on a real graphics card.
 12. **The PS4 controller was only tested with a simulated one**, not a real one. The web page is allowed to use controllers in
     Chrome-like browsers. Firefox and Safari are not checked.
@@ -236,3 +236,5 @@ Weights are ours, paths are planned by the core and flown in calm air.
   that keeps the parachutes packed. The browser still gives bit-identical results. Planned the graphics round.
 - **2026-12-27** Graphics step 1, light. Everything is lit by the same sun and sky, reflections come from our own sky, the
   player picks a time of day, and trees and buildings throw real shadows. How it works is in `docs/GRAPHICS.md`.
+- **2026-12-27** Graphics step 2, textures: metal, paint, carbon, concrete, soil, grass and more, all drawn by our own code. Seams,
+  rivets, frost and soot on the rockets. Removed the Mercury capsule's floating rivets.

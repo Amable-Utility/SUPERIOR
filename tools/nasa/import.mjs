@@ -11,6 +11,7 @@ import { dedup, flatten, join as joinMeshes, normals, prune, quantize, simplify,
 import draco3d from 'draco3dgltf';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
+import { tidyMercury } from './tidy.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), out = join(here, '../../assets/nasa');
 const [clone, ...only] = process.argv.slice(2);
@@ -121,6 +122,7 @@ for (const [name, m] of Object.entries(MODELS)) {
   const mid = [(raw.lo[0] + raw.hi[0]) / 2, raw.lo[1], (raw.lo[2] + raw.hi[2]) / 2];
   bakePositions(doc, v => v.map((x, k) => (x - mid[k]) * s));
   if (m.within) clip(doc, m.within.from, [0, m.within.to - m.within.from], m.within.radius);
+  if (name === 'capsule_mercury') tidyMercury(doc);
   const before = triangles(doc);
   if (m.plain) for (const mesh of root.listMeshes()) for (const p of mesh.listPrimitives()) {
     // Without normals and texture seams the triangles join up, so far more of them can go.

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { assetUrl } from '../kit.ts';
+import { dress } from './surface.ts';
 
 const loader = new GLTFLoader();
 /** In a built app the models are JSON files, because some hosts serve only common web formats. See vite.config.ts. */
@@ -49,7 +50,7 @@ function join(root: THREE.Object3D): THREE.Group {
   const out = new THREE.Group();
   for (const { m, g } of sets.values()) {
     const mesh = new THREE.Mesh(g.length > 1 ? mergeGeometries(g) : g[0], m);
-    mesh.castShadow = mesh.receiveShadow = !m.transparent;
+    mesh.castShadow = mesh.receiveShadow = !m.transparent; dress(m);
     out.add(mesh);
   }
   return out;
