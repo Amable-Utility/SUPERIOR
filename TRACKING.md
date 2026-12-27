@@ -240,3 +240,5 @@ Weights are ours, paths are planned by the core and flown in calm air.
   rivets, frost and soot on the rockets. Removed the Mercury capsule's floating rivets.
 - **2026-12-27** Graphics step 3, land and plants. Hills around the desert sites, and what flies into one hits it: new tests land a
   rocket and the drone on a slope. Three kinds of trees, boulders, and grass that bends in the wind.
+- **2026-12-27** Graphics step 4, blending: haze on everything, dust, scorch marks below the engines, worn ground around the pads, and
+  a beach with waves.

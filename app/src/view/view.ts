@@ -20,6 +20,9 @@ export interface Insets { left: number; right: number; top: number; bottom: numb
 const FOV = 38;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
+/** Colour of bare earth. */
+const DUST: Record<string, [number, number, number]> = { coast: [0.25, 0.205, 0.14], desert_soil: [0.34, 0.25, 0.16], dry_lakebed: [0.44, 0.4, 0.34], concrete: [0.3, 0.28, 0.25] };
+
 export class View {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -110,7 +113,7 @@ export class View {
   /** Where on Earth this is, for the sun and the ground. */
   private stand(site: Site) {
     this.axes = padAxes(site.latitude_deg, site.longitude_deg); this.latitude = site.latitude_deg;
-    this.sky.setSurface(site.surface); this.lit = ''; this.turnSun(); void this.hills.set(site);
+    this.sky.setSurface(site.surface); skin.uDust.value.set(...(DUST[site.surface] ?? DUST.concrete!)); this.lit = ''; this.turnSun(); void this.hills.set(site);
   }
   setTime(t: TimeOfDay) { this.time = t; saveTime(t); this.turnSun(); this.redraw(); }
   private turnSun() { this.sunDir = sunAt(this.latitude, this.time); this.place.shade.stale(); this.field.shade.stale(); this.lit = this.shaded = ''; }
@@ -343,6 +346,8 @@ export class View {
     this.relight(H, r);
     // The air in between, for models and hills.
     const mu = dot(r, s); air.uAirH.value = H; air.uAirUp.value.set(r.x, r.y, r.z); air.uAirTo.value.set(s.x, s.y, s.z); air.uAirSun.value.set(...sunlight(H, mu)).multiplyScalar(SUN); air.uAirDim.value = SUN * 0.045 * smooth(-0.1, 0.2, mu);
+    const wide = this.rocket.layout?.diameter_m ?? 1, soot = !this.flyer && this.place.ground_y ? this.moment ? smooth(-1, 4, this.moment.time_s) * 0.3 + 0.7 : 0.7 : 0;
+    skin.uHome.value.set(-target.x, groundY - target.y, -target.z); skin.uScorch.value.set(Math.max(2.6, wide * 2.4), soot, -groundY);
     skin.uTime.value = this.clock; this.hills.sink(groundY); this.hills.mesh.position.set(-target.x, -target.y, -target.z);
     (this.flyer ? this.field : this.place).grove?.update(eye.x, eye.y, eye.z, Math.tan(fov * Math.PI / 360) / 0.45);
     return [e, H];
@@ -355,7 +360,7 @@ export class View {
     const l = this.light = lightAt(H, dot(up, this.sunDir)), most = Math.max(...l.sun, 1e-3), u = this.sky.u;
     this.sun.color.setRGB(l.sun[0] / most, l.sun[1] / most, l.sun[2] / most); this.sun.intensity = most;
     u.uBlue.value.set(...l.sky);
-    for (const s of [this.place.shade, this.field.shade]) s.light(l.share);
+    for (const s of [this.place.shade, this.field.shade]) { s.light(l.share); s.glow.value.set(...l.sun).multiplyScalar(Math.max(dot(up, this.sunDir), 0)).add(u.uBlue.value).multiplyScalar(1 / Math.PI); }
     this.shadowed.material.opacity = veil(l.share);
     this.fire.lit(l.white); this.drone.lit(l.white);
     if (jump) this.renderer.toneMappingExposure = l.exposure;

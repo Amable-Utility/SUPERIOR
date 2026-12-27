@@ -65,6 +65,8 @@ vec3 bare(vec2 p, float kind, float foot) {
 
 // How far the ground leans out of level here.
 vec3 tilt_ = vec3(0.0);
+// How shallow the sea is here, 0 to 1, and foam on it.
+float shoal_ = 0.0, foam_ = 0.0;
 vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   float lat = asin(clamp(n.z, -1.0, 1.0)), lon = atan(n.y, n.x);
   float mask = textureLod(uMask, vec2(lon / 6.2831853 + .5, lat / 3.1415927 + .5), 0.0).r;
@@ -92,11 +94,18 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
     if (uLand == 0) {          // Florida coast: scrub, lagoons, a beach and the Atlantic
       float shore = 1250.0 + 260.0 * (fbm(vec3(p.z / 900.0, 0.0, 1.0), 3) - .5) + p.z * .12;
       here = 1.0 - smoothstep(-4.0, 4.0, p.x - shore);
-      float lagoon = smoothstep(.57, .60, fbm(vec3(p.xz / 2600.0, 9.0), uOct)) * smoothstep(700.0, 1500.0, away);
+      // Lagoons keep away from the pad and from the beach.
+      float wet = fbm(vec3(p.xz / 2600.0, 9.0), uOct) - .4 * (1.0 - smoothstep(700.0, 1500.0, away)) - .4 * smoothstep(-420.0, -120.0, p.x - shore), lagoon = smoothstep(.57, .575, wet);
       here *= 1.0 - lagoon;
       c = mix(vec3(.070, .105, .036), vec3(.19, .21, .082), big * .6 + mid * .5 - .05);
-      c = mix(c, vec3(.48, .41, .30), smoothstep(150.0, 20.0, shore - p.x));
-      float track = (1.0 - smoothstep(24.0, 27.0, abs(p.z))) * step(p.x, -30.0) * step(-5200.0, p.x);
+      // Loose sand with the last plants on it, then wet sand, then foam that comes and goes with each wave.
+      float out_ = p.x - shore, tide = 5.0 * sin(uTime * .32 + 5.0 * noise(vec3(p.z / 60.0, 2.0, uTime * .05)));
+      c = mix(c, vec3(.48, .41, .30), smoothstep(-150.0, -20.0, out_ + (mid - .5) * 130.0));
+      c = mix(c, vec3(.23, .185, .13), smoothstep(-16.0, -7.0, out_ - tide * .6) * .85);
+      c = mix(c, vec3(.17, .145, .09), smoothstep(.545, .57, wet) * .8);
+      shoal_ = near * exp(-max(out_, 0.0) / 90.0);
+      if (out_ > -30.0 && out_ < 130.0) { float wave_ = fract(out_ / 34.0 + uTime * .055 + noise(vec3(p.z / 45.0, out_ / 60.0, 4.0)) * .9); foam_ = near * smoothstep(.45, .7, noise(vec3(p.xz / 3.1, uTime * .25)) * .6 + smoothstep(.0, .08, wave_) * smoothstep(.45, .08, wave_) * .62) * smoothstep(130.0, 20.0, out_); foam_ = max(foam_, near * (1.0 - smoothstep(1.5, 5.0, abs(out_ - tide))) * .8); }
+      float track = (1.0 - smoothstep(22.0, 28.0, abs(p.z) + (mid - .5) * 9.0 + (fine - .5) * 7.0)) * smoothstep(-22.0, -34.0, p.x + (mid - .5) * 12.0) * step(-5200.0, p.x);
       c = mix(c, vec3(.36, .31, .24), track * .9);
     } else if (uLand == 1) {   // dry lake bed
       float crack = smoothstep(.0, .05, abs(noise(q / 1.6) - .5));
@@ -121,7 +130,7 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   }
   water = 1.0 - land;
   float mu = dot(up, uSun); vec3 sunny = sunlight(0.0, mu) * SUN, blue = uBlue * smoothstep(-.12, .1, mu);
-  vec3 sea = mix(vec3(.004, .018, .036), vec3(.007, .030, .046), rough) * (sunny * max(mu, 0.0) + blue) / 3.1416;
+  vec3 sea = mix(mix(mix(vec3(.004, .018, .036), vec3(.007, .030, .046), rough), vec3(.05, .13, .12), shoal_), vec3(.62, .64, .64), foam_) * (sunny * max(mu, 0.0) + blue) / 3.1416;
   // Small waves near by, a broad shine from afar.
   vec3 wave = vec3(noise(vec3(p.xz / 5.0, uTime * .6)) - .5, 0.0, noise(vec3(p.zx / 5.0, uTime * .5 + 9.0)) - .5) * .35 / (1.0 + foot * .5);
   vec3 nn = normalize(up + wave);

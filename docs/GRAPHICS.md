@@ -34,7 +34,7 @@ What holds the picture back:
 | 1 | Ambience: light | done | Reflections and soft light taken from our own sky, redone only when sun or height changes. Time of day. Darkening in corners and under things | Graphics card, small |
 | 2 | PBR textures | done | Colour, bumps, roughness and metal for about 12 surfaces: bare aluminium, white paint, black panels, steel, rubber, carbon, concrete, soil, sand, dry lake, grass, bark. Drawn into textures at start and laid on by position, so no model has to change. Seams, rivets, frost and soot come from the same maps | Graphics memory, about 30 MB |
 | 3 | Procedural generation | done | From one seed for each place: hills, rocks, several tree shapes in three levels of detail, grass that moves in the wind | Triangles |
-| 4 | Environmental blend | todo | The sky's haze on every object. Ground colour and dust creeping up what stands on it, worn edges around the pad, scorch marks, shoreline, plants thinning out instead of stopping | Almost nothing |
+| 4 | Environmental blend | done | The sky's haze on every object. Ground colour and dust creeping up what stands on it, worn edges around the pad, scorch marks, shoreline, plants thinning out instead of stopping | Almost nothing |
 | 5 | Volumetrics | todo | Clouds with depth to fly through, ground mist, sun rays, launch smoke that the flame lights up. Drawn small and spread over several frames | Graphics card, the largest. Off at the lowest quality |
 | 6 | Ambience: sound | todo | Wind, birds, sea, and echo of the launch | Almost nothing |
 
@@ -71,6 +71,15 @@ surfaces and land. Volumetrics cost the most, so they get what is left of the bu
   follows the camera.
 - What the drone can hit comes from the same list (`app/src/field.ts`), in the size of each kind of tree.
 - Triangles went down: Saturn V 150,000, drone field 75,000.
+
+## How step 4 works
+- Trees, towers, rockets and hills get the same haze as the sky, worked out in one step for each point (`haze_` in `light.ts`).
+- Dust of the local ground lies on slabs and climbs the lowest metre of what stands there. Never on the drone.
+- Concrete and steel below the engines are scorched, more so after a launch.
+- The ground is worn bare around slabs, buildings and trees. It uses the pictures of still things from step 1.
+- The coast has a beach with wet sand, foam that moves with the waves, and shallow water. Lagoons now have a real edge.
+- Plants thin out to nothing instead of stopping at a line.
+- Dust, scorch marks and worn ground are off at the lowest quality.
 
 ## Also in this round
 - The rivets that float beside the Mercury capsule: removed, along with doubled ones (`tools/nasa/tidy.mjs`).

@@ -8,7 +8,7 @@ import { Coat, dress } from './surface.ts';
 
 const paint = (color: number, metalness = 0.1, roughness = 0.5) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
 const carbon = paint(0x1b1c1e, 0.3, 0.42), shell = paint(0xf1efe9, 0.05, 0.38), steel = paint(0x9ea3a8, 0.9, 0.3), orange = paint(0xf2500c, 0.05, 0.45), rubber = paint(0x111111, 0, 0.9), pack = paint(0x2b2d31, 0.1, 0.6), card = paint(0xa9794a, 0, 0.9), lens = paint(0x0a0d14, 0.6, 0.08);
-dress(carbon, { look: [Coat.carbon, 0.05, 0.4] }); dress(shell, { look: [Coat.paint, 0.12, 0.2] }); dress(steel, { look: [Coat.metal, 0.06, 0.25] }); dress(rubber, { look: [Coat.cloth, 0.05, 0.3] }); dress(pack, { look: [Coat.black, 0.1, 0.3] }); dress(card, { look: [Coat.concrete, 0.3, 0.2] });
+dress(carbon, { look: [Coat.carbon, 0.05, 0.4], clean: true }); dress(shell, { look: [Coat.paint, 0.12, 0.2], clean: true }); dress(steel, { look: [Coat.metal, 0.06, 0.25], clean: true }); dress(rubber, { look: [Coat.cloth, 0.05, 0.3], clean: true }); dress(pack, { look: [Coat.black, 0.1, 0.3], clean: true }); dress(card, { look: [Coat.concrete, 0.3, 0.2], clean: true });
 const glow = (c: number) => new THREE.MeshStandardMaterial({ color: 0x000000, emissive: c, emissiveIntensity: 16 });
 
 function slab(w: number, h: number, d: number, round: number): THREE.BufferGeometry {
@@ -59,7 +59,7 @@ export class DroneModel {
       put(5 + i, rubber, new THREE.CylinderGeometry(0.0145, 0.019, 0.012, 24).translate(x, y - 0.036, z), new THREE.CylinderGeometry(0.0185, 0.0185, 0.006, 24).translate(x, y - 0.0125, z));
       const lamp = glow(front ? 0xff2a12 : 0x22ff55); this.lights.push(lamp);
       this.pieces[1 + i]!.add(new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8).translate(x + out.x * 0.012, y - 0.045, z + out.z * 0.012), lamp));
-      const turn = new THREE.Group(), way = rotors.spin[i]!, m = (front ? orange : carbon).clone(); dress(m); turn.position.set(x, y + 0.004, z); m.side = THREE.DoubleSide;
+      const turn = new THREE.Group(), way = rotors.spin[i]!, m = (front ? orange : carbon).clone(); dress(m, { clean: true }); turn.position.set(x, y + 0.004, z); m.side = THREE.DoubleSide;
       const b = new THREE.Mesh(blades(rotors.radius_m, way), m); turn.add(b, new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.01, 16), carbon));
       const blur = new THREE.Mesh(new THREE.CircleGeometry(rotors.radius_m, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: front ? 0xe07040 : 0x35383c, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
       blur.position.copy(turn.position); this.pieces[9 + i]!.add(turn, blur); this.props.push({ turn, blur, way, front });

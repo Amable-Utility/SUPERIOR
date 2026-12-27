@@ -37,7 +37,9 @@ void main() {
 }`;
 
 /** Shared by everything that uses the pictures. */
-export const skin = { uSkin: { value: null as THREE.Texture | null }, uDetail: { value: 0 }, uFrost: { value: 1 }, uSoot: { value: 0 }, uWind: { value: new THREE.Vector3() }, uTime: { value: 0 } };
+export const skin = { uSkin: { value: null as THREE.Texture | null }, uDetail: { value: 0 }, uFrost: { value: 1 }, uSoot: { value: 0 }, uWind: { value: new THREE.Vector3() }, uTime: { value: 0 },
+  /** Ground level at the pad, in the picture's own axes. Colour of its dust. Around the engines: how wide the scorched spot is, how black, and how high the rocket's tail stands. */
+  uHome: { value: new THREE.Vector3() }, uDust: { value: new THREE.Vector3(0.3, 0.24, 0.17) }, uScorch: { value: new THREE.Vector3() } };
 /** Towards where the wind blows, degrees clockwise from north, and how hard, 0 to 1. */
 export function blowing(to_deg: number, hard: number) { const a = to_deg * Math.PI / 180; skin.uWind.value.set(Math.sin(a) * hard, 0, -Math.cos(a) * hard); }
 
@@ -65,6 +67,7 @@ const looks: [RegExp, Look][] = [
 ];
 
 export interface Dress { look?: Look; /** A tank of liquid oxygen, white with frost. */ cold?: boolean; /** Near the engines, darkened by their smoke up to this height, m. */ hot_m?: number;
+  /** Takes no dust or soot from the ground. */ clean?: boolean;
   /** Bends in the wind by this much, for each metre of its height squared. */ sway?: number; /** Follows the camera inside a square this wide, m. */ around_m?: number }
 const dressed = new WeakSet<THREE.Material>();
 
@@ -73,7 +76,7 @@ export function dress(m: THREE.Material, d: Dress = {}) {
   if (dressed.has(m) || !(m instanceof THREE.MeshStandardMaterial)) return;
   dressed.add(m);
   const look = d.look ?? looks.find(([name]) => name.test(m.name))?.[1], own = { uCoat: { value: new THREE.Vector3(look?.[0] ?? 0, look?.[1] ?? 1, look?.[2] ?? 0) }, uHot: { value: d.hot_m ?? 0 }, uSway: { value: d.sway ?? 0 } };
-  const flags = [look && 'COAT', look?.[3] && 'SEAMS', look?.[0] === Coat.steel && 'RUST', d.cold && 'COLD', d.hot_m && 'HOT', d.sway && 'SWAY', d.around_m && `AROUND ${d.around_m.toFixed(1)}`].filter(Boolean);
+  const flags = [look && 'COAT', look?.[3] && 'SEAMS', look?.[0] === Coat.steel && 'RUST', d.cold && 'COLD', d.clean && 'CLEAN', d.hot_m && 'HOT', d.sway && 'SWAY', d.around_m && `AROUND ${d.around_m.toFixed(1)}`].filter(Boolean);
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, skin, own, air);
     const head = flags.map(f => `#define ${f}\n`).join('');
@@ -115,7 +118,7 @@ vec3 bend_(vec3 p) {
 const surface = /* glsl */`
 varying float vShut; varying vec3 vOn, vOut;
 #ifdef COAT
-uniform highp sampler2DArray uSkin; uniform vec3 uCoat; uniform float uDetail, uFrost, uSoot, uHot; uniform mat3 normalMatrix;
+uniform highp sampler2DArray uSkin; uniform vec3 uCoat; uniform float uDetail, uFrost, uSoot, uHot; uniform mat3 normalMatrix; uniform vec3 uHome, uDust, uScorch;
 float dice_(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void coat_(inout vec3 color, inout float rough, inout float metal, inout vec3 normal) {
   vec3 p = vOn, o = normalize(vOut), a = abs(o), dx = dFdx(p), dy = dFdy(p); float k = 1.0 / uCoat.y, foot = max(length(dx), length(dy));
@@ -163,6 +166,20 @@ void coat_(inout vec3 color, inout float rough, inout float metal, inout vec3 no
   if (uSoot > 0.0) {
     float lod = log2(max(foot * 512.0 / 3.0, 1.0)), streak = textureLod(uSkin, vec3(p.x / 3.0 + p.z / 3.7, p.y / 16.0, 6.0), lod).w;
     float black = uSoot * smoothstep(uHot, 0.0, p.y + (streak - .5) * uHot * 1.6); color *= 1.0 - .82 * black; rough = mix(rough, .95, black); metal *= 1.0 - .7 * black;
+  }
+  #endif
+  #ifndef CLEAN
+  // The ground creeps up on what stands on it: dust blown against its foot and dirt lying on flat places.
+  vec3 home = vAway + cameraPosition - uHome;
+  if (home.y > -.5 && home.y < max(uScorch.z + 1.8, 1.4) && dot(home, home) < 1e6) {
+    vec2 q = home.xz; float far = length(vAway) * .0016; vec4 dirt = textureLod(uSkin, vec3(q / 9.0 + home.y * .07, 6.0), log2(max(far * 57.0, 1.0)));
+    float patchy = (dirt.w - .5) * 1.6 + (dirt.z - .5) * .8, dust = o.y > .7 ? smoothstep(.35, .9, .42 + patchy) * (1.0 - smoothstep(.4, 1.4, home.y)) * .7 : (1.0 - smoothstep(.0, 1.0, home.y / .9 - patchy * .8 + .1)) * .75;
+    color = mix(color, uDust, dust); rough = mix(rough, .95, dust); metal *= 1.0 - dust; bump *= 1.0 - .4 * dust;
+    // Burnt by the engines, longer where a trench leads the flames away.
+    if (uScorch.y > 0.0 && home.y < uScorch.z + 1.8 && o.y > .4) {
+      q.y *= home.y < uScorch.z - 1.2 ? .4 : 1.0; float black = uScorch.y * (1.0 - smoothstep(.8, 1.6, length(q) / uScorch.x + patchy * .45));
+      color = mix(color, vec3(.012), black); rough = mix(rough, .97, black); metal *= 1.0 - .8 * black;
+    }
   }
   #endif
   normal = normalize(normal + normalize(normalMatrix[1]) * bump.y * uCoat.z * 2.0 + (normalize(normalMatrix[0]) * bump.x + normalize(normalMatrix[2]) * bump.z) * uCoat.z * 2.0);

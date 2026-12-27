@@ -24,6 +24,9 @@ function bar(a: THREE.Vector3, b: THREE.Vector3, t: number) {
 }
 const mesh = (g: THREE.BufferGeometry[], m: THREE.Material) => { const o = new THREE.Mesh(mergeGeometries(g), m); o.castShadow = o.receiveShadow = true; return o; };
 
+/** Marks where a slab lies, so that the ground around it is worn. Never seen itself. */
+function footprint(w: number, d: number, y: number, turn = 0) { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).rotateY(turn).translate(0, y, 0), dark); o.layers.set(STILL); return o; }
+
 /** A square steel tower of crossed bars, with a floor and an arm at the top. */
 function tower(height: number, half: number, reach: number, low: number): THREE.Group {
   const bars: THREE.BufferGeometry[] = [], floors: THREE.BufferGeometry[] = [], n = Math.max(3, Math.round(height / (half * 2.4))), t = half * 0.13;
@@ -143,17 +146,17 @@ export class Place {
       jobs.push(put('nasa/mobile_launcher.glb', HOLE_M, -DECK_M, 0).then(() => { const a = freeArm(g); if (mine === this.turnNo) this.arm = a; }));
       // The concrete hill of the pad, with a trench for the flames running north to south.
       const h = 2, side = (s: number) => box(62, h, 130, HOLE_M + s * 42 - 10.3, low + h / 2, 0);
-      g.add(mesh([side(-1), side(1), box(190, 0.3, 190, 0, low + 0.16, 0)], concrete), mesh([box(22, 0.1, 130, 0, low + 0.4, 0)], dark));
+      g.add(mesh([side(-1), side(1), box(190, 0.3, 190, 0, low + 0.16, 0)], concrete), mesh([box(22, 0.1, 130, 0, low + 0.4, 0)], dark), footprint(190, 190, low));
     } else if (mid) {
       low = -Math.max(1.6, wide * 0.9) - layout.engines.reduce((a, e) => Math.max(a, e.stage === layout.stages.length - 1 ? e.part.overhang_m ?? 0 : 0), 0);
       const r = wide * 0.62, legs = [0, 1, 2, 3].map(i => box(wide * 0.16, -low, wide * 0.16, Math.cos(i * Math.PI / 2 + Math.PI / 4) * r, low / 2, Math.sin(i * Math.PI / 2 + Math.PI / 4) * r));
       const ring = new THREE.TorusGeometry(r, wide * 0.08, 8, 40).rotateX(Math.PI / 2).translate(0, -wide * 0.1, 0);
-      g.add(mesh(legs, grey), mesh([ring], grey), mesh([box(60, 0.3, 60, 0, low + 0.16, 0)], concrete), mesh([box(wide * 1.6, 0.05, wide * 8, 0, low + 0.34, 0)], dark));
+      g.add(mesh(legs, grey), mesh([ring], grey), mesh([box(60, 0.3, 60, 0, low + 0.16, 0)], concrete), mesh([box(wide * 1.6, 0.05, wide * 8, 0, low + 0.34, 0)], dark), footprint(60, 60, low));
       const half = Math.max(1.1, wide * 0.55), t = tower(layout.length_m * 0.98 - low, half, wide * 1.4 + half, low);
       t.position.x = wide * 2.1 + half; g.add(t);
     } else {
       low = -1;
-      jobs.push(put('models/scenery/launch_pad.glb', 0, low, 0, -Math.PI / 4), put('models/scenery/windsock.glb', 9, low, 6));
+      jobs.push(put('models/scenery/launch_pad.glb', 0, low, 0, -Math.PI / 4), put('models/scenery/windsock.glb', 9, low, 6)); g.add(footprint(14, 14, low, -Math.PI / 4));
     }
     // Buildings: on the coast at their real distance, elsewhere a small camp.
     if (site.surface === 'coast') jobs.push(put('nasa/vab.glb', -5000, low, 180, Math.PI / 2));

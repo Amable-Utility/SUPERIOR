@@ -2,6 +2,8 @@
 // pictures, a sharp one near by and a wide one, and then only looked up. Moving things still use the shadow map.
 import * as THREE from 'three';
 import type { V3 } from '../contract.ts';
+import { air, hazeGlsl } from './light.ts';
+import { skin } from './surface.ts';
 
 /** Things on this layer throw their shadow into these pictures. */
 export const STILL = 3;
@@ -27,8 +29,11 @@ export class GroundShade {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShadowMaterial>;
   private pictures: THREE.WebGLRenderTarget[];
   private stage = new THREE.Scene();
-  private from = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  /** Only its layers count, the shader places everything. Wide, so that nothing is left out as out of sight. */
+  private from = new THREE.OrthographicCamera(-1e5, 1e5, 1e5, -1e5, -1e5, 1e5);
   private share = { value: 0.85 };
+  /** Sun and sky on level ground, for the bare earth. */
+  readonly glow = { value: new THREE.Vector3() };
   private dirty = true; private half: number[];
 
   constructor(near_m: number, far_m: number) {
@@ -36,12 +41,23 @@ export class GroundShade {
     this.from.layers.set(STILL); this.stage.overrideMaterial = press;
     const m = new THREE.ShadowMaterial({ color: 0x000000 }), half = this.half = [near_m / 2, far_m / 2];
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { uNear: { value: this.pictures[0]!.texture }, uFar: { value: this.pictures[1]!.texture }, uShare: this.share });
-      s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec2 vAt;\nvoid main() { vAt = position.xz;');
+      Object.assign(s.uniforms, { uNear: { value: this.pictures[0]!.texture }, uFar: { value: this.pictures[1]!.texture }, uShare: this.share, uGlow: this.glow, uSkin: skin.uSkin, uDust: skin.uDust, uWide: { value: near_m / 2048 } }, air);
+      s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec2 vAt; varying vec3 vAway;\nvoid main() { vAt = position.xz; vAway = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition;');
       s.fragmentShader = s.fragmentShader.replace('void main() {', `#define NEAR_ ${half[0]!.toFixed(1)}
+#define WEAR_ ${(near_m / 48).toFixed(1)}
 #define FAR_ ${half[1]!.toFixed(1)}
 varying vec2 vAt; uniform sampler2D uNear, uFar; uniform float uShare;
 #ifdef FINE
+uniform vec3 uGlow, uDust; uniform float uWide; uniform highp sampler2DArray uSkin; varying vec3 vAway;
+${hazeGlsl}
+// Feet and wheels wear the ground bare around everything that stands on it.
+float worn_() {
+  float edge = max(abs(vAt.x), abs(vAt.y)); if (edge > .97 * NEAR_) return 0.0;
+  float t = length(vAway), lod = log2(max(t * .0012 / uWide, 1.0)), by = textureLod(uNear, vAt / (NEAR_ * 2.0) + .5, max(log2(WEAR_ / uWide), lod)).g * .6 + textureLod(uNear, vAt / (NEAR_ * 2.0) + .5, max(log2(WEAR_ * 2.4 / uWide), lod)).g * .5;
+  if (by < .05) return 0.0;
+  vec4 a = textureLod(uSkin, vec3(vAt / 11.0, 6.0), log2(max(t * .0012 * 46.0, 1.0))), b = textureLod(uSkin, vec3(vAt / 2.3, 7.0), log2(max(t * .0012 * 220.0, 1.0)));
+  return smoothstep(.12, .5, by + (a.w - .5) * .5 + (b.w - .5) * .35) * .9;
+}
 vec2 look_(sampler2D t, vec2 p, float half_, vec2 dx, vec2 dy) {
   vec2 q = p / (half_ * 2.0) + .5; dx /= half_ * 2.0; dy /= half_ * 2.0;
   // The dark spot under a thing has soft edges.
@@ -59,7 +75,14 @@ vec2 still_() {
   return edge < NEAR_ ? texture2D(uNear, n).rg : edge < FAR_ ? texture2D(uFar, f).rg : vec2(0.0);
 }
 #endif
-void main() {`).replace('opacity * ( 1.0 - getShadowMask() )', '1.0 - pow(uShare * min(getShadowMask(), 1.0 - shut.r) + (1.0 - uShare) * (1.0 - .6 * shut.g), .4545)').replace('gl_FragColor =', 'vec2 shut = still_();\n\tgl_FragColor =');
+void main() {`).replace('opacity * ( 1.0 - getShadowMask() )', '1.0 - pow(uShare * min(getShadowMask(), 1.0 - shut.r) + (1.0 - uShare) * (1.0 - .6 * shut.g), .4545)').replace('gl_FragColor =', 'vec2 shut = still_();\n\tgl_FragColor =')
+        .replace('#include <tonemapping_fragment>', `#ifdef FINE
+	float worn = worn_(), dim = gl_FragColor.a; if (worn > 0.0) gl_FragColor.rgb = haze_(uDust * uGlow, vAway);
+#endif
+	#include <tonemapping_fragment>`).replace('#include <colorspace_fragment>', `#include <colorspace_fragment>
+#ifdef FINE
+	gl_FragColor.a = 1.0 - (1.0 - worn) * (1.0 - dim); gl_FragColor.rgb *= worn * (1.0 - dim) / max(gl_FragColor.a, 1e-4);
+#endif`);
     };
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), m);
     this.mesh.receiveShadow = true;

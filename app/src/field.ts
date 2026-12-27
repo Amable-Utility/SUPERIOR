@@ -12,10 +12,10 @@ export function dice(seed: number) { return () => (seed = seed * 16807 % 2147483
 /** Every place grows from one number of its own. */
 const seedOf = (id: string) => [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 1_000_003, 7) + 1;
 
-/** Plants or rocks from `from` metres outwards, denser near the middle. */
+/** Plants or rocks from `from` metres outwards, denser near the middle and thinning out to nothing. */
 function scatter(name: string, count: number, from: number, reach: number, rnd: () => number): Spot[] {
   return Array.from({ length: count }, () => {
-    const a = rnd() * Math.PI * 2, d = from + (name === 'tree' && from < 40 ? from : 0) + rnd() ** 1.6 * reach, turn = rnd() * 6, size = 0.6 + rnd() * 0.9, k = rnd();
+    const a = rnd() * Math.PI * 2, d = from + (name === 'tree' && from < 40 ? from : 0) + (1 - Math.sqrt(1 - rnd())) ** 1.15 * reach, turn = rnd() * 6, size = 0.6 + rnd() * 0.9, k = rnd();
     return { x: Math.cos(a) * d, z: Math.sin(a) * d, turn, size, ...(name === 'tree' && { kind: k < 0.5 ? 'pine' : k < 0.75 ? 'palm' : 'oak' }) };
   });
 }
