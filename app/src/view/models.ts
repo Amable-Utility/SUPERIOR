@@ -14,8 +14,15 @@ function plain(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): THR
   return new THREE.BufferAttribute(out, n);
 }
 
+/** Real see-through glass makes the whole scene draw twice. Dark, shiny panes look the same from outside. */
+function glass(m: THREE.MeshPhysicalMaterial) {
+  if (!m.transmission) return;
+  m.transmission = 0; m.thickness = 0; m.transparent = true; m.opacity = 0.55; m.depthWrite = false;
+}
+
 function join(root: THREE.Object3D): THREE.Group {
   root.updateMatrixWorld(true);
+  root.traverse(o => { if (o instanceof THREE.Mesh) glass(o.material as THREE.MeshPhysicalMaterial); });
   const sets = new Map<string, { m: THREE.Material; g: THREE.BufferGeometry[] }>();
   root.traverse(o => {
     if (!(o instanceof THREE.Mesh)) return;
@@ -43,7 +50,7 @@ function join(root: THREE.Object3D): THREE.Group {
 export async function model(path: string, whole = false): Promise<THREE.Group> {
   let p = kept.get(path);
   if (!p) {
-    p = loader.loadAsync(assetUrl(path)).then(g => whole ? g.scene : join(g.scene));
+    p = loader.loadAsync(assetUrl(path)).then(g => { if (whole) g.scene.traverse(o => { if (o instanceof THREE.Mesh) glass(o.material as THREE.MeshPhysicalMaterial); }); return whole ? g.scene : join(g.scene); });
     p.catch(() => kept.delete(path));
     kept.set(path, p);
   }

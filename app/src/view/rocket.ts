@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { BodyPose, Layout } from '../contract.ts';
 import { model } from './models.ts';
+import { SHADOW, bells, castAll, outline } from './outline.ts';
 import { add, len, scale, sub, turn, unit, v } from './math.ts';
 
 const whole = /engine_metal|nozzle|copper|tank_red/;
@@ -17,6 +18,11 @@ export class Rocket {
   private insides: THREE.Group[] = [];
   private outsides: THREE.Object3D[] = [];
   private chutes: { stage: number; index: number; group: THREE.Group }[] = [];
+  /** Things hidden inside a closed part: only drawn when the part is open. */
+  private hidden: { stage: number; m: THREE.Object3D }[] = [];
+  /** Counts up whenever the shadow has to be made again. */
+  version = 0;
+  private shade = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   private mark = new THREE.Group();
   private turnNo = 0;
   private open = false;
@@ -44,11 +50,12 @@ export class Rocket {
       const m = await model(f); progress?.(++done, all); return m;
     }))));
     if (mine !== this.turnNo) return false;
-    for (const s of this.stages) this.group.remove(s);
+    for (const s of this.stages) { this.group.remove(s); s.traverse(o => { if (o instanceof THREE.Mesh && o.layers.mask === 1 << SHADOW) o.geometry.dispose(); }); }
     for (const m of this.cutters) m.dispose();
     this.layout = layout;
     this.stages = layout.stages.map(() => new THREE.Group());
-    this.shells = []; this.cutters = []; this.caps = []; this.tower = []; this.chutes = []; this.insides = []; this.outsides = [];
+    this.shells = []; this.cutters = []; this.caps = []; this.tower = []; this.chutes = []; this.insides = []; this.outsides = []; this.hidden = [];
+    this.version++;
     const own = new Map<string, THREE.Material>();
     layout.parts.forEach((p, i) => {
       const g = new THREE.Group();
@@ -58,8 +65,12 @@ export class Rocket {
         const stays = k > 0;
         if (!stays) m.traverse(o => this.sliceable(o, own));
         g.add(m);
+        if (stays) this.hidden.push({ stage: p.stage, m });
         if (!stays) this.outsides.push(m);
       });
+      // What throws the shadow: thin things themselves, everything else a plain outline.
+      if (['escape', 'fins', 'wings'].includes(p.part.category)) got[i]!.forEach(castAll);
+      else { const o = outline(got[i]![0]!, p.part.length_m, this.shade); if (o) g.add(o); }
       if (p.part.category === 'escape') this.tower.push(g);
       const s = p.part.fins ? p.part.diameter_m / 2 + p.part.fins.span_m : p.part.diameter_m / 2;
       const shell = new THREE.Mesh(new THREE.CylinderGeometry(s, s, p.part.length_m, 12), new THREE.MeshBasicMaterial({ visible: false }));
@@ -74,7 +85,7 @@ export class Rocket {
         void model(`models/recovery/parachute_${index ? 'main' : 'drogue'}.glb`).then(m => {
           for (let c = 0; c < n; c++) {
             const one = c ? m.clone(true) : m, k = index ? r.diameter_m / 2 : r.diameter_m;
-            one.scale.setScalar(k);
+            one.scale.setScalar(k); castAll(one);
             const lean = n > 1 ? 0.2 : 0, a = c / n * Math.PI * 2;
             one.rotation.set(Math.cos(a) * lean, a, Math.sin(a) * lean);
             group.add(one);
@@ -82,6 +93,7 @@ export class Rocket {
         });
       });
     });
+    for (const e of layout.engines) this.stages[e.stage]!.add(...bells(e.mouths, e.mouth_radius_m, layout.stages[e.stage]!.bottom_m + 0.3, this.shade));
     this.group.add(...this.stages);
     if (this.open) { this.open = false; await this.setCut(true); }
     this.select(null);
@@ -100,7 +112,8 @@ export class Rocket {
 
   /** Cut the rocket open. The insides load the first time. */
   async setCut(on: boolean) {
-    this.open = on;
+    this.open = on; this.version++;
+    this.shade.clippingPlanes = on ? [this.cut] : null; this.shade.clipShadows = true;
     if (on && !this.insides.length && this.layout) {
       const mine = this.turnNo, own = new Map<string, THREE.Material>();
       const got = await Promise.all(this.layout.parts.map(p => p.part.interior ? model(p.part.interior, true) : null));
@@ -111,7 +124,7 @@ export class Rocket {
         g.position.y = p.base_m;
         g.traverse(o => {
           if (!(o instanceof THREE.Mesh)) return;
-          o.castShadow = o.receiveShadow = true;
+          o.receiveShadow = true;
           for (let n: THREE.Object3D | null = o; n; n = n.parent) {
             if (n.userData.cut) { this.sliceable(o, own); break; }
           }
@@ -123,7 +136,6 @@ export class Rocket {
     for (const c of this.caps) c.visible = !this.open;
     for (const m of this.cutters) {
       m.clippingPlanes = this.open ? [this.cut] : null;
-      m.clipShadows = true;
       m.side = this.open ? THREE.DoubleSide : m.userData.side as THREE.Side;
       m.needsUpdate = true;
     }
@@ -168,6 +180,8 @@ export class Rocket {
       if (b) { s.position.set(b.position.x - origin.x, b.position.y - origin.y, b.position.z - origin.z); s.quaternion.set(b.attitude.x, b.attitude.y, b.attitude.z, b.attitude.w); }
       else { s.position.set(-origin.x, -origin.y, -origin.z); s.quaternion.identity(); }
     });
+    // The top of a stage is in the open once what stood on it has gone.
+    for (const h of this.hidden) h.m.visible = this.open || !!bodies?.some(b => b.stages[0] === h.stage);
     this.mark.position.set(-origin.x, -origin.y, -origin.z);
     for (const t of this.tower) t.visible = !bodies || (bodies[0]?.escape_tower ?? true);
     for (const b of bodies ?? []) {

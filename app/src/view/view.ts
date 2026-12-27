@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { Layout, Moment, Site, V3 } from '../contract.ts';
 import { Fire } from './fire.ts';
 import { add, clamp, cross, len, padAxes, scale, smooth, sub, turn, unit, upAt, v } from './math.ts';
+import { GROUND, SHADOW } from './outline.ts';
 import { Rocket } from './rocket.ts';
 import { Place } from './site.ts';
 import { EARTH_R, Sky } from './sky.ts';
@@ -33,6 +34,7 @@ export class View {
   private insets: Insets = { left: 0, right: 0, top: 0, bottom: 0 };
   private origin = v();
   private axes: [V3, V3, V3] = padAxes(28.6, -80.6);
+  private shaded = '';
   private mid = 0; private canopy = 0;
   private live = false;
   private dirty = true;
@@ -52,6 +54,8 @@ export class View {
     this.sky = new Sky(() => this.redraw());
     this.scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048);
+    // The map is made again only when what it shows has changed.
+    this.sun.shadow.autoUpdate = false; this.sun.shadow.camera.layers.set(SHADOW);
     this.scene.add(this.sky.mesh, this.sun, this.sun.target, this.fill, this.rocket.group, this.place.group, this.fire.group);
     this.setQuality(location.search === '?test' ? 0 : matchMedia('(pointer: coarse)').matches ? 1 : 2);
     this.listen();
@@ -66,14 +70,14 @@ export class View {
 
   private setQuality(q: number) {
     this.quality = q; this.sky.quality(q); this.fire.amount = [0.4, 0.7, 1][q]!;
-    this.sun.shadow.mapSize.setScalar(q ? 2048 : 1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null;
+    this.sun.shadow.mapSize.setScalar(q ? 2048 : 1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.shaded = '';
   }
 
   async setRocket(layout: Layout, site: Site, progress?: (done: number, all: number) => void) {
     this.axes = padAxes(site.latitude_deg, site.longitude_deg);
     this.sky.setSurface(site.surface);
     const first = !this.rocket.layout, before = this.rocket.layout?.length_m;
-    const [ok] = await Promise.all([this.rocket.setLayout(layout, progress), this.place.set(site, layout)]);
+    const [ok] = await Promise.all([this.rocket.setLayout(layout, progress), this.place.set(site, layout, this.sunDir)]);
     if (!ok) return;
     this.fire.setLayout(layout);
     if (this.mode === 'chase') this.setMode('chase');
@@ -248,9 +252,15 @@ export class View {
     u.uPlanet.value.set(ax.x, ay.x, az.x, ax.y, ay.y, az.y, ax.z, ay.z, az.z);
 
     // Sunlight, and shadows only around what the camera looks at.
-    const span = Math.max((l?.length_m ?? 20) * 0.75, Math.min(this.dist, (l?.length_m ?? 20) * 1.6)), c = this.sun.shadow.camera;
+    // In steps, so that zooming does not make a new map every frame.
+    const span = 1.25 ** Math.ceil(Math.log(Math.max((l?.length_m ?? 20) * 0.75, Math.min(this.dist, (l?.length_m ?? 20) * 1.6))) / Math.log(1.25)), c = this.sun.shadow.camera;
     this.sun.position.set(s.x * span * 3, s.y * span * 3, s.z * span * 3); this.sun.target.position.set(0, 0, 0);
     if (c.right !== span) { c.left = c.bottom = -span; c.right = c.top = span; c.near = span * 0.5; c.far = span * 8; c.updateProjectionMatrix(); this.sun.shadow.normalBias = span / 900; }
+    // High up there is no ground to shade, only the rocket itself.
+    const ground = !m || m.height_m < span * 4;
+    if (ground) c.layers.enable(GROUND); else c.layers.disable(GROUND);
+    const key = [this.rocket.version, this.place.version, span, ground, o.x, o.y, o.z, m?.time_s, this.place.arm?.rotation.y.toFixed(3), this.rocket.isOpen && [e.x, e.z].map(x => x.toFixed(2))].join();
+    if (key !== this.shaded) { this.shaded = key; this.sun.shadow.needsUpdate = true; }
     const air = Math.exp(-H / 9000);
     this.fill.intensity = 0.22 + 0.75 * air; this.fill.position.set(up.x, up.y, up.z);
     this.scene.environmentIntensity = 0.16 + 0.3 * air;

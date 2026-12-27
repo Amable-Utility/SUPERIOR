@@ -1,4 +1,5 @@
 // What stands around the rocket: pad, tower, buildings and plants, life size. The ground itself is drawn by the sky.
+import { GROUND } from './outline.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Layout, Site } from '../contract.ts';
@@ -60,7 +61,28 @@ function freeArm(g: THREE.Group): THREE.Group {
   return arm;
 }
 
+/** Few flat faces in the size and place of the kit's shrub. */
+function shrub(): THREE.BufferGeometry {
+  const lump = (r: number, x: number, y: number, z: number, turn: number) => new THREE.IcosahedronGeometry(r, 0).scale(1, 0.8, 1).rotateY(turn).translate(x, y, z);
+  return mergeGeometries([lump(0.56, -0.1, 0.26, 0, 0.4), lump(0.4, 0.42, 0.14, 0.2, 1.3)]);
+}
+
+/** Soft dark spots under the plants, in place of real shadows. They lean away from the sun, longer for taller things. */
+function patches(spots: THREE.Matrix4[], wide: number, tall: number, low: number, sun: { x: number; y: number; z: number }): THREE.InstancedMesh {
+  const n = 32, d = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) d[(y * n + x) * 4 + 3] = 255 * Math.max(0, 1 - Math.hypot(x - 15.5, y - 15.5) / 15.5) ** 0.8;
+  const map = new THREE.DataTexture(d, n, n); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true;
+  const flat = Math.hypot(sun.x, sun.z) || 1, long = Math.min(3, tall * flat / Math.max(sun.y, 0.2)), turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-sun.x, -sun.z));
+  const g = new THREE.PlaneGeometry(wide * 2.5, wide * 2.5 + long).rotateX(-Math.PI / 2).translate(0, 0, long / 2);
+  const many = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.5, depthWrite: false }), spots.length);
+  const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+  spots.forEach((m, i) => { m.decompose(p, q, s); p.y = low + 0.05; many.setMatrixAt(i, new THREE.Matrix4().compose(p, turn, s)); });
+  many.frustumCulled = false; many.renderOrder = 1;
+  return many;
+}
+
 export class Place {
+  version = 0;
   /** The walkway to the capsule, if this pad has one. */
   arm: THREE.Group | null = null;
   readonly group = new THREE.Group();
@@ -75,7 +97,7 @@ export class Place {
     this.shadow.receiveShadow = true;
   }
 
-  async set(site: Site, layout: Layout) {
+  async set(site: Site, layout: Layout, sun: { x: number; y: number; z: number }) {
     const wide = layout.diameter_m, big = wide > 5, mid = !big && wide > 1;
     const key = [site.id, big ? 'big' : mid ? Math.round(layout.length_m / 4) + '/' + wide : 'small'].join();
     if (key === this.key) return;
@@ -117,16 +139,19 @@ export class Place {
           return new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(a) * d, low, Math.sin(a) * d), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6), new THREE.Vector3().setScalar(0.6 + rnd() * 0.9));
         }).filter(q => !(q.elements[12]! < 0 && Math.abs(q.elements[14]!) < 34));
         for (const c of m.children as THREE.Mesh[]) {
-          const many = new THREE.InstancedMesh(c.geometry, dull(c), spots.length);
+          const many = new THREE.InstancedMesh(name === 'shrub' ? shrub() : c.geometry, dull(c), spots.length);
           spots.forEach((q, i) => many.setMatrixAt(i, q));
-          many.castShadow = true; many.frustumCulled = false; g.add(many);
+          many.frustumCulled = false; g.add(many);
         }
+        g.add(patches(spots, name === 'tree' ? 1.2 : 0.75, name === 'tree' ? 5 : 0.7, low, sun));
       }));
     }
     await Promise.all(jobs);
     if (mine !== this.turnNo) return;
     this.ground_y = low;
-    this.group.clear();
+    this.group.clear(); this.version++;
+    // The tower and the pad cast real shadows, plants and far buildings do not.
+    g.traverse(o => { if (o.castShadow && !(o instanceof THREE.InstancedMesh) && Math.abs(o.getWorldPosition(new THREE.Vector3()).x) < 300) o.layers.enable(GROUND); });
     this.shadow.position.y = low + 0.02;
     this.group.add(g, this.shadow);
   }
