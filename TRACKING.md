@@ -4,9 +4,8 @@ Update this file whenever something is finished, decided or found broken.
 Status: `done`, `next`, `todo`, `blocked`.
 
 ## Now
-**The first playable version is online as a private page** (`app/`: Build, Path and Fly screens). Next: the
-rockets' too-light weights, then side boosters and flying on after reaching orbit. After that: ground
-contacts and gusts.
+**The first playable version is online as a private page** (`app/`: Build, Path and Fly screens). Next: side
+boosters and flying on after reaching orbit. After that: ground contacts and gusts.
 Rule for this phase (owner): prove the world physics alone, then compare rockets with their sources and
 trace every mismatch. Never tune to match.
 
@@ -124,8 +123,11 @@ Weights are ours, paths are planned by the core and flown in calm air.
 6. **The atmosphere is an average.** Below 86 km there is no weather, season or latitude. Above it, solar
    activity is modelled, but day and night, season and latitude are averaged out. Matters for orbits,
    not for suborbital flights.
-7. **Rocket weights are too light**: S-IVB dry -33%, service module -34%, Redstone and S-II about -24%.
-   Propellant is within 2%. See `docs/ROCKET_INTERIOR.txt`.
+7. **Rocket weights are too light, and stay so** (owner, 2026-12-27: they fly well, so leave them): S-IVB dry -33%, service module -34%, Redstone and S-II about -24%.
+   Propellant is within 2%. See `docs/ROCKET_INTERIOR.txt`. With the published weights set by hand, the
+   Saturn V reaches the same orbit (183 x 187 km) with 3,467 m/s to spare instead of 4,303, and the
+   Redstone the same height (189 km). Most engines include a "fittings" piece that fills the gap to the
+   published engine weight, so those weights are published ones, not worked out from shapes.
 8. **The Mercury capsule comes back at 14.9 g.** Shepard's flight was about 11 g (not checked against a source).
 9. **High orbits come out lopsided for the Saturn V**: asked for 800 km it gets 514 x 1,117 km, because the
    engines stop at orbital speed while it is still climbing. Up to 400 km it is within about 15 km.
