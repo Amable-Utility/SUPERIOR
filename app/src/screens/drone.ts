@@ -5,6 +5,7 @@ import { fieldSolids } from '../field.ts';
 import { balanced, machine, places, saveSetup, savedSetup, siteFor } from '../drone.ts';
 import { Controller, type Pad } from '../gamepad.ts';
 import type { App } from '../main.ts';
+import { timePick } from './time.ts';
 import { Whirr } from '../sound.ts';
 import { choice, clock, far, h, icon, iconButton, mass, num } from '../ui.ts';
 import { clamp } from '../view/math.ts';
@@ -85,12 +86,13 @@ export function droneScreen(app: App, root: HTMLElement) {
   const cargoText = h('output'), cargo = h('input', { type: 'range', id: 'cargo', min: 0, max: machine.cargo.heaviest_kg, step: 0.1, oninput: () => { setup.loading.cargo_kg = Number(cargo.value); showLoad(); void weigh(false); }, onchange: () => void weigh(true) });
   const even = h('button', { type: 'button', onclick: () => { if (!report) return; const l = setup.loading, b = report.weights.find(w => w.name === 'Battery')!; l.battery_at = balanced(l, report.mass_kg, b.kg, report.balance_m); showLoad(); void weigh(true); } }, 'Balance with battery');
   const windPick = h('select', { id: 'dwind', onchange: () => { setup.wind = windPick.value as Wind; void ready(); } }, ([['calm', 'No wind'], ['light', 'Light breeze'], ['jet_stream', 'Strong wind']] as const).map(([v, t]) => h('option', { value: v }, t)));
+  const day = timePick(view);
   const placePick = h('select', { id: 'dplace', onchange: () => { setup.site = placePick.value; void ready(); } }, places.map(p => h('option', { value: p.id }, `${p.name}, ${num(p.altitude_m)} m`)));
   const joints = h('dl', {}), facts = h('dl', { class: 'dfacts' }), wrong = h('div', { class: 'problems', role: 'status' });
   const load = h('section', { class: 'panel dload', 'aria-label': 'Load the drone' }, h('div', { class: 'group' }, h('span', {}, 'Battery'), batteries.el), h('label', { class: 'cargorow', for: 'cargo' }, h('span', {}, 'Cargo ', cargoText), cargo),
     h('div', { class: 'balance' }, h('div', { class: 'nearbox' }, near.el), facts), h('p', { class: 'hint' }, 'Drag them. Fans near the weight work harder.'), even, wrong,
     h('details', { class: 'joints' }, h('summary', {}, 'How much force breaks it'), h('p', { class: 'hint' }, 'The smallest push on the far end of each part that breaks its joint, and the weight that pushes as hard.'), joints),
-    h('div', { class: 'two' }, h('label', {}, 'Wind', windPick), h('label', {}, 'Place', placePick)), h('button', { type: 'button', class: 'primary big gofly', onclick: () => { packed = true; draw(true); } }, 'Go fly'));
+    h('div', { class: 'two' }, h('label', {}, 'Wind', windPick), h('label', {}, 'Place', placePick)), h('label', {}, 'Time of day', day), h('button', { type: 'button', class: 'primary big gofly', onclick: () => { packed = true; draw(true); } }, 'Go fly'));
 
   const broke = h('section', { class: 'panel dbroke', 'aria-label': 'What broke', hidden: true });
   const title = h('p', { class: 'headline', role: 'status' });
@@ -217,7 +219,7 @@ export function droneScreen(app: App, root: HTMLElement) {
   const keyUp = (e: KeyboardEvent) => { down.delete(e.key.toLowerCase()); }, letGo = () => down.clear();
   return {
     enter() {
-      here = true; view.flyer = null; windPick.value = setup.wind; placePick.value = setup.site; setMode(setup.mode); showLoad(); void ready();
+      here = true; view.flyer = null; windPick.value = setup.wind; placePick.value = setup.site; day.value = view.time; setMode(setup.mode); showLoad(); void ready();
       addEventListener('keydown', keyDown); addEventListener('keyup', keyUp); addEventListener('blur', letGo); last = performance.now(); pollId = requestAnimationFrame(poll);
     },
     leave() { here = false; visit++; down.clear(); look = null; cancelAnimationFrame(pollId); removeEventListener('keydown', keyDown); removeEventListener('keyup', keyUp); removeEventListener('blur', letGo); sound.set([0, 0, 0, 0], 1e6); view.setLive(false); helpBox.close(); },

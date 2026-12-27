@@ -234,3 +234,5 @@ Weights are ours, paths are planned by the core and flown in calm air.
   rockets that landed safely under a parachute. Cause: the ground was as hard as rock. Soil now gives way at a textbook strength.
   The game shows what force each joint takes, and after a crash which ones broke and with how much load. Added a crash test
   that keeps the parachutes packed. The browser still gives bit-identical results. Planned the graphics round.
+- **2026-12-27** Graphics step 1, light. Everything is lit by the same sun and sky, reflections come from our own sky, the
+  player picks a time of day, and trees and buildings throw real shadows. How it works is in `docs/GRAPHICS.md`.

@@ -37,8 +37,8 @@ export class Rocket {
   readonly cut = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
 
   constructor() {
-    const orange = new THREE.MeshBasicMaterial({ color: 0xff4f00, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
-    const line = new THREE.MeshBasicMaterial({ color: 0xff4f00, depthTest: false, transparent: true });
+    const orange = new THREE.MeshBasicMaterial({ color: 0xff4f00, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    const line = new THREE.MeshBasicMaterial({ color: 0xff4f00, depthTest: false, transparent: true, toneMapped: false });
     const ring = new THREE.TorusGeometry(1, 0.012, 6, 64).rotateX(Math.PI / 2);
     this.mark.add(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 48, 1, true), orange), new THREE.Mesh(ring, line), new THREE.Mesh(ring, line));
     this.mark.children.forEach(c => { c.renderOrder = 20; });
@@ -226,6 +226,8 @@ export class Rocket {
       }
     }
   }
+  /** The outer shapes of all parts, as they stand on the pad. */
+  bodies(): THREE.Object3D[] { return this.outsides; }
   private outer(i: number) { return this.holders[i]!.children[0]!; }
   /** One fin cut out of the model of the whole set. */
   private oneFin(i: number, k: number): THREE.Group {

@@ -115,16 +115,16 @@ export class Fire {
       uniforms: { uOrigin: { value: new THREE.Vector3() }, uNow: { value: 0 }, uMin: { value: 10 }, uLight: { value: new THREE.Color(1.5, 1.45, 1.4) }, uNoise: { value: cloudy() } } }));
     this.puffs.frustumCulled = false; this.puffs.renderOrder = 5;
     this.cloud = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 1, 1, 40, 12, true), new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uA: { value: 0 } },
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uA: { value: 0 }, uC: { value: new THREE.Color(1, 1, 1) } },
       vertexShader: 'varying vec2 vU; varying vec3 vN,vP; void main(){ vU=uv; vec4 m=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vP=-m.xyz; gl_Position=projectionMatrix*m; }',
-      fragmentShader: 'varying vec2 vU; varying vec3 vN,vP; uniform float uA; void main(){ float f=abs(dot(normalize(vN),normalize(vP))); gl_FragColor=vec4(vec3(1.),uA*smoothstep(0.,.35,vU.y)*smoothstep(1.,.55,vU.y)*(1.-f*.75)); }',
+      fragmentShader: 'varying vec2 vU; varying vec3 vN,vP; uniform float uA; uniform vec3 uC; void main(){ float f=abs(dot(normalize(vN),normalize(vP))); gl_FragColor=vec4(pow(uC,vec3(.4545)),uA*smoothstep(0.,.35,vU.y)*smoothstep(1.,.55,vU.y)*(1.-f*.75)); }',
     }));
     this.cloud.visible = false;
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const x = c.getContext('2d')!, r = x.createRadialGradient(32, 32, 0, 32, 32, 32);
     r.addColorStop(0, 'rgba(255,240,220,1)'); r.addColorStop(0.3, 'rgba(255,150,70,.6)'); r.addColorStop(1, 'rgba(255,60,20,0)');
     x.fillStyle = r; x.fillRect(0, 0, 64, 64);
-    this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
     this.glow.visible = false;
     this.group.add(this.puffs, this.cloud, this.glow, this.light);
   }
@@ -142,6 +142,12 @@ export class Fire {
       }) };
     });
     this.clear();
+  }
+
+  /** Smoke is as bright and as warm as the light that falls on it. */
+  lit(white: [number, number, number]) {
+    (this.puffs.material.uniforms.uLight!.value as THREE.Color).setRGB(white[0] * 1.2, white[1] * 1.2, white[2] * 1.2);
+    const most = Math.max(...white, 1e-3), k = Math.min(1, most / 3); (this.cloud.material.uniforms.uC!.value as THREE.Color).setRGB(white[0] / most * k, white[1] / most * k, white[2] / most * k);
   }
 
   clear() {
@@ -215,7 +221,7 @@ export class Fire {
     const mouth = add(b.position, turn(b.attitude, v(0, p.mount.mouths[0]!.y, 0)));
     if (!bi) {
       const l = sub(add(mouth, dir, r * 4), origin);
-      this.light.position.set(l.x, l.y, l.z); this.light.color.set(f.edge); this.light.intensity = f.bright * r * r * n * 900 * air;
+      this.light.position.set(l.x, l.y, l.z); this.light.color.set(f.edge); this.light.intensity = f.bright * r * r * n * 3000 * air;
     }
     // Smoke: one puff per stretch of path, so a fast rocket leaves no gaps.
     const was = this.last.get(bi), all = r * Math.sqrt(n), dt = was ? m.time_s - was.t : 0;

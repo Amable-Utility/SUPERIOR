@@ -1,7 +1,7 @@
 # Graphics plan
 
 Asked for by the owner on 27 Dec 2026: procedural generation, PBR textures, ambience, volumetrics and
-environmental blend. Status of every step: `todo`. Nothing here may change how anything flies, except where step 3 says so.
+environmental blend. Status is in the table of steps. The full speed check comes once, after all steps (owner, 27 Dec 2026). Nothing here may change how anything flies, except where step 3 says so.
 
 ## Where we stand
 Measured 27 Dec 2026, one frame at 1280 x 800, highest quality.
@@ -29,17 +29,27 @@ What holds the picture back:
 - Each step is measured with the same three scenes before and after, with pictures.
 
 ## Steps, in order
-| # | Step | What it is | Main cost |
-|---|---|---|---|
-| 1 | Ambience: light | Reflections and soft light taken from our own sky, redone only when sun or height changes. Time of day. Darkening in corners and under things | Graphics card, small |
-| 2 | PBR textures | Colour, bumps, roughness and metal for about 12 surfaces: bare aluminium, white paint, black panels, steel, rubber, carbon, concrete, soil, sand, dry lake, grass, bark. Drawn into textures at start and laid on by position, so no model has to change. Seams, rivets, frost and soot come from the same maps | Graphics memory, about 30 MB |
-| 3 | Procedural generation | From one seed for each place: hills, rocks, several tree shapes in three levels of detail, grass that moves in the wind | Triangles |
-| 4 | Environmental blend | The sky's haze on every object. Ground colour and dust creeping up what stands on it, worn edges around the pad, scorch marks, shoreline, plants thinning out instead of stopping | Almost nothing |
-| 5 | Volumetrics | Clouds with depth to fly through, ground mist, sun rays, launch smoke that the flame lights up. Drawn small and spread over several frames | Graphics card, the largest. Off at the lowest quality |
-| 6 | Ambience: sound | Wind, birds, sea, and echo of the launch | Almost nothing |
+| # | Step | Status | What it is | Main cost |
+|---|---|---|---|---|
+| 1 | Ambience: light | done | Reflections and soft light taken from our own sky, redone only when sun or height changes. Time of day. Darkening in corners and under things | Graphics card, small |
+| 2 | PBR textures | todo | Colour, bumps, roughness and metal for about 12 surfaces: bare aluminium, white paint, black panels, steel, rubber, carbon, concrete, soil, sand, dry lake, grass, bark. Drawn into textures at start and laid on by position, so no model has to change. Seams, rivets, frost and soot come from the same maps | Graphics memory, about 30 MB |
+| 3 | Procedural generation | todo | From one seed for each place: hills, rocks, several tree shapes in three levels of detail, grass that moves in the wind | Triangles |
+| 4 | Environmental blend | todo | The sky's haze on every object. Ground colour and dust creeping up what stands on it, worn edges around the pad, scorch marks, shoreline, plants thinning out instead of stopping | Almost nothing |
+| 5 | Volumetrics | todo | Clouds with depth to fly through, ground mist, sun rays, launch smoke that the flame lights up. Drawn small and spread over several frames | Graphics card, the largest. Off at the lowest quality |
+| 6 | Ambience: sound | todo | Wind, birds, sea, and echo of the launch | Almost nothing |
 
 Why this order: textures look wrong under the wrong light, so light comes first. Blending needs the final
 surfaces and land. Volumetrics cost the most, so they get what is left of the budget.
+
+## How step 1 works
+- `app/src/view/light.ts` works out sunlight and skylight with the same formulas as the sky's shader. Models, ground, clouds,
+  smoke and flames now all use one unit of brightness, so models are no longer darker than the ground they stand on.
+- Reflections are a picture of our own sky and ground, taken again when the height or the sun has changed enough to see, one
+  side of the picture per frame.
+- Time of day: early morning, morning, midday or evening. The sun's place follows from the launch site's latitude, on a day when
+  day and night are equally long. It does not change how anything flies. There is no night yet.
+- Shadows of trees, rocks and buildings are drawn once from above (`shade.ts`).
+- Dark corners are worked out once after something is built, from 48 directions (`corners.ts`).
 
 ## Hills touch the physics
 Rockets, wrecks and the drone stand on a level surface today. A hill that is only painted would let them sink in or float.

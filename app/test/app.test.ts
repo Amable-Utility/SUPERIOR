@@ -187,3 +187,13 @@ test('the drone breaks on what stands on the field', async () => {
   // The start stays clear on every kind of ground.
   for (const ground of ['coast', 'desert_soil', 'dry_lakebed']) for (const x of field.fieldSolids(ground)) assert.ok(Math.hypot(x.x, x.z) > 7, ground);
 });
+
+test('the sun stands where the time of day says, and is weaker and redder when low', async () => {
+  const { sunAt, lightAt } = await import('../src/view/light.ts');
+  const noon = sunAt(28.6, 'midday'), late = sunAt(28.6, 'evening'), early = sunAt(28.6, 'early');
+  assert.ok(Math.abs(Math.asin(noon.y) * 180 / Math.PI - (90 - 28.6)) < 0.01 && noon.z > 0, 'highest at noon, in the south');
+  assert.ok(early.x > 0.9 && late.x < -0.9, 'rises in the east, sets in the west');
+  const a = lightAt(0, noon.y), b = lightAt(0, late.y), space = lightAt(2e5, 0.6);
+  assert.ok(b.sun[0] < a.sun[0] && b.sun[2] / b.sun[0] < a.sun[2] / a.sun[0]);
+  assert.ok(space.sun[2] > 20.9 && space.sky[2] < 0.01, 'no air, no blue');
+});

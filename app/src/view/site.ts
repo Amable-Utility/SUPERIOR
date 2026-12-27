@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Layout, Site, Wind } from '../contract.ts';
 import { FIELD, dice, growth, scatter } from '../field.ts';
 import { model } from './models.ts';
+import { GroundShade, STILL, still } from './shade.ts';
 
 /** NASA's mobile launcher: its deck is this high, and the hole for the flames is this far west of its middle. */
 const DECK_M = 14.6, HOLE_M = 10.3;
@@ -68,22 +69,8 @@ function shrub(): THREE.BufferGeometry {
   return mergeGeometries([lump(0.56, -0.1, 0.26, 0, 0.4), lump(0.4, 0.42, 0.14, 0.2, 1.3)]);
 }
 
-/** Soft dark spots under the plants, in place of real shadows. They lean away from the sun, longer for taller things. */
-function patches(spots: THREE.Matrix4[], wide: number, tall: number, low: number, sun: { x: number; y: number; z: number }): THREE.InstancedMesh {
-  const n = 32, d = new Uint8Array(n * n * 4);
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) d[(y * n + x) * 4 + 3] = 255 * Math.max(0, 1 - Math.hypot(x - 15.5, y - 15.5) / 15.5) ** 0.8;
-  const map = new THREE.DataTexture(d, n, n); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true;
-  const flat = Math.hypot(sun.x, sun.z) || 1, long = Math.min(3, tall * flat / Math.max(sun.y, 0.2)), turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-sun.x, -sun.z));
-  const g = new THREE.PlaneGeometry(wide * 2.5, wide * 2.5 + long).rotateX(-Math.PI / 2).translate(0, 0, long / 2);
-  const many = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.5, depthWrite: false }), spots.length);
-  const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
-  spots.forEach((m, i) => { m.decompose(p, q, s); p.y = low + 0.05; many.setMatrixAt(i, new THREE.Matrix4().compose(p, turn, s)); });
-  many.frustumCulled = false; many.renderOrder = 1;
-  return many;
-}
-
 /** Plants and rocks from `from` metres outwards, denser near the middle. */
-function plant(g: THREE.Group, surface: string, low: number, sun: { x: number; y: number; z: number }, from: number, reach: number, more: number, shrubs = true): Promise<unknown>[] {
+function plant(g: THREE.Group, surface: string, low: number, from: number, reach: number, more: number, shrubs = true): Promise<unknown>[] {
   const plants = growth(surface);
   return plants.filter(([name]) => shrubs || name !== 'shrub').map(([name, count], i) => model(`models/scenery/${name}.glb`).then(m => {
     // The kit's plants are bright. Coastal scrub is dull.
@@ -93,9 +80,8 @@ function plant(g: THREE.Group, surface: string, low: number, sun: { x: number; y
     for (const c of m.children as THREE.Mesh[]) {
       const many = new THREE.InstancedMesh(name === 'shrub' ? shrub() : c.geometry, dull(c), spots.length);
       spots.forEach((q, i) => many.setMatrixAt(i, q));
-      many.frustumCulled = false; g.add(many);
+      many.frustumCulled = false; still(many); g.add(many);
     }
-    g.add(patches(spots, name === 'tree' ? 1.2 : 0.75, name === 'tree' ? 5 : 0.7, low, sun));
   }));
 }
 
@@ -118,7 +104,7 @@ function leaves(kind: 'bush' | 'grass', dry: boolean): THREE.Texture {
   return t;
 }
 /** Many bunches of crossed pictures, a few faces each. */
-function bunches(kind: 'bush' | 'grass', dry: boolean, count: number, from: number, reach: number, sun: { x: number; y: number; z: number }): THREE.Object3D[] {
+function bunches(kind: 'bush' | 'grass', dry: boolean, count: number, from: number, reach: number): THREE.Object3D[] {
   const sheets = kind === 'bush' ? 4 : 2, wide = kind === 'bush' ? 1.5 : 0.3, tall = kind === 'bush' ? 1.15 : 0.1;
   const g = mergeGeometries(Array.from({ length: sheets * 2 }, (_, i) => new THREE.PlaneGeometry(wide, tall).translate(0, tall / 2 - tall * 0.03, 0).rotateY(i * Math.PI / sheets)));
   // Each sheet has two faces, and all are lit from above like the ground, not like upright boards.
@@ -127,7 +113,10 @@ function bunches(kind: 'bush' | 'grass', dry: boolean, count: number, from: numb
   let seed = 23; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const spots = Array.from({ length: count }, () => { const a = rnd() * 7, d = from + rnd() ** 1.5 * reach, k = 0.6 + rnd() * 0.8; return new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(a) * d, 0, Math.sin(a) * d), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6), new THREE.Vector3(k, k * (0.75 + rnd() * 0.5), k)); });
   spots.forEach((q, i) => m.setMatrixAt(i, q)); m.frustumCulled = false;
-  return kind === 'bush' ? [m, patches(spots, 0.8, 0.9, 0, sun)] : [m];
+  if (kind === 'grass') return [m];
+  // Pictures with holes would throw square shadows, so a plain lump does it for them.
+  const lump = new THREE.InstancedMesh(shrub(), concrete, count); lump.instanceMatrix = m.instanceMatrix; lump.frustumCulled = false; lump.layers.set(STILL);
+  return [m, lump];
 }
 
 /** The cloth disc a drone starts from, 1.5 m across. */
@@ -148,28 +137,29 @@ const SOCK: Record<Wind, [number, number]> = { calm: [45, 1.4], light: [45, 0.75
 export class Field {
   readonly group = new THREE.Group();
   private key = ''; private turnNo = 0; private sock: THREE.Object3D | null = null; private wind: Wind = 'light';
-  private shadow = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.5 }));
-  constructor() { this.shadow.receiveShadow = true; this.shadow.position.y = 0.002; }
+  readonly shade = new GroundShade(110, 960);
+  constructor() { this.shade.mesh.position.y = 0.002; }
   /** Turns the windsock with the wind and lets it hang when there is little. */
   blow(wind: Wind) {
     this.wind = wind; if (!this.sock) return;
+    this.shade.stale();
     const [to, droop] = SOCK[wind], c = Math.cos(droop), n = Math.sin(droop), y = 5.64;
     this.sock.rotation.y = Math.PI / 2 - to * Math.PI / 180;
     // Everything but the pole turns about the top of the pole.
     this.sock.traverse(o => { if (!(o instanceof THREE.Mesh)) return; o.geometry.computeBoundingBox(); if (o.geometry.boundingBox!.min.y > 1) { o.rotation.z = -droop; o.position.set(-n * y, y - c * y, 0); } });
   }
-  async set(site: Site, sun: { x: number; y: number; z: number }) {
+  async set(site: Site) {
     if (site.surface === this.key) return; this.key = site.surface;
-    const mine = ++this.turnNo, g = new THREE.Group(), jobs: Promise<unknown>[] = plant(g, site.surface, 0, sun, FIELD.from, FIELD.reach, FIELD.more, false), dry = site.surface !== 'coast';
-    if (site.surface !== 'dry_lakebed') g.add(...bunches('bush', dry, dry ? 420 : 760, 9, 400, sun), ...bunches('grass', dry, dry ? 900 : 5200, 1.1, 85, sun));
-    const put = async (path: string, x: number, z: number, turn = 0) => { const m = await model(path); m.position.set(x, 0, z); m.rotation.y = turn; g.add(m); return m; };
+    const mine = ++this.turnNo, g = new THREE.Group(), jobs: Promise<unknown>[] = plant(g, site.surface, 0, FIELD.from, FIELD.reach, FIELD.more, false), dry = site.surface !== 'coast';
+    if (site.surface !== 'dry_lakebed') g.add(...bunches('bush', dry, dry ? 420 : 760, 9, 400), ...bunches('grass', dry, dry ? 900 : 5200, 1.1, 85));
+    const put = async (path: string, x: number, z: number, turn = 0) => { const m = await model(path); m.position.set(x, 0, z); m.rotation.y = turn; still(m); g.add(m); return m; };
     jobs.push(put('models/scenery/windsock.glb', FIELD.sock.x, FIELD.sock.z).then(m => { if (mine === this.turnNo) { this.sock = m; this.blow(this.wind); } }), put('models/scenery/hangar.glb', FIELD.hangar.x, FIELD.hangar.z, FIELD.hangar.turn), put('models/scenery/ground_station.glb', FIELD.station.x, FIELD.station.z, FIELD.station.turn));
     // Pairs of cones every so far to the north, to judge distance by.
     const cones = FIELD.cones.flatMap(d => [-FIELD.conesApart, FIELD.conesApart].map(x => new THREE.ConeGeometry(0.15, 0.5, 16).translate(x, 0.25, -d)));
-    g.add(new THREE.Mesh(mergeGeometries(cones), paint(0xe24a0c)), mat());
+    const row = new THREE.Mesh(mergeGeometries(cones), paint(0xe24a0c)); still(row); g.add(row, mat());
     try { await Promise.all(jobs); } catch (e) { this.key = ''; throw e; }
     if (mine !== this.turnNo) return;
-    this.group.clear(); this.group.add(g, this.shadow);
+    this.group.clear(); this.group.add(g, this.shade.mesh); this.shade.stale();
   }
 }
 
@@ -182,14 +172,11 @@ export class Place {
   ground_y = 0;
   private key = '';
   private turnNo = 0;
-  private shadow: THREE.Mesh;
+  readonly shade = new GroundShade(300, 2100);
+  /** What stands close to the rocket. */
+  around(): THREE.Object3D[] { const out: THREE.Object3D[] = []; this.group.traverse(o => { if (o instanceof THREE.Mesh && o.layers.isEnabled(GROUND)) out.push(o); }); return out; }
 
-  constructor() {
-    this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.55 }));
-    this.shadow.receiveShadow = true;
-  }
-
-  async set(site: Site, layout: Layout, sun: { x: number; y: number; z: number }) {
+  async set(site: Site, layout: Layout) {
     const wide = layout.diameter_m, big = wide > 5, mid = !big && wide > 1;
     const key = [site.id, big ? 'big' : mid ? Math.round(layout.length_m / 4) + '/' + wide : 'small'].join();
     if (key === this.key) return;
@@ -219,15 +206,15 @@ export class Place {
     }
     // Buildings: on the coast at their real distance, elsewhere a small camp.
     if (site.surface === 'coast') jobs.push(put('nasa/vab.glb', -5000, low, 180, Math.PI / 2));
-    else if (site.surface !== 'concrete') jobs.push(put('models/scenery/hangar.glb', -70, low, -50, 0.9), put('models/scenery/ground_station.glb', 46, low, -42, 0.4));
-    jobs.push(...plant(g, site.surface, low, sun, big ? 150 : 45, 900, 1));
+    else if (site.surface !== 'concrete') jobs.push(put('models/scenery/hangar.glb', -70, low, -50, 0.9).then(still), put('models/scenery/ground_station.glb', 46, low, -42, 0.4).then(still));
+    jobs.push(...plant(g, site.surface, low, big ? 150 : 45, 900, 1));
     await Promise.all(jobs);
     if (mine !== this.turnNo) return;
     this.ground_y = low;
     this.group.clear(); this.version++;
     // The tower and the pad cast real shadows, plants and far buildings do not.
-    g.traverse(o => { if (o.castShadow && !(o instanceof THREE.InstancedMesh) && Math.abs(o.getWorldPosition(new THREE.Vector3()).x) < 300) o.layers.enable(GROUND); });
-    this.shadow.position.y = low + 0.02;
-    this.group.add(g, this.shadow);
+    g.traverse(o => { if (o.castShadow && !(o instanceof THREE.InstancedMesh) && Math.abs(o.getWorldPosition(new THREE.Vector3()).x) < 300 && !o.layers.isEnabled(STILL)) o.layers.enable(GROUND); });
+    this.shade.mesh.position.y = low + 0.02;
+    this.group.add(g, this.shade.mesh); this.shade.stale();
   }
 }

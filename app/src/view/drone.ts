@@ -7,7 +7,7 @@ import { castAll } from './outline.ts';
 
 const paint = (color: number, metalness = 0.1, roughness = 0.5) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
 const carbon = paint(0x1b1c1e, 0.3, 0.42), shell = paint(0xf1efe9, 0.05, 0.38), steel = paint(0x9ea3a8, 0.9, 0.3), orange = paint(0xf2500c, 0.05, 0.45), rubber = paint(0x111111, 0, 0.9), pack = paint(0x2b2d31, 0.1, 0.6), card = paint(0xa9794a, 0, 0.9), lens = paint(0x0a0d14, 0.6, 0.08);
-const glow = (c: number) => new THREE.MeshStandardMaterial({ color: 0x000000, emissive: c, emissiveIntensity: 5 });
+const glow = (c: number) => new THREE.MeshStandardMaterial({ color: 0x000000, emissive: c, emissiveIntensity: 16 });
 
 function slab(w: number, h: number, d: number, round: number): THREE.BufferGeometry {
   const s = new THREE.Shape(), x = w / 2, z = d / 2, r = round, b = Math.min(0.004, h / 4);
@@ -34,7 +34,7 @@ function blades(radius: number, way: number): THREE.BufferGeometry {
 
 export class DroneModel {
   readonly group = new THREE.Group();
-  private props: { turn: THREE.Group; blur: THREE.Mesh; way: number }[] = [];
+  private props: { turn: THREE.Group; blur: THREE.Mesh; way: number; front: boolean }[] = [];
   private battery = new THREE.Mesh(undefined, pack); private strap = new THREE.Mesh(undefined, orange); private cargo = new THREE.Mesh(slab(...machine.cargo.size_m, 0.006), card); private tape = new THREE.Mesh(undefined, orange);
   private eye = new THREE.Group();
   private lights: THREE.MeshStandardMaterial[] = [];
@@ -60,7 +60,7 @@ export class DroneModel {
       const turn = new THREE.Group(), way = rotors.spin[i]!, m = (front ? orange : carbon).clone(); turn.position.set(x, y + 0.004, z); m.side = THREE.DoubleSide;
       const b = new THREE.Mesh(blades(rotors.radius_m, way), m); turn.add(b, new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.01, 16), carbon));
       const blur = new THREE.Mesh(new THREE.CircleGeometry(rotors.radius_m, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: front ? 0xe07040 : 0x35383c, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
-      blur.position.copy(turn.position); this.pieces[9 + i]!.add(turn, blur); this.props.push({ turn, blur, way });
+      blur.position.copy(turn.position); this.pieces[9 + i]!.add(turn, blur); this.props.push({ turn, blur, way, front });
     });
     feet.forEach(([x, y, z], i) => { const foot = p3(x, y + 0.006, z); put(13 + i, carbon, rod(p3(x * 0.62, -0.012, z * 0.62), foot, 0.007, 0.005)); put(13 + i, rubber, new THREE.SphereGeometry(0.0085, 10, 8).translate(foot.x, foot.y + 0.002, foot.z)); });
     put(0, carbon, rod(p3(0.03, 0.02, 0.085), p3(0.05, 0.12, 0.11), 0.0025, 0.002, 6), rod(p3(-0.03, 0.02, 0.085), p3(-0.05, 0.12, 0.11), 0.0025, 0.002, 6));
@@ -104,6 +104,9 @@ export class DroneModel {
     this.version++;
   }
 
+  /** Spinning blades are plain discs, so they are told how bright the day is. */
+  lit(white: [number, number, number]) { for (const p of this.props) (p.blur.material as THREE.MeshBasicMaterial).color.setHex(p.front ? 0xe07040 : 0x35383c).multiply(new THREE.Color(white[0], white[1], white[2])); }
+
   pose(l: DroneLook, origin: V3, dt: number, time: number, tilt: number, onboard: boolean) {
     const g = this.group, a = l.attitude; if (l.pieces) { g.position.set(0, 0, 0); g.quaternion.identity(); } else { g.position.set(l.position.x - origin.x, l.position.y - origin.y, l.position.z - origin.z); g.quaternion.set(a.x, a.y, a.z, a.w); }
     this.spread(l, origin);
@@ -117,7 +120,7 @@ export class DroneModel {
       p.turn.visible = p.blur.visible = !onboard;
     });
     const on = l.phase !== 'off' && l.phase !== 'crashed' && (l.battery.left > 0.2 || Math.sin(time * 9) > 0);
-    for (const m of this.lights) m.emissiveIntensity = on ? 5 : 0.15;
+    for (const m of this.lights) m.emissiveIntensity = on ? 16 : 0.4;
     this.eye.rotation.x = tilt;
   }
 }

@@ -20,6 +20,8 @@ varying vec3 vRay;
 uniform vec3 uUp, uSun, uPad;   // up at the camera, towards the sun, camera from the pad
 uniform float uH, uPix, uTime, uFlat;  // camera height, angle of a pixel, seconds, ground height below the pad's zero
 uniform mat3 uPlanet;            // pad axes to planet axes
+uniform vec3 uBlue;              // light of the sky on level ground here
+uniform bool uAll;               // seen as light for other things: without the sun itself, which is a lamp of its own
 uniform sampler2D uMask;
 uniform int uLand, uSteps, uOct;
 const float R = ${EARTH_R}.0, HR = 8000.0, HM = 1200.0, TOP = 90000.0, DECK = 3200.0;
@@ -58,8 +60,9 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   float rough = fbm(n * 160.0, uOct);
   float land = smoothstep(.46, .54, mask + (rough - .5) * .45);
   float warm = abs(degrees(lat));
-  vec3 green = mix(vec3(.052, .078, .026), vec3(.10, .115, .045), rough);
-  vec3 sand = mix(vec3(.36, .27, .16), vec3(.46, .36, .23), rough);
+  // How much light each kind of ground gives back.
+  vec3 green = mix(vec3(.085, .125, .042), vec3(.16, .185, .072), rough);
+  vec3 sand = mix(vec3(.33, .25, .15), vec3(.42, .33, .21), rough);
   float dry = smoothstep(.42, .62, fbm(n * 9.0 + 4.0, 4) + .22 * exp(-pow((warm - 24.0) / 9.0, 2.0)) - .06);
   vec3 col = mix(green, sand, dry);
   col = mix(col, vec3(.75, .8, .85), smoothstep(62.0, 72.0, warm + (rough - .5) * 14.0));
@@ -78,30 +81,31 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
       here = 1.0 - smoothstep(-4.0, 4.0, p.x - shore);
       float lagoon = smoothstep(.57, .60, fbm(vec3(p.xz / 2600.0, 9.0), uOct)) * smoothstep(700.0, 1500.0, away);
       here *= 1.0 - lagoon;
-      c = mix(vec3(.040, .062, .022), vec3(.115, .125, .05), big * .6 + mid * .5 - .05);
-      c = mix(c, vec3(.42, .36, .26), smoothstep(150.0, 20.0, shore - p.x));
+      c = mix(vec3(.070, .105, .036), vec3(.19, .21, .082), big * .6 + mid * .5 - .05);
+      c = mix(c, vec3(.48, .41, .30), smoothstep(150.0, 20.0, shore - p.x));
       float track = (1.0 - smoothstep(24.0, 27.0, abs(p.z))) * step(p.x, -30.0) * step(-5200.0, p.x);
       c = mix(c, vec3(.36, .31, .24), track * .9);
     } else if (uLand == 1) {   // dry lake bed
       float crack = smoothstep(.0, .05, abs(noise(q / 1.6) - .5));
-      c = mix(vec3(.52, .48, .41), vec3(.62, .585, .51), mid) * mix(1.0, .82 + .18 * crack, k2);
+      c = mix(vec3(.42, .385, .33), vec3(.50, .47, .41), mid) * mix(1.0, .82 + .18 * crack, k2);
       c = mix(c, vec3(.20, .17, .11), smoothstep(3200.0, 5200.0, away + (big - .5) * 2600.0));
     } else if (uLand == 2) {   // desert
-      c = mix(vec3(.30, .205, .125), vec3(.42, .31, .20), big * .6 + mid * .4);
+      c = mix(vec3(.27, .185, .112), vec3(.38, .28, .18), big * .6 + mid * .4);
       c = mix(c, vec3(.12, .125, .06), smoothstep(.60, .74, mid) * .6);
     } else { here = 0.0; c = vec3(.3); }
     c *= .72 + .56 * fine;
     col = mix(col, c, near); land = mix(land, here, near);
   }
   water = 1.0 - land;
-  vec3 sea = mix(vec3(.006, .028, .055), vec3(.010, .045, .070), rough);
+  float mu = dot(up, uSun); vec3 sunny = sunlight(0.0, mu) * SUN, blue = uBlue * smoothstep(-.12, .1, mu);
+  vec3 sea = mix(vec3(.004, .018, .036), vec3(.007, .030, .046), rough) * (sunny * max(mu, 0.0) + blue) / 3.1416;
   // Small waves near by, a broad shine from afar.
   vec3 wave = vec3(noise(vec3(p.xz / 5.0, uTime * .6)) - .5, 0.0, noise(vec3(p.zx / 5.0, uTime * .5 + 9.0)) - .5) * .35 / (1.0 + foot * .5);
   vec3 nn = normalize(up + wave);
   float graze = pow(1.0 - max(dot(-d, nn), 0.0), 5.0);
-  vec3 shine = vec3(.16, .26, .40) * (.02 + .98 * graze) + vec3(1.0, .92, .8) * 2.2 * pow(max(dot(reflect(d, nn), uSun), 0.0), 90.0);
-  col = col * (max(dot(up, uSun), 0.0) * 1.0 + .22);
-  return mix(sea * 1.2 + shine * .5, col, land) * smoothstep(-.08, .12, dot(up, uSun));
+  vec3 shine = blue / 3.1416 * (1.0 + 1.4 * graze) * (.02 + .98 * graze) + sunny * .55 * (.02 + .98 * graze) * pow(max(dot(reflect(d, nn), uSun), 0.0), 90.0);
+  col *= (sunny * max(mu, 0.0) + blue) / 3.1416;
+  return mix(sea + shine, col, land);
 }
 
 void main() {
@@ -132,12 +136,12 @@ void main() {
   }
   if (hit) {
     vec3 p = uPad + d * t1, up = normalize(uUp * (R + uH) + d * t1); float w;
-    col = ground(p, uPlanet * up, up, d, t1, w) * 3.4 * T;
+    col = ground(p, uPlanet * up, up, d, t1, w) * T;
   } else {
     float dark = 1.0 - smoothstep(.0, .12, S.g);
     vec3 q = d * 420.0, id = floor(q);
     float star = step(.9965, hash(id)) * smoothstep(.35, .0, length(fract(q) - .5)) * (.3 + hash(id + 7.0));
-    col = vec3(star) * dark * 1.3 + vec3(1.0, .95, .85) * T * (smoothstep(.99995, .99997, cs) * 90.0 + pow(max(cs, 0.0), 1800.0) * 1.2);
+    col = vec3(star) * dark * 4.0 + (uAll ? vec3(0.0) : vec3(1.0, .95, .85) * T * (smoothstep(.99995, .99997, cs) * 300.0 + pow(max(cs, 0.0), 1800.0) * 4.0));
   }
   col += S;
 
@@ -153,15 +157,13 @@ void main() {
     if (a > .003) {
       float lit = puff - mix(.5, fbm(q + uPlanet * uSun * .7, max(uOct - 2, 2)), k);
       float mu = dot(up, uSun);
-      vec3 c = vec3(1.0, .985, .96) * sunlight(DECK, mu) * (uH < DECK ? .95 : 1.25) * (1.0 + lit * 1.6) + vec3(.16, .20, .26) * smoothstep(-.1, .2, mu);
+      vec3 c = sunlight(DECK, mu) * SUN / 3.1416 * (uH < DECK ? .55 : .75) * (1.0 + lit * 1.6) + uBlue * .28 * smoothstep(-.1, .2, mu);
       vec3 haze = pow(T, vec3(clamp(tc / max(t1, 1.0), 0.0, 1.0)));
       if (!hit) haze = exp(-(BR * HR + BM * HM) * .33 / max(abs(b), .03));
-      col = mix(col, c * 1.55 * haze + S * (1.0 - haze.b) , a * .93);
+      col = mix(col, c * haze + S * (1.0 - haze.b) , a * .93);
     }
   }
-  // The eye, or a camera, closes down when the bright Earth fills the view from space.
-  col *= mix(1.0, .55, smoothstep(2.0e4, 1.2e5, uH));
-  gl_FragColor = vec4(min(col, vec3(60.0)), 1.0);
+  gl_FragColor = vec4(min(col, vec3(300.0)), 1.0);
 }`;
 
 const lands: Record<string, number> = { coast: 0, dry_lakebed: 1, desert_soil: 2 };
@@ -175,6 +177,7 @@ export class Sky {
   readonly u = {
     uUp: { value: new THREE.Vector3(0, 1, 0) }, uSun: { value: new THREE.Vector3() }, uPad: { value: new THREE.Vector3() },
     uH: { value: 10 }, uPix: { value: 0.001 }, uTime: { value: 0 }, uFlat: { value: 0 }, uPlanet: { value: new THREE.Matrix3() },
+    uBlue: { value: new THREE.Vector3() }, uAll: { value: false },
     uMask: { value: null as THREE.Texture | null }, uLand: { value: 0 }, uSteps: { value: 14 }, uOct: { value: 5 },
   };
   constructor(redraw: () => void) {
@@ -195,7 +198,30 @@ export class Sky {
     this.u.uMask.value.minFilter = THREE.LinearFilter;
   }
   setSurface(surface: string) { this.u.uLand.value = lands[surface] ?? 3; }
-  quality(q: number) { this.u.uSteps.value = [8, 12, 16][q]!; this.u.uOct.value = [3, 4, 5][q]!; this.grain = [0.4, 0.7, 1][q]!; }
+  quality(q: number) { this.u.uSteps.value = [8, 12, 16][q]!; this.u.uOct.value = [3, 4, 5][q]!; this.grain = [0.38, 0.7, 1][q]!; }
+  private cube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, depthBuffer: false });
+  private around = new THREE.CubeCamera(0.1, 10, this.cube);
+  private soften: THREE.PMREMGenerator | null = null; private soft: THREE.WebGLCubeRenderTarget | null = null;
+  private side = 0;
+  /**
+   * The whole sky and ground as seen from here, as light and reflections for everything else. One side of the
+   * surrounding cube a call, so that no single picture takes long, and null until all are done. `atOnce` does it all.
+   */
+  capture(r: THREE.WebGLRenderer, atOnce: boolean): THREE.Texture | null {
+    // An empty look around first: it points the six cameras the right way.
+    if (!this.soften) { this.soften = new THREE.PMREMGenerator(r); this.around.update(r, new THREE.Scene()); }
+    if (atOnce) this.side = 0;
+    if (this.side < 6) {
+      const u = this.u, was = [u.uSteps.value, u.uOct.value, u.uPix.value] as const;
+      u.uSteps.value = 8; u.uOct.value = 3; u.uPix.value = Math.PI / 512; u.uAll.value = true;
+      do { r.setRenderTarget(this.cube, this.side); r.render(this.own, this.around.children[this.side] as THREE.Camera); } while (++this.side < 6 && atOnce);
+      r.setRenderTarget(null); u.uAll.value = false;
+      [u.uSteps.value, u.uOct.value, u.uPix.value] = was;
+      if (!atOnce) return null;
+    }
+    this.side = 0; this.soft = this.soften.fromCubemap(this.cube.texture, this.soft);
+    return this.soft.texture;
+  }
   render(r: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, w: number, h: number) {
     const W = Math.round(w * this.grain), H = Math.round(h * this.grain);
     if (this.target.width !== W || this.target.height !== H) this.target.setSize(W, H);
