@@ -5,8 +5,9 @@ Status: `done`, `next`, `todo`, `blocked`.
 
 ## Now
 **Online as a private page** (`app/`): a main menu with ROCKET TEST (Build, Path and Fly screens) and DRONE TEST.
-Next: the graphics round, planned in `docs/GRAPHICS.md`. After that, only if the owner agrees: drag from each
-rocket's own shape and the missing parts, flying on after reaching orbit, and gusts.
+The graphics round and the new interface are done. Next, once the owner says start: the part maker and crashes by force
+direction, planned in `docs/PART_MAKER.md` (it includes drag from each rocket's own shape). After that, only if the
+owner agrees: flying on after reaching orbit, and gusts.
 Rule for this phase (owner): prove the world physics alone, then compare rockets with their sources and
 trace every mismatch. Never tune to match.
 
