@@ -1,7 +1,4 @@
-// The shapes every module agrees on. The first half is what the Rust core says (bridge/src/lib.rs);
-// the second half is how the modules of this app see each other.
-
-import type * as THREE from 'three';
+// What the Rust core says (bridge/src/lib.rs), what the parts catalogue holds, and the player's design.
 
 // ---- numbers from the core ----
 
@@ -354,33 +351,11 @@ export interface Facts {
   steers: boolean;
 }
 
-export interface Store {
-  readonly design: Readonly<Design>;
-  readonly facts: Facts;
-  /** Change the design. `label` names the step for undo. Steps with the same `merge` key join into one. */
-  edit(label: string, change: (d: Design) => void, merge?: string): void;
-  undo(): void;
-  redo(): void;
-  /** Label of the step that undo or redo would take, or null. */
-  readonly undoLabel: string | null;
-  readonly redoLabel: string | null;
-  /** Start from a ready-made build. */
-  load(id: string): void;
-  readonly presets: { id: string; name: string; description: string }[];
-  readonly sites: Site[];
-  readonly site: Site;
-  /** Both call back at once with the present value, then on every change. They return a way to stop. */
-  onDesign(fn: (d: Readonly<Design>) => void): () => void;
-  onFacts(fn: (f: Facts) => void): () => void;
-}
-
 // ---- drawing ----
-// Positions given as V3 are metres from the pad, x east, y up, z south, as 64-bit numbers.
-// The GPU only sees positions relative to `view.origin`, which stays near the camera's target.
 
 export interface BodyPose {
   stages: [number, number];
-  /** Tail of the complete rocket. */
+  /** Tail of the complete rocket, from the pad: x east, y up, z south. */
   position: V3;
   attitude: Quat;
   engine_on: boolean;
@@ -390,112 +365,19 @@ export interface BodyPose {
   parachute: number | null;
   escape_tower: boolean;
   down: boolean;
-  /** Speed through the air, m/s, in pad axes. */
+  /** m/s, in pad axes. */
   velocity: V3;
 }
 
 /** One instant of a flight, ready to draw. */
 export interface Moment {
-  /** Flight time. Negative counts down. */
   time_s: number;
-  /** Seconds of flight per second of watching. */
-  warp: number;
   bodies: BodyPose[];
   /** Of bodies[0]. */
+  latitude_deg: number;
+  longitude_deg: number;
+  height_m: number;
   altitude_m: number;
-  air_pressure_pa: number;
-  dynamic_pressure_pa: number;
   mach: number;
+  dynamic_pressure_pa: number;
 }
-
-export type CameraMode = 'orbit' | 'chase' | 'ground' | 'onboard';
-
-export interface CameraRig {
-  mode: CameraMode;
-  /** Camera and what it looks at, from the pad. */
-  readonly position: V3;
-  readonly target: V3;
-  /** Show the whole rocket standing on the pad. `rise` moves it up the page, to clear panels. */
-  frame(layout: Layout): void;
-  update(dt: number): void;
-}
-
-export interface RocketView {
-  readonly group: THREE.Group;
-  /** Load and assemble the models. */
-  setLayout(layout: Layout): Promise<void>;
-  /** The moving group of a stage. Children use the rocket's own axes with the tail at zero. */
-  stage(index: number): THREE.Group;
-  /** Mark one part, as an index into `layout.parts`. */
-  highlight(index: number | null): void;
-  /** Which part is under this point of the page? */
-  pick(clientX: number, clientY: number): number | null;
-  update(dt: number): void;
-}
-
-export interface SiteView {
-  readonly group: THREE.Group;
-  setSite(site: Site, layout: Layout): Promise<void>;
-  /** Height of the ground, from the pad's zero (the rocket's tail). Usually negative: the rocket stands on a deck. */
-  readonly ground_y_m: number;
-  update(dt: number): void;
-}
-
-export interface SkyView {
-  setSite(site: Site): void;
-  update(dt: number): void;
-}
-
-/** Flames, smoke, steam, frost, vapour, the glow of re-entry. */
-export interface EffectsView {
-  setLayout(layout: Layout): void;
-  update(dt: number): void;
-}
-
-export interface View {
-  readonly renderer: THREE.WebGLRenderer;
-  readonly scene: THREE.Scene;
-  readonly camera: THREE.PerspectiveCamera;
-  readonly sun: THREE.DirectionalLight;
-  /** Unit vector towards the sun, in pad axes. */
-  readonly sunDirection: V3;
-  /** What drawing coordinates are measured from, in pad metres. */
-  readonly origin: V3;
-  readonly rig: CameraRig;
-  readonly rocket: RocketView;
-  readonly site: SiteView;
-  readonly sky: SkyView;
-  readonly effects: EffectsView;
-  /** The flight instant to draw, or null while the rocket just stands there. */
-  moment: Moment | null;
-  /** 0 is the plainest, 2 the best. The view lowers it by itself when frames take too long. */
-  readonly quality: 0 | 1 | 2;
-  /** True: draw every frame. False: draw only after `redraw()`. */
-  live(on: boolean): void;
-  redraw(): void;
-  /** Runs before each drawn frame. */
-  onFrame(fn: (dt: number) => void): () => void;
-  /** Pad metres to drawing coordinates. */
-  toDrawing(p: V3, out: THREE.Vector3): THREE.Vector3;
-}
-
-// ---- screens ----
-
-export type Mode = 'build' | 'path' | 'fly';
-
-export interface App {
-  readonly core: Core;
-  readonly store: Store;
-  readonly view: View;
-  go(mode: Mode): void;
-  /** A short message that fades by itself. */
-  say(text: string): void;
-}
-
-export interface Screen {
-  enter(): void;
-  leave(): void;
-}
-
-/** `root` is this screen's own element: fill it, and add nothing outside it. */
-export type MakeScreen = (app: App, root: HTMLElement) => Screen;

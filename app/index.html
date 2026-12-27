@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Superior rocket simulator</title>
+<meta name="claude:search" content="A 3D build-a-rocket simulator. Stack real rocket parts such as Saturn V stages, capsules, tanks and engines, weigh them by material density, estimate or hand-draw a flight path, then launch and watch from several cameras. A game like Kerbal Space Program with real parts and realistic physics. White instrument panels over a daylight launch site.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap">
+</head>
+<body data-mode="build">
+<canvas id="scene" aria-label="3D view of the rocket. Drag to turn, scroll to zoom."></canvas>
+<header id="top">
+  <h1>Superior</h1>
+  <div id="bar"></div>
+  <nav aria-label="Steps"><button type="button" data-go="build">Build</button><button type="button" data-go="path">Path</button><button type="button" data-go="fly">Fly</button></nav>
+</header>
+<main>
+  <div id="build" class="screen"></div>
+  <div id="path" class="screen" hidden></div>
+  <div id="fly" class="screen" hidden></div>
+</main>
+<div id="tip" hidden></div>
+<div id="work" role="status"></div>
+<div id="toast" role="status"></div>
+<dialog id="menu" aria-label="Rockets"></dialog>
+<div id="boot"><div><p class="mark">Superior</p><p id="boot-text" role="status">Loading</p><div class="track"><i id="boot-bar"></i></div><small>For play and learning. Not a tool for designing real rockets. 3D models based in part on NASA’s free 3D resources; NASA does not endorse this.</small></div></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

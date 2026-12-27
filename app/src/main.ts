@@ -1,0 +1,115 @@
+// Starts everything and moves between the three screens.
+import './style.css';
+import type { Estimate } from './contract.ts';
+import { Core } from './core.ts';
+import { presets } from './kit.ts';
+import { request } from './flight.ts';
+import { buildScreen } from './screens/build.ts';
+import { flyScreen } from './screens/fly.ts';
+import { pathScreen } from './screens/path.ts';
+import { Store, fromPreset, readDesign } from './store.ts';
+import { h, iconButton, toClipboard } from './ui.ts';
+import { View } from './view/view.ts';
+
+export type Mode = 'build' | 'path' | 'fly';
+interface Screen { enter(): void; leave(): void; resize(): void; key?(k: string): boolean }
+export interface App {
+  readonly core: Core; readonly store: Store; readonly view: View;
+  go(mode: Mode): void;
+  /** A short message that fades by itself. */
+  say(text: string): void;
+  busy(text: string | null): void;
+  /** Work out a path to the aim and make it the design's path. */
+  plan(): Promise<Estimate>;
+}
+
+/** Keeps the design when the page is updated while open. */
+interface Hot { data?: unknown; ready?(fn: (d: unknown) => void): void; snapshot?(fn: () => unknown): void }
+const hot = (globalThis as { claude?: { hot?: Hot } }).claude?.hot;
+
+const at = (id: string) => document.getElementById(id)!;
+const boot = at('boot'), bootText = at('boot-text'), bootBar = at('boot-bar');
+const step = (text: string, share: number) => { bootText.textContent = text; bootBar.style.width = `${share * 100}%`; };
+
+async function start(given: unknown) {
+  step('Starting the flight core', 0.05);
+  const core = await Core.start();
+  step('Laying out the rocket', 0.25);
+  const store = new Store(core, readDesign(given) ?? Store.saved() ?? fromPreset('saturn_v'));
+  await store.refresh();
+  let view: View;
+  try { view = new View(at('scene') as HTMLCanvasElement); } catch { throw new Error('This browser has no 3D graphics (WebGL 2) switched on, and the simulator needs it.'); }
+
+  const roots = { build: at('build'), path: at('path'), fly: at('fly') };
+  let mode: Mode = 'build', sayTimer = 0;
+  const toast = at('toast'), work = at('work');
+  const app: App = {
+    core, store, view,
+    go(next) {
+      if (next !== mode) screens[mode].leave();
+      mode = next; document.body.dataset.mode = next;
+      for (const [k, r] of Object.entries(roots)) r.hidden = k !== next;
+      for (const b of tabs) b.setAttribute('aria-current', b.dataset.go === next ? 'page' : 'false');
+      screens[next].enter();
+    },
+    say(text) { toast.textContent = text; toast.classList.add('on'); clearTimeout(sayTimer); sayTimer = window.setTimeout(() => toast.classList.remove('on'), 2600 + text.length * 45); },
+    busy(text) { work.textContent = text ?? ''; work.classList.toggle('on', !!text); },
+    async plan() {
+      const d = store.design, q = request(app);
+      const e = await core.estimate({ build: q.build, site: q.site, limit_g: d.limit_g, azimuth_deg: d.azimuth_deg, goal: d.goal });
+      await store.setPath('estimating the path', e.path);
+      return e;
+    },
+  };
+
+  // ---- the bar at the top ----
+  const name = h('input', { id: 'name', 'aria-label': 'Name of this rocket', maxlength: 60, spellcheck: false, onchange: () => void store.edit('the name', d => { d.name = name.value.trim() || 'Untitled'; }) });
+  const undo = iconButton('undo', 'Undo', () => store.undo()), redo = iconButton('redo', 'Redo', () => store.redo());
+  const menu = at('menu') as HTMLDialogElement, code = h('textarea', { id: 'design-code', rows: 4, spellcheck: false, 'aria-label': 'Design as text' });
+  const load = (d: ReturnType<typeof fromPreset>) => { menu.close(); void store.edit('opening another rocket', x => { Object.assign(x, d); }).then(() => { view.frame(); if (mode !== 'build') app.go(mode); }); };
+  menu.append(h('h2', {}, 'Open a rocket'), h('div', { class: 'presets' }, presets.map(p => h('button', { type: 'button', onclick: () => load(fromPreset(p.id)) }, h('b', {}, p.name), h('span', {}, p.description)))),
+    h('h2', {}, 'Save or share a design'), h('p', { class: 'hint' }, 'Your design is kept in this browser. To keep it elsewhere or send it to someone, copy its text. To open one, paste its text here.'), code,
+    h('div', { class: 'row' }, h('button', { type: 'button', onclick: async () => { code.value = JSON.stringify({ schema: 'superior/build@1', ...store.design }); code.select(); app.say(await toClipboard(code.value) ? 'Design copied.' : 'Copy the selected text to keep it.'); } }, 'Copy this design'),
+      h('button', { type: 'button', onclick: () => { const d = readDesign(code.value); if (d) load(d); else app.say('That text is not a rocket design.'); } }, 'Open pasted design'), h('button', { type: 'button', onclick: () => menu.close() }, 'Close')));
+  menu.addEventListener('click', e => { if (e.target === menu) menu.close(); });
+  at('bar').append(h('button', { type: 'button', class: 'rockets', onclick: () => { code.value = ''; menu.showModal(); } }, 'Rockets'), name, undo, redo);
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-go]')];
+  for (const b of tabs) b.addEventListener('click', () => { if (b.dataset.go !== mode) app.go(b.dataset.go as Mode); });
+
+  const tip = at('tip');
+  view.onHover = (text, x, y) => { tip.textContent = text ?? ''; tip.hidden = !text || mode !== 'build'; tip.style.transform = `translate(${Math.min(x + 14, innerWidth - 180)}px,${y + 14}px)`; };
+
+  const screens: Record<Mode, Screen> = { build: buildScreen(app, roots.build), path: pathScreen(app, roots.path), fly: flyScreen(app, roots.fly) };
+  let drawn = '';
+  const show = async () => {
+    const key = JSON.stringify([store.design.build, store.design.site]); if (key === drawn) return; drawn = key;
+    try { await view.setRocket(store.facts.layout, store.site, (a, b) => { if (!boot.hidden) step('Loading the 3D parts', 0.3 + 0.7 * a / b); }); }
+    catch (e) { drawn = ''; app.say(`A 3D model did not load. ${(e as Error).message}`); }
+  };
+  let first: Promise<void> | null = null;
+  store.on(() => {
+    if (document.activeElement !== name) name.value = store.design.name;
+    undo.disabled = !store.undoLabel; redo.disabled = !store.redoLabel;
+    undo.title = store.undoLabel ? `Undo ${store.undoLabel}` : 'Undo'; redo.title = store.redoLabel ? `Redo ${store.redoLabel}` : 'Redo';
+    const p = show(); first ??= p;
+  });
+  hot?.snapshot?.(() => store.design);
+
+  window.addEventListener('resize', () => screens[mode].resize());
+  window.addEventListener('keydown', e => {
+    const typing = /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName) && (e.target as HTMLInputElement).type !== 'range';
+    if (typing || menu.open) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) store.redo(); else store.undo(); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); store.redo(); }
+    else if (!e.ctrlKey && !e.metaKey && (e.target as HTMLElement).tagName !== 'BUTTON' && screens[mode].key?.(e.key)) e.preventDefault();
+  });
+
+  await first;
+  app.go('build'); view.frame(true);
+  boot.hidden = true;
+  if (import.meta.env.DEV || location.search === '?test') Object.assign(globalThis, { app });
+}
+
+const fail = (e: unknown) => { bootText.textContent = `It could not start. ${(e as Error).message ?? e}`; boot.classList.add('bad'); };
+const run = (d: unknown) => { start(d).catch(fail); };
+if (hot?.ready) hot.ready(run); else run(hot?.data ?? null);

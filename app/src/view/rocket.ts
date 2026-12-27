@@ -1,0 +1,187 @@
+// The rocket, assembled from its parts: one moving group per stage, a cutaway, and parachutes.
+import * as THREE from 'three';
+import type { BodyPose, Layout } from '../contract.ts';
+import { model } from './models.ts';
+import { add, len, scale, sub, turn, unit, v } from './math.ts';
+
+const whole = /engine_metal|nozzle|copper|tank_red/;
+
+export class Rocket {
+  readonly group = new THREE.Group();
+  layout: Layout | null = null;
+  stages: THREE.Group[] = [];
+  private shells: THREE.Mesh[] = [];
+  private cutters: THREE.Material[] = [];
+  private caps: THREE.Object3D[] = [];
+  private tower: THREE.Object3D[] = [];
+  private insides: THREE.Group[] = [];
+  private outsides: THREE.Object3D[] = [];
+  private chutes: { stage: number; index: number; group: THREE.Group }[] = [];
+  private mark = new THREE.Group();
+  private turnNo = 0;
+  private open = false;
+  /** Height of the parachute above the nose piece, or 0. */
+  canopy_m = 0;
+  /** Everything on the camera's side of this is not drawn in the cutaway. */
+  readonly cut = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
+
+  constructor() {
+    const orange = new THREE.MeshBasicMaterial({ color: 0xff4f00, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
+    const line = new THREE.MeshBasicMaterial({ color: 0xff4f00, depthTest: false, transparent: true });
+    const ring = new THREE.TorusGeometry(1, 0.012, 6, 64).rotateX(Math.PI / 2);
+    this.mark.add(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 48, 1, true), orange), new THREE.Mesh(ring, line), new THREE.Mesh(ring, line));
+    this.mark.children.forEach(c => { c.renderOrder = 20; });
+    this.mark.visible = false;
+    this.group.add(this.mark);
+  }
+
+  async setLayout(layout: Layout, progress?: (done: number, all: number) => void): Promise<boolean> {
+    const mine = ++this.turnNo;
+    let done = 0;
+    const wanted = layout.parts.map(p => [p.part.model, ...(p.part.extra_models ?? [])]);
+    const all = wanted.flat().length;
+    const got = await Promise.all(wanted.map(list => Promise.all(list.map(async f => {
+      const m = await model(f); progress?.(++done, all); return m;
+    }))));
+    if (mine !== this.turnNo) return false;
+    for (const s of this.stages) this.group.remove(s);
+    for (const m of this.cutters) m.dispose();
+    this.layout = layout;
+    this.stages = layout.stages.map(() => new THREE.Group());
+    this.shells = []; this.cutters = []; this.caps = []; this.tower = []; this.chutes = []; this.insides = []; this.outsides = [];
+    const own = new Map<string, THREE.Material>();
+    layout.parts.forEach((p, i) => {
+      const g = new THREE.Group();
+      g.position.y = p.base_m;
+      got[i]!.forEach((m, k) => {
+        if (!k) { m.position.y = p.part.model_base_m ?? 0; m.scale.setScalar(p.part.model_scale ?? 1); }
+        const stays = k > 0;
+        if (!stays) m.traverse(o => this.sliceable(o, own));
+        g.add(m);
+        if (!stays) this.outsides.push(m);
+      });
+      if (p.part.category === 'escape') this.tower.push(g);
+      const s = p.part.fins ? p.part.diameter_m / 2 + p.part.fins.span_m : p.part.diameter_m / 2;
+      const shell = new THREE.Mesh(new THREE.CylinderGeometry(s, s, p.part.length_m, 12), new THREE.MeshBasicMaterial({ visible: false }));
+      shell.position.y = p.part.length_m / 2; shell.userData.part = i;
+      g.add(shell); this.shells.push(shell);
+      this.stages[p.stage]!.add(g);
+      (p.part.recovery ?? []).forEach((r, index) => {
+        const group = new THREE.Group(); group.visible = false;
+        this.chutes.push({ stage: p.stage, index, group });
+        this.group.add(group);
+        const n = r.count ?? 1;
+        void model(`models/recovery/parachute_${index ? 'main' : 'drogue'}.glb`).then(m => {
+          for (let c = 0; c < n; c++) {
+            const one = c ? m.clone(true) : m, k = index ? r.diameter_m / 2 : r.diameter_m;
+            one.scale.setScalar(k);
+            const lean = n > 1 ? 0.2 : 0, a = c / n * Math.PI * 2;
+            one.rotation.set(Math.cos(a) * lean, a, Math.sin(a) * lean);
+            group.add(one);
+          }
+        });
+      });
+    });
+    this.group.add(...this.stages);
+    if (this.open) { this.open = false; await this.setCut(true); }
+    this.select(null);
+    return true;
+  }
+
+  private sliceable(o: THREE.Object3D, own: Map<string, THREE.Material>) {
+    if (!(o instanceof THREE.Mesh)) return;
+    const m = o.material as THREE.Material;
+    if (m.name === 'end_cap') this.caps.push(o);
+    if (whole.test(m.name)) return;
+    let c = own.get(m.uuid);
+    if (!c) { c = m.clone(); c.name = m.name; own.set(m.uuid, c); this.cutters.push(c); c.userData.side = c.side; }
+    o.material = c;
+  }
+
+  /** Cut the rocket open. The insides load the first time. */
+  async setCut(on: boolean) {
+    this.open = on;
+    if (on && !this.insides.length && this.layout) {
+      const mine = this.turnNo, own = new Map<string, THREE.Material>();
+      const got = await Promise.all(this.layout.parts.map(p => p.part.interior ? model(p.part.interior, true) : null));
+      if (mine !== this.turnNo) return;
+      got.forEach((g, i) => {
+        if (!g) return;
+        const p = this.layout!.parts[i]!;
+        g.position.y = p.base_m;
+        g.traverse(o => {
+          if (!(o instanceof THREE.Mesh)) return;
+          o.castShadow = o.receiveShadow = true;
+          for (let n: THREE.Object3D | null = o; n; n = n.parent) {
+            if (n.userData.cut) { this.sliceable(o, own); break; }
+          }
+        });
+        this.stages[p.stage]!.add(g); this.insides.push(g);
+      });
+    }
+    for (const g of this.insides) g.visible = this.open;
+    for (const c of this.caps) c.visible = !this.open;
+    for (const m of this.cutters) {
+      m.clippingPlanes = this.open ? [this.cut] : null;
+      m.clipShadows = true;
+      m.side = this.open ? THREE.DoubleSide : m.userData.side as THREE.Side;
+      m.needsUpdate = true;
+    }
+  }
+  get isOpen() { return this.open; }
+
+  select(index: number | null) {
+    const p = index === null ? undefined : this.layout?.parts[index];
+    this.mark.visible = !!p;
+    if (!p) return;
+    const r = (p.part.diameter_m / 2 + (p.part.fins?.span_m ?? 0)) * 1.04, [tube, low, high] = this.mark.children;
+    tube!.scale.set(r, p.part.length_m, r); tube!.position.y = p.base_m + p.part.length_m / 2;
+    low!.scale.setScalar(r); low!.position.y = p.base_m;
+    high!.scale.setScalar(r); high!.position.y = p.base_m + p.part.length_m;
+  }
+
+  pick(ray: THREE.Raycaster): number | null {
+    const hits = ray.intersectObjects(this.shells, false);
+    return (hits[0]?.object.userData.part as number | undefined) ?? null;
+  }
+  /** Name of the thing inside the rocket under this ray. */
+  inside(ray: THREE.Raycaster): string | null {
+    if (!this.open) return null;
+    for (const h of ray.intersectObjects(this.insides, true)) {
+      const m = (h.object as THREE.Mesh).material as THREE.Material;
+      if (m.clippingPlanes?.length && this.cut.distanceToPoint(h.point) < 0) continue;
+      let n: THREE.Object3D = h.object;
+      while (n.parent && !n.parent.name && n.parent.parent) n = n.parent;
+      const name = (n.name || n.parent?.name || '').replace(/_/g, ' ').replace(/ \d+$/, '').trim();
+      if (name) return name;
+    }
+    return null;
+  }
+
+  /** Stand still on the pad, or follow the bodies of a flight. */
+  pose(bodies: BodyPose[] | null, origin: { x: number; y: number; z: number }) {
+    this.canopy_m = 0;
+    for (const c of this.chutes) c.group.visible = false;
+    this.stages.forEach((s, i) => {
+      const b = bodies?.find(x => i >= x.stages[0] && i < x.stages[1]);
+      s.visible = !bodies || !!b;
+      if (b) { s.position.set(b.position.x - origin.x, b.position.y - origin.y, b.position.z - origin.z); s.quaternion.set(b.attitude.x, b.attitude.y, b.attitude.z, b.attitude.w); }
+      else { s.position.set(-origin.x, -origin.y, -origin.z); s.quaternion.identity(); }
+    });
+    this.mark.position.set(-origin.x, -origin.y, -origin.z);
+    for (const t of this.tower) t.visible = !bodies || (bodies[0]?.escape_tower ?? true);
+    for (const b of bodies ?? []) {
+      if (b.parachute === null || b.down) continue;
+      const c = this.chutes.find(c => c.stage >= b.stages[0] && c.stage < b.stages[1] && c.index === b.parachute) ?? this.chutes.find(c => c.stage >= b.stages[0] && c.stage < b.stages[1]);
+      if (!c || !this.layout) continue;
+      const top = this.layout.stages[b.stages[0]]!.top_m - (b.escape_tower ? 0 : this.tower.length && b.stages[0] === 0 ? this.towerLength() : 0);
+      const at = sub(add(b.position, turn(b.attitude, v(0, top, 0))), origin), speed = len(b.velocity);
+      const up = speed > 1 ? unit(scale(b.velocity, -1)) : v(0, 1, 0);
+      if (b === bodies![0]) this.canopy_m = this.layout.parts.filter(p => p.stage === c.stage).reduce((a, p) => { const r = p.part.recovery?.[c.index]; return r ? r.diameter_m * (c.index ? 2.35 : 1.6) : a; }, 0);
+      c.group.visible = true;
+      c.group.position.set(at.x, at.y, at.z);
+      c.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(up.x, up.y, up.z));
+    }
+  }
+  private towerLength() { return this.layout!.parts.filter(p => p.part.category === 'escape').reduce((a, p) => a + p.part.length_m, 0); }
+}

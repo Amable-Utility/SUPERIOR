@@ -1,0 +1,62 @@
+// The flight core. It runs in its own thread so that a long flight never holds up drawing.
+import type {
+  Build, Command, Estimate, Goal, LaunchRequest, Look, Path, Report, Slot, Weights,
+} from './contract.ts';
+import wasmUrl from '@core-wasm?url';
+import { startEngine } from './engine.ts';
+
+const address = () => new URL(wasmUrl, document.baseURI).href;
+
+type Send = (question: string) => Promise<string>;
+
+function inThread(): Promise<Send> {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    const waiting = new Map<number, (answer: string) => void>();
+    let next = 0;
+    worker.postMessage(address());
+    worker.onerror = e => reject(new Error(e.message || 'no worker'));
+    worker.onmessage = (m: MessageEvent<'ready' | { failed: string } | [number, string]>) => {
+      if (Array.isArray(m.data)) {
+        waiting.get(m.data[0])?.(m.data[1]);
+        waiting.delete(m.data[0]);
+      } else if (m.data === 'ready') {
+        resolve(q => new Promise(done => { waiting.set(++next, done); worker.postMessage([next, q]); }));
+      } else reject(new Error(m.data.failed));
+    };
+  });
+}
+
+/** A refusal rejects with an Error in plain words. */
+export class Core {
+  private readonly send: Send;
+  constructor(send: Send) { this.send = send; }
+
+  static async start(): Promise<Core> {
+    try {
+      return new Core(await inThread());
+    } catch {
+      // Some browsers refuse threads inside a frame. Slower, but it works.
+      const ask = await startEngine(address());
+      return new Core(async q => ask(q));
+    }
+  }
+
+  private async ask<T>(question: object): Promise<T> {
+    const a = JSON.parse(await this.send(JSON.stringify(question))) as { ok: T } | { error: string };
+    if ('error' in a) throw new Error(a.error);
+    return a.ok;
+  }
+
+  weights = () => this.ask<Weights>({ ask: 'weights' });
+  setDensity = (material: string, kg_m3: number | null) => this.ask<null>({ ask: 'set_density', material, kg_m3 });
+  report = (build: Build) => this.ask<Report>({ ask: 'report', build });
+  estimate = (q: Pick<LaunchRequest, 'build' | 'site' | 'limit_g' | 'azimuth_deg'> & { goal: Goal }) =>
+    this.ask<Estimate>({ ask: 'estimate', ...q });
+  /** The smooth line through the points, exactly as it is flown: 40 pieces between each pair. */
+  curve = (path: Path) => this.ask<[number, number][]>({ ask: 'curve', path });
+  launch = (slot: Slot, q: LaunchRequest) => this.ask<Look>({ ask: 'launch', slot, ...q });
+  /** Fly on by this much, at most 60 s a call. */
+  run = (slot: Slot, seconds: number) => this.ask<Look>({ ask: 'run', slot, seconds });
+  command = (slot: Slot, command: Command) => this.ask<null>({ ask: 'command', slot, command });
+}

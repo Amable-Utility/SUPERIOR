@@ -1,0 +1,120 @@
+// The parts, the ready-made rockets and the launch sites, and how parts stack.
+import cat from '@assets/parts/catalogue.json';
+import eng from '@assets/propulsion/engines.json';
+import sit from '@assets/environment/sites.json';
+import type { Build, Engine, EngineMount, Goal, Layout, Part, PlacedPart, Site } from './contract.ts';
+
+export const partList = (cat as { parts: Part[] }).parts;
+export const parts = new Map(partList.map(p => [p.id, p]));
+export const engines = new Map((eng as { engines: Engine[] }).engines.map(e => [e.id, e]));
+export const sites = (sit as { sites: Site[] }).sites;
+
+export interface Preset {
+  id: string; name: string; description: string; stages: Build['stages'];
+  flight?: { site: string; aim: Goal['aim']; height_m: number; stop_speed_m_s?: number; azimuth_deg: number; limit_g: number | null };
+}
+const order = ['saturn_v', 'mercury_redstone', 'gemini_booster', 'space_shot', 'two_step', 'hybrid_hauler', 'first_flight'];
+export const presets = Object.values(import.meta.glob<Preset>('@assets/builds/*.json', { eager: true, import: 'default' }))
+  .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+
+const files = {
+  ...import.meta.glob<string>(['@assets/models/parts/*.glb', '@assets/models/interior/*.glb', '@assets/models/recovery/*.glb',
+    '@assets/models/scenery/{hangar,launch_pad,ground_station,windsock,tree,shrub,rock}.glb'], { eager: true, query: '?url', import: 'default' }),
+  ...import.meta.glob<string>(['@assets/nasa/*.glb', '!**/{crawler,dsn_dish,external_tank,lunar_module}.glb'], { eager: true, query: '?url', import: 'default' }),
+  ...import.meta.glob<string>('@assets/environment/land_mask.png', { eager: true, query: '?url', import: 'default' }),
+};
+const urls = new Map(Object.entries(files).map(([k, v]) => [k.slice(k.lastIndexOf('assets/') + 7), v]));
+/** Address of a file under `assets/`. */
+export function assetUrl(path: string): string {
+  const u = urls.get(path);
+  if (!u) throw new Error(`missing file: ${path}`);
+  return u;
+}
+
+// ---- a build as one list, nose to tail ----
+
+export interface Item { part: string; surface: { part: string; offset_y_m: number }[] }
+
+export const toItems = (b: Build): Item[] => b.stages.flatMap(s => s.stack.map((part, i) => ({
+  part, surface: (s.surface ?? []).filter(x => x.on === i).map(({ part, offset_y_m }) => ({ part, offset_y_m })),
+})));
+
+/** A new stage begins at every part that separates. */
+export function toBuild(items: Item[]): Build {
+  const stages: Build['stages'] = [];
+  for (const it of items) {
+    if (!stages.length || parts.get(it.part)?.separates) stages.push({ stack: [], surface: [] });
+    const s = stages[stages.length - 1]!;
+    for (const x of it.surface) s.surface!.push({ ...x, on: s.stack.length });
+    s.stack.push(it.part);
+  }
+  return { stages };
+}
+
+const face = (p: Part | undefined, id: 'top' | 'bottom') => p?.attach_nodes.find(n => n.id === id)?.size_m;
+
+/** Whether `lower` may hang under `upper`. Mirrors the core, which has the last word. */
+export function joins(upper: Part, lower: Part): boolean {
+  const a = face(upper, 'bottom'), b = face(lower, 'top');
+  if (b === undefined) return false;
+  if (a !== undefined) return a === b;
+  return (upper.category === 'engine' && !!lower.separates) || face(upper, 'top') === b;
+}
+
+export const isSurface = (p: Part) => p.category === 'fins' || p.category === 'wings';
+
+/** Whether a part can go in at this place in the list, or, for fins, onto the item there. */
+export function fitsAt(p: Part, items: Item[], at: number): boolean {
+  if (isSurface(p)) {
+    const host = parts.get(items[at]?.part ?? '');
+    return !!host && (p.fits ?? p.diameter_m) === host.diameter_m && p.length_m <= host.length_m;
+  }
+  const up = parts.get(items[at - 1]?.part ?? ''), down = parts.get(items[at]?.part ?? '');
+  if (!up && !['nose', 'escape', 'capsule'].includes(p.category)) return false;
+  return (!up || joins(up, p)) && (!down || joins(p, down));
+}
+
+/** Best place for a part: as near as possible to `near`, or -1. */
+export function placeFor(p: Part, items: Item[], near: number): number {
+  const n = isSurface(p) ? items.length : items.length + 1;
+  return [...Array(n).keys()].filter(i => fitsAt(p, items, i)).sort((a, b) => Math.abs(a - near) - Math.abs(b - near) || b - a)[0] ?? -1;
+}
+
+/** Where everything sits, measured up from the tail. */
+export function layOut(build: Build): Layout {
+  const known = build.stages.map(s => ({ ...s, stack: s.stack.map(id => parts.get(id)!) }));
+  const length_m = known.reduce((a, s) => a + s.stack.reduce((b, p) => b + p.length_m, 0), 0);
+  const out: PlacedPart[] = [], mounts: EngineMount[] = [], stages: Layout['stages'] = [];
+  let y = length_m, diameter_m = 0;
+  known.forEach((s, stage) => {
+    const top_m = y, bases: number[] = [];
+    s.stack.forEach((part, index) => {
+      y -= part.length_m;
+      if (Math.abs(y) < 1e-9) y = 0;
+      bases.push(y);
+      diameter_m = Math.max(diameter_m, part.diameter_m);
+      out.push({ part, stage, index, surface: false, base_m: y });
+      const engine = part.engine ? engines.get(part.engine) : undefined;
+      if (engine) {
+        const mouth = y - (part.overhang_m ?? 0);
+        mounts.push({
+          stage, engine, part, mouths: (part.nozzles_m ?? [[0, 0]]).map(([x, z]) => ({ x, y: mouth, z })),
+          mouth_radius_m: Math.min(part.diameter_m / 2, Math.sqrt((engine.exit_area_m2 ?? 0) / Math.PI) || part.diameter_m * 0.35),
+        });
+      }
+    });
+    (s.surface ?? []).forEach((f, index) => {
+      const part = parts.get(f.part);
+      if (part) out.push({ part, stage, index, surface: true, base_m: (bases[f.on] ?? y) + f.offset_y_m });
+    });
+    stages.push({ bottom_m: y, top_m });
+  });
+  return { parts: out, length_m, diameter_m, stages, engines: mounts };
+}
+
+/** The core names parts by id. People know them by name. */
+/** The core counts stages from the nose, the player from the ground. */
+export const inWords = (problem: string, stages: number) => {
+  const s = problem.replace(/\bstage (\d+)/g, (_, n) => `stage ${stages + 1 - Number(n)}`).replace(/\b[a-z0-9]+(?:_[a-z0-9]+)+\b/g, id => parts.get(id)?.display ?? id);
+  return s[0]!.toUpperCase() + s.slice(1);
+};

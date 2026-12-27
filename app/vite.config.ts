@@ -18,7 +18,7 @@ const core = (): Plugin => ({
 export default defineConfig({
   base: './',
   plugins: [core()],
-  resolve: { alias: { '@assets': `${repo}assets`, '@core-wasm': process.env.CORE_WASM ?? built } },
+  resolve: { alias: [{ find: '@assets', replacement: `${repo}assets` }, { find: /^@core-wasm/, replacement: process.env.CORE_WASM ?? built }] },
   worker: { format: 'es' },
   build: { target: 'es2023', assetsInlineLimit: 0, chunkSizeWarningLimit: 1500 },
   // Models and the core live outside this folder.

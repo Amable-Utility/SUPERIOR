@@ -1,0 +1,113 @@
+// The player's design, its undo history, and what follows from it.
+import type { Core } from './core.ts';
+import type { Design, Facts, Path } from './contract.ts';
+import { engines, inWords, layOut, parts, presets, sites, toBuild, toItems, type Item } from './kit.ts';
+
+const KEY = 'superior.design.v1';
+const copy = <T>(v: T): T => structuredClone(v);
+
+export function fromPreset(id: string): Design {
+  const p = presets.find(x => x.id === id) ?? presets[0]!;
+  const f = p.flight;
+  return {
+    name: p.name, from: p.id, build: copy({ stages: p.stages }), site: f?.site ?? 'spaceport_america', wind: 'light',
+    goal: f ? (f.aim === 'orbit' ? { aim: 'orbit', height_m: f.height_m } : { aim: 'height', height_m: f.height_m, stop_speed_m_s: f.stop_speed_m_s ?? null })
+      : { aim: 'height', height_m: 100_000 },
+    azimuth_deg: f?.azimuth_deg ?? 90, limit_g: f?.limit_g ?? null, path: null, rail_elevation_deg: 86, densities: {},
+  };
+}
+
+/** Saved or pasted designs may be old or damaged. Null if this is not one. */
+export function readDesign(raw: unknown): Design | null {
+  try {
+    const d = (typeof raw === 'string' ? JSON.parse(raw) : raw) as Partial<Design> & { stages?: Design['build']['stages'] };
+    const stages = d.build?.stages ?? d.stages;
+    if (!Array.isArray(stages) || !stages.length) return null;
+    const ok = stages.every(s => Array.isArray(s.stack) && s.stack.every(p => parts.has(p)) && (s.surface ?? []).every(f => parts.has(f.part) && Number.isFinite(f.offset_y_m) && f.on >= 0 && f.on < s.stack.length));
+    if (!ok) return null;
+    const base = fromPreset(typeof d.from === 'string' ? d.from : 'saturn_v');
+    const out = { ...base, ...d, name: String(d.name ?? base.name).slice(0, 60), build: { stages } } as Design & { stages?: unknown };
+    delete out.stages;
+    if (!sites.some(s => s.id === out.site)) out.site = base.site;
+    if (!['calm', 'light', 'jet_stream'].includes(out.wind)) out.wind = base.wind;
+    if (!['orbit', 'height'].includes(out.goal?.aim) || !Number.isFinite(out.goal.height_m)) out.goal = base.goal;
+    for (const k of ['azimuth_deg', 'rail_elevation_deg'] as const) if (!Number.isFinite(out[k])) out[k] = base[k];
+    if (out.limit_g !== null && !Number.isFinite(out.limit_g)) out.limit_g = base.limit_g;
+    const pts = out.path?.points;
+    if (!Array.isArray(pts) || pts.length < 2 || pts.length > 200 || !pts.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))) out.path = null;
+    out.densities = Object.fromEntries(Object.entries(out.densities ?? {}).filter(([, x]) => Number.isFinite(x) && x > 0));
+    return out;
+  } catch { return null; }
+}
+
+export class Store {
+  design: Design;
+  facts!: Facts;
+  private past: { label: string; before: Design; merge?: string }[] = [];
+  private future: { label: string; after: Design }[] = [];
+  private hearers = new Set<() => void>();
+  private turn = 0;
+  private sent: Record<string, number> = {};
+  private readonly core: Core;
+
+  constructor(core: Core, design: Design) { this.core = core; this.design = design; }
+
+  get items(): Item[] { return toItems(this.design.build); }
+  get site() { return sites.find(s => s.id === this.design.site)!; }
+  get undoLabel() { return this.past.at(-1)?.label ?? null; }
+  get redoLabel() { return this.future.at(-1)?.label ?? null; }
+
+  /** Runs now and after every change. */
+  on(fn: () => void) { this.hearers.add(fn); fn(); }
+  private tell() { for (const f of this.hearers) f(); }
+
+  /** Steps with the same `merge` key join into one undo. */
+  edit(label: string, change: (d: Design) => void, merge?: string): Promise<void> {
+    const last = this.past.at(-1);
+    if (!(merge && last?.merge === merge)) this.past.push({ label, before: copy(this.design), merge });
+    if (this.past.length > 100) this.past.shift();
+    this.future = [];
+    const d = copy(this.design);
+    change(d);
+    this.design = d;
+    return this.refresh();
+  }
+  /** Change the stack of parts. The old path no longer fits the rocket, so it goes. */
+  restack(label: string, change: (items: Item[]) => void) {
+    return this.edit(label, d => { const it = toItems(d.build); change(it); d.build = toBuild(it); d.path = null; });
+  }
+  setPath(label: string, path: Path, merge?: string) { return this.edit(label, d => { d.path = path; }, merge); }
+  undo() {
+    const s = this.past.pop(); if (!s) return;
+    this.future.push({ label: s.label, after: this.design }); this.design = s.before; void this.refresh();
+  }
+  redo() {
+    const s = this.future.pop(); if (!s) return;
+    this.past.push({ label: s.label, before: this.design }); this.design = s.after; void this.refresh();
+  }
+
+  /** Volumes and weights are added up here, once per change to the rocket. */
+  async refresh(): Promise<void> {
+    const turn = ++this.turn, d = this.design;
+    for (const m of new Set([...Object.keys(this.sent), ...Object.keys(d.densities)])) {
+      const want = d.densities[m];
+      if (want === this.sent[m]) continue;
+      await this.core.setDensity(m, want ?? null).catch(() => {});
+      if (want === undefined) delete this.sent[m]; else this.sent[m] = want;
+    }
+    const [weights, result] = await Promise.all([this.core.weights(),
+      this.core.report(d.build).then(r => ({ r, problems: [] as string[] }), (e: Error) => ({ r: null, problems: e.message.split('; ').map(x => inWords(x, d.build.stages.length)) }))]);
+    if (turn !== this.turn) return;
+    const layout = layOut(d.build);
+    const first = layout.engines.at(-1)?.engine;
+    const problems = result.problems;
+    if (result.r && (result.r.firing_order[0]?.twr ?? 0) <= 1) problems.push('Too heavy to lift off. It needs a stronger engine or less weight.');
+    this.facts = { layout, weights, report: result.r, problems, steers: !!first && (engines.get(first.id)?.gimbal_deg ?? 0) > 0 };
+    try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* private windows may refuse */ }
+    this.tell();
+  }
+
+  static saved(): Design | null {
+    try { return readDesign(localStorage.getItem(KEY)); } catch { return null; }
+  }
+}

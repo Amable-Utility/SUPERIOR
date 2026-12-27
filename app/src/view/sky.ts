@@ -1,0 +1,202 @@
+// Sky, clouds, sea and land, all worked out by the graphics card for each pixel: an exactly round Earth at
+// full size that looks right from the pad and from orbit, with almost no work for the processor.
+import * as THREE from 'three';
+import { assetUrl } from '../kit.ts';
+
+export const EARTH_R = 6_371_000;
+
+const vertex = /* glsl */`
+varying vec3 vRay;
+void main() {
+  vec4 near = inverse(projectionMatrix) * vec4(position.xy, 0.5, 1.0);
+  vRay = mat3(inverse(viewMatrix)) * (near.xyz / near.w);
+  gl_Position = vec4(position.xy, 1.0, 1.0);
+}`;
+
+const fragment = /* glsl */`
+precision highp float;
+precision highp int;
+varying vec3 vRay;
+uniform vec3 uUp, uSun, uPad;   // up at the camera, towards the sun, camera from the pad
+uniform float uH, uPix, uTime, uFlat;  // camera height, angle of a pixel, seconds, ground height below the pad's zero
+uniform mat3 uPlanet;            // pad axes to planet axes
+uniform sampler2D uMask;
+uniform int uLand, uSteps, uOct;
+const float R = ${EARTH_R}.0, HR = 8000.0, HM = 1200.0, TOP = 90000.0, DECK = 3200.0;
+const vec3 BR = vec3(5.8e-6, 13.5e-6, 33.1e-6);
+const float BM = 5.0e-6, SUN = 21.0;
+
+float hash(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float noise(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float fbm(vec3 p, int n) { float a = .5, s = 0.0; for (int i = 0; i < 6; i++) { if (i >= n) break; s += a * noise(p); p = p * 2.03 + 17.1; a *= .5; } return s / (1.0 - 2.0 * a * .5); }
+
+// Distance along the ray to a shell h above the ground. Written so that small heights keep their precision.
+float shell(float b, float h, bool far) {
+  float c = (uH - h) / R * (2.0 + (uH + h) / R), d = b * b - c;
+  if (d < 0.0) return -1.0;
+  d = sqrt(d);
+  if (far) return (b > 0.0 ? -c / (b + d) : -b + d) * R;
+  return (b < 0.0 ? c / (-b + d) : -b - d) * R;
+}
+float heightAt(float b, float t) { float x = t / R, k = uH / R, q = k * (2.0 + k) + 2.0 * x * b + x * x; return R * q / (1.0 + sqrt(max(1.0 + q, 0.0))); }
+float airmass(float mu) { float deg = degrees(acos(clamp(mu, -.05, 1.0))); return 1.0 / (max(mu, 0.0) + .15 * pow(max(93.9 - deg, .4), -1.253)); }
+vec3 sunlight(float h, float mu) {
+  h = max(h, 0.0);
+  float shade = smoothstep(-sqrt(2.0 * h / R) - .06, -sqrt(2.0 * h / R) + .04, mu);
+  return shade * exp(-(BR * HR * exp(-h / HR) + BM * HM * exp(-h / HM)) * airmass(mu));
+}
+float phaseM(float c) { return .0597 * (1.0 - .6241) * (1.0 + c * c) / pow(1.6241 - 1.58 * c, 1.5) / .5 ; }
+
+vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
+  float lat = asin(clamp(n.z, -1.0, 1.0)), lon = atan(n.y, n.x);
+  float mask = textureLod(uMask, vec2(lon / 6.2831853 + .5, lat / 3.1415927 + .5), 0.0).r;
+  float away = length(p.xz), foot = t * uPix;
+  float rough = fbm(n * 160.0, uOct);
+  float land = smoothstep(.46, .54, mask + (rough - .5) * .45);
+  float warm = abs(degrees(lat));
+  vec3 green = mix(vec3(.052, .078, .026), vec3(.10, .115, .045), rough);
+  vec3 sand = mix(vec3(.36, .27, .16), vec3(.46, .36, .23), rough);
+  float dry = smoothstep(.42, .62, fbm(n * 9.0 + 4.0, 4) + .22 * exp(-pow((warm - 24.0) / 9.0, 2.0)) - .06);
+  vec3 col = mix(green, sand, dry);
+  col = mix(col, vec3(.75, .8, .85), smoothstep(62.0, 72.0, warm + (rough - .5) * 14.0));
+  // Around the pad, where the map is far too coarse.
+  float near = 1.0 - smoothstep(18000.0, 70000.0, away + (rough - .5) * 20000.0);
+  if (near > 0.0) {
+    float k1 = 1.0 - smoothstep(.2, 1.4, foot / 8.0), k2 = 1.0 - smoothstep(.1, .9, foot);
+    vec3 q = vec3(p.xz, 3.0);
+    float big = fbm(q / 420.0, uOct), mid = mix(.5, fbm(q / 23.0, 4), k1), fine = mix(.5, noise(q * 1.7) * .6 + noise(q * 5.3) * .4, k2);
+    float here = 1.0; vec3 c;
+    if (uLand == 0) {          // Florida coast: scrub, lagoons, a beach and the Atlantic
+      float shore = 1250.0 + 260.0 * (fbm(vec3(p.z / 900.0, 0.0, 1.0), 3) - .5) + p.z * .12;
+      here = 1.0 - smoothstep(-4.0, 4.0, p.x - shore);
+      float lagoon = smoothstep(.57, .60, fbm(vec3(p.xz / 2600.0, 9.0), uOct)) * smoothstep(700.0, 1500.0, away);
+      here *= 1.0 - lagoon;
+      c = mix(vec3(.040, .062, .022), vec3(.115, .125, .05), big * .6 + mid * .5 - .05);
+      c = mix(c, vec3(.42, .36, .26), smoothstep(150.0, 20.0, shore - p.x));
+      float track = (1.0 - smoothstep(24.0, 27.0, abs(p.z))) * step(p.x, -30.0) * step(-5200.0, p.x);
+      c = mix(c, vec3(.36, .31, .24), track * .9);
+    } else if (uLand == 1) {   // dry lake bed
+      float crack = smoothstep(.0, .05, abs(noise(q / 1.6) - .5));
+      c = mix(vec3(.52, .48, .41), vec3(.62, .585, .51), mid) * mix(1.0, .82 + .18 * crack, k2);
+      c = mix(c, vec3(.20, .17, .11), smoothstep(3200.0, 5200.0, away + (big - .5) * 2600.0));
+    } else if (uLand == 2) {   // desert
+      c = mix(vec3(.30, .205, .125), vec3(.42, .31, .20), big * .6 + mid * .4);
+      c = mix(c, vec3(.12, .125, .06), smoothstep(.60, .74, mid) * .6);
+    } else { here = 0.0; c = vec3(.3); }
+    c *= .72 + .56 * fine;
+    col = mix(col, c, near); land = mix(land, here, near);
+  }
+  water = 1.0 - land;
+  vec3 sea = mix(vec3(.006, .028, .055), vec3(.010, .045, .070), rough);
+  // Small waves near by, a broad shine from afar.
+  vec3 wave = vec3(noise(vec3(p.xz / 5.0, uTime * .6)) - .5, 0.0, noise(vec3(p.zx / 5.0, uTime * .5 + 9.0)) - .5) * .35 / (1.0 + foot * .5);
+  vec3 nn = normalize(up + wave);
+  float graze = pow(1.0 - max(dot(-d, nn), 0.0), 5.0);
+  vec3 shine = vec3(.16, .26, .40) * (.02 + .98 * graze) + vec3(1.0, .92, .8) * 2.2 * pow(max(dot(reflect(d, nn), uSun), 0.0), 90.0);
+  col = col * (max(dot(up, uSun), 0.0) * 1.0 + .22);
+  return mix(sea * 1.2 + shine * .5, col, land) * smoothstep(-.08, .12, dot(up, uSun));
+}
+
+void main() {
+  vec3 d = normalize(vRay);
+  float b = dot(d, uUp) * (1.0 + uH / R), muS = dot(uUp, uSun), cs = dot(d, uSun);
+  float tg = uH > .0 && b < 0.0 ? shell(b, 0.0, false) : -1.0;
+  bool hit = tg > 0.0;
+  float t1 = hit ? tg : shell(b, TOP, true), t0 = uH > TOP ? max(shell(b, TOP, false), 0.0) : 0.0;
+  bool air = t1 > 0.0 && (uH < TOP || hit || shell(b, TOP, false) > 0.0);
+  vec3 col = vec3(0.0), T = vec3(1.0), S = vec3(0.0);
+
+  // Light scattered by the air along the ray.
+  if (air) {
+    float sr = 0.0, sm = 0.0, last = t0;
+    for (int i = 0; i < 24; i++) {
+      if (i >= uSteps) break;
+      float u = (float(i) + 1.0) / float(uSteps); if (uH < TOP) u *= u;
+      float e = t0 + (t1 - t0) * u, dt = e - last, t = last + dt * .5; last = e;
+      float h = max(heightAt(b, t), 0.0), r = exp(-h / HR) * dt, m = exp(-h / HM) * dt;
+      vec3 Ti = exp(-(BR * (sr + r * .5) + BM * (sm + m * .5)));
+      sr += r; sm += m;
+      float mu = (muS * (R + uH) + t * cs) / (R + h);
+      vec3 L = sunlight(h, mu);
+      S += Ti * (L * (BR * r * .0597 * (1.0 + cs * cs) + BM * m * phaseM(cs)) + BR * r * .045 * smoothstep(-.1, .2, mu));
+    }
+    T = exp(-(BR * sr + BM * sm));
+    S *= SUN;
+  }
+  if (hit) {
+    vec3 p = uPad + d * t1, up = normalize(uUp * (R + uH) + d * t1); float w;
+    col = ground(p, uPlanet * up, up, d, t1, w) * 3.4 * T;
+  } else {
+    float dark = 1.0 - smoothstep(.0, .12, S.g);
+    vec3 q = d * 420.0, id = floor(q);
+    float star = step(.9965, hash(id)) * smoothstep(.35, .0, length(fract(q) - .5)) * (.3 + hash(id + 7.0));
+    col = vec3(star) * dark * 1.3 + vec3(1.0, .95, .85) * T * (smoothstep(.99995, .99997, cs) * 90.0 + pow(max(cs, 0.0), 1800.0) * 1.2);
+  }
+  col += S;
+
+  // One layer of clouds, seen from below or above.
+  float tc = uH < DECK ? (hit ? -1.0 : shell(b, DECK, true)) : (b < 0.0 ? shell(b, DECK, false) : -1.0);
+  if (tc > 0.0 && tc < 9.0e6) {
+    vec3 up = normalize(uUp * (R + uH) + d * tc), n = uPlanet * up;
+    float foot = tc * uPix, much = fbm(n * 14.0 + 2.0, 4) * .62 + fbm(n * 90.0 + 5.0, 3) * .38;
+    float k = 1.0 - smoothstep(300.0, 9000.0, foot);
+    vec3 q = n * 1500.0 + uTime * .0015;
+    float puff = mix(.5, fbm(q, uOct), k), a = smoothstep(.635, .82, much * .62 + puff * .62);
+    a *= smoothstep(20.0, 500.0, abs(uH - DECK)) * (uH < DECK ? smoothstep(.0, .09, dot(d, uUp)) : 1.0);
+    if (a > .003) {
+      float lit = puff - mix(.5, fbm(q + uPlanet * uSun * .7, max(uOct - 2, 2)), k);
+      float mu = dot(up, uSun);
+      vec3 c = vec3(1.0, .985, .96) * sunlight(DECK, mu) * (uH < DECK ? .95 : 1.25) * (1.0 + lit * 1.6) + vec3(.16, .20, .26) * smoothstep(-.1, .2, mu);
+      vec3 haze = pow(T, vec3(clamp(tc / max(t1, 1.0), 0.0, 1.0)));
+      if (!hit) haze = exp(-(BR * HR + BM * HM) * .33 / max(abs(b), .03));
+      col = mix(col, c * 1.55 * haze + S * (1.0 - haze.b) , a * .93);
+    }
+  }
+  // The eye, or a camera, closes down when the bright Earth fills the view from space.
+  col *= mix(1.0, .55, smoothstep(2.0e4, 1.2e5, uH));
+  gl_FragColor = vec4(min(col, vec3(60.0)), 1.0);
+}`;
+
+const lands: Record<string, number> = { coast: 0, dry_lakebed: 1, desert_soil: 2 };
+
+/** Drawn at its own, coarser size first, because it covers every pixel. Then laid behind everything else. */
+export class Sky {
+  readonly mesh: THREE.Mesh;
+  private own = new THREE.Scene();
+  private target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
+  private grain = 1;
+  readonly u = {
+    uUp: { value: new THREE.Vector3(0, 1, 0) }, uSun: { value: new THREE.Vector3() }, uPad: { value: new THREE.Vector3() },
+    uH: { value: 10 }, uPix: { value: 0.001 }, uTime: { value: 0 }, uFlat: { value: 0 }, uPlanet: { value: new THREE.Matrix3() },
+    uMask: { value: null as THREE.Texture | null }, uLand: { value: 0 }, uSteps: { value: 14 }, uOct: { value: 5 },
+  };
+  constructor(redraw: () => void) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+    const full = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms: this.u, depthWrite: false, depthTest: false }));
+    full.frustumCulled = false;
+    this.own.add(full);
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      vertexShader: 'varying vec2 vU; void main() { vU = position.xy * .5 + .5; gl_Position = vec4(position.xy, 1.0, 1.0); }',
+      fragmentShader: 'varying vec2 vU; uniform sampler2D uSky; void main() { gl_FragColor = vec4(texture2D(uSky, vU).rgb, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
+      uniforms: { uSky: { value: this.target.texture } }, depthWrite: false, depthTest: false }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = -100;
+    this.u.uMask.value = new THREE.TextureLoader().load(assetUrl('environment/land_mask.png'), redraw);
+    this.u.uMask.value.wrapS = THREE.RepeatWrapping;
+    this.u.uMask.value.generateMipmaps = false;
+    this.u.uMask.value.minFilter = THREE.LinearFilter;
+  }
+  setSurface(surface: string) { this.u.uLand.value = lands[surface] ?? 3; }
+  quality(q: number) { this.u.uSteps.value = [8, 12, 16][q]!; this.u.uOct.value = [3, 4, 5][q]!; this.grain = [0.4, 0.7, 1][q]!; }
+  render(r: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, w: number, h: number) {
+    const W = Math.round(w * this.grain), H = Math.round(h * this.grain);
+    if (this.target.width !== W || this.target.height !== H) this.target.setSize(W, H);
+    this.u.uPix.value = camera.fov * Math.PI / 180 / H;
+    r.setRenderTarget(this.target); r.render(this.own, camera); r.setRenderTarget(null);
+  }
+}
