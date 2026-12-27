@@ -4,7 +4,7 @@ import type { BodyPose, DroneLook, Layout, Moment, Site, V3 } from '../contract.
 import { DroneModel } from './drone.ts';
 import { corners } from './corners.ts';
 import { Fire } from './fire.ts';
-import { SUN, air, lightAt, saveTime, sunlight, savedTime, sunAt, veil } from './light.ts';
+import { SUN, air, lightAt, mist, saveTime, sunlight, savedTime, sunAt, veil } from './light.ts';
 import type { Light, TimeOfDay } from './light.ts';
 import { Hills } from './hills.ts';
 import { drawSkins, skin } from './surface.ts';
@@ -36,7 +36,7 @@ export class View {
   readonly hills: Hills;
   time: TimeOfDay = savedTime();
   sunDir = sunAt(28.6, this.time);
-  private latitude = 28.6;
+  private latitude = 28.6; private surface = 'coast';
   private sun = new THREE.DirectionalLight(0xffffff, 1);
   private light: Light = lightAt(0, 0.6);
   private lit = ''; private litAt = 0; private capture: 'no' | 'steps' | 'now' = 'no';
@@ -93,7 +93,7 @@ export class View {
   setInsets(i: Insets) { this.insets = i; this.redraw(); }
 
   private setQuality(q: number) {
-    this.quality = q; this.sky.quality(q); this.fire.amount = [0.4, 0.7, 1][q]!;
+    this.quality = q; this.sky.quality(q); this.fire.amount = [0.4, 0.7, 1][q]!; this.fire.soft(q > 0);
     skin.uDetail.value = q; this.place.shade.quality(q); this.field.shade.quality(q);
     this.sun.shadow.mapSize.setScalar(q ? 2048 : 1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.shaded = '';
   }
@@ -112,7 +112,7 @@ export class View {
 
   /** Where on Earth this is, for the sun and the ground. */
   private stand(site: Site) {
-    this.axes = padAxes(site.latitude_deg, site.longitude_deg); this.latitude = site.latitude_deg;
+    this.axes = padAxes(site.latitude_deg, site.longitude_deg); this.latitude = site.latitude_deg; this.surface = site.surface;
     this.sky.setSurface(site.surface); skin.uDust.value.set(...(DUST[site.surface] ?? DUST.concrete!)); this.lit = ''; this.turnSun(); void this.hills.set(site);
   }
   setTime(t: TimeOfDay) { this.time = t; saveTime(t); this.turnSun(); this.redraw(); }
@@ -327,7 +327,7 @@ export class View {
     if (ground) c.layers.enable(GROUND); else c.layers.disable(GROUND);
     const key = [this.rocket.version, this.place.version, span, ground, o.x, o.y, o.z, m?.time_s, this.place.arm?.rotation.y.toFixed(3), this.rocket.isOpen && [e.x, e.z].map(x => x.toFixed(2))].join();
     if (key !== this.shaded) { this.shaded = key; this.sun.shadow.needsUpdate = true; }
-    this.fire.update(m, o, this.clock, groundY, l, this.mode === 'ground' ? 60 : this.dist);
+    this.fire.sunSeen(this.sunDir, this.camera); this.fire.update(m, o, this.clock, groundY, l, this.mode === 'ground' ? 60 : this.dist);
     return true;
   }
 
@@ -345,7 +345,7 @@ export class View {
     u.uPlanet.value.set(ax.x, ay.x, az.x, ax.y, ay.y, az.y, ax.z, ay.z, az.z);
     this.relight(H, r);
     // The air in between, for models and hills.
-    const mu = dot(r, s); air.uAirH.value = H; air.uAirUp.value.set(r.x, r.y, r.z); air.uAirTo.value.set(s.x, s.y, s.z); air.uAirSun.value.set(...sunlight(H, mu)).multiplyScalar(SUN); air.uAirDim.value = SUN * 0.045 * smooth(-0.1, 0.2, mu);
+    const mu = dot(r, s); air.uAirAt.value.copy(u.uPad.value); air.uAirAt.value.y = H; air.uDrift.value.set(8, 5).multiplyScalar(this.clock); air.uMist.value = this.quality ? mist(this.time, this.surface) : 0; air.uAirH.value = H; air.uAirUp.value.set(r.x, r.y, r.z); air.uAirTo.value.set(s.x, s.y, s.z); air.uAirSun.value.set(...sunlight(H, mu)).multiplyScalar(SUN); air.uAirDim.value = SUN * 0.045 * smooth(-0.1, 0.2, mu);
     const wide = this.rocket.layout?.diameter_m ?? 1, soot = !this.flyer && this.place.ground_y ? this.moment ? smooth(-1, 4, this.moment.time_s) * 0.3 + 0.7 : 0.7 : 0;
     skin.uHome.value.set(-target.x, groundY - target.y, -target.z); skin.uScorch.value.set(Math.max(2.6, wide * 2.4), soot, -groundY);
     skin.uTime.value = this.clock; this.hills.sink(groundY); this.hills.mesh.position.set(-target.x, -target.y, -target.z);
@@ -359,7 +359,7 @@ export class View {
     const jump = !this.lit; this.lit = key; this.litAt = this.clock;
     const l = this.light = lightAt(H, dot(up, this.sunDir)), most = Math.max(...l.sun, 1e-3), u = this.sky.u;
     this.sun.color.setRGB(l.sun[0] / most, l.sun[1] / most, l.sun[2] / most); this.sun.intensity = most;
-    u.uBlue.value.set(...l.sky);
+    u.uBlue.value.set(...l.sky); air.uAirBlue.value.set(...l.sky);
     for (const s of [this.place.shade, this.field.shade]) { s.light(l.share); s.glow.value.set(...l.sun).multiplyScalar(Math.max(dot(up, this.sunDir), 0)).add(u.uBlue.value).multiplyScalar(1 / Math.PI); }
     this.shadowed.material.opacity = veil(l.share);
     this.fire.lit(l.white); this.drone.lit(l.white);

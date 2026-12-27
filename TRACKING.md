@@ -242,3 +242,5 @@ Weights are ours, paths are planned by the core and flown in calm air.
   rocket and the drone on a slope. Three kinds of trees, boulders, and grass that bends in the wind.
 - **2026-12-27** Graphics step 4, blending: haze on everything, dust, scorch marks below the engines, worn ground around the pads, and
   a beach with waves.
+- **2026-12-27** Graphics step 5, volumetrics: clouds to fly through with shadows and sun shafts, morning mist, and smoke that the
+  flame lights up. Off at the lowest quality.

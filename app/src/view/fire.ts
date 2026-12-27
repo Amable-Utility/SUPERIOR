@@ -47,6 +47,9 @@ const puffV = /* glsl */`
 attribute vec3 aPos, aVel; attribute vec4 aLife, aTint;   // born, lasts, start size, growth
 uniform vec3 uOrigin; uniform float uNow, uMin;
 varying vec2 vUv; varying vec4 vTint; varying float vAge, vSeed;
+#ifdef SOFT
+uniform vec3 uFlame; uniform float uGlow, uReach, uGround; varying vec2 vTurned; varying vec4 vGlow; varying float vHigh;
+#endif
 void main() {
   float age = uNow - aLife.x, k = age / aLife.y;
   if (aLife.y <= 0.0 || age < 0.0 || k >= 1.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
@@ -55,7 +58,11 @@ void main() {
   vec4 m = viewMatrix * vec4(p, 1.0);
   vSeed = fract(aLife.x * 7.31 + aPos.x * .13 + aPos.y * .07);
   float a = vSeed * 6.28 + age * (vSeed - .5) * .25, c = cos(a), s = sin(a);
-  m.xy += mat2(c, s, -s, c) * position.xy * size;
+  vec2 turned = mat2(c, s, -s, c) * position.xy; m.xy += turned * size;
+  #ifdef SOFT
+  vec3 to = uFlame - p; float d = length(to); vTurned = turned; vGlow = vec4((viewMatrix * vec4(to / max(d, .01), 0.0)).xyz, uGlow / (1.0 + d * d / (uReach * uReach)));
+  vHigh = (p.y + (transpose(mat3(viewMatrix)) * vec3(turned * size, 0.0)).y - uGround) / (size * .35);
+  #endif
   gl_Position = projectionMatrix * m;
   // A puff right in front of the camera would hide everything.
   vUv = position.xy; vAge = k; vTint = aTint; vTint.a *= smoothstep(uMin * .4, uMin * 2.0, -m.z);
@@ -63,12 +70,24 @@ void main() {
 const puffF = /* glsl */`
 varying vec2 vUv; varying vec4 vTint; varying float vAge, vSeed;
 uniform vec3 uLight; uniform sampler2D uNoise;
+#ifdef SOFT
+uniform vec3 uGlowC, uTo; varying vec2 vTurned; varying vec4 vGlow; varying float vHigh;
+#endif
 void main() {
   float r = length(vUv);
   float n = texture2D(uNoise, vUv * .14 + vSeed * vec2(3.7, 9.1)).r;
   float a = (1.0 - smoothstep(.15, 1.0, r + (n - .5) * .75)) * vTint.a * (1.0 - vAge) * smoothstep(0.0, .03, vAge + .012);
+  #ifdef SOFT
+  a *= clamp(vHigh, 0.0, 1.0);
+  if (a < .004) discard;
+  // Each puff is shaded like a lumpy ball: bright towards the sun, and lit from inside by the flame.
+  vec2 lump = vec2(dFdx(n), dFdy(n)); lump *= .35 / max(length(lump), 1e-4) * smoothstep(0.0, .01, length(lump));
+  vec3 ball = normalize(vec3(vTurned - lump, sqrt(max(1.0 - r * r, .05)))), base = uLight * (.72 + .5 * n) * (.62 + .62 * smoothstep(-.7, 1.0, dot(ball, uTo)));
+  gl_FragColor = vec4(vTint.rgb * (base + uGlowC * vGlow.w * (.35 + .65 * max(dot(ball, vGlow.xyz), 0.0)) * (.5 + n)), a);
+  #else
   if (a < .004) discard;
   gl_FragColor = vec4(vTint.rgb * uLight * (.72 + .5 * n), a);
+  #endif
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -112,7 +131,8 @@ export class Fire {
       const a = new THREE.InstancedBufferAttribute(new Float32Array(POOL * n), n); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a);
     }
     this.puffs = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: puffV, fragmentShader: puffF, transparent: true, depthWrite: false,
-      uniforms: { uOrigin: { value: new THREE.Vector3() }, uNow: { value: 0 }, uMin: { value: 10 }, uLight: { value: new THREE.Color(1.5, 1.45, 1.4) }, uNoise: { value: cloudy() } } }));
+      uniforms: { uOrigin: { value: new THREE.Vector3() }, uNow: { value: 0 }, uMin: { value: 10 }, uLight: { value: new THREE.Color(1.5, 1.45, 1.4) }, uNoise: { value: cloudy() },
+        uFlame: { value: new THREE.Vector3() }, uGlow: { value: 0 }, uReach: { value: 10 }, uGround: { value: 0 }, uGlowC: { value: new THREE.Color() }, uTo: { value: new THREE.Vector3() } } }));
     this.puffs.frustumCulled = false; this.puffs.renderOrder = 5;
     this.cloud = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 1, 1, 40, 12, true), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uA: { value: 0 }, uC: { value: new THREE.Color(1, 1, 1) } },
@@ -150,6 +170,11 @@ export class Fire {
     const most = Math.max(...white, 1e-3), k = Math.min(1, most / 3); (this.cloud.material.uniforms.uC!.value as THREE.Color).setRGB(white[0] / most * k, white[1] / most * k, white[2] / most * k);
   }
 
+  /** Shaded puffs that end softly at the ground, or plain ones. */
+  soft(on: boolean) { const m = this.puffs.material; m.defines = on ? { SOFT: '' } : {}; m.needsUpdate = true; }
+  /** The direction of the sun, as the camera sees it. */
+  sunSeen(to: V3, camera: THREE.Camera) { (this.puffs.material.uniforms.uTo!.value as THREE.Vector3).set(to.x, to.y, to.z).transformDirection(camera.matrixWorldInverse); }
+
   clear() {
     (this.puffs.geometry.attributes.aLife as THREE.BufferAttribute).array.fill(0);
     this.puffs.geometry.attributes.aLife!.needsUpdate = true;
@@ -173,6 +198,7 @@ export class Fire {
     (u.uOrigin!.value as THREE.Vector3).set(origin.x, origin.y, origin.z);
     u.uNow!.value = m.time_s; u.uMin!.value = viewDist * 0.12;
     const air = Math.exp(-Math.max(m.height_m, 0) / 7200);
+    u.uGlow!.value = 0; u.uGround!.value = m.height_m < 3000 ? groundY - origin.y : -1e9;
 
     m.bodies.forEach((b, bi) => {
       if (!b.engine_on || b.down) { this.last.delete(bi); return; }
@@ -222,6 +248,7 @@ export class Fire {
     if (!bi) {
       const l = sub(add(mouth, dir, r * 4), origin);
       this.light.position.set(l.x, l.y, l.z); this.light.color.set(f.edge); this.light.intensity = f.bright * r * r * n * 3000 * air;
+      const u = this.puffs.material.uniforms; (u.uFlame!.value as THREE.Vector3).set(l.x, l.y, l.z); (u.uGlowC!.value as THREE.Color).set(f.edge); u.uGlow!.value = 26 * f.bright * (0.5 + 0.5 * b.throttle); u.uReach!.value = r * Math.sqrt(n) * 3.2;
     }
     // Smoke: one puff per stretch of path, so a fast rocket leaves no gaps.
     const was = this.last.get(bi), all = r * Math.sqrt(n), dt = was ? m.time_s - was.t : 0;

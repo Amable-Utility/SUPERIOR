@@ -10,7 +10,7 @@ type Picture = 'needles' | 'leaf' | 'frond' | 'bush' | 'grass';
 /** Leaves or grass painted on a small picture with holes. The strip on the left is bark. */
 function paint(kind: Picture, dry: boolean): THREE.Texture {
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!, rnd = dice(11);
-  const tint = (l: number) => dry ? `hsl(${36 + rnd() * 16} ${22 + rnd() * 10}% ${l * 0.9 + 10}%)` : `hsl(${72 + rnd() * 26} ${34 + rnd() * 16}% ${l * 1.35 + 3}%)`;
+  const tint = (l: number) => dry ? `hsl(${36 + rnd() * 16} ${22 + rnd() * 10}% ${l * 0.9 + 10}%)` : `hsl(${72 + rnd() * 26} ${34 + rnd() * 16}% ${l * (kind === 'grass' ? 0.95 : 1.35) + 3}%)`;
   const leaf = (px: number, py: number, a: number, b: number, l: number) => { x.fillStyle = tint(l); x.save(); x.translate(px, py); x.rotate(rnd() * 7); x.beginPath(); x.ellipse(0, 0, a, b, 0, 0, 7); x.fill(); x.restore(); };
   const line = (l: number, w: number, ...p: [number, number][]) => { x.strokeStyle = tint(l); x.lineWidth = w; x.beginPath(); x.moveTo(...p[0]!); if (p.length > 2) x.quadraticCurveTo(...p[1]!, ...p[2]!); else x.lineTo(...p[1]!); x.stroke(); };
   if (kind === 'grass') for (let i = 0; i < 70; i++) { const at = 20 + rnd() * 216, tall = 90 + rnd() * 150, lean = (rnd() - 0.5) * 110; line(24 + rnd() * 12, 3 + rnd() * 4, [at, 256], [at, 256 - tall * 0.6], [at + lean, 256 - tall]); }

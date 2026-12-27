@@ -2,6 +2,7 @@
 // full size that looks right from the pad and from orbit, with almost no work for the processor.
 import * as THREE from 'three';
 import { assetUrl } from '../kit.ts';
+import { drawPuffs } from './clouds.ts';
 import { air, hazeGlsl } from './light.ts';
 import { skin } from './surface.ts';
 
@@ -27,7 +28,8 @@ uniform vec3 uBlue;              // light of the sky on level ground here
 uniform bool uAll;               // seen as light for other things: without the sun itself, which is a lamp of its own
 uniform sampler2D uMask;
 uniform highp sampler2DArray uSkin; uniform float uDetail;
-uniform int uLand, uSteps, uOct;
+uniform int uLand, uSteps, uOct, uWalk;
+uniform sampler2D uClouds; uniform vec4 uPix2;
 const float R = ${EARTH_R}.0, HR = 8000.0, HM = 1200.0, TOP = 90000.0, DECK = 3200.0;
 const vec3 BR = vec3(5.8e-6, 13.5e-6, 33.1e-6);
 const float BM = 5.0e-6, SUN = 21.0;
@@ -63,6 +65,7 @@ vec3 bare(vec2 p, float kind, float foot) {
   return vec3((a.xy - .5) * 1.5 + (b.xy - .5) * .9, (a.w + b.w * .8) / .9);
 }
 
+${hazeGlsl}
 // How far the ground leans out of level here.
 vec3 tilt_ = vec3(0.0);
 // How shallow the sea is here, 0 to 1, and foam on it.
@@ -129,7 +132,7 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
     col = mix(col, c, near); land = mix(land, here, near);
   }
   water = 1.0 - land;
-  float mu = dot(up, uSun); vec3 sunny = sunlight(0.0, mu) * SUN, blue = uBlue * smoothstep(-.12, .1, mu);
+  float mu = dot(up, uSun); vec3 sunny = sunlight(0.0, mu) * SUN * (uVol > .5 && uH < 30000.0 && !uAll ? mix(1.0, gaps_(p, uSun), smoothstep(500.0, 1800.0, away) * smoothstep(60000.0, 30000.0, away)) : 1.0), blue = uBlue * smoothstep(-.12, .1, mu);
   vec3 sea = mix(mix(mix(vec3(.004, .018, .036), vec3(.007, .030, .046), rough), vec3(.05, .13, .12), shoal_), vec3(.62, .64, .64), foam_) * (sunny * max(mu, 0.0) + blue) / 3.1416;
   // Small waves near by, a broad shine from afar.
   vec3 wave = vec3(noise(vec3(p.xz / 5.0, uTime * .6)) - .5, 0.0, noise(vec3(p.zx / 5.0, uTime * .5 + 9.0)) - .5) * .35 / (1.0 + foot * .5);
@@ -139,7 +142,7 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   col *= (sunny * max(dot(normalize(up + slope * near + tilt_), uSun), 0.0) + blue) / 3.1416;
   return mix(sea + shine, col, land);
 }
-${hazeGlsl}`;
+`;
 
 const fragment = groundGlsl + /* glsl */`
 void main() {
@@ -163,6 +166,8 @@ void main() {
       sr += r; sm += m;
       float mu = (muS * (R + uH) + t * cs) / (R + h);
       vec3 L = sunlight(h, mu);
+      // Shafts of light between the clouds.
+      if (uVol > .5 && uSteps > 12 && h < LOW_ && t < 40000.0) { vec3 g = uPad + d * t; g.y = h; L *= gaps_(g, uSun); }
       S += Ti * (L * (BR * r * .0597 * (1.0 + cs * cs) + BM * m * phaseM(cs)) + BR * r * .045 * smoothstep(-.1, .2, mu));
     }
     T = exp(-(BR * sr + BM * sm));
@@ -186,7 +191,8 @@ void main() {
     float foot = tc * uPix, much = fbm(n * 14.0 + 2.0, 4) * .62 + fbm(n * 90.0 + 5.0, 3) * .38;
     float k = 1.0 - smoothstep(300.0, 9000.0, foot);
     vec3 q = n * 1500.0 + uTime * .0015;
-    float puff = mix(.5, fbm(q, uOct), k), a = smoothstep(.635, .82, much * .62 + puff * .62);
+    // Near by, the clouds with depth take over.
+    float puff = mix(.5, fbm(q, uOct), k), a = smoothstep(.635, .82, much * .62 + puff * .62) * (uVol > .5 && !uAll ? smoothstep(38000.0, 70000.0, tc) : 1.0);
     a *= smoothstep(20.0, 500.0, abs(uH - DECK)) * (uH < DECK ? smoothstep(.0, .09, dot(d, uUp)) : 1.0);
     if (a > .003) {
       float lit = puff - mix(.5, fbm(q + uPlanet * uSun * .7, max(uOct - 2, 2)), k);
@@ -197,7 +203,44 @@ void main() {
       col = mix(col, c * haze + S * (1.0 - haze.b) , a * .93);
     }
   }
+  if (uVol > .5 && !uAll) {
+    vec4 c = texture2D(uClouds, gl_FragCoord.xy * uPix2.xy - .5 * uPix2.zw);
+    col = col * (1.0 - c.a) + c.rgb;
+  }
+  if (uMist > 0.0 || uVol > .5) col = veil_(col, d * (hit ? t1 : 9000.0), uSun, uAirSun);
   gl_FragColor = vec4(min(col, vec3(300.0)), 1.0);
+}`;
+
+/** The clouds near by, drawn small. A walk through them in steps, and at each a short walk towards the sun. */
+const clouds = groundGlsl + /* glsl */`
+void main() {
+  vec3 d = normalize(vRay); gl_FragColor = vec4(0.0);
+  float b = dot(d, uUp) * (1.0 + uH / R), tg = b < 0.0 ? shell(b, 0.0, false) : -1.0, t0, t1;
+  if (uH < LOW_) { if (tg > 0.0) return; t0 = shell(b, LOW_, true); t1 = shell(b, HIGH_, true); }
+  else { float under = b < 0.0 ? shell(b, LOW_, false) : -1.0; t0 = uH > HIGH_ ? shell(b, HIGH_, false) : 0.0; t1 = under > 0.0 ? under : shell(b, HIGH_, true); }
+  if (t0 < 0.0 || t0 > 70000.0 || t1 <= t0 || uH > HIGH_ && b >= 0.0) return;
+  t1 = min(t1, t0 + (uH > LOW_ && uH < HIGH_ ? 16000.0 : 14000.0));
+  // Each of 4 x 4 neighbours starts a little further along.
+  ivec2 at = ivec2(gl_FragCoord.xy) & 3; int k = at.x ^ at.y; float off = (float(((k & 1) << 3) | ((at.y & 1) << 2) | (k & 2) | ((at.y & 2) >> 1)) + .5) / 16.0;
+  float many = float(uWalk), cs = dot(d, uSun), T = 1.0, mean = 0.0, sum = 0.0, last = t0; vec3 S = vec3(0.0);
+  // Forwards, clouds are bright around the sun. Seen from the sun's side they are plain white.
+  float phase = mix(.0597 * 1.44 / pow(1.36 - 1.2 * cs, 1.5) * .7, .11, .55);
+  vec3 L = sunlight(LOW_, dot(uUp, uSun)) * SUN, blue = mix(vec3(dot(uBlue, vec3(.3, .5, .2))), uBlue, .55) / 3.1416 + L * max(uSun.y, 0.0) * .012;
+  bool among = t0 == 0.0;
+  for (int i = 0; i < 48; i++) {
+    if (i >= uWalk || T < .03) break;
+    float u = (float(i) + 1.0) / many; if (among) u *= u; float e = t0 + (t1 - t0) * u, dt = e - last, t = last + dt * off; last = e;
+    vec3 p = uPad + d * t; p.y = heightAt(b, t); float c = cloud_(p, true); if (c <= 0.0) continue;
+    float deep = 0.0, h = (p.y - LOW_) / (HIGH_ - LOW_); for (int j = 0; j < 3; j++) { float s = 60.0 + 190.0 * float(j * j); deep += cloud_(p + uSun * s, false) * (110.0 + 190.0 * float(j)); }
+    deep *= THICK_; vec3 lit = L * phase * (exp(-deep) + .45 * exp(-deep * .22)) * (1.0 - .55 * exp(-c * 6.0)) * 1.7 + blue * (.45 + .75 * h);
+    float a = 1.0 - exp(-c * THICK_ * dt); S += T * a * lit; mean += T * a * t; sum += T * a; T *= 1.0 - a;
+  }
+  if (sum < .004) return;
+  float a = (1.0 - T) * (1.0 - smoothstep(38000.0, 70000.0, t0)); mean /= sum;
+  // The air in front of them.
+  vec3 way = d * mean; float cloudy = uH + dot(way, uUp), dh = cloudy - uH; vec2 H = vec2(HR, HM), lo = exp(-uH / H), hi = exp(-cloudy / H), much = (abs(dh) < 30.0 ? lo : (lo - hi) * H / dh) * mean;
+  vec3 br = BR * much.x, all = br + BM * much.y, Ta = exp(-all), Sa = uAirSun * (br * .0597 * (1.0 + cs * cs) + BM * much.y * phaseM(cs)) + br * uAirDim;
+  gl_FragColor = vec4((S / sum * Ta + Sa * (1.0 - Ta) / max(all, vec3(1e-7))) * a, a);
 }`;
 
 const lands: Record<string, number> = { coast: 0, dry_lakebed: 1, desert_soil: 2 };
@@ -207,12 +250,18 @@ export class Sky {
   readonly mesh: THREE.Mesh;
   private own = new THREE.Scene();
   private target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
-  private grain = 1;
+  private grain = 1; private clear = false;
+  private near = new THREE.Scene();
+  /** Light of the clouds near by, and how much they hide. */
+  private clouds = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }); private rough = this.clouds.clone();
+  /** Adds up blocks of 4 x 4, which wipes out the grain of the coarse steps. */
+  private wipe = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vU; void main() { vU = position.xy * .5 + .5; gl_Position = vec4(position.xy, 1.0, 1.0); }', depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { uT: { value: this.rough.texture }, uS: { value: new THREE.Vector2() } },
+    fragmentShader: 'varying vec2 vU; uniform sampler2D uT; uniform vec2 uS; void main() { gl_FragColor = (texture2D(uT, vU + uS * vec2(-.5, -.5)) + texture2D(uT, vU + uS * vec2(1.5, -.5)) + texture2D(uT, vU + uS * vec2(-.5, 1.5)) + texture2D(uT, vU + uS * 1.5)) * .25; }' }); private sheet = new THREE.Scene();
   readonly u = {
     uUp: { value: new THREE.Vector3(0, 1, 0) }, uSun: { value: new THREE.Vector3() }, uPad: { value: new THREE.Vector3() },
     uH: { value: 10 }, uPix: { value: 0.001 }, uTime: { value: 0 }, uFlat: { value: 0 }, uPlanet: { value: new THREE.Matrix3() },
     uBlue: { value: new THREE.Vector3() }, uAll: { value: false },
-    uMask: { value: null as THREE.Texture | null }, uLand: { value: 0 }, uSteps: { value: 14 }, uOct: { value: 5 }, uSkin: skin.uSkin, uDetail: skin.uDetail, ...air,
+    uMask: { value: null as THREE.Texture | null }, uLand: { value: 0 }, uSteps: { value: 14 }, uOct: { value: 5 }, uWalk: { value: 24 }, uClouds: { value: this.clouds.texture as THREE.Texture }, uPix2: { value: new THREE.Vector4() }, uSkin: skin.uSkin, uDetail: skin.uDetail, ...air,
   };
   constructor(redraw: () => void) {
     const g = new THREE.BufferGeometry();
@@ -220,6 +269,8 @@ export class Sky {
     const full = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms: this.u, depthWrite: false, depthTest: false }));
     full.frustumCulled = false;
     this.own.add(full);
+    const c = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: clouds, uniforms: this.u, depthWrite: false, depthTest: false, blending: THREE.NoBlending })); c.frustumCulled = false; this.near.add(c);
+    const s = new THREE.Mesh(g, this.wipe); s.frustumCulled = false; this.sheet.add(s);
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       vertexShader: 'varying vec2 vU; void main() { vU = position.xy * .5 + .5; gl_Position = vec4(position.xy, 1.0, 1.0); }',
       fragmentShader: 'varying vec2 vU; uniform sampler2D uSky; void main() { gl_FragColor = vec4(texture2D(uSky, vU).rgb, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
@@ -232,7 +283,7 @@ export class Sky {
     this.u.uMask.value.minFilter = THREE.LinearFilter;
   }
   setSurface(surface: string) { this.u.uLand.value = lands[surface] ?? 3; }
-  quality(q: number) { this.u.uSteps.value = [8, 12, 16][q]!; this.u.uOct.value = [3, 4, 5][q]!; this.grain = [0.38, 0.7, 1][q]!; }
+  quality(q: number) { this.u.uSteps.value = [8, 12, 16][q]!; this.u.uOct.value = [3, 4, 5][q]!; this.grain = [0.38, 0.7, 1][q]!; this.u.uWalk.value = [0, 14, 26][q]!; air.uVol.value = q ? 1 : 0; }
   private cube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, depthBuffer: false });
   private around = new THREE.CubeCamera(0.1, 10, this.cube);
   private soften: THREE.PMREMGenerator | null = null; private soft: THREE.WebGLCubeRenderTarget | null = null;
@@ -260,6 +311,13 @@ export class Sky {
     const W = Math.round(w * this.grain), H = Math.round(h * this.grain);
     if (this.target.width !== W || this.target.height !== H) this.target.setSize(W, H);
     this.u.uPix.value = camera.fov * Math.PI / 180 / H;
+    if (air.uVol.value) {
+      drawPuffs(r); const a = Math.ceil(W * 0.42), b = Math.ceil(H * 0.42), high = this.u.uH.value;
+      if (this.clouds.width !== a || this.clouds.height !== b) { this.clouds.setSize(a, b); this.rough.setSize(a, b); (this.wipe.uniforms.uS!.value as THREE.Vector2).set(1 / a, 1 / b); }
+      this.u.uPix2.value.set(1 / W, 1 / H, 1 / a, 1 / b);
+      // From far above, the flat sheet does.
+      if (high < 60_000) { r.setRenderTarget(this.rough); r.render(this.near, camera); r.setRenderTarget(this.clouds); r.render(this.sheet, camera); this.clear = false; } else if (!this.clear) { r.setRenderTarget(this.clouds); r.clear(); this.clear = true; }
+    }
     r.setRenderTarget(this.target); r.render(this.own, camera); r.setRenderTarget(null);
   }
 }

@@ -2,6 +2,7 @@
 // The same numbers as in the sky's shader. Worked out only when the light changes, never per frame.
 import * as THREE from 'three';
 import type { V3 } from '../contract.ts';
+import { cloudGlsl, puffs } from './clouds.ts';
 import { clamp, dot, smooth, unit, v } from './math.ts';
 
 /** Sunlight before it meets the air. Every brightness in the picture is counted in this unit. */
@@ -12,6 +13,8 @@ const R = 6_371_000, HR = 8000, HM = 1200, BR: RGB = [5.8e-6, 13.5e-6, 33.1e-6],
 export type TimeOfDay = 'early' | 'morning' | 'midday' | 'evening';
 export const times: [TimeOfDay, string][] = [['early', 'Early morning'], ['morning', 'Morning'], ['midday', 'Midday'], ['evening', 'Evening']];
 const hour: Record<TimeOfDay, number> = { early: 6.7, morning: 9, midday: 12, evening: 17.3 };
+/** Mist on the ground at that time, 1/m, before the sun has dried it. Thinner where the land is dry. */
+export const mist = (t: TimeOfDay, surface: string) => (t === 'early' ? 0.0016 : t === 'morning' ? 0.00012 : 0) * (surface === 'coast' ? 1 : 0.3);
 const KEY = 'superior.light.v1';
 export function savedTime(): TimeOfDay { try { const t = localStorage.getItem(KEY); return times.find(x => x[0] === t)?.[0] ?? 'morning'; } catch { return 'morning'; } }
 export function saveTime(t: TimeOfDay) { try { localStorage.setItem(KEY, t); } catch { /* not allowed here */ } }
@@ -46,17 +49,18 @@ export function skylight(h: number, mu: number): RGB {
 }
 
 /** The air between the camera and what it looks at, for everything that is not drawn by the sky itself. */
-export const air = { uAirSun: { value: new THREE.Vector3() }, uAirTo: { value: new THREE.Vector3(0, 1, 0) }, uAirUp: { value: new THREE.Vector3(0, 1, 0) }, uAirH: { value: 0 }, uAirDim: { value: 1 } };
+export const air = { uAirSun: { value: new THREE.Vector3() }, uAirTo: { value: new THREE.Vector3(0, 1, 0) }, uAirUp: { value: new THREE.Vector3(0, 1, 0) }, uAirH: { value: 0 }, uAirDim: { value: 1 }, ...puffs };
 /** The same scattering as in the sky, in one step instead of many. Good for the short distances at which things are seen. */
-export const hazeGlsl = /* glsl */`
+export const hazeGlsl = cloudGlsl + /* glsl */`
 uniform vec3 uAirSun, uAirTo, uAirUp; uniform float uAirH, uAirDim;
 vec3 haze_(vec3 col, vec3 way) {
-  float t = length(way); if (t < 12.0) return col;
+  float t = length(way); if (t < 1.5) return col;
   float a = max(uAirH, 0.0), b = max(uAirH + dot(way, uAirUp) + t * t / 1.2742e7, 0.0), dh = b - a, cs = dot(way, uAirTo) / t;
   vec2 H = vec2(8000.0, 1200.0), lo = exp(-a / H), hi = exp(-b / H), much = (abs(dh) < 30.0 ? (lo + hi) * .5 : (lo - hi) * H / dh) * t;
   vec3 br = vec3(5.8e-6, 13.5e-6, 33.1e-6) * much.x, all = br + 5.0e-6 * much.y, T = exp(-all);
   vec3 S = uAirSun * (br * .0597 * (1.0 + cs * cs) + 5.0e-6 * much.y * .0597 * .3759 * (1.0 + cs * cs) / pow(1.6241 - 1.58 * cs, 1.5) / .5) + br * uAirDim;
-  return col * T + S * (1.0 - T) / max(all, vec3(1e-7));
+  col = col * T + S * (1.0 - T) / max(all, vec3(1e-7));
+  return uVol > .5 || uMist > 0.0 ? veil_(col, way, uAirTo, uAirSun) : col;
 }
 `;
 

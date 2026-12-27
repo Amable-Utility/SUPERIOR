@@ -90,7 +90,11 @@ export function dress(m: THREE.Material, d: Dress = {}) {
 #endif`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
 	float open_ = 1.0 - .85 * vShut; reflectedLight.indirectDiffuse *= open_;
-	reflectedLight.indirectSpecular *= saturate(pow(saturate(dot(geometryNormal, geometryViewDir)) + open_, exp2(-16.0 * material.roughness - 1.0)) - 1.0 + open_);`);
+	reflectedLight.indirectSpecular *= saturate(pow(saturate(dot(geometryNormal, geometryViewDir)) + open_, exp2(-16.0 * material.roughness - 1.0)) - 1.0 + open_);
+#ifdef SWAY
+	// Leaves are not a polished sheet.
+	reflectedLight.directSpecular *= .15; reflectedLight.indirectSpecular *= .15;
+#endif`);
   };
   m.customProgramCacheKey = () => 'surface ' + flags.join();
   m.needsUpdate = true;

@@ -77,7 +77,7 @@ vec2 still_() {
 #endif
 void main() {`).replace('opacity * ( 1.0 - getShadowMask() )', '1.0 - pow(uShare * min(getShadowMask(), 1.0 - shut.r) + (1.0 - uShare) * (1.0 - .6 * shut.g), .4545)').replace('gl_FragColor =', 'vec2 shut = still_();\n\tgl_FragColor =')
         .replace('#include <tonemapping_fragment>', `#ifdef FINE
-	float worn = worn_(), dim = gl_FragColor.a; if (worn > 0.0) gl_FragColor.rgb = haze_(uDust * uGlow, vAway);
+	float worn = worn_(), dim = gl_FragColor.a * (haze_(vec3(1.0), vAway).g - haze_(vec3(0.0), vAway).g); if (worn > 0.0) gl_FragColor.rgb = haze_(uDust * uGlow, vAway);
 #endif
 	#include <tonemapping_fragment>`).replace('#include <colorspace_fragment>', `#include <colorspace_fragment>
 #ifdef FINE

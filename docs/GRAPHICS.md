@@ -35,7 +35,7 @@ What holds the picture back:
 | 2 | PBR textures | done | Colour, bumps, roughness and metal for about 12 surfaces: bare aluminium, white paint, black panels, steel, rubber, carbon, concrete, soil, sand, dry lake, grass, bark. Drawn into textures at start and laid on by position, so no model has to change. Seams, rivets, frost and soot come from the same maps | Graphics memory, about 30 MB |
 | 3 | Procedural generation | done | From one seed for each place: hills, rocks, several tree shapes in three levels of detail, grass that moves in the wind | Triangles |
 | 4 | Environmental blend | done | The sky's haze on every object. Ground colour and dust creeping up what stands on it, worn edges around the pad, scorch marks, shoreline, plants thinning out instead of stopping | Almost nothing |
-| 5 | Volumetrics | todo | Clouds with depth to fly through, ground mist, sun rays, launch smoke that the flame lights up. Drawn small and spread over several frames | Graphics card, the largest. Off at the lowest quality |
+| 5 | Volumetrics | done | Clouds with depth to fly through, ground mist, sun rays, launch smoke that the flame lights up. Clouds are drawn small and enlarged | Graphics card, the largest. Off at the lowest quality |
 | 6 | Ambience: sound | todo | Wind, birds, sea, and echo of the launch | Almost nothing |
 
 Why this order: textures look wrong under the wrong light, so light comes first. Blending needs the final
@@ -80,6 +80,18 @@ surfaces and land. Volumetrics cost the most, so they get what is left of the bu
 - The coast has a beach with wet sand, foam that moves with the waves, and shallow water. Lagoons now have a real edge.
 - Plants thin out to nothing instead of stopping at a line.
 - Dust, scorch marks and worn ground are off at the lowest quality.
+
+## How step 5 works
+- The shape of the clouds comes from one block of noise, 64 x 64 x 64, drawn once by the graphics card (`clouds.ts`). About 1 MB.
+- Clouds between 1,700 and 3,300 m have depth: the sky's shader walks through them in 26 steps (14 at medium quality), on a
+  picture with 18% of the sky's points. Beyond about 40 to 70 km, and seen from above 60 km, the old flat sheet takes over.
+- The grain that few steps leave is wiped out by adding up blocks of 4 x 4 points. The plan was to spread the work over
+  several frames. That smears when the camera turns, so it was not done.
+- Clouds throw shadows on the land, and sunlight falls between them in shafts (highest quality only).
+- Something inside a cloud disappears in it. Mist lies on the ground early in the morning, thicker on the coast.
+- Smoke near the pad is shaded like lumpy balls, lit by the flame, and ends softly at the ground.
+- Clouds are only for looks. They do not change the air a rocket flies through. Models do not get dark in a cloud's shadow.
+- All of this is off at the lowest quality.
 
 ## Also in this round
 - The rivets that float beside the Mercury capsule: removed, along with doubled ones (`tools/nasa/tidy.mjs`).

@@ -14,6 +14,7 @@ const DECK_M = 14.6, HOLE_M = 10.3;
 
 const paint = (color: number, metalness = 0, roughness = 0.85) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
 const concrete = paint(0x9b978e), dark = paint(0x55524c), red = paint(0xb5341c, 0.2, 0.55), grey = paint(0x7d868c, 0.5, 0.5);
+const cone = paint(0xe24a0c); dress(cone);
 dress(concrete, { look: [Coat.concrete, 4, 0.8] }); dress(dark, { look: [Coat.concrete, 4, 0.8] }); dress(red, { look: [Coat.steel, 1.4, 0.5] }); dress(grey, { look: [Coat.steel, 2.2, 0.4] });
 
 function box(w: number, h: number, d: number, x: number, y: number, z: number) { return new THREE.BoxGeometry(w, h, d).translate(x, y, z); }
@@ -76,7 +77,8 @@ function mat(): THREE.Mesh {
   x.strokeStyle = '#f4f2ee'; x.lineWidth = 16; x.beginPath(); x.arc(256, 256, 222, 0, 7); x.stroke();
   x.lineWidth = 34; x.beginPath(); x.moveTo(190, 160); x.lineTo(190, 352); x.moveTo(322, 160); x.lineTo(322, 352); x.moveTo(190, 256); x.lineTo(322, 256); x.stroke();
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  const m = new THREE.Mesh(new THREE.CircleGeometry(0.75, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 })); m.position.y = 0.004; m.receiveShadow = true;
+  const cloth = new THREE.MeshStandardMaterial({ map, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }); dress(cloth);
+  const m = new THREE.Mesh(new THREE.CircleGeometry(0.75, 48).rotateX(-Math.PI / 2), cloth); m.position.y = 0.004; m.receiveShadow = true;
   return m;
 }
 
@@ -110,7 +112,7 @@ export class Field {
     jobs.push(put('models/scenery/windsock.glb', FIELD.sock.x, FIELD.sock.z).then(m => { if (mine === this.turnNo) { this.sock = m; this.blow(this.wind); } }), put('models/scenery/hangar.glb', FIELD.hangar.x, FIELD.hangar.z, FIELD.hangar.turn), put('models/scenery/ground_station.glb', FIELD.station.x, FIELD.station.z, FIELD.station.turn));
     // Pairs of cones every so far to the north, to judge distance by.
     const cones = FIELD.cones.flatMap(d => [-FIELD.conesApart, FIELD.conesApart].map(x => new THREE.ConeGeometry(0.15, 0.5, 16).translate(x, 0.25, -d)));
-    const row = new THREE.Mesh(mergeGeometries(cones), paint(0xe24a0c)); still(row); g.add(row, mat());
+    const row = new THREE.Mesh(mergeGeometries(cones), cone); still(row); g.add(row, mat());
     try { await Promise.all(jobs); } catch (e) { this.key = ''; throw e; }
     if (mine !== this.turnNo) return;
     this.grove = grove; this.group.clear(); this.group.add(g, this.shade.mesh); this.shade.stale();
