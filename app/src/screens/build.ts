@@ -1,11 +1,12 @@
 // Build: pick parts, stack them, look inside, change what they are made of.
 import type { Design, Part } from '../contract.ts';
 import type { App } from '../main.ts';
-import { fitsAt, goodWeight, isSurface, partList, parts, placeFor, toBuild, toItems, type Item } from '../kit.ts';
+import { fitsAt, goodWeight, isSurface, isOwn, partList, parts, placeFor, toBuild, toItems, type Item } from '../kit.ts';
 import { force } from '../flight.ts';
+import { makeScreen } from './make.ts';
 import { h, icon, iconButton, mass, num, short, volume, choice } from '../ui.ts';
 
-const kinds: [string, string][] = [['', 'All kinds'], ['nose', 'Noses'], ['escape', 'Escape towers'], ['capsule', 'Capsules'], ['tank', 'Fuel tanks'], ['engine', 'Engines'],
+const kinds: [string, string][] = [['', 'All kinds'], ['own', 'Your own parts'], ['nose', 'Noses'], ['escape', 'Escape towers'], ['capsule', 'Capsules'], ['tank', 'Fuel tanks'], ['engine', 'Engines'],
   ['fins', 'Fins'], ['wings', 'Wings'], ['structure', 'Joints and tubes'], ['avionics', 'Electronics'], ['payload', 'Payload'], ['recovery', 'Parachutes'], ['rcs', 'Thrusters']];
 const materialNames: Record<string, string> = {
   aluminum_2219: 'Aluminium 2219', aluminum_2014: 'Aluminium 2014', aluminum_7075: 'Aluminium 7075', aluminum_6061: 'Aluminium 6061', lox: 'Liquid oxygen', rp1: 'Kerosene', lh2: 'Liquid hydrogen',
@@ -23,7 +24,8 @@ export function buildScreen(app: App, root: HTMLElement) {
   const find = h('input', { type: 'search', id: 'part-search', placeholder: 'Search', 'aria-label': 'Search parts', oninput: () => { search = find.value.toLowerCase(); drawParts(); } });
   const pickKind = h('select', { id: 'part-kind', 'aria-label': 'Kind of part', onchange: () => { kind = pickKind.value; drawParts(); } }, kinds.map(([v, t]) => h('option', { value: v }, t)));
   const fitBox = h('input', { type: 'checkbox', id: 'part-fits', checked: true, onchange: () => { onlyFits = fitBox.checked; drawParts(); } });
-  const filters = h('div', { class: 'row filters' }, pickKind, find, h('label', { class: 'check', for: 'part-fits' }, fitBox, 'Only what fits'));
+  const makeOne = h('button', { type: 'button', class: 'tool make', onclick: () => make(null) }, icon('plus') as unknown as Node, 'Make a part');
+  const filters = h('div', { class: 'row filters' }, makeOne, pickKind, find, h('label', { class: 'check', for: 'part-fits' }, fitBox, 'Only what fits'));
   const facts = h('div', { class: 'facts' }), stack = h('ol', { class: 'cards stack' }), rocket = h('div', { class: 'whole' }, facts, stack), stuff = h('div', { class: 'grid stuff' }), seams = h('div', { class: 'grid seams' });
   const tabs = choice<Tab>('Show', [['parts', 'Parts'], ['rocket', 'Rocket'], ['stuff', 'Materials'], ['seams', 'Joints']], t => { dock.dataset.tab = t; tabs.set(t); shut(false); if (t === 'rocket') drawStack(); });
   const cut = h('button', { type: 'button', class: 'tool', 'aria-pressed': 'false', 'aria-label': 'Look inside', title: 'Look inside', onclick: async () => {
@@ -41,6 +43,21 @@ export function buildScreen(app: App, root: HTMLElement) {
   for (const row of [cards, stack] as HTMLElement[]) row.addEventListener('wheel', e => { if (!e.deltaX && row.scrollWidth > row.clientWidth) { row.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
   const chip = h('div', { class: 'chip', role: 'status' });
   root.append(chip, dock);
+
+  // ---- making a part ----
+  const maker = makeScreen(app, saved => {
+    maker.el.hidden = true; dock.hidden = chip.hidden = false; fitPanels(); view.showPart(null);
+    if (!saved) return;
+    const p = parts.get(saved.id); if (!p) return;
+    // A new part goes straight onto the rocket if there is a place for it.
+    if (saved.isNew && (!items().length || placeFor(p, items(), picked === null ? items().length : picked + 1) >= 0)) add(p); else app.say(saved.isNew ? `${p.display} is in your parts. Nothing in this rocket has the same width yet.` : `${p.display} saved.`);
+  });
+  maker.el.hidden = true; root.append(maker.el);
+  function make(id: string | null) {
+    if (view.rocket.isOpen) cut.click();
+    select(null); dock.hidden = chip.hidden = true; maker.el.hidden = false;
+    maker.open(id ? store.design.own.find(o => o.id === id)! : null); fitPanels(); view.frame();
+  }
 
   const items = () => store.items;
   const select = (i: number | null, focus = false) => {
@@ -95,13 +112,14 @@ export function buildScreen(app: App, root: HTMLElement) {
   function drawParts() {
     const all = items(), near = picked === null ? all.length : picked + 1;
     const w = store.facts?.weights.parts ?? {};
-    const match = partList.filter(p => (!kind || p.category === kind) && (!search || `${p.display} ${p.family} ${p.category}`.toLowerCase().includes(search)))
+    const match = partList.filter(p => (!kind || (kind === 'own' ? isOwn(p) : p.category === kind)) && (!search || `${p.display} ${p.family} ${p.category}`.toLowerCase().includes(search)))
       .map(p => ({ p, swap: swaps(p) })).filter(({ p, swap }) => swap || !onlyFits || !all.length || placeFor(p, all, near) >= 0).sort((a, b) => Number(b.swap) - Number(a.swap));
-    const key = JSON.stringify([match.map(m => [m.p.id, m.swap, w[m.p.id]?.[0]])]); if (key === drawnParts) return; drawnParts = key;
+    const key = JSON.stringify([match.map(m => [m.p.model, m.p.display, m.swap, w[m.p.id]?.[0]])]); if (key === drawnParts) return; drawnParts = key;
     cards.scrollLeft = 0;
     cards.replaceChildren(...match.map(({ p, swap: can }) => h('article', { class: 'item', title: p.provenance }, h('b', {}, p.display), photo(p),
-      h('div', { class: 'foot' }, h('span', {}, `${short(p.diameter_m)} m wide`, h('br'), mass(w[p.id]?.[0] ?? 0)), h('button', { type: 'button', 'aria-label': `${can ? 'Replace with' : 'Add'} ${p.display}`, onclick: () => can ? swap(p) : add(p) }, can ? 'Replace' : 'Add')))));
-    if (!match.length) cards.append(h('p', { class: 'hint' }, onlyFits ? 'Nothing fits here. Untick “Only what fits” to see everything. Adapters join different widths.' : 'No part has that name.'));
+      h('div', { class: 'foot' }, h('span', {}, `${short(p.diameter_m)} m wide`, h('br'), mass(w[p.id]?.[0] ?? 0)), h('button', { type: 'button', 'aria-label': `${can ? 'Replace with' : 'Add'} ${p.display}`, onclick: () => can ? swap(p) : add(p) }, can ? 'Replace' : 'Add')), isOwn(p) && h('button', { type: 'button', class: 'link change', 'aria-label': `Change ${p.display}`, onclick: () => make(p.id) }, 'Change'))));
+    if (match.length) cards.append(h('button', { type: 'button', class: 'item new', onclick: () => make(null) }, icon('plus') as unknown as Node, h('b', {}, 'Make a part'), h('span', {}, all.length ? 'As wide as the end of the rocket' : 'Draw it, choose its material')));
+    if (!match.length) cards.append(h('p', { class: 'hint' }, kind === 'own' && !partList.some(isOwn) ? 'You have not made any parts yet. Choose “Make a part” to draw one.' : onlyFits ? 'Nothing fits here. Untick “Only what fits” to see everything. Adapters join different widths.' : 'No part has that name.'));
   }
 
   /** Type in a part's own weight. Volume times density is always one click away. */
@@ -125,9 +143,10 @@ export function buildScreen(app: App, root: HTMLElement) {
     const p = parts.get(it.part)!; pick.dataset.at = String(i);
     pick.replaceChildren(h('b', {}, p.display),
       weightField(`weight-${i}`, p.display, w[p.id]?.[0] ?? 0, it.dry_kg, (d, kg) => reweigh(d, i, x => { if (kg === undefined) delete x.dry_kg; else x.dry_kg = kg; })),
+      ...(isOwn(p) ? [h('button', { type: 'button', onclick: () => make(p.id) }, 'Change its shape')] : []),
       h('div', { class: 'acts' },
         iconButton('up', 'Move up', () => move(i, -1), i === 0 ? { disabled: true } : {}), iconButton('down', 'Move down', () => move(i, 1), i === all.length - 1 ? { disabled: true } : {}),
-        iconButton('zoom', 'Look closer', () => select(i, true)), iconButton('bin', 'Remove', () => { void store.restack(`removing ${p.display}`, x => { x.splice(i, 1); }).then(() => select(null)); }, all.length === 1 ? { disabled: true } : {})),
+        iconButton('zoom', 'Look closer', () => select(i, true)), iconButton('bin', 'Remove', () => { void store.restack(`removing ${p.display}`, x => { x.splice(i, 1); }).then(() => select(null)); })),
       ...it.surface.map((s, k) => {
         const f = parts.get(s.part)!, room = p.length_m - f.length_m;
         return h('div', { class: 'fin' }, h('span', {}, f.display),
@@ -163,6 +182,7 @@ export function buildScreen(app: App, root: HTMLElement) {
 
   function drawFacts() {
     const { report: r, layout: l, problems: bad } = store.facts, v = r?.volume, first = r?.firing_order[0];
+    if (!items().length) { chip.classList.remove('bad'); chip.replaceChildren(icon('plus') as unknown as Node, 'An empty base. Add a part, or make your own.'); facts.replaceChildren(h('p', { class: 'hint' }, 'Nothing here yet. Add a part first.')); return; }
     chip.classList.toggle('bad', !!bad.length);
     chip.replaceChildren(icon(bad.length ? 'warn' : 'good') as unknown as Node, bad.length ? h('details', {}, h('summary', {}, bad.length === 1 ? 'One thing to fix' : `${bad.length} things to fix`), h('ul', {}, bad.map(b => h('li', {}, b)))) : 'Ready to fly');
     const one = (k: string, value: string, note?: string) => h('div', {}, h('dt', {}, k), h('dd', {}, value, note ? h('small', {}, note) : null));
@@ -202,7 +222,7 @@ export function buildScreen(app: App, root: HTMLElement) {
       }));
   }
 
-  function fitPanels() { view.setInsets({ left: 0, right: 0, top: innerWidth <= 640 ? 110 : 20, bottom: innerHeight - dock.getBoundingClientRect().top }); }
+  function fitPanels() { view.setInsets({ left: 0, right: 0, top: innerWidth <= 640 ? 110 : 20, bottom: innerHeight - (dock.hidden ? maker.el : dock).getBoundingClientRect().top }); }
 
   store.on(() => {
     if (!store.facts) return;
@@ -211,7 +231,7 @@ export function buildScreen(app: App, root: HTMLElement) {
   });
   return {
     enter() { view.mode = 'orbit'; view.moment = null; view.setLive(false); fitPanels(); view.frame(); if (picked !== null) select(picked); },
-    leave() { view.rocket.select(null); if (view.rocket.isOpen) { cut.setAttribute('aria-pressed', 'false'); void view.rocket.setCut(false); } view.onHover?.(null, 0, 0); },
+    leave() { if (dock.hidden) maker.cancel(); view.rocket.select(null); if (view.rocket.isOpen) { cut.setAttribute('aria-pressed', 'false'); void view.rocket.setCut(false); } view.onHover?.(null, 0, 0); },
     resize: fitPanels,
   };
 }

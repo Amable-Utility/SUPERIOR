@@ -1,0 +1,218 @@
+// Make a part: draw its outline, choose what it is made of, and watch its properties follow.
+import type { Made, OwnKind, Sketch } from '../contract.ts';
+import type { App } from '../main.ts';
+import { engines } from '../kit.ts';
+import { force } from '../flight.ts';
+import { choice, h, iconButton, mass, num, short, volume } from '../ui.ts';
+import { join } from '../view/models.ts';
+import { shapeOf } from '../view/own.ts';
+
+const kinds: [OwnKind, string][] = [['nose', 'Nose'], ['tube', 'Tube or adapter'], ['tank', 'Fuel tank'], ['engine', 'Engine'], ['recovery', 'Parachutes'], ['fins', 'Fins']];
+const metals: [string, string][] = [['aluminum_2219', 'Aluminium 2219'], ['aluminum_2014', 'Aluminium 2014'], ['aluminum_6061_t6', 'Aluminium 6061'], ['aluminum_7075', 'Aluminium 7075'], ['aluminum_lithium', 'Aluminium lithium'], ['aluminum_5052', 'Aluminium 5052'], ['magnesium', 'Magnesium'], ['titanium', 'Titanium'],
+  ['stainless_304', 'Stainless steel'], ['carbon_steel', 'Carbon steel'], ['nickel_alloy', 'Nickel alloy'], ['copper', 'Copper'], ['carbon_nomex_panel', 'Carbon panel'], ['fiberglass_panel', 'Glass fibre']];
+const colours: [string, string][] = [['bare', 'Bare'], ['white', 'White'], ['black', 'Black'], ['orange', 'Orange'], ['green', 'Green'], ['foam', 'Orange foam']];
+const liquids: [string, string][] = [['liquid_oxygen', 'Liquid oxygen'], ['kerosene', 'Kerosene'], ['liquid_hydrogen', 'Liquid hydrogen'], ['alcohol', 'Alcohol'], ['udmh', 'UDMH'], ['nitrogen_tetroxide', 'Nitrogen tetroxide'], ['nitric_acid', 'Nitric acid']];
+const real = [...engines.values()].filter(e => e.type === 'liquid' && e.exit_area_m2);
+const mouth = (id: string) => 2 * Math.sqrt((engines.get(id)?.exit_area_m2 ?? 1) / Math.PI);
+
+/** Short lengths in millimetres. */
+const small = (m: number) => m < 1e-5 ? 'under 0.01 mm' : m < 0.01 ? `${short(m * 1000)} mm` : m < 1 ? `${short(m * 100)} cm` : `${short(m)} m`;
+const area = (m2: number) => m2 < 0.1 ? `${short(m2 * 1e4)} cm²` : `${short(m2)} m²`;
+const round = (x: number, step: number) => Number((Math.round(x / step) * step).toFixed(6));
+
+/** A first shape of each kind, for a body this wide. */
+export function fresh(kind: OwnKind, wide: number, id: string): Sketch {
+  const r = wide / 2, d = (k: number) => round(wide * k, 0.001);
+  const s: Sketch = { id, name: `My ${kinds.find(k => k[0] === kind)![1].toLowerCase().replace(' or adapter', '')}`, kind, outline_m: [[0, r], [wide, r]], smooth: false, wall_m: Math.max(0.0015, round(wide * 0.002, 0.0005)), material: 'aluminum_2219', finish: 'white' };
+  if (kind === 'nose') { s.outline_m = [[0, 0], [d(0.9), round(r * 0.82, 0.001)], [d(1.8), r]]; s.smooth = true; }
+  if (kind === 'tank') { s.outline_m = [[0, r], [d(3), r]]; s.holds = 'liquid_oxygen'; }
+  if (kind === 'engine') {
+    // The real engine that fills most of this width without sticking out.
+    const like = [...real].sort((a, b) => Math.abs(mouth(a.id) - wide * 0.8) - Math.abs(mouth(b.id) - wide * 0.8))[0]!.id;
+    s.engine = { like, exit_diameter_m: round(Math.min(mouth(like), wide * 0.95), 0.001), count: 1 }; s.finish = 'bare';
+  }
+  if (kind === 'recovery') { s.outline_m = [[0, r], [d(1.4), r]]; s.chute_m = Math.min(round(wide * 6, 0.1) || 0.5, 40); }
+  if (kind === 'fins') { s.outline_m = []; s.fits_m = wide; s.wall_m = Math.max(0.003, round(wide * 0.01, 0.0005)); s.fins = { count: 4, root_chord_m: d(1.2), tip_chord_m: d(0.6), span_m: d(0.7), sweep_length_m: d(0.6) }; }
+  return s;
+}
+
+export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean } | null) => void) {
+  const { store, view, core } = app;
+  let s: Sketch, isNew = true, at = 0, busy = false, again = false, open = false, good = false;
+  let widths: number[] = [];
+
+  const name = h('input', { 'aria-label': 'Name of this part', maxlength: 40, spellcheck: false, oninput: () => { s.name = name.value; save.disabled = !good || !s.name.trim(); } });
+  const pickKind = choice<OwnKind>('Kind of part', kinds, k => { if (k === s.kind) return; const was = s, plain = kinds.some(([x]) => fresh(x, 1, '').name === was.name); s = fresh(k, widthNow(), was.id); if (!plain) s.name = was.name; if (was.material !== 'aluminum_2219') s.material = was.material; at = 0; build(); });
+  const save = h('button', { type: 'button', class: 'primary', onclick: () => void keep(false) }, 'Save');
+  const copy = h('button', { type: 'button', onclick: () => void keep(true) }, 'Save as a new part');
+  const bin = iconButton('bin', 'Delete this part', () => {
+    if (store.uses(s.id)) { app.say('This part is in the rocket. Take it out first.'); return; }
+    const id = s.id, called = s.name; open = false; void store.edit(`deleting ${called}`, d => { d.own = d.own.filter(o => o.id !== id); }).then(() => { done(null); app.say(`${called} deleted.`); });
+  });
+  const fields = h('div', { class: 'fields' }), facts = h('div', {}), spot = h('div', { class: 'row spot' });
+  const paper = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); paper.setAttribute('class', 'sketch'); paper.setAttribute('role', 'group'); paper.setAttribute('aria-label', 'Side view, front on the left. Drag the points.');
+  const el = h('section', { class: 'panel dock maker', 'aria-label': 'Make a part' },
+    h('div', { class: 'head' }, name, pickKind.el, h('div', { class: 'row ends' }, bin, copy, h('button', { type: 'button', onclick: () => cancel() }, 'Cancel'), save)),
+    h('div', { class: 'work' }, fields, h('div', { class: 'draw' }, paper as unknown as Node, spot), facts));
+
+  const widthNow = () => s.kind === 'fins' ? s.fits_m! : 2 * Math.max(...s.outline_m.map(p => p[1]));
+  async function keep(asNew: boolean) {
+    if (!good) return;
+    if (asNew) { s.id = newId(); if (store.design.own.some(o => o.name === s.name)) s.name = `${s.name} copy`.slice(0, 40); }
+    s.name = s.name.trim(); open = false;
+    await store.keep(structuredClone(s)); done({ id: s.id, isNew: isNew || asNew });
+  }
+  function cancel() { open = false; done(null); }
+
+  // ---- fields ----
+  const field = (label: string, input: HTMLElement, long = false) => h('label', { class: long && 'long' }, label, input);
+  const select = (options: [string, string][], now: string, set: (v: string) => void) => { const e = h('select', { onchange: () => { set(e.value); changed(); } }, options.map(([v, t]) => h('option', { value: v, selected: v === now }, t))); return e; };
+  const number = (now: number, low: number, high: number, step: number, set: (x: number) => void, label?: string) => {
+    const e = h('input', { type: 'number', min: low, max: high, step: 'any', value: Number(now.toFixed(5)), 'aria-label': label, onkeydown: (k: Event) => {
+      const by = (k as KeyboardEvent).key === 'ArrowUp' ? step : (k as KeyboardEvent).key === 'ArrowDown' ? -step : 0; if (!by) return;
+      k.preventDefault(); e.value = String(round(Math.min(high, Math.max(low, e.valueAsNumber + by)), step / 100)); set(e.valueAsNumber); changed(false);
+    }, onchange: () => { const x = e.valueAsNumber; if (!(x >= low && x <= high)) { app.say(`Choose a number from ${num(low, low < 1 ? 2 : 0)} to ${num(high)}.`); changed(); return; } set(x); changed(); } });
+    return e;
+  };
+  function drawFields() {
+    const list: (HTMLElement | false)[] = [];
+    if (s.kind === 'tank') list.push(field('Holds', select(liquids, s.holds!, v => { s.holds = v; }), true));
+    if (s.engine) {
+      const e = s.engine;
+      list.push(field('Works like', select(real.map(r => [r.id, r.display]), e.like, v => { e.like = v; e.exit_diameter_m = round(mouth(v), 0.001); }), true),
+        field('Nozzle width, m', number(e.exit_diameter_m, 0.02, 12, 0.05, x => { e.exit_diameter_m = x; })), field('Engines', number(e.count, 1, 37, 1, x => { e.count = Math.round(x); })));
+    }
+    if (s.kind === 'recovery') list.push(field('Main parachute, m wide', number(s.chute_m!, 0.2, 60, 0.5, x => { s.chute_m = x; }), true));
+    if (s.fins) { const f = s.fins; list.push(field('Fins', number(f.count, 1, 8, 1, x => { f.count = Math.round(x); })), field('Body width, m', number(s.fits_m!, 0.02, 20, 0.1, x => { s.fits_m = x; }))); }
+    list.push(field('Material', select(metals, s.material, v => { s.material = v; }), true), field(s.fins ? 'Thickness, mm' : 'Wall, mm', number(s.wall_m * 1000, 0.2, 500, 0.5, x => { s.wall_m = x / 1000; })), field('Colour', select(colours, s.finish, v => { s.finish = v; })));
+    if (!s.fins) { const b = h('input', { type: 'checkbox', checked: s.smooth, onchange: () => { s.smooth = b.checked; changed(); } }); list.push(h('label', { class: 'check' }, b, 'Rounded')); }
+    if (s.kind === 'tube') { const b = h('input', { type: 'checkbox', checked: !!s.separates, onchange: () => { s.separates = b.checked; changed(); } }); list.push(h('label', { class: 'check' }, b, 'Splits here')); }
+    fields.replaceChildren(...list.filter((x): x is HTMLElement => !!x));
+  }
+
+  // ---- the drawing ----
+  /** Points that can be dragged, in metres: along the part, and away from its middle line. */
+  function spots(): { x: number; y: number; name: string; move(x: number, y: number): void }[] {
+    if (s.fins) {
+      const f = s.fins;
+      return [{ x: f.root_chord_m, y: 0, name: 'End of the foot', move: x => { f.root_chord_m = Math.max(0.02, x); } },
+        { x: f.sweep_length_m, y: f.span_m, name: 'Front of the tip', move: (x, y) => { f.sweep_length_m = x; f.span_m = Math.max(0.01, y); } },
+        { x: f.sweep_length_m + f.tip_chord_m, y: f.span_m, name: 'Back of the tip', move: (x, y) => { f.tip_chord_m = Math.max(0, round(x - f.sweep_length_m, 1e-6)); f.span_m = Math.max(0.01, y); } }];
+    }
+    const p = s.outline_m, end = p.length - 1;
+    return p.map((q, i) => ({ x: q[0], y: q[1], name: i === 0 ? 'Front' : i === end ? 'Back' : `Point ${i + 1}`, move: (x, y) => {
+      q[1] = Math.min(10, Math.max(i === 0 && s.kind === 'nose' ? 0 : 0.01, y));
+      // The front stays where it is. The back takes the length with it.
+      if (i) q[0] = Math.min(i === end ? 60 : p[i + 1]![0], Math.max(p[i - 1]![0] + (i === end && end === 1 ? 0.02 : 0), x));
+    } }));
+  }
+  let scale = 1, ox = 0, oy = 0, held = false;
+  function fit() {
+    const b = paper.getBoundingClientRect(), all = spots(), below = s.engine ? s.engine.exit_diameter_m * 0.6 : 0, long = Math.max(...all.map(p => p.x)) + below, high = Math.max(...all.map(p => p.y), 0.01), w = b.width || 500, t = b.height || 190;
+    const fins = !!s.fins, left = Math.min(0, ...all.map(p => p.x));
+    scale = Math.min((w - 70) / (long - left), (t - 44) / (fins ? high : 2 * high)); ox = (w - (long + left) * scale) / 2; oy = fins ? t - 22 : t / 2;
+    paper.setAttribute('viewBox', `0 0 ${w} ${t}`);
+  }
+  function draw() {
+    if (!held) fit();
+    const X = (x: number) => (ox + x * scale).toFixed(1), Y = (y: number) => (oy - y * scale).toFixed(1), all = spots(); let out = '';
+    if (s.fins) {
+      const f = s.fins, end = f.sweep_length_m + f.tip_chord_m;
+      out = `<line class="axis" x1="0" x2="4000" y1="${Y(0)}" y2="${Y(0)}"/><path class="body" d="M${X(0)} ${Y(0)}L${X(f.sweep_length_m)} ${Y(f.span_m)}L${X(end)} ${Y(f.span_m)}L${X(f.root_chord_m)} ${Y(0)}Z"/>`;
+    } else {
+      const line = shown ?? s.outline_m, wall = Math.max(s.wall_m, 1.5 / scale);
+      const shape = (pts: [number, number][]) => 'M' + [...pts.map(([x, r]) => `${X(x)} ${Y(r)}`), ...[...pts].reverse().map(([x, r]) => `${X(x)} ${Y(-r)}`)].join('L') + 'Z';
+      const end = s.outline_m.at(-1)![0], w = widths.find(w => all.some(p => Math.abs(p.y * 2 - w) < 1e-6));
+      if (s.engine) { const e = s.engine, r = e.exit_diameter_m / 2, long = e.exit_diameter_m * 0.6, rows = e.count === 1 ? [0] : [-1, 1].map(k => k * Math.max(...(places ?? [[0, 0]]).map(p => Math.abs(p[1])))); out += rows.map(c => `<path class="bell" d="M${X(end)} ${Y(c + r * 0.3)}Q${X(end + long * 0.3)} ${Y(c + r * 0.85)} ${X(end + long)} ${Y(c + r)}L${X(end + long)} ${Y(c - r)}Q${X(end + long * 0.3)} ${Y(c - r * 0.85)} ${X(end)} ${Y(c - r * 0.3)}Z"/>`).join(''); }
+      out += `<path class="body" d="${shape(line)}"/>`;
+      // The empty room inside.
+      if (s.kind === 'tank' || s.kind === 'recovery') out += `<path class="room" d="${shape(line.map(([x, r]) => [Math.min(end - wall, Math.max(wall, x)), Math.max(0, r - wall)]))}"/>`;
+      if (w) out += [w / 2, -w / 2].map(y => `<line class="same" x1="0" x2="4000" y1="${Y(y)}" y2="${Y(y)}"/>`).join('');
+      out += `<line class="axis" x1="0" x2="4000" y1="${Y(0)}" y2="${Y(0)}"/>`;
+    }
+    out += `<text x="8" y="16">Front</text>`;
+    out += all.map((p, i) => `<circle class="dot${i === at ? ' on' : ''}" cx="${X(p.x)}" cy="${Y(p.y)}" r="6"/><circle class="grab" data-i="${i}" tabindex="0" role="button" aria-label="${p.name}: ${num(p.x, 2)} m from the front, ${num(p.y * (s.fins ? 1 : 2), 2)} m ${s.fins ? 'out' : 'wide'}" cx="${X(p.x)}" cy="${Y(p.y)}" r="15"/>`).join('');
+    const had = document.activeElement?.getAttribute('data-i'), inside = paper.contains(document.activeElement);
+    paper.innerHTML = out; if (inside && had) paper.querySelector<SVGElement>(`[data-i="${had}"]`)?.focus();
+    drawSpot();
+  }
+  function drawSpot() {
+    if (spot.contains(document.activeElement) && document.activeElement?.tagName === 'INPUT' && held) return;
+    const all = spots(); at = Math.min(at, all.length - 1); const p = all[at]!, end = all.length - 1;
+    const move = (x: number, y: number) => { p.move(x, y); };
+    spot.replaceChildren(h('b', {}, p.name), ...(at || s.fins ? [h('label', {}, 'From front, m', number(p.x, s.fins ? -20 : 0, 60, 0.05, x => move(x, spots()[at]!.y)))] : []),
+      ...(s.fins && !at ? [] : [h('label', {}, s.fins ? 'Out, m' : 'Width, m', number(p.y * (s.fins ? 1 : 2), 0, 20, 0.05, x => move(spots()[at]!.x, s.fins ? x : x / 2)))]),
+      ...(s.fins ? [] : [h('button', { type: 'button', onclick: () => {
+        // In the middle of the longest stretch next to this point.
+        const o = s.outline_m; let i = at === end ? at : at + 1; if (at && at < end && o[at]![0] - o[at - 1]![0] > o[at + 1]![0] - o[at]![0]) i = at;
+        if (o.length >= 24) { app.say('An outline can have 24 points.'); return; }
+        const [a, b] = [o[i - 1]!, o[i]!]; o.splice(i, 0, [round((a[0] + b[0]) / 2, 0.001), round((a[1] + b[1]) / 2, 0.0005)]); at = i; changed();
+      } }, 'Add a point'), h('button', { type: 'button', disabled: !at || at === end, onclick: () => { s.outline_m.splice(at, 1); at--; changed(); } }, 'Remove it')]));
+  }
+  function place(clientX: number, clientY: number) {
+    const b = paper.getBoundingClientRect(), long = Math.max(...spots().map(p => p.x)), step = long < 2 ? 0.005 : long < 10 ? 0.01 : 0.05;
+    let y = (oy - (clientY - b.top)) / scale; if (!s.fins) y = Math.abs(y);
+    // Snap to widths that are already in the rocket, so that parts join, and to the other points of this one.
+    const like = s.fins ? undefined : [...widths.map(w => w / 2), ...s.outline_m.filter((_, i) => i !== at).map(p => p[1])].find(r => Math.abs(r - y) * scale < 6);
+    spots()[at]!.move(round((clientX - b.left - ox) / scale, step), like ?? round(y, step / 2)); changed(false);
+  }
+  paper.addEventListener('pointerdown', e => { const i = (e.target as Element).getAttribute('data-i'); if (i === null) return; at = Number(i); held = true; paper.setPointerCapture(e.pointerId); draw(); e.preventDefault(); });
+  paper.addEventListener('pointermove', e => { if (held) place(e.clientX, e.clientY); });
+  const drop = () => { if (held) { held = false; changed(); } }; paper.addEventListener('pointerup', drop); paper.addEventListener('pointercancel', drop);
+  paper.addEventListener('focusin', e => { const i = (e.target as Element).getAttribute('data-i'); if (i !== null && Number(i) !== at) { at = Number(i); draw(); } });
+  paper.addEventListener('keydown', e => {
+    const way = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] } as Record<string, [number, number]>)[e.key]; if (!way) return;
+    e.preventDefault(); e.stopPropagation(); const p = spots()[at]!, step = e.shiftKey ? 0.1 : 0.01; p.move(round(p.x + way[0] * step, 0.001), round(p.y + way[1] * step, 0.0005)); changed(false);
+  });
+  new ResizeObserver(() => { if (open) draw(); }).observe(paper);
+
+  // ---- what follows from the drawing ----
+  let shown: [number, number][] | null = null, places: [number, number][] | null = null;
+  /** Everything that depends on the sketch. The fields are left alone while someone uses them. */
+  function changed(all = true) { if (all) drawFields(); shown = s.smooth ? shown : null; draw(); void work(); }
+  async function work() {
+    if (busy) { again = true; return; }
+    busy = true;
+    do {
+      again = false; const mine = structuredClone(s);
+      try {
+        const m = await core.sketch({ ...mine, name: mine.name.trim() || 'Part' }); if (!open) break;
+        good = true; shown = m.part.outline_m ?? null; places = m.part.nozzles_m ?? null; drawFacts(m); draw(); show(mine, m);
+      } catch (e) { if (!open) break; good = false; const text = (e as Error).message; facts.classList.add('wait'); facts.querySelector('.problems')?.remove(); facts.prepend(h('p', { class: 'problems', role: 'status' }, text[0]!.toUpperCase() + text.slice(1) + '.')); }
+      save.disabled = copy.disabled = !good || !s.name.trim();
+    } while (again);
+    busy = false;
+  }
+  function show(mine: Sketch, m: Made) {
+    const p = m.part, group = join(shapeOf(mine, p)), f = mine.fins;
+    // A set of fins hangs in the air as it would sit on the body.
+    view.showPart({ group, base_m: (p.overhang_m ?? 0) + (f ? Math.max(0, f.sweep_length_m + f.tip_chord_m - f.root_chord_m) + 0.02 : 0.02), length_m: p.length_m + (p.overhang_m ?? 0), width_m: p.diameter_m + (f ? 2 * f.span_m : 0) });
+  }
+  function drawFacts(m: Made) {
+    const f = m.facts, row = (k: string, value: string, first = false) => h('div', { class: first && 'first' }, h('dt', {}, k), h('dd', {}, value)), out: HTMLElement[] = [], weight = row('Weight', mass(f.weight_kg), s.kind !== 'tank' && s.kind !== 'engine');
+    if (s.kind === 'tank') out.push(row('Empty room', volume(f.empty_m3), true), row(`Full of ${liquids.find(l => l[0] === s.holds)![1].replace(/^Liquid (.)/, (_, c) => 'liquid ' + c).replace(/^([A-Z])(?=[a-z])/, c => c.toLowerCase())}`, mass(f.propellant_kg!)), weight);
+    else if (s.engine) out.push(row('Most push, in space', force(f.thrust_vacuum_n!), true), row('At sea level', force(f.thrust_ground_n!)), row('Nozzle cross-section', area(f.nozzle_area_m2!)), weight);
+    else out.push(weight);
+    if (f.lands_kg !== null) out.push(row('Lands gently with', `up to ${mass(f.lands_kg)}`));
+    if (f.lift_n !== null) out.push(row('Turning push, 100 m/s', force(f.lift_n)), row('Tip bends then', small(f.bends_m)));
+    else out.push(row('Sags on its ends', small(f.bends_m)));
+    out.push(row('Air drag, 100 m/s', force(f.drag_n)));
+    if (f.folds_n !== null) out.push(row('Folds under', force(f.folds_n)));
+    if (!s.fins) { if (!s.engine) out.push(row('Cross-section', area(f.area_m2))); if (s.kind !== 'tank') out.push(row('Empty room', volume(f.empty_m3))); }
+    facts.classList.remove('wait'); facts.replaceChildren(h('dl', {}, ...out));
+  }
+
+  const newId = () => 'own_' + Math.random().toString(36).slice(2, 10);
+  function build() { name.value = s.name; pickKind.set(s.kind); shown = places = null; changed(); }
+  return {
+    el, cancel,
+    /** Null starts a new part, as wide as the end of the rocket. */
+    open(old: Sketch | null) {
+      const nodes = store.facts.layout.parts.filter(p => !p.surface), last = nodes.at(-1)?.part;
+      widths = [...new Set(nodes.flatMap(p => p.part.attach_nodes.map(n => n.size_m)).filter(w => w > 0))];
+      const kind: OwnKind = !nodes.length ? 'nose' : 'tank', wide = last?.attach_nodes.find(n => n.id === 'bottom')?.size_m ?? last?.diameter_m ?? 1;
+      isNew = !old; open = true; good = false; at = old ? 0 : 0; s = old ? structuredClone(old) : fresh(kind, wide, newId());
+      bin.hidden = copy.hidden = isNew; save.textContent = isNew ? 'Add to the rocket' : 'Save'; build();
+    },
+  };
+}

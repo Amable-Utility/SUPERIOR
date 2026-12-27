@@ -1,7 +1,14 @@
 # Part maker and crash plan
 
-Status: **plan only, nothing here is built.** Written 2026-12-27 so the idea survives between sessions.
-Start when the owner says so. Lines marked *owner* are the owner's words or wishes. Lines marked *proposal* are ours and open to change.
+Status: **the part maker is built, the crash part is not.** Written 2026-12-27 so the idea survives between sessions.
+Lines marked *owner* are the owner's words or wishes. Lines marked *proposal* are ours and open to change.
+
+**Progress (2026-12-27):** steps 1 to 4 are in the game, except wings and free 3D shapes. `core/src/maker.rs` (properties),
+`core/src/drag.rs` (drag from shape), `app/src/screens/make.ts` (screen), `app/src/view/own.ts` (3D shape). Choices made:
+- Engines are real presets made larger or smaller: push grows with nozzle area, weight with volume.
+- A new player starts on an empty base. The prebuilt rockets stay as examples. Own parts are saved with the design.
+- Check: the catalogue's fuel tank drawn again weighs 18.1 kg against 19.5 kg and holds 16% more. We leave out its baffles and
+  gas room, and the catalogue's volume is what the source fills in.
 
 ## What the owner wants
 

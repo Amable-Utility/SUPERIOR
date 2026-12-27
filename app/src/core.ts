@@ -1,6 +1,6 @@
 // The flight core. It runs in its own thread so that a long flight never holds up drawing.
 import type {
-  Build, Command, DroneLook, DroneOrder, DroneReport, Estimate, FlyMode, Goal, LaunchRequest, Loading, Look, Path, Report, Slot, Solid, Sticks, Weights,
+  Build, Command, DroneLook, DroneOrder, DroneReport, Estimate, FlyMode, Goal, LaunchRequest, Loading, Look, Made, Path, Report, Sketch, Slot, Solid, Sticks, Weights,
 } from './contract.ts';
 import wasmUrl from '@core-wasm?url';
 import { startEngine } from './engine.ts';
@@ -50,6 +50,10 @@ export class Core {
 
   weights = () => this.ask<Weights>({ ask: 'weights' });
   setDensity = (material: string, kg_m3: number | null) => this.ask<null>({ ask: 'set_density', material, kg_m3 });
+  /** Work out a part that is being drawn. */
+  sketch = (sketch: Sketch) => this.ask<Made>({ ask: 'sketch', sketch });
+  /** Give the core all of the player's own parts. They replace those from before. */
+  ownParts = (sketches: Sketch[]) => this.ask<(Made | { error: string })[]>({ ask: 'own_parts', sketches });
   report = (build: Build) => this.ask<Report>({ ask: 'report', build });
   estimate = (q: Pick<LaunchRequest, 'build' | 'site' | 'limit_g' | 'azimuth_deg'> & { goal: Goal }) =>
     this.ask<Estimate>({ ask: 'estimate', ...q });

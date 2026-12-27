@@ -2,7 +2,8 @@
 //!
 //! Lift from nose, boat tail and fins follows Barrowman, corrected for Mach number. Each surface
 //! sees its own local airflow, so spin and tumbling are damped without a separate formula. Bodies
-//! flying sideways also get cross-flow drag. Axial drag comes from the rocket's Mach table.
+//! flying sideways also get cross-flow drag. Axial drag comes from the rocket's shape, see `drag`,
+//! or for the reference rockets from their published table.
 
 use crate::atmosphere::Air;
 use crate::math::{Vec3, smoothstep, vec3};
@@ -88,6 +89,11 @@ fn surfaces(r: &Rocket, stages: Range<usize>, mach: f64) -> impl Iterator<Item =
     body.chain(fins.map(move |f| fin_surface(f, r.area, mach)))
 }
 
+/// Lift of a set of fins per radian, as an area: multiply by the dynamic pressure to get N.
+pub fn fin_lift_area(f: &Fins, mach: f64) -> f64 {
+    fin_surface(f, 1.0, mach).slope
+}
+
 /// Total lift slope per radian and centre of pressure from the nose tip, near zero angle.
 pub fn centre_of_pressure(r: &Rocket, stages: Range<usize>, mach: f64) -> (f64, f64) {
     let (slope, moment) =
@@ -160,8 +166,9 @@ pub fn air_load(
     out.torque.y -= half_rho * speed * r.area * roll_damping * spin.y;
 
     let blunt = if stages.start == 0 { 0.0 } else { BLUNT_FRONT_CD };
+    let cd = r.drag_coefficient(&stages, mach) + blunt;
     out.force.y -=
-        half_rho * r.frontal_area(stages) * (r.drag_coefficient(mach) + blunt) * speed * through_air.y;
+        half_rho * r.frontal_area(stages) * cd * speed * through_air.y;
     out
 }
 

@@ -108,7 +108,7 @@ export class Rocket {
       all.position.y = -layout.parts[i]!.base_m; all.add(...bells(e.mouths, e.mouth_radius_m, layout.stages[e.stage]!.bottom_m + 0.3, this.shade));
       this.holders[i]!.add(all);
     }
-    this.group.add(...this.stages);
+    if (this.stages.length) this.group.add(...this.stages);
     if (this.open) { this.open = false; await this.setCut(true); }
     this.select(null);
     return true;

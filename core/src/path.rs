@@ -325,7 +325,7 @@ impl Planner<'_> {
                     let a = s.across - self.ground_speed * s.radius / self.ground_r;
                     let speed = sqrt(a * a + s.up * s.up);
                     let push = if lit { engines * e.thrust(burn, 1.0, air.pressure_pa) } else { 0.0 };
-                    let drag = 0.5 * air.density_kg_m3 * speed * area * k.drag_coefficient(air.mach(speed));
+                    let drag = 0.5 * air.density_kg_m3 * speed * area * k.drag_coefficient(&(0..i + 1), air.mach(speed));
                     let d = direction(s, time);
                     felt = (push - drag * speed).abs() / mass;
                     let mut up = (push * d[1] - drag * s.up) / mass - self.mu / (s.radius * s.radius)

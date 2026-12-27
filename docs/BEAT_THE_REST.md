@@ -1,6 +1,7 @@
 # Goal: do everything the open source rocket programs can, and more
 
-Status: **goal and first comparison only, no work started.** Written 2026-12-27.
+Status: **started.** Own parts and drag from shape are in. Written 2026-12-27.
+The owner wants every feature of https://openrocket.info/features.html. That page has **not been read yet** (the network blocked it).
 *Owner:* "our software must surpass and be able to do everything that other open source free rocket softwares can."
 
 The list below is written from general knowledge. **First step when work starts: check each line against the current
@@ -23,9 +24,9 @@ manual of the program.** Licences too.
 |---|---|---|
 | Full 3D flight with rotation, stages, parachutes | OpenRocket, RocketPy | Have |
 | Stability margin | OpenRocket, RocketPy | Have |
-| Weight from material and shape | OpenRocket | Have for catalogue parts; own parts planned |
-| Own nose, tube and fin shapes | OpenRocket | Planned, `PART_MAKER.md` |
-| Drag worked out from the shape | OpenRocket | **Missing**, planned first |
+| Weight from material and shape | OpenRocket | Have, own parts too |
+| Own nose, tube and fin shapes | OpenRocket | Have, straight or rounded outlines and four-sided fins; no free fin outlines yet |
+| Drag worked out from the shape | OpenRocket | Have, 10 to 35% off near the speed of sound |
 | Thrust curves and a motor database | OpenRocket | **Partly**: presets only |
 | Side boosters and clusters | OpenRocket | **Partly**: clusters yes, side boosters no |
 | Gusts and turbulence | OpenRocket, RocketPy | **Missing** (steady wind only) |
@@ -44,7 +45,7 @@ manual of the program.** Licences too.
 ## Where we can already be ahead
 
 Life-sized 3D world and launch sites, a path drawn by hand, looking inside, joints that break, a drone, running in a browser
-with nothing to install. Next: own parts, folding wrecks.
+with nothing to install. Next: folding wrecks.
 
 ## Limits
 
@@ -58,7 +59,7 @@ with nothing to install. Next: own parts, folding wrecks.
 
 ## Order
 
-1. Drag from shape (also needed by the part maker).
+1. Drag from shape (also needed by the part maker). **Done.**
 2. Graphs, export as a table, compare two flights.
 3. More preset motors, side boosters.
 4. Gusts, then real weather.

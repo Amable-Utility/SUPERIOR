@@ -77,6 +77,18 @@ impl Engine {
         }
     }
 
+    /// The same engine made larger or smaller: thrust and flow grow with the area of its nozzle.
+    /// It burns until its tanks are empty.
+    pub fn scaled(&self, id: &str, area: f64) -> Self {
+        let mut out = Self { id: id.into(), propellant_kg: f64::INFINITY, ..self.clone() };
+        if let Kind::Fluid { gross_n, exit_area_m2, flow_kg_s, .. } = &mut out.kind {
+            *gross_n *= area;
+            *exit_area_m2 *= area;
+            *flow_kg_s *= area;
+        }
+        out
+    }
+
     /// Thrust of one engine of the cluster.
     pub fn thrust(&self, burn_time_s: f64, throttle: f64, ambient_pa: f64) -> f64 {
         match &self.kind {

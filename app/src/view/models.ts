@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { assetUrl } from '../kit.ts';
+import { assetUrl, ownShapes } from '../kit.ts';
+import { insideOf, shapeOf } from './own.ts';
 import { dress } from './surface.ts';
 
 const loader = new GLTFLoader();
@@ -30,7 +31,7 @@ function glass(m: THREE.MeshPhysicalMaterial) {
   m.transmission = 0; m.thickness = 0; m.transparent = true; m.opacity = 0.55; m.depthWrite = false;
 }
 
-function join(root: THREE.Object3D): THREE.Group {
+export function join(root: THREE.Object3D): THREE.Group {
   root.updateMatrixWorld(true);
   root.traverse(o => { if (o instanceof THREE.Mesh) glass(o.material as THREE.MeshPhysicalMaterial); });
   const sets = new Map<string, { m: THREE.Material; g: THREE.BufferGeometry[] }>();
@@ -59,6 +60,8 @@ function join(root: THREE.Object3D): THREE.Group {
 /** A fresh copy that shares its shapes and materials. `whole` keeps the named pieces apart. */
 export async function model(path: string, whole = false): Promise<THREE.Group> {
   let p = kept.get(path);
+  const own = ownShapes.get(path);
+  if (!p && own) kept.set(path, p = Promise.resolve(whole ? insideOf(own.sketch, own.part) : join(shapeOf(own.sketch, own.part))));
   if (!p) {
     p = load(assetUrl(path)).then(g => { if (whole) g.scene.traverse(o => { if (o instanceof THREE.Mesh) glass(o.material as THREE.MeshPhysicalMaterial); }); return whole ? g.scene : join(g.scene); });
     p.catch(() => kept.delete(path));

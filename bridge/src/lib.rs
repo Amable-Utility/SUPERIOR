@@ -9,6 +9,7 @@ use superior_core::breakup::Solid;
 use superior_core::drone::{Drone, Flight, Loading, Mode, Order, Sticks};
 use superior_core::environment::Environment;
 use superior_core::land::Land;
+use superior_core::maker::{Made, Sketch};
 use superior_core::path::{Goal, Path, estimate};
 use superior_core::rocket::{Build, Catalog};
 use superior_core::world::{Command, LaunchPad, World};
@@ -45,6 +46,14 @@ enum Question {
     SetDensity {
         material: String,
         kg_m3: Option<f64>,
+    },
+    /// Work out a part the player is drawing.
+    Sketch {
+        sketch: Sketch,
+    },
+    /// The player's own parts, all of them. They replace those from before.
+    OwnParts {
+        sketches: Vec<Sketch>,
     },
     Report {
         build: Build,
@@ -110,6 +119,10 @@ enum Question {
     },
 }
 
+fn made(m: Made) -> Value {
+    json!({ "part": m.part, "facts": m.facts, "scale": m.scale })
+}
+
 fn yes() -> bool {
     true
 }
@@ -167,6 +180,11 @@ impl Bridge {
                 }
                 self.catalog.densities.insert(material, value);
                 Ok(Value::Null)
+            }
+            Question::Sketch { sketch } => Ok(made(self.catalog.make(&sketch)?)),
+            Question::OwnParts { sketches } => {
+                let all = self.catalog.keep_own(&sketches).into_iter();
+                Ok(all.map(|m| m.map_or_else(|e| json!({ "error": e }), made)).collect())
             }
             Question::Report { build } => {
                 let rocket = self.catalog.assemble(&build).map_err(|e| e.join("; "))?;

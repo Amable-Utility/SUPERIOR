@@ -5,10 +5,11 @@ Status: `done`, `next`, `todo`, `blocked`.
 
 ## Now
 **Online as a private page** (`app/`): a main menu with ROCKET TEST (Build, Path and Fly screens) and DRONE TEST.
-The graphics round and the new interface are done. Next, once the owner says start: the part maker and crashes by force
-direction, planned in `docs/PART_MAKER.md` (it includes drag from each rocket's own shape). The long goal (owner): match and
-surpass every open source rocket program, see `docs/BEAT_THE_REST.md`. After that, only if the
-owner agrees: flying on after reaching orbit, and gusts.
+The rocket test now starts on an **empty base** and has a **part maker** (`docs/PART_MAKER.md`, steps 1 to 4): draw noses, tubes,
+tanks, engines, parachute bays and fins, with their properties worked out live. Drag comes from each rocket's own shape.
+Next: more ready-made parts, wrecks that slide, then crashes by force direction. The long goal (owner): match and surpass every
+open source rocket program, see `docs/BEAT_THE_REST.md`; the owner asks for every feature on OpenRocket's own list
+(openrocket.info/features.html). After that, only if the owner agrees: flying on after reaching orbit.
 Rule for this phase (owner): prove the world physics alone, then compare rockets with their sources and
 trace every mismatch. Never tune to match.
 
@@ -178,8 +179,11 @@ Weights are ours, paths are planned by the core and flown in calm air.
 3. **Matterhorn's thrust curve shape is estimated** (its impulse, burn time and masses are not). That may
    explain the high maximum speed; a 5.4 s burn, as in an older listing, lowers it to about 300 m/s.
 4. **LV3.1 inertia disagrees with OpenRocket.** Cause not confirmed. It does not affect the values above.
-5. **Player builds all borrow the Hyak-1 drag table** (real data to Mach 3, held constant above).
-   LV3.1 drag above Mach 1.13 is that same table, scaled.
+5. **Drag from shape** (`core/src/drag.rs`, handbook formulas, nothing fitted). Against the published tables: LV3.1 and LV4 within
+   14% below and above the speed of sound, up to 35% too high close to it (Mach 0.9 to 1.3). Hyak-1 comes out 30 to 85% higher than
+   its table: its fins are 10 mm thick and we assume plain rounded edges, the table was read off a chart. The cause is not proven.
+   Reference rockets still fly on their published tables. Left out: rivets, cable tunnels, exhaust filling the space behind the engine.
+   LV3.1 drag above Mach 1.13 is the Hyak-1 table, scaled.
 6. **The atmosphere is an average.** Below 86 km there is no weather, season or latitude. Above it, solar
    activity is modelled, but day and night, season and latitude are averaged out. Matters for orbits,
    not for suborbital flights.

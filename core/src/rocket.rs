@@ -2,6 +2,7 @@
 //! Stations run from the nose tip towards the tail, as in the asset files.
 
 use crate::joints::{JointReport, Section, Strengths, Wall, is_wall};
+use crate::maker::{Made, Materials, Preset, Sketch};
 use crate::math::interp;
 use crate::propulsion::{Class, Engine, EngineFile, Kind};
 use core::f64::consts::PI;
@@ -14,8 +15,6 @@ const PARTS_JSON: &str = include_str!("../../assets/parts/catalogue.json");
 const ENGINES_JSON: &str = include_str!("../../assets/propulsion/engines.json");
 const DENSITIES_JSON: &str = include_str!("../../assets/materials/densities.json");
 const DRAG_JSON: &str = include_str!("../../assets/aero/drag.json");
-/// Player builds borrow this table until drag is worked out from their parts.
-const BUILD_DRAG: &str = "hyak1";
 const G0: f64 = 9.80665;
 
 /// Everything a build can refer to.
@@ -27,6 +26,8 @@ pub struct Catalog {
     engines: Vec<Engine>,
     drag: Vec<DragTable>,
     strengths: Strengths,
+    /// How many of `parts` and `engines` came with the game. What follows is the player's own.
+    given: (usize, usize),
 }
 
 /// A lump of mass shaped like a cylinder, solid or hollow.
@@ -58,7 +59,7 @@ impl Load {
     }
 }
 
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 pub struct Fins {
     pub count: u32,
     #[serde(rename = "root_chord_m")]
@@ -148,7 +149,10 @@ pub struct Rocket {
     pub escape_tower: Option<Lump>,
     /// How the top of the rocket falls once it is alone: a capsule settles blunt end first.
     pub capsule: bool,
+    /// Published drag of a reference rocket, against Mach.
     pub drag: Vec<(f64, f64)>,
+    /// Drag worked out from the shape, for every run of stages that can fly by itself.
+    pub shape_drag: Vec<(Range<usize>, Vec<(f64, f64)>)>,
     pub stages: Vec<Stage>,
     pub parachutes: Vec<Parachute>,
     /// Where the parachute lines are attached.
@@ -313,8 +317,10 @@ impl Rocket {
         (count * first.max(last) / G0, (full - empty) / (count * e.flow(1.0)))
     }
 
-    pub fn drag_coefficient(&self, mach: f64) -> f64 {
-        interp(&self.drag, mach)
+    /// On the widest cross-section of these stages.
+    pub fn drag_coefficient(&self, stages: &Range<usize>, mach: f64) -> f64 {
+        let own = self.shape_drag.iter().find(|(s, _)| s == stages);
+        interp(own.map_or(&self.drag, |(_, t)| t), mach)
     }
 }
 
@@ -428,12 +434,67 @@ impl Catalog {
                 }
             }
         }
+        let engines: Vec<Engine> =
+            engines.engines.into_iter().map(Engine::try_from).collect::<Result<_, _>>()?;
         Ok(Self {
             densities: densities.density_kg_m3,
+            given: (parts.parts.len(), engines.len()),
             parts: parts.parts,
-            engines: engines.engines.into_iter().map(Engine::try_from).collect::<Result<_, _>>()?,
+            engines,
             drag: drag.tables,
             strengths: Strengths::bundled(),
+        })
+    }
+
+    /// Work out an own part without keeping it.
+    pub fn make(&self, sketch: &Sketch) -> Result<Made, String> {
+        let materials = Materials {
+            densities: &self.densities,
+            strengths: &self.strengths.strength_pa,
+            buckling_share: self.strengths.buckling_share,
+        };
+        sketch.make(&materials, |id| self.preset(id))
+    }
+
+    /// Replace the player's own parts by these. Each answers for itself; a bad one is left out.
+    pub fn keep_own(&mut self, sketches: &[Sketch]) -> Vec<Result<Made, String>> {
+        self.parts.truncate(self.given.0);
+        self.engines.truncate(self.given.1);
+        sketches
+            .iter()
+            .map(|s| {
+                if self.part(&s.id).is_some() {
+                    return Err(format!("there are two parts called {}", s.id));
+                }
+                let made = self.make(s)?;
+                let part: Part = serde_json::from_value(made.part.clone()).map_err(|e| e.to_string())?;
+                if let Some(t) = &s.engine {
+                    self.engines.push(self.engine(&t.like)?.scaled(&s.id, made.scale));
+                }
+                self.parts.push(part);
+                Ok(made)
+            })
+            .collect()
+    }
+
+    /// An engine from the catalogue that own engines may copy: its performance and what one is made of.
+    fn preset(&self, id: &str) -> Option<Preset> {
+        let e = self.engines[..self.given.1].iter().find(|e| e.id == id)?;
+        let Kind::Fluid { exit_area_m2, hybrid: false, .. } = e.kind else { return None };
+        let p = self.parts[..self.given.0].iter().find(|p| p.engine.as_deref() == Some(id))?;
+        // Only the engine itself, not the skirts, beams and tanks around it.
+        const ALSO: [&str; 4] =
+            ["chamber and nozzle", "pumps and valves", "thrust frame", "motor drive and batteries"];
+        const NOT: [&str; 3] = ["engine beams", "engine fairings", "engine section skirt"];
+        let own = p.made_of.iter().filter(|m| {
+            (m.what.starts_with("engine ") || ALSO.contains(&m.what.as_str())) && !NOT.contains(&m.what.as_str())
+        });
+        let n = f64::from(p.count);
+        Some(Preset {
+            exit_area_m2,
+            thrust_vacuum_n: e.thrust(0.0, 1.0, 0.0),
+            thrust_ground_n: e.thrust(0.0, 1.0, 101_325.0),
+            made_of: own.map(|m| (m.what.clone(), m.material.clone(), m.volume_m3 / n)).collect(),
         })
     }
 
@@ -484,7 +545,8 @@ impl Catalog {
         self.engines.iter().find(|e| e.id == id).ok_or_else(|| format!("unknown engine: {id}"))
     }
 
-    fn drag(&self, id: &str) -> Result<Vec<(f64, f64)>, String> {
+    /// A published drag table by name.
+    pub fn drag(&self, id: &str) -> Result<Vec<(f64, f64)>, String> {
         let t = self.drag.iter().find(|t| t.id == id);
         t.map(|t| t.cd_vs_mach.clone()).ok_or_else(|| format!("unknown drag table: {id}"))
     }
@@ -747,7 +809,7 @@ impl Catalog {
         volume.hardware_m3 = volume.materials.values().map(|a| a.m3).sum::<f64>() - volume.propellant_m3;
         volume.outside_m3 = body_volume(&outline);
         volume.empty_m3 = volume.outside_m3 - volume.propellant_m3 - (volume.hardware_m3 - fin_m3);
-        Ok(Rocket {
+        let mut rocket = Rocket {
             length: station,
             radius,
             area: PI * radius * radius,
@@ -756,12 +818,17 @@ impl Catalog {
             volume: Some(volume),
             escape_tower,
             capsule,
-            drag: self.drag(BUILD_DRAG)?,
+            drag: vec![],
+            shape_drag: vec![],
             stages,
             parachutes,
             parachute_station,
             sections,
-        })
+        };
+        let n = rocket.stages.len();
+        let runs = (1..=n).map(|end| 0..end).chain((1..n).map(|i| i..i + 1));
+        rocket.shape_drag = runs.map(|run| (run.clone(), crate::drag::table(&rocket, run))).collect();
+        Ok(rocket)
     }
 
     /// Load a reference rocket from `assets/vehicles`.
@@ -825,6 +892,7 @@ impl Catalog {
             escape_tower: None,
             capsule: false,
             drag: self.drag(&v.aero_table)?,
+            shape_drag: vec![],
             stages: vec![Stage {
                 engine: self.engine(&v.engine)?.clone(),
                 dry,

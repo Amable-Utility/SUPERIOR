@@ -210,3 +210,41 @@ test('the place sounds as it should', async () => {
   const up = levels({ ...here, height_m: 120_000, speed_m_s: 7000 }); assert.ok(up.wind < 1e-6 && up.birds < 1e-6 && up.sea < 1e-3);
   const dry = levels({ ...here, surface: 'dry_lakebed' }); assert.ok(dry.birds === 0 && dry.sea === 0);
 });
+
+const own = (id: string, name: string, kind: string, more: object) => ({ id, name, kind, smooth: false, material: 'aluminum_6061_t6', finish: 'white', wall_m: 0.003, outline_m: [], ...more }) as unknown as import('../src/contract.ts').Sketch;
+const body = (long: number): [number, number][] => [[0, 0.25], [long, 0.25]];
+const mine = () => [
+  own('own_nose', 'Nose', 'nose', { smooth: true, outline_m: [[0, 0], [1.5, 0.25]] }), own('own_bay', 'Bay', 'recovery', { chute_m: 6, outline_m: body(1) }),
+  own('own_ox', 'Oxygen', 'tank', { holds: 'liquid_oxygen', outline_m: body(2) }), own('own_fuel', 'Fuel', 'tank', { holds: 'alcohol', outline_m: body(2) }),
+  own('own_engine', 'Engine', 'engine', { outline_m: body(1), engine: { like: 'liquid_lfe_14kn', exit_diameter_m: 0.27, count: 1 } }),
+  own('own_fins', 'Fins', 'fins', { wall_m: 0.005, fits_m: 0.5, fins: { count: 4, root_chord_m: 0.9, tip_chord_m: 0.4, span_m: 0.5, sweep_length_m: 0.4 } })];
+
+test('a rocket of own parts is built on an empty base, saved, opened again and flown', async () => {
+  const s = new shop.Store(core, shop.emptyDesign()); await s.refresh();
+  assert.equal(s.facts.report, null); assert.equal(s.facts.layout.length_m, 0);
+  for (const p of mine()) await s.keep(p);
+  // From the engine up: each new part finds its place.
+  for (const id of ['own_engine', 'own_fuel', 'own_ox', 'own_bay', 'own_nose', 'own_fins']) {
+    const p = kit.parts.get(id)!, at = kit.placeFor(p, s.items, 0); if (s.items.length) assert.ok(at >= 0, id);
+    await s.restack('test', it => { if (kit.isSurface(p)) it[4]!.surface.push({ part: id, offset_y_m: 0.02 }); else it.splice(Math.max(at, 0), 0, { part: id, surface: [] }); });
+  }
+  assert.deepEqual(s.items.map(i => i.part), ['own_nose', 'own_bay', 'own_ox', 'own_fuel', 'own_engine']); assert.deepEqual(s.facts.problems, []);
+  const again = new shop.Store(core, shop.readDesign(JSON.stringify(shop.forSharing(s.design)))!); await again.refresh();
+  assert.deepEqual(again.facts.report, s.facts.report);
+  const f = await flight.flyTest({ core, store: again } as unknown as import('../src/main.ts').App, () => true); assert.ok(f?.lifted && f.landed);
+  // A thicker wall makes the rocket heavier, one undo takes it back.
+  const kg = () => s.facts.report!.volume!.total_kg, was = kg(); await s.keep({ ...mine()[2]!, wall_m: 0.006 }); assert.ok(kg() > was + 20); await s.undo(); assert.equal(kg(), was);
+  // Opening another rocket keeps the player's parts, sending one takes only those in it.
+  assert.equal(shop.withOwn(shop.fromPreset('saturn_v'), s.design.own).own.length, 6); assert.equal(shop.forSharing(shop.withOwn(shop.fromPreset('saturn_v'), s.design.own)).own.length, 0);
+});
+
+test('a design with a part that cannot be is opened without it', async () => {
+  const d = { ...shop.emptyDesign(), own: [mine()[0]!, own('own_bad', 'Bad', 'tank', { wall_m: 9, holds: 'glass', outline_m: body(2) })], build: { stages: [{ stack: ['own_nose', 'own_bad'] }] } };
+  const s = new shop.Store(core, shop.readDesign(d)!); await s.refresh(); assert.deepEqual(s.items.map(i => i.part), ['own_nose']); assert.equal(s.design.own.length, 1);
+  assert.equal(shop.readDesign({ ...d, own: [] }), null);
+});
+
+test('every first shape of a part is one the core accepts, small and large', async () => {
+  const { fresh } = await vite.ssrLoadModule('/src/screens/make.ts') as typeof import('../src/screens/make.ts');
+  for (const wide of [0.1, 0.3048, 1, 3.7, 10.06]) for (const k of ['nose', 'tube', 'tank', 'engine', 'recovery', 'fins'] as const) await core.sketch(fresh(k, wide, 'own_x')).catch(e => assert.fail(`${k} ${wide}: ${e.message}`));
+});

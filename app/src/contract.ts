@@ -293,7 +293,7 @@ export interface Part {
   recovery?: { id: string; count?: number; diameter_m: number; cd: number }[];
   crew?: number;
   crew_limit_g?: number;
-  fins?: { count: number; root_chord_m: number; tip_chord_m: number; span_m: number; planar?: boolean };
+  fins?: { count: number; root_chord_m: number; tip_chord_m: number; span_m: number; sweep_length_m?: number; thickness_m?: number; planar?: boolean };
   /** Body width that fins or wings are made for. */
   fits?: number;
   published?: { mass_kg: number; note?: string; source: string };
@@ -347,6 +347,38 @@ export interface Layout {
 
 // ---- the player's design ----
 
+// ---- parts the player makes ----
+
+export type OwnKind = 'nose' | 'tube' | 'tank' | 'engine' | 'recovery' | 'fins';
+/** What the player draws and picks. The flight core works out everything else. */
+export interface Sketch {
+  id: string;
+  name: string;
+  kind: OwnKind;
+  /** [distance from the front, radius], front to back. */
+  outline_m: [number, number][];
+  smooth: boolean;
+  wall_m: number;
+  material: string;
+  finish: string;
+  holds?: string;
+  engine?: { like: string; exit_diameter_m: number; count: number };
+  fins?: { count: number; root_chord_m: number; tip_chord_m: number; span_m: number; sweep_length_m: number };
+  fits_m?: number;
+  chute_m?: number;
+  separates?: boolean;
+}
+export interface MadeFacts {
+  weight_kg: number; balance_m: number; material_m3: number; empty_m3: number; area_m2: number;
+  /** Middle, lying on its two ends. For fins, a tip under its lift at 100 m/s and 5 degrees. */
+  bends_m: number;
+  folds_n: number | null; tears_n: number | null;
+  /** At 100 m/s at sea level. */
+  drag_n: number; lift_n: number | null;
+  propellant_kg: number | null; thrust_vacuum_n: number | null; thrust_ground_n: number | null; nozzle_area_m2: number | null; lands_kg: number | null;
+}
+export interface Made { part: Part; facts: MadeFacts; /** Nozzle area against the engine it copies. */ scale: number }
+
 export interface Design {
   name: string;
   /** Ready-made build this began as. */
@@ -363,6 +395,8 @@ export interface Design {
   rail_elevation_deg: number;
   /** Only the densities the player changed. */
   densities: Record<string, number>;
+  /** Parts the player made, used here or not. */
+  own: Sketch[];
 }
 
 /** What follows from the design. Refreshed after every edit. */

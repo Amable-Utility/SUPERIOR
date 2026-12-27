@@ -108,7 +108,10 @@ fn vertical_flights_match_the_point_mass_estimate() {
     for id in BUILDS {
         let text = read(&format!("builds/{id}.json"));
         let want = json(&text)["expected"]["vertical_flight"].clone();
-        let rocket = catalog.assemble(&Build::from_json(&text).unwrap()).unwrap();
+        let mut rocket = catalog.assemble(&Build::from_json(&text).unwrap()).unwrap();
+        // The estimate was made with this table. The flight itself is what is checked here, not the drag.
+        rocket.shape_drag.clear();
+        rocket.drag = catalog.drag("hyak1").unwrap();
         let mut w = World::new(rocket, Environment::earth("calm", 0.0).unwrap(), pad(9.8, 90.0));
         w.autopilot.staging_delay_s = 0.0;
         let (s, events, _) = to_ground(w);

@@ -9,7 +9,7 @@ import type { Light, TimeOfDay } from './light.ts';
 import { Hills } from './hills.ts';
 import { drawSkins, skin } from './surface.ts';
 import { add, clamp, cross, dot, len, mix, padAxes, scale, smooth, sub, turn, unit, upAt, v } from './math.ts';
-import { GROUND, SHADOW } from './outline.ts';
+import { GROUND, SHADOW, castAll } from './outline.ts';
 import { Pictures } from './pictures.ts';
 import { Rocket } from './rocket.ts';
 import { Field, Place } from './site.ts';
@@ -139,9 +139,22 @@ export class View {
     const { clientWidth: w, clientHeight: h } = this.canvas, i = this.insets;
     const free = Math.max(0.3, (h - i.top - i.bottom) / h), wide = Math.max(0.2, (w - i.left - i.right) / h);
     const t = Math.tan(FOV * Math.PI / 360);
-    this.wantDist = Math.max(l.length_m * 0.56 / free, l.diameter_m * 1.3 / wide) / t;
-    this.wantLook = l.length_m / 2;
+    // An empty base is shown with room for a small rocket.
+    const s = this.shown, long = s ? s.length_m : l.length_m || 5, across = s ? s.width_m : l.diameter_m || 1;
+    this.wantDist = Math.max(long * 0.56 / free, across * 1.3 / wide) / t * (s ? 1.25 : 1);
+    this.wantLook = long / 2;
     if (jump) { this.dist = this.wantDist; this.look = this.wantLook; }
+    this.redraw();
+  }
+  private shown: { group: THREE.Group; base_m: number; length_m: number; width_m: number } | null = null;
+  /** Show one part by itself in place of the rocket, or the rocket again with null. */
+  showPart(p: { group: THREE.Group; base_m: number; length_m: number; width_m: number } | null) {
+    const was = this.shown;
+    if (was) { this.scene.remove(was.group); was.group.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); }
+    this.shown = p; this.rocket.group.visible = !p; this.shaded = '';
+    if (p) { castAll(p.group); this.scene.add(p.group); }
+    // Follow a part that grows a lot, and leave the camera alone otherwise.
+    if (!p || !was || Math.abs(Math.max(p.length_m, p.width_m) / Math.max(was.length_m, was.width_m) - 1) > 0.02) this.frame();
     this.redraw();
   }
   /** Move in on one part. */
@@ -196,10 +209,10 @@ export class View {
     r.setFromCamera(new THREE.Vector2((x - b.left) / b.width * 2 - 1, 1 - (y - b.top) / b.height * 2), this.camera);
     return r;
   }
-  zoom(k: number) { if (this.flyer) { this.wantDist = clamp(this.wantDist * k, 0.7, 25); this.redraw(); return; } const l = this.rocket.layout?.length_m ?? 50; this.wantDist = clamp(this.wantDist * k, l * 0.03 + 0.4, this.mode === 'chase' ? l * 60 + 2000 : l * 12 + 60); this.redraw(); }
+  zoom(k: number) { if (this.flyer) { this.wantDist = clamp(this.wantDist * k, 0.7, 25); this.redraw(); return; } const l = (this.shown?.length_m ?? this.rocket.layout?.length_m) || 5; this.wantDist = clamp(this.wantDist * k, l * 0.03 + 0.4, this.mode === 'chase' ? l * 60 + 2000 : l * 12 + 60); this.redraw(); }
   private slide(px: number) {
     if (this.mode !== 'orbit') return;
-    const l = this.rocket.layout?.length_m ?? 50;
+    const l = (this.shown?.length_m ?? this.rocket.layout?.length_m) || 5;
     this.wantLook = this.look = clamp(this.look + px * this.dist * 2 * Math.tan(FOV * Math.PI / 360) / this.canvas.clientHeight, 0, l);
   }
 
@@ -310,8 +323,9 @@ export class View {
     if (this.place.arm) this.place.arm.rotation.y += ((m ? 1.9 : 0) - this.place.arm.rotation.y) * (calm.matches ? 1 : 0.03);
     this.rocket.pose(m?.bodies ?? null, o);
     const under = b?.landing?.ground; this.shadowed.visible = !!under;
-    if (under) { this.shadowed.position.set(under.x - o.x, under.y - o.y, under.z - o.z); this.shadowed.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(up.x, up.y, up.z)); this.shadowed.scale.setScalar((l?.length_m ?? 20) * 12); }
+    if (under) { this.shadowed.position.set(under.x - o.x, under.y - o.y, under.z - o.z); this.shadowed.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(up.x, up.y, up.z)); this.shadowed.scale.setScalar((l?.length_m || 20) * 12); }
     this.place.group.position.set(-o.x, -o.y, -o.z);
+    this.shown?.group.position.set(-o.x, this.shown.base_m - o.y, -o.z);
     this.place.group.visible = len(sub(eye, v())) < 6e4;
     if (this.rocket.isOpen) {
       const n = new THREE.Vector3(-e.x, 0, -e.z).normalize();
@@ -322,7 +336,7 @@ export class View {
     this.place.shade.update(this.renderer, this.place.group, groundY, this.sunDir);
     // Sunlight, and shadows only around what the camera looks at.
     // In steps, so that zooming does not make a new map every frame.
-    const span = 1.25 ** Math.ceil(Math.log(Math.max((l?.length_m ?? 20) * 0.75, Math.min(this.dist, (l?.length_m ?? 20) * 1.6))) / Math.log(1.25)), c = this.sun.shadow.camera;
+    const tall = this.shown?.length_m ?? (l?.length_m || 20), span = 1.25 ** Math.ceil(Math.log(Math.max(tall * 0.75, Math.min(this.dist, tall * 1.6))) / Math.log(1.25)), c = this.sun.shadow.camera;
     // A low sun throws long shadows.
     this.shine(span, span * (4 + 1.6 / Math.max(this.sunDir.y, 0.1)));
     // High up there is no ground to shade, only the rocket itself.

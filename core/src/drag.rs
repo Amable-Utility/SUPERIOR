@@ -1,0 +1,156 @@
+//! Drag of a rocket worked out from its shape: skin friction, the push on noses and shoulders, suction behind
+//! blunt ends, and fins.
+//!
+//! The formulas are the usual handbook ones for slender rockets (Hoerner, Barrowman; collected in S. Niskanen,
+//! "Development of an Open Source model rocket simulation software", 2009). Nothing in them is fitted to our
+//! own tables. `core/tests/drag.rs` compares the two.
+//!
+//! Left out: rivets, cable tunnels, and the exhaust filling the space behind a running engine.
+
+use crate::rocket::Rocket;
+use core::f64::consts::PI;
+use libm::{log, pow, sin, sqrt};
+use std::ops::Range;
+
+/// Sea-level air: speed of sound, m/s, and kinematic viscosity, m2/s.
+const SOUND: f64 = 340.3;
+const VISCOSITY: f64 = 1.461e-5;
+/// Height of the bumps in ordinary paint, m.
+const ROUGHNESS: f64 = 60e-6;
+/// Speeds a table is made for, as Mach numbers.
+const MACHS: [f64; 26] = [
+    0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95, 1.0, 1.05, 1.1, 1.2, 1.3, 1.5, 1.75, 2.0, 2.5,
+    3.0, 4.0, 5.0, 7.0, 10.0,
+];
+
+/// Friction per area of skin, for a surface this long.
+fn friction(mach: f64, length: f64) -> f64 {
+    let re = (mach.max(0.03) * SOUND * length / VISCOSITY).max(1e4);
+    let smooth = 1.0 / pow(1.5 * log(re) - 5.6, 2.0);
+    let rough = 0.032 * pow(ROUGHNESS / length, 0.2);
+    let m2 = mach * mach;
+    if mach < 1.0 {
+        smooth.max(rough) * (1.0 - 0.1 * m2)
+    } else {
+        (smooth / pow(1.0 + 0.15 * m2, 0.58)).max(rough / (1.0 + 0.18 * m2))
+    }
+}
+
+/// Pressure where the air is brought to a stop, as a share of the dynamic pressure.
+fn stagnation(mach: f64) -> f64 {
+    let m2 = mach * mach;
+    if mach < 1.0 {
+        1.0 + m2 / 4.0 + m2 * m2 / 40.0
+    } else {
+        1.84 - 0.76 / m2 + 0.166 / (m2 * m2) + 0.035 / (m2 * m2 * m2)
+    }
+}
+
+/// Suction behind a blunt end.
+fn base(mach: f64) -> f64 {
+    if mach < 1.0 { 0.12 + 0.13 * mach * mach } else { 0.25 / mach }
+}
+
+/// Push on a slope that widens at this angle, per area it adds to the front.
+fn slope(s: f64, mach: f64) -> f64 {
+    let fast = |m: f64| 2.1 * s * s + 0.5 * s / sqrt(m * m - 1.0);
+    let slow = 0.8 * s * s;
+    let at_one = s;
+    let rise = 4.0 / 2.4 * (1.0 - 0.5 * at_one);
+    let cd = if mach <= 1.0 {
+        let a = (at_one - slow).max(1e-9);
+        slow + a * pow(mach, rise / a)
+    } else if mach < 1.3 {
+        // A smooth curve between the two ends.
+        let (h, u) = (0.3, (mach - 1.0) / 0.3);
+        let (y1, d1) = (fast(1.3), -0.5 * s * 1.3 / pow(1.3 * 1.3 - 1.0, 1.5));
+        let (u2, u3) = (u * u, u * u * u);
+        (2.0 * u3 - 3.0 * u2 + 1.0) * at_one
+            + (u3 - 2.0 * u2 + u) * h * rise
+            + (3.0 * u2 - 2.0 * u3) * y1
+            + (u3 - u2) * h * d1
+    } else {
+        fast(mach)
+    };
+    cd.min(0.85 * stagnation(mach)).max(0.0)
+}
+
+/// Push on a rounded edge that faces the wind.
+fn edge(mach: f64) -> f64 {
+    if mach < 0.9 {
+        pow(1.0 - mach * mach, -0.417) - 1.0
+    } else if mach < 1.0 {
+        1.0 - 1.785 * (mach - 0.9)
+    } else {
+        let m2 = mach * mach;
+        1.214 - 0.502 / m2 + 0.1095 / (m2 * m2)
+    }
+}
+
+/// Drag of a turned body, as an area: multiply by the dynamic pressure to get N. `outline` holds (station,
+/// radius). `closed` adds the suction behind its last point.
+pub fn body_area(outline: &[(f64, f64)], whole_length: f64, closed: bool, mach: f64) -> f64 {
+    let widest = outline.iter().map(|p| p.1).fold(0.0, f64::max);
+    if outline.len() < 2 || widest <= 0.0 {
+        return 0.0;
+    }
+    let skin: f64 = outline
+        .windows(2)
+        .map(|w| {
+            let (dx, dr) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
+            // A flat face across the wind has no friction worth the name.
+            if dx > 1e-5 { PI * (w[0].1 + w[1].1) * sqrt(dx * dx + dr * dr) } else { 0.0 }
+        })
+        .sum();
+    let thickness = 1.0 + 0.5 * 2.0 * widest / whole_length;
+    let mut out = friction(mach, whole_length) * thickness * skin;
+    for w in outline.windows(2) {
+        let (dx, dr) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
+        let ring = PI * (w[1].1 * w[1].1 - w[0].1 * w[0].1);
+        if dr > 0.0 {
+            out += ring * slope(dr / sqrt(dx * dx + dr * dr), mach);
+        } else if dr < 0.0 {
+            // A long taper lets the air close in behind it, a short one does not.
+            let long = dx / (-2.0 * dr);
+            out += -ring * base(mach) * ((3.0 - long) / 2.0).clamp(0.0, 1.0);
+        }
+    }
+    if closed {
+        let end = outline[outline.len() - 1].1;
+        out += PI * end * end * base(mach);
+    }
+    out
+}
+
+/// The same for a set of fins with rounded edges.
+pub fn fin_area(f: &crate::rocket::Fins, body_length: f64, mach: f64) -> f64 {
+    let (n, plan) = (f64::from(f.count), f.span * (f.root + f.tip) / 2.0);
+    let chord = (f.root + f.tip) / 2.0;
+    let skin = friction(mach, body_length.max(chord)) * (1.0 + 2.0 * f.thickness / chord) * 2.0 * plan;
+    // An edge that leans back meets less of the wind.
+    let lean = f.span * f.span / (f.span * f.span + f.sweep * f.sweep);
+    n * (skin + f.thickness * f.span * (edge(mach) * lean + base(mach) / 2.0))
+}
+
+/// Cd against Mach for a run of stages, on their widest cross-section.
+pub fn table(r: &Rocket, stages: Range<usize>) -> Vec<(f64, f64)> {
+    let (front, back) = (r.stages[stages.start].front, r.stages[stages.end - 1].back);
+    let mut outline = vec![(front, r.radius_at(front))];
+    outline.extend(r.outline.iter().copied().filter(|p| p.0 > front && p.0 < back - 1e-5));
+    outline.push((back, r.radius_at(back)));
+    let area = r.frontal_area(stages.clone());
+    let one = |mach: f64| {
+        let fins: f64 = r.stages[stages.clone()]
+            .iter()
+            .flat_map(|s| &s.fins)
+            .map(|f| fin_area(f, back - front, mach))
+            .sum();
+        (body_area(&outline, back - front, true, mach) + fins) / area
+    };
+    MACHS.iter().map(|&m| (m, one(m))).collect()
+}
+
+/// `sin` of an angle in degrees, for tests and labels.
+pub fn slope_push(angle_deg: f64, mach: f64) -> f64 {
+    slope(sin(angle_deg.to_radians()), mach)
+}

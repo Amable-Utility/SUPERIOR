@@ -2,11 +2,32 @@
 import cat from '@assets/parts/catalogue.json';
 import eng from '@assets/propulsion/engines.json';
 import sit from '@assets/environment/sites.json';
-import type { Build, Engine, EngineMount, Goal, Layout, Part, PlacedPart, Site } from './contract.ts';
+import type { Build, Engine, EngineMount, Goal, Layout, Made, Part, PlacedPart, Site, Sketch } from './contract.ts';
 
 export const partList = (cat as { parts: Part[] }).parts;
 export const parts = new Map(partList.map(p => [p.id, p]));
 export const engines = new Map((eng as { engines: Engine[] }).engines.map(e => [e.id, e]));
+
+/** The player's own parts by the path of their model, which changes with their shape. */
+export const ownShapes = new Map<string, { sketch: Sketch; part: Part }>();
+export const isOwn = (p: Part) => p.id.startsWith('own_');
+/** Put the player's own parts next to those of the game, in place of the ones from before. */
+export function keepOwn(all: { sketch: Sketch; made: Made }[]) {
+  for (const p of partList.filter(isOwn)) { partList.splice(partList.indexOf(p), 1); parts.delete(p.id); engines.delete(p.id); }
+  for (const { sketch, made } of [...all].reverse()) {
+    const part = finished(sketch, made); parts.set(part.id, part); partList.unshift(part);
+    const like = engines.get(sketch.engine?.like ?? '');
+    if (part.engine && like) engines.set(part.id, { ...like, id: part.id, display: part.display, exit_area_m2: (like.exit_area_m2 ?? 0) * made.scale, thrust_vacuum_N: (like.thrust_vacuum_N ?? 0) * made.scale });
+  }
+}
+function finished(sketch: Sketch, made: Made): Part {
+  let mark = 0; for (const c of JSON.stringify(sketch)) mark = (mark * 31 + c.charCodeAt(0)) >>> 0;
+  const path = `own/${sketch.id}/${mark.toString(36)}`, part: Part = { ...made.part, model: path };
+  if (part.tanks || part.recovery) { part.interior = `${path}/inside`; ownShapes.set(part.interior, { sketch, part }); }
+  ownShapes.set(path, { sketch, part });
+  return part;
+}
+
 export const sites = (sit as { sites: Site[] }).sites;
 
 export interface Preset {
@@ -70,6 +91,8 @@ export const goodWeight = (kg: unknown): kg is number => typeof kg === 'number' 
 
 export const isSurface = (p: Part) => p.category === 'fins' || p.category === 'wings';
 
+const isFront = (p: Part) => ['nose', 'escape', 'capsule'].includes(p.category);
+
 /** Whether a part can go in at this place in the list, or, for fins, onto the item there. */
 export function fitsAt(p: Part, items: Item[], at: number): boolean {
   if (isSurface(p)) {
@@ -77,7 +100,8 @@ export function fitsAt(p: Part, items: Item[], at: number): boolean {
     return !!host && (p.fits ?? p.diameter_m) === host.diameter_m && p.length_m <= host.length_m;
   }
   const up = parts.get(items[at - 1]?.part ?? ''), down = parts.get(items[at]?.part ?? '');
-  if (!up && !['nose', 'escape', 'capsule'].includes(p.category)) return false;
+  // A rocket that already has its front keeps it. Until then it can grow upwards too.
+  if (!up && !isFront(p) && (!down || isFront(down))) return false;
   return (!up || joins(up, p)) && (!down || joins(p, down));
 }
 
