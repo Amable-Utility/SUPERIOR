@@ -25,6 +25,18 @@ python3 tools/assetgen/build.py
 python3 -m pytest -q
 ```
 
+Test the simulation core (Rust):
+
+```bash
+cargo test
+```
+
+Check that the browser and native builds agree bit for bit (needs the `wasm32-unknown-unknown` target and Node):
+
+```bash
+node core/check-wasm.mjs
+```
+
 Validate and render the models (Node; the first run may also need `npx playwright install chromium`):
 
 ```bash

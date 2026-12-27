@@ -5,10 +5,9 @@
   "profiles": "estimated: representative mid-latitude shapes authored for SUPERIOR",
   "turbulence": "published: Dryden spectra, MIL-F-8785C low-altitude model"
  },
- "convention": "direction_deg is where the wind blows FROM, clockwise from north",
+ "convention": "direction_deg is where the wind blows FROM, clockwise from north; altitude_m is above the ground",
  "boundary_layer": {
-  "model": "u(z) = u_ref * (z / z_ref)^alpha below top_m",
-  "z_ref_m": 10,
+  "model": "u(z) = u(top_m) * (z / top_m)^alpha below top_m",
   "alpha": 0.143,
   "top_m": 300
  },

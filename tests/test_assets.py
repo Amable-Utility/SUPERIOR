@@ -59,10 +59,17 @@ def test_atmosphere_is_hydrostatic():
         assert -dp == pytest.approx(env.us76(z)[2] * g, rel=5e-3)
 
 
-def test_thermosphere_layers_join_up():
-    rows = env.THERMOSPHERE
-    for (z0, r0, h), (z1, r1, _) in zip(rows, rows[1:]):
-        assert r0 * math.exp(-(z1 - z0) / h) == pytest.approx(r1, rel=0.02)
+def test_upper_air_meets_us76():
+    for f107, ap in ((70, 4), (150, 15), (250, 150)):
+        got = env.upper_air(86000, env.upper_profile(f107, ap))
+        assert got == pytest.approx(env.us76(86000)[:4], rel=1e-9)
+
+
+# Vallado's mean-activity table, entered separately from the model it checks.
+@pytest.mark.parametrize("km,rho", [(110, 9.661e-8), (150, 2.070e-9), (200, 2.789e-10),
+                                    (300, 2.418e-11), (400, 3.725e-12), (500, 6.967e-13)])
+def test_upper_density_against_vallado(km, rho):
+    assert 0.6 < env.upper_air(km * 1000, env.upper_profile())[2] / rho < 1.7
 
 
 def test_planets():

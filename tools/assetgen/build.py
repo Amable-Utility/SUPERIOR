@@ -449,7 +449,7 @@ def environment():
     real, small = env.planets()
     save_json("environment/earth.json", real)
     save_json("environment/earth_small.json", small)
-    save_json("environment/atmosphere_us76.json", env.atmosphere())
+    save_json("environment/atmosphere.json", env.atmosphere())
     save_json("environment/wind.json", env.wind())
     save_json("environment/surfaces.json", env.surfaces())
     save_json("environment/sites.json", env.sites())

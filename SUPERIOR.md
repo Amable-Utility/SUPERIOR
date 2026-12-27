@@ -18,6 +18,7 @@ Core loop: Build -> Check -> Fly -> Read results -> Improve -> Share
 | Earth | Small, low-detail model; detailed environment and physics | owner, 27 Dec 2026 |
 | Content limits | Virtual designs and preset propellants only. No propellant recipes, manufacturing steps, real engine-test instructions or weapon content | owner, original handoff |
 | What to develop first | **The build layer** (parts, snap rules, build files), then the flight core | delegated to Claude |
+| Atmosphere | US76 below 86 km, NRLMSISE-00 above. Not MSIS 2.0: its licence restricts commercial use | model named by owner, version chosen by Claude |
 | Tech stack | Rust core to WASM and native, Rapier contacts, TypeScript + Three.js | delegated to Claude, see `docs/TECH_STACK.md` |
 
 "Hyper-realistic" describes how faithful the physics is. It does not make a result safe to use for
@@ -25,7 +26,7 @@ real hardware, so the game should still say it is not a hardware design tool.
 
 ## Development order
 1. **Build layer** (data done): parts kit, snap rules, shareable build files, 4 starter rockets.
-2. **Flight core**: Rust `World` with sync in, `step(dt)`, sync out. 6-DOF flight on full-scale Earth.
+2. **Flight core** (started: atmosphere and wind done): Rust `World` with sync in, `step(dt)`, sync out. 6-DOF flight on full-scale Earth.
 3. **Builder screen**: 3D part picker with live mass, thrust-to-weight, stability and delta-v.
 4. **Flight view**: launch, staging, parachutes, graphs, replay.
 5. **Failure physics**: heating, buckling, flutter, over-pressure.

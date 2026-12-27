@@ -4,7 +4,7 @@ Update this file whenever something is finished, decided or found broken.
 Status: `done`, `next`, `todo`, `blocked`.
 
 ## Now
-**Phase 1, assets and build layer: done.** Next up is phase 2, the Rust flight core.
+**Phase 2, the Rust flight core: started.** The atmosphere layer is done. Next up is the build assembler.
 
 ## Assets
 | Item | Status | Where |
@@ -12,7 +12,7 @@ Status: `done`, `next`, `todo`, `blocked`.
 | Low-detail Earth, clouds, atmosphere shell | done | `assets/models/planet/earth.glb` |
 | Full-scale Earth physics (WGS-84, J2-J6, rotation) | done | `assets/environment/earth.json` |
 | 1/10 radius sandbox Earth (optional) | done | `assets/environment/earth_small.json` |
-| Atmosphere 0-1000 km | done | `assets/environment/atmosphere_us76.json` |
+| Atmosphere data, ground to space | done | `assets/environment/atmosphere.json` |
 | Wind profiles and turbulence | done | `assets/environment/wind.json` |
 | Ground surfaces, launch sites, terrain, land mask | done | `assets/environment/` |
 | Launch pad, hangar, ground station, props | done | `assets/models/scenery/` |
@@ -26,9 +26,14 @@ Status: `done`, `next`, `todo`, `blocked`.
 ## Flight core (phase 2)
 | Step | Status |
 |---|---|
-| Cargo workspace, asset loader, build assembler matching `assembly.py` | next |
+| Cargo workspace | done, `core/` |
+| Atmosphere: `Atmosphere::at(h)` for temperature, pressure, density, speed of sound, mean free path | done, `core/src/atmosphere.rs` |
+| Steady wind by height | done, `core/src/wind.rs` |
+| Build assembler matching `assembly.py` | next |
 | `World` with command queue, fixed `step(dt)`, event buffer | todo |
-| 6-DOF flight: gravity harmonics, rotation, atmosphere, wind, thrust, drag, lift, damping | todo |
+| 6-DOF flight: gravity harmonics, rotation, thrust, drag, lift, damping, using the air and wind above | todo |
+| Free-molecular drag for thin air (`Air::flow_regime` already says when) | todo |
+| Seeded Dryden turbulence | todo |
 | Rapier contacts: pad, rail, ground, stage separation, landing | todo |
 | Regression tests against the reference flights | todo |
 | WASM build running in a Web Worker | todo |
@@ -49,6 +54,9 @@ Status: `done`, `next`, `todo`, `blocked`.
 | Matterhorn centre of pressure | 1.850 m | 1.919 m | 2.6% of length |
 | LV4 maximum dynamic pressure | 130.8 kPa | 126.2 kPa | within 4% |
 | LV4 apogee | 128.6 km | 100.3 km | **too high, open** |
+| Air below 86 km | - | US76 published values | within 0.1% |
+| Air density at 110-500 km, average Sun | - | Vallado's table | within 30% |
+| Browser and native air and wind values | - | each other | bit-identical |
 
 All "ours" flights are vertical point-mass estimates, not the real core. The sources are themselves
 simulations, not measured flights.
@@ -63,7 +71,9 @@ simulations, not measured flights.
    The core needs a drag build-up from the actual parts.
 4. **Matterhorn's thrust curve shape is estimated** (its impulse, burn time and masses are not).
    That may explain the high maximum speed.
-5. The US76 and exponential atmosphere are averages. Weather and solar activity are not modelled.
+5. **The atmosphere is an average.** Below 86 km there is no weather, season or latitude. Above it, solar
+   activity is modelled, but day and night, season and latitude are averaged out. Matters for orbits,
+   not for suborbital flights.
 
 ## Log
 - **2026-12-27** Read the handoff and idea files. Studied PSAS and OpenRocket sources. Chose the
@@ -71,3 +81,6 @@ simulations, not measured flights.
   changed to hyper-realistic, then to a build-a-rocket simulator. Built the assets, build format,
   tests and previews. Read the Hyak-1 and Matterhorn competition reports and replaced an estimated
   rocket with both.
+- **2026-12-27** Added the atmosphere layer as the first part of the Rust core: US76 below 86 km and
+  NRLMSISE-00 above, plus steady wind. Replaced the old upper-air table, which gave zero pressure and
+  a constant speed of sound above 86 km. Reference flights did not change noticeably.

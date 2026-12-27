@@ -1,5 +1,7 @@
 """Planet, atmosphere, wind, ground and launch-site data."""
+import json
 import math
+from pathlib import Path
 
 import numpy as np
 
@@ -11,14 +13,13 @@ LAYERS = [(0, 288.15, -0.0065), (11000, 216.65, 0.0), (20000, 216.65, 0.001),
           (32000, 228.65, 0.0028), (47000, 270.65, 0.0), (51000, 270.65, -0.0028),
           (71000, 214.65, -0.002)]
 H_TOP = 84852.0
-# Vallado's piecewise-exponential fit: altitude km, density kg/m3, scale height km
-THERMOSPHERE = [(90, 3.396e-6, 5.382), (100, 5.297e-7, 5.877), (110, 9.661e-8, 7.263),
-                (120, 2.438e-8, 9.473), (130, 8.484e-9, 12.636), (140, 3.845e-9, 16.149),
-                (150, 2.070e-9, 22.523), (180, 5.464e-10, 29.740), (200, 2.789e-10, 37.105),
-                (250, 7.248e-11, 45.546), (300, 2.418e-11, 53.628), (350, 9.518e-12, 53.298),
-                (400, 3.725e-12, 58.515), (450, 1.585e-12, 60.828), (500, 6.967e-13, 63.822),
-                (600, 1.454e-13, 71.835), (700, 3.614e-14, 88.667), (800, 1.170e-14, 124.64),
-                (900, 5.245e-15, 181.05), (1000, 3.019e-15, 268.00)]
+BOLTZMANN = 1.380649e-23
+MOLECULE_DIAMETER = 3.65e-10  # US76 effective collision diameter, m
+MSIS = json.loads((Path(__file__).parent / "data/nrlmsise00.json").read_text())
+JOIN_KM, BLEND_TOP_KM, VACUUM_KM = 86, 100, 1500
+# Boundaries used for display and events, m geometric. The physics does not depend on them.
+REGIONS = [("troposphere", -5000), ("stratosphere", 11000), ("mesosphere", 48000),
+           ("thermosphere", 85000), ("exosphere", 600000)]
 
 
 def _base_pressures():
@@ -39,14 +40,67 @@ def _pressure(p, t, lapse, dh):
 BASE_P = _base_pressures()
 
 
+def viscosity(t):
+    return 1.458e-6 * t ** 1.5 / (t + 110.4)
+
+
 def us76(z):
-    """Temperature, pressure, density, speed of sound, viscosity for 0-86 km."""
+    """Temperature, pressure, density, speed of sound, viscosity for -5 to 86 km."""
     h = US76_R * z / (US76_R + z)
-    i = max(k for k, layer in enumerate(LAYERS) if h >= layer[0])
+    i = max((k for k, layer in enumerate(LAYERS) if h >= layer[0]), default=0)
     hb, tb, lapse = LAYERS[i]
     t = tb + lapse * (h - hb)
     p = _pressure(BASE_P[i], tb, lapse, h - hb)
-    return t, p, p / (R_AIR * t), math.sqrt(1.4 * R_AIR * t), 1.458e-6 * t ** 1.5 / (t + 110.4)
+    return t, p, p / (R_AIR * t), math.sqrt(1.4 * R_AIR * t), viscosity(t)
+
+
+def _bracket(grid, x):
+    x = min(max(x, grid[0]), grid[-1])
+    i = min(max(k for k, g in enumerate(grid) if x >= g), len(grid) - 2)
+    return i, (x - grid[i]) / (grid[i + 1] - grid[i])
+
+
+def upper_profile(f107=150, ap=15):
+    """[altitude km, temperature, ln density, ln number density, gamma] rows from 86 km up.
+
+    NRLMSISE-00 for the given solar activity, shifted to meet US76 exactly at 86 km. The shift
+    fades out by 100 km.
+    """
+    (i, u), (j, v) = _bracket(MSIS["f107"], f107), _bracket(MSIS["ap"], ap)
+    n = len(MSIS["ap"])
+    corners = [(MSIS["profiles"][(i + a) * n + j + b], (u if a else 1 - u) * (v if b else 1 - v))
+               for a in (0, 1) for b in (0, 1)]
+    rows = []
+    for k, z in enumerate(MSIS["altitude_km"]):
+        rows.append([z, sum(w * p["temperature_K"][k] for p, w in corners),
+                     sum(w * math.log(p["density_kg_m3"][k]) for p, w in corners),
+                     sum(w * math.log(p["number_density_m3"][k]) for p, w in corners),
+                     sum(w * p["gamma"][k] for p, w in corners)])
+    t, p, rho, _, _ = us76(JOIN_KM * 1000)
+    target = (t, math.log(rho), math.log(p / (BOLTZMANN * t)), 1.4)
+    shift = [a - b for a, b in zip(target, rows[0][1:])]
+    for row in rows:
+        s = min((row[0] - JOIN_KM) / (BLEND_TOP_KM - JOIN_KM), 1)
+        fade = 1 - s * s * (3 - 2 * s)
+        for c in range(4):
+            row[c + 1] += fade * shift[c]
+    return rows
+
+
+def upper_air(z, profile):
+    """Temperature, pressure, density and speed of sound from 86 km up."""
+    km = z / 1000
+    if km >= VACUUM_KM:
+        t, _, _, a = upper_air(profile[-1][0] * 1000, profile)
+        return t, 0.0, 0.0, a
+    i = min(max(k for k, r in enumerate(profile) if km >= r[0]), len(profile) - 2)
+    a, b = profile[i], profile[i + 1]
+    u = (km - a[0]) / (b[0] - a[0])      # above the table, u > 1 extends the last slope
+    held = min(u, 1)
+    t, gamma = (a[c] + held * (b[c] - a[c]) for c in (1, 4))
+    rho, n = (math.exp(a[c] + u * (b[c] - a[c])) for c in (2, 3))
+    p = n * BOLTZMANN * t
+    return t, p, rho, math.sqrt(gamma * p / rho)
 
 
 def sig(x, n=7):
@@ -56,12 +110,17 @@ def sig(x, n=7):
 def atmosphere():
     alts = list(range(0, 32000, 500)) + list(range(32000, 86001, 1000))
     rows = [[z] + [sig(v) for v in us76(z)] for z in alts]
+    profile = upper_profile()
+    for z in (87000, 93500, 99000, 101000, 123400, 187000, 333000, 415000, 777000, 1000000, 1200000):
+        t, p, rho, a = upper_air(z, profile)
+        rows.append([z] + [sig(v) for v in (t, p, rho, a, viscosity(t))])
     return {
-        "schema": "superior/atmosphere@1", "id": "us76",
+        "schema": "superior/atmosphere@1", "id": "earth_atmosphere",
         "provenance": {
-            "table": "derived: US Standard Atmosphere 1976 equations, 0-86 km geometric",
-            "exponential_layers": "published: Vallado, Fundamentals of Astrodynamics, table 8-4"},
-        "gas": {"R_specific": sig(R_AIR), "gamma": 1.4,
+            "table": "derived: US Standard Atmosphere 1976 equations to 86 km, then the upper "
+                     "model at default activity",
+            "upper": "derived: NRLMSISE-00 run through pymsis 0.13.0 by make_msis_table.py"},
+        "gas": {"R_specific": R_AIR, "gamma": 1.4,
                 "sutherland": {"beta": 1.458e-6, "S": 110.4}},
         "us76_equations": {"geopotential_radius_m": US76_R, "g0": G0, "p0_pa": 101325.0,
                            "top_geopotential_m": H_TOP,
@@ -69,16 +128,18 @@ def atmosphere():
                                       for h, t, lapse in LAYERS]},
         "columns": ["altitude_m", "temperature_K", "pressure_Pa", "density_kg_m3",
                     "sound_speed_m_s", "viscosity_Pa_s"],
-        "interpolation": "Evaluate us76_equations directly in the core; the table is for "
-                         "tests and quick lookups (log-linear in pressure and density).",
+        "table_use": "Reference values for tests. The core evaluates the models directly.",
         "table": rows,
-        "above_86km": {"model": "rho = rho0 * exp(-(z - z0) / H)",
-                       "note": "Mean solar activity. Real density at 400 km varies by about "
-                               "10x; replace with NRLMSIS if orbital decay starts to matter.",
-                       "exponential_layers": [
-                           {"z0_m": z * 1000, "rho0_kg_m3": r, "H_m": sig(h * 1000)}
-                           for z, r, h in THERMOSPHERE],
-                       "vacuum_above_m": 1500000}}
+        "regions": [{"id": r, "from_m": z} for r, z in REGIONS],
+        "upper": {"model": "NRLMSISE-00 averaged over the globe, time of day and season",
+                  "join_m": JOIN_KM * 1000, "blend_top_m": BLEND_TOP_KM * 1000,
+                  "vacuum_above_m": VACUUM_KM * 1000, "boltzmann": BOLTZMANN,
+                  "molecule_diameter_m": MOLECULE_DIAMETER,
+                  "default_activity": {"f107": 150, "ap": 15},
+                  "interpolation": "Linear in F10.7 and Ap, then in altitude; density and number "
+                                   "density as logarithms. The profile is shifted to meet US76 at "
+                                   "join_m, fading out by blend_top_m.",
+                  **MSIS}}
 
 
 def planets():
@@ -94,7 +155,7 @@ def planets():
                   "note": "The mesh has unit radius. Scale it by scale_m."},
         "mu_m3_s2": mu, "equatorial_radius_m": a, "inverse_flattening": inv_f,
         "rotation_rad_s": omega, "zonal_harmonics": harmonics, "g0": G0,
-        "atmosphere": "environment/atmosphere_us76.json",
+        "atmosphere": "environment/atmosphere.json",
         "axes": {"physics": "ECEF: x at lat 0 lon 0, y at lat 0 lon 90E, z north",
                  "gltf": "+Y north, +X lat 0 lon 0, -Z lat 0 lon 90E",
                  "ecef_to_gltf": "(x, y, z) -> (x, z, -y)"}}
@@ -115,9 +176,10 @@ def wind():
         "provenance": {
             "profiles": "estimated: representative mid-latitude shapes authored for SUPERIOR",
             "turbulence": "published: Dryden spectra, MIL-F-8785C low-altitude model"},
-        "convention": "direction_deg is where the wind blows FROM, clockwise from north",
-        "boundary_layer": {"model": "u(z) = u_ref * (z / z_ref)^alpha below top_m",
-                           "z_ref_m": 10, "alpha": 0.143, "top_m": 300},
+        "convention": "direction_deg is where the wind blows FROM, clockwise from north; "
+                      "altitude_m is above the ground",
+        "boundary_layer": {"model": "u(z) = u(top_m) * (z / top_m)^alpha below top_m",
+                           "alpha": 0.143, "top_m": 300},
         "profiles": [
             {"id": "calm", "turbulence": "none",
              "altitude_m": [0, 20000], "speed_m_s": [0, 0], "direction_deg": [0, 0]},

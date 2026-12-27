@@ -25,7 +25,7 @@
    "path": "builds/space_shot.json",
    "kind": "data",
    "bytes": 1989,
-   "sha256": "a85a5a7cbf0f9a22efec83efc3bd4a215f834af749e1bd06f9fa1b5453385ad4"
+   "sha256": "1324fe3b2a78f6349b8a46bb29742803b69d22ba5f912393991c23d8d3ab169a"
   },
   {
    "path": "builds/two_step.json",
@@ -34,22 +34,22 @@
    "sha256": "e5b88ca978f443e5ce87132d7d7fe13ba9a4b03384b213baa40f3c82e70954c3"
   },
   {
-   "path": "environment/atmosphere_us76.json",
+   "path": "environment/atmosphere.json",
    "kind": "data",
-   "bytes": 11038,
-   "sha256": "87e3cb9e1af13a02bb88c4dbc7e12d8bf1b376946959d03daaa3f9918a8f38db"
+   "bytes": 70571,
+   "sha256": "b6cbf80e66c0114b2f9adc9c527a6c9123b8cbd5835a713f26b07e28bc5f2b6b"
   },
   {
    "path": "environment/earth.json",
    "kind": "data",
-   "bytes": 878,
-   "sha256": "460c8eab99484b49c52f9c6049b753c9a166b7ae06b5fe877e86270982a244f9"
+   "bytes": 873,
+   "sha256": "20b224d858a2d7514bf083bf82edbc376c54cbde75c1c52deb4067061d154065"
   },
   {
    "path": "environment/earth_small.json",
    "kind": "data",
-   "bytes": 948,
-   "sha256": "90b2458f80d62e54aaf4201b803ae581d9463fc62e300de8e2de24706c8756b5"
+   "bytes": 943,
+   "sha256": "84400c5076492ced376aae21b6d72b69fdb99a0080b763d68c6e95245dfe6c4e"
   },
   {
    "path": "environment/land_mask.png",
@@ -84,8 +84,8 @@
   {
    "path": "environment/wind.json",
    "kind": "data",
-   "bytes": 1511,
-   "sha256": "05e37f053118147091a6e14427ed19cf8041693bba2055b196e59c000928b8be"
+   "bytes": 1529,
+   "sha256": "b74ab10ddaff3376a18d71eadde713b822526b73ece28869605c8b02a3ec814a"
   },
   {
    "path": "materials/materials.json",

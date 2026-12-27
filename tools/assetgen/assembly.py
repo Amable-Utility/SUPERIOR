@@ -20,15 +20,15 @@ def interp(table, x):
     return table[-1][1]
 
 
+UPPER = env.upper_profile()
+
+
 def density_pressure_sound(z):
     if z < 86000:
-        _, p, rho, a, _ = env.us76(max(z, 0))
-        return rho, p, a
-    rho = 0.0
-    for z0, r0, h in env.THERMOSPHERE:
-        if z / 1000 >= z0 or z0 == 90:
-            rho = r0 * math.exp(-(z / 1000 - z0) / h)
-    return rho, 0.0, 280.0
+        _, p, rho, a, _ = env.us76(max(z, -5000))
+    else:
+        _, p, rho, a = env.upper_air(z, UPPER)
+    return rho, p, a
 
 
 def check(build, parts):

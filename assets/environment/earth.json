@@ -21,7 +21,7 @@
   "J6": 5.40681239e-07
  },
  "g0": 9.80665,
- "atmosphere": "environment/atmosphere_us76.json",
+ "atmosphere": "environment/atmosphere.json",
  "axes": {
   "physics": "ECEF: x at lat 0 lon 0, y at lat 0 lon 90E, z north",
   "gltf": "+Y north, +X lat 0 lon 0, -Z lat 0 lon 90E",

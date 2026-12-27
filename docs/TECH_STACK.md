@@ -19,7 +19,9 @@
 - **Scale.** `f64` keeps millimetres at orbital distances. The renderer gets camera-relative `f32`.
 
 Checked on 27 Dec 2026: `rapier3d-f64` with `enhanced-determinism` type-checks for
-`wasm32-unknown-unknown`. Identical browser and server results are still to be proven by a test.
+`wasm32-unknown-unknown`. The atmosphere and
+wind code gives bit-identical results in WASM and native builds (`node core/check-wasm.mjs`). The rest of
+the core must pass the same check as it is added.
 
 ## Rejected
 | Option | Reason |
@@ -51,4 +53,18 @@ One `step(DT)`:
 A body is advanced by either step 2 or step 3 in a tick, never both.
 
 Rules: the host never changes state mid-step; time step is fixed; random numbers are seeded and
-stored with the flight; the core never reads the clock.
+stored with the flight; the core never reads the clock. Use `libm` for `exp`, `pow`, `sin` and similar:
+the standard library's versions can differ between platforms.
+
+## Atmosphere
+Air is looked up, not simulated: `atmosphere.at(altitude)` is called inside every step.
+
+| Altitude | Method |
+|---|---|
+| -5 to 86 km | US Standard Atmosphere 1976: 7 bands, exact formulas |
+| 86 to 1000 km | NRLMSISE-00 averages, interpolated for solar activity (F10.7 and Ap) |
+| 1000 to 1500 km | Last slope extended |
+| Above 1500 km | Vacuum |
+
+The upper model is shifted by about 3% to meet US76 exactly at 86 km, fading out by 100 km, so a rocket
+never feels a jump. Altitude is geometric height above sea level; wind uses height above ground.
