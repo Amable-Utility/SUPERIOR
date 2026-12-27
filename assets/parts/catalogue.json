@@ -120,6 +120,25 @@
    "parachutes": [
     "parachute_drogue",
     "parachute_main"
+   ],
+   "recovery": [
+    {
+     "id": "drogue",
+     "diameter_m": 1.524,
+     "cd": 0.7854,
+     "deploy": {
+      "event": "apogee"
+     }
+    },
+    {
+     "id": "main",
+     "diameter_m": 3.048,
+     "cd": 2.2,
+     "deploy": {
+      "event": "descent_below_agl",
+      "altitude_m": 500.0
+     }
+    }
    ]
   },
   {

@@ -108,12 +108,15 @@ def engines():
     liquid = {
         "id": "liquid_lfe_14kn", "type": "liquid", "display": "Liquid 14 kN pump-fed",
         "propellant": "lox_alcohol", "provenance": f"published: {PSAS4}, psas_rocket_traj.txt",
-        "mass_flow_kg_s": 6.8475, "exhaust_velocity_m_s": 1978.9094,
+        # Burnt mass over burn time. PSAS's 6.8475 kg/s leaves out film coolant, which gives no
+        # thrust, so the exhaust speed (1978.9 m/s in their file) is averaged over both flows.
+        "mass_flow_kg_s": 6.9988, "exhaust_velocity_m_s": 1936.13,
         "exit_pressure_pa": 106525.5, "exit_area_m2": 0.02987701,
         "throat_area_m2": 0.01515472, "chamber_pressure_pa": 783649.2,
-        "thrust_vacuum_N": 16560.0,
+        # PSAS prints 16.56 kN as "vacuum", but their code reads it at burnout, still in thin air.
+        "thrust_vacuum_N": 16733.3,
         "thrust_model": "F = efficiency * (mdot * ve + pe * Ae) - pa * Ae",
-        "propellant_mass_kg": 242.096, "residual_fraction": 0.02, "gimbal_deg": 0.0,
+        "propellant_mass_kg": 242.096, "residual_fraction": 0.01925, "gimbal_deg": 0.0,
         "throttle": [1.0, 1.0], "restarts": 0,
         "startup_time_s": 0.4, "startup_provenance": "estimated"}
     ideal = (liquid["mass_flow_kg_s"] * liquid["exhaust_velocity_m_s"]
@@ -160,8 +163,12 @@ HYAK_CD = [(0.0, 0.48), (0.05, 0.475), (0.1, 0.455), (0.2, 0.43), (0.3, 0.41), (
            (1.5, 0.48), (1.75, 0.44), (2.0, 0.41), (2.22, 0.394), (2.5, 0.355), (3.0, 0.30)]
 # Above its data, LV3.1 follows Hyak-1's decline, scaled to join at Mach 1.13.
 LV31_EXTRA = [(m, round(c * 0.546 / 0.5646, 3)) for m, c in HYAK_CD if m > 1.13]
-LV4_CD = [(0.0, 0.381), (0.1, 0.381), (0.523, 0.360), (0.963, 0.451), (2.0, 0.351),
-          (2.85, 0.294), (4.7, 0.238)]
+# Printed by make_lv4_drag.py. PSAS's aero_database_demo.csv is 30-45% lower and is not what they flew.
+LV4_CD = [(0.0, 0.599), (0.05, 0.599), (0.1, 0.557), (0.2, 0.524), (0.35, 0.510), (0.6, 0.524),
+          (0.75, 0.550), (0.85, 0.578), (0.9, 0.599), (0.95, 0.607), (1.0, 0.616), (1.05, 0.608),
+          (1.1, 0.600), (1.2, 0.582), (1.3, 0.566), (1.45, 0.545), (1.7, 0.514), (1.95, 0.488),
+          (2.2, 0.466), (2.45, 0.446), (2.7, 0.429), (2.95, 0.414), (3.2, 0.402), (3.45, 0.391),
+          (3.7, 0.382), (3.95, 0.373), (4.2, 0.365), (4.45, 0.358), (4.7, 0.351)]
 
 
 def aero():
@@ -177,8 +184,8 @@ def aero():
                   [0.02, 1.13]),
                 t("hyak1", HYAK_CD, f"published: {HYAK}, figure 25 (RASAero II), read by eye",
                   [0.02, 3.0]),
-                t("lv4", LV4_CD, "published: PSAS liquid-engine-analysis, "
-                  "aero_database_demo.csv. Coarse between Mach 0.96 and 2.0", [0.1, 4.7])],
+                t("lv4", LV4_CD, "published: computed with PSAS liquid-engine-analysis, "
+                  "Aerodynamics_Model.ipynb, at the altitudes where LV4 passes each Mach number", [0.05, 4.7])],
             "parachute_drag": "F = 0.5 rho v^2 cd area, area = pi d^2 / 4 on nominal diameter"}
 
 

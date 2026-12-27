@@ -60,6 +60,8 @@ def vehicle(vid, display, radius, comps, fin, fin_mesh, engine, aero, recovery, 
                  "length_m": round(c["length"], 6), "base_y_m": round(y0, 5),
                  "mass_kg": round(c["mass"], 4), "cg_from_front_m": round(c["cg"], 5),
                  "mass_source": c["mass_source"], "collider": col}
+        if boat_r and c is comps[-1]:
+            entry["aft_radius_m"] = boat_r
         out.append(entry)
         nodes.append((c["id"], c["mesh"], (0, y0, 0), {"component": c["id"]}))
         items.append((c["mass"], x + c["cg"], c["length"], radius, True))
@@ -229,6 +231,8 @@ def lv4():
              "time_to_apogee_s": 164.4, "burnout_s": 33.925, "liftoff_mass_kg": 393.978,
              "dry_mass_kg": 151.882, "burnout_mass_kg": 156.543,
              "liftoff_net_acceleration_g": 2.6558, "max_dynamic_pressure_pa": 126220.0,
+             "max_acceleration_m_s2": 79.2, "rail_exit_speed_m_s": 31.01, "launch_elevation_deg": 89.3,
+             "input_note": "31.0 m/s at rail exit needs an 18.3 m rail; PSAS's current code says 9.8 m",
              "length_m": 8.6464, "liftoff_thrust_N": 14134.3},
             "Unflown student design. Recovery module shortened to reconcile two PSAS files; see "
             "docs/SOURCES.md.",
@@ -273,6 +277,7 @@ def hyak1():
             {"source": "Team's ASTOS and OpenRocket simulations, not a measured flight",
              "launch_altitude_m": 1400.6, "launch_elevation_deg": 84, "rail_m": 5.18,
              "apogee_agl_m": 9256.0, "max_mach": 1.88, "max_speed_m_s": 618.0,
+             "time_to_apogee_s": 40.0, "rail_exit_speed_m_s": 36.1, "max_acceleration_m_s2": 211.0,
              "liftoff_mass_kg": 26.649, "cg_loaded_from_nose_m": 2.24, "cg_burnout_from_nose_m": 1.945,
              "cp_subsonic_from_nose_m": 2.51},
             "Main parachute cd is derived from the published 3.5 m/s descent.",
@@ -304,12 +309,15 @@ def matterhorn():
             [{"id": "reefed", "model": "models/recovery/parachute_main.glb", "diameter_m": 4.5,
               "cd": 0.0427, "lines": 12, "line_length_m": 4.5, "deploy": {"event": "apogee"}},
              {"id": "main", "model": "models/recovery/parachute_main.glb", "diameter_m": 4.5,
-              "cd": 0.604, "lines": 12, "line_length_m": 4.5,
+              "cd": 0.604, "lines": 12, "line_length_m": 4.5, "replaces_previous": True,
               "deploy": {"event": "descent_below_agl", "altitude_m": 200.0}}],
             f"published: {ph.MATT} for length, diameter, planform and subsystem masses. How structure mass "
             "is shared between bays is estimated.",
             {"source": "Team's OpenRocket (3853 m), RockSim (3482 m) and own 6-DOF (3486 m) simulations",
              "launch_altitude_m": 1401.0, "wind_m_s": 2.0, "rail_m": 5.0,
+             "launch_elevation_deg": 84, "rail_exit_speed_m_s": 29.2,
+             "input_note": "Table 9 gives 1011 mbar and 15 C at the 1401 m site: sea-level air",
+             "air_altitude_m": 0.0,
              "apogee_agl_m": 3853.0, "apogee_agl_range_m": [3482.0, 3853.0], "time_to_apogee_s": 28.24,
              "max_speed_m_s": 284.4, "max_acceleration_m_s2": 99.7, "liftoff_mass_kg": 21.96,
              "cg_loaded_from_nose_m": 1.54, "cg_no_motor_from_nose_m": 1.30,
@@ -352,7 +360,10 @@ def parts():
     part("avionics_bay", "Avionics bay", "avionics", 0.3048, 5.0, sh.bay(0.3048, R4, FG, windows=4), FG, p4)
     part("recovery_bay", "Recovery bay", "recovery", 0.82542, 16.0,
          sh.bay(0.82542, R4, w, stripe=(0.3, 0.45, "painted_orange")), AL, p4,
-         parachutes=["parachute_drogue", "parachute_main"])
+         parachutes=["parachute_drogue", "parachute_main"],
+         recovery=[{"id": "drogue", "diameter_m": 1.524, "cd": 0.7854, "deploy": {"event": "apogee"}},
+                   {"id": "main", "diameter_m": 3.048, "cd": 2.2,
+                    "deploy": {"event": "descent_below_agl", "altitude_m": 500.0}}])
     part("rcs_module", "Cold-gas RCS", "rcs", 0.1524, 7.0, sh.rcs_module(0.1524, R4), AL, p4,
          thrusters={"count": 8, "thrust_N": 3.085, "total_impulse_ns": 1014.5})
     part("body_short", "Body tube, short", "structure", 0.3048, 1.6, sh.bay(0.3048, R4, CF), CF, est)

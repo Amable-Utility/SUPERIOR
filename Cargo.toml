@@ -4,3 +4,7 @@ resolver = "3"
 
 [profile.release]
 lto = true
+
+# Flights are too slow to test without this.
+[profile.dev]
+opt-level = 2

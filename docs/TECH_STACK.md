@@ -19,9 +19,9 @@
 - **Scale.** `f64` keeps millimetres at orbital distances. The renderer gets camera-relative `f32`.
 
 Checked on 27 Dec 2026: `rapier3d-f64` with `enhanced-determinism` type-checks for
-`wasm32-unknown-unknown`. The atmosphere and
-wind code gives bit-identical results in WASM and native builds (`node core/check-wasm.mjs`). The rest of
-the core must pass the same check as it is added.
+`wasm32-unknown-unknown`. Whole
+flights give bit-identical results in WASM and native builds (`node core/check-wasm.mjs`). Contacts must
+pass the same check when they are added.
 
 ## Rejected
 | Option | Reason |
@@ -38,7 +38,7 @@ In-process and synchronous, inside a worker so the page never stalls.
 accumulator += frame_time
 while accumulator >= DT:            # DT = 1/240 s
     world.sync_in(commands)         # throttle, staging, parachutes, part changes
-    world.step(DT)
+    world.step()
     accumulator -= DT
 snapshot = world.sync_out()         # transforms, telemetry, events
 render(interpolate(previous, snapshot, accumulator / DT))
@@ -46,8 +46,9 @@ render(interpolate(previous, snapshot, accumulator / DT))
 
 One `step(DT)`:
 1. Sum gravity, thrust, aerodynamics and wind. Update mass, centre of gravity and inertia.
-2. Free flight: RK4 on position, velocity, attitude and spin.
-3. Near ground or other bodies: broad phase, narrow phase, contact solver, position update (Rapier).
+2. Free flight: RK4 on position, velocity, attitude and spin. A step is split when a body spins fast or
+   the air damps it quickly, because one long step would then add or remove motion by itself.
+3. (Not built yet) Near ground or other bodies: broad phase, narrow phase, contact solver, position update (Rapier).
 4. Sleep idle bodies; queue events (burnout, separation, apogee, touchdown, failure).
 
 A body is advanced by either step 2 or step 3 in a tick, never both.

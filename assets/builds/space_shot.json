@@ -30,26 +30,26 @@
  "expected": {
   "provenance": "derived: tools/assetgen/assembly.py; vertical, windless, sea-level launch on a non-rotating Earth with the hyak1 drag table",
   "length_m": 8.6464,
-  "ideal_delta_v_m_s": 2356.5,
+  "ideal_delta_v_m_s": 2332.7,
   "firing_order": [
    {
     "stage": 0,
     "ignition_mass_kg": 381.08,
-    "burnout_mass_kg": 143.82,
-    "twr": 3.62,
+    "burnout_mass_kg": 143.64,
+    "twr": 3.67,
     "cg_from_nose_m": 5.525,
     "cp_from_nose_m": 7.248,
     "static_margin_cal": 5.65,
-    "static_margin_cal_burnout": 6.65,
+    "static_margin_cal_burnout": 6.55,
     "inertia_transverse_kg_m2": 1338.09
    }
   ],
   "vertical_flight": {
-   "apogee_agl_m": 119895.42,
-   "time_to_apogee_s": 179.52,
-   "max_speed_m_s": 1445.44,
-   "max_mach": 4.9,
-   "max_dynamic_pressure_pa": 151490.12
+   "apogee_agl_m": 116436.7,
+   "time_to_apogee_s": 176.58,
+   "max_speed_m_s": 1429.81,
+   "max_mach": 4.85,
+   "max_dynamic_pressure_pa": 154918.04
   },
   "placements": [
    {

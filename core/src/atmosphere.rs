@@ -7,7 +7,7 @@
 //! Pressure and density are continuous everywhere up to 1500 km.
 
 use libm::{exp, log, pow, sqrt};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// Lowest altitude modelled; anything deeper is held at this value.
 pub const FLOOR_M: f64 = -5000.0;
@@ -28,7 +28,8 @@ pub struct Air {
 }
 
 /// How the air behaves around a body, by Knudsen number.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum FlowRegime {
     /// Below 0.01. Ordinary drag tables apply.
     Continuum,
@@ -66,7 +67,7 @@ impl Air {
 }
 
 /// Named layer, for display and events. The physics never branches on it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Region {
     Troposphere,

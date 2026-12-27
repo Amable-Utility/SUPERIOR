@@ -38,7 +38,12 @@ files. If a CAD file is ever copied in, its licence comes with it; get that revi
 - **LV4 length.** The OpenRocket file has a 1.41 m LOX tank, too short for the published 149.7 kg of
   LOX. The optimizer output says 2.15 m. We use that and shorten the recovery module to 0.83 m so the
   total matches the published 8.646 m.
-- **LV4 propellant.** PSAS leaves 2% unburned, so usable propellant is 237.3 kg of 242.1 kg.
+- **LV4 propellant.** Published masses give 237.4 kg burnt of 242.1 kg, over 33.9 s: 7.0 kg/s. PSAS's
+  6.85 kg/s leaves out film coolant, so our exhaust speed is averaged over both flows.
+- **LV4 thrust.** PSAS prints 16.56 kN as "vacuum", but their code reads it at burnout. The same formula
+  gives 16.73 kN in vacuum.
+- **LV4 drag.** Computed by running PSAS's own drag model. Their `aero_database_demo.csv` is 30-45% lower.
+- **Matterhorn air.** The report enters 1011 mbar for a site at 1,401 m. That is sea-level pressure.
 
 ## Left out on purpose
 Propellant mixtures, mixture ratios, chamber temperatures, grain geometry and manufacturing steps

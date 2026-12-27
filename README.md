@@ -31,6 +31,12 @@ Test the simulation core (Rust):
 cargo test
 ```
 
+Fly the reference rockets and compare them with their sources:
+
+```bash
+cargo run --release --example compare
+```
+
 Check that the browser and native builds agree bit for bit (needs the `wasm32-unknown-unknown` target and Node):
 
 ```bash

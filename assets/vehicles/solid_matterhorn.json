@@ -154,7 +154,8 @@
     "shape": "cylinder",
     "radius_m": 0.0612,
     "height_m": 0.05
-   }
+   },
+   "aft_radius_m": 0.05167
   }
  ],
  "fins": {
@@ -215,6 +216,7 @@
    "cd": 0.604,
    "lines": 12,
    "line_length_m": 4.5,
+   "replaces_previous": true,
    "deploy": {
     "event": "descent_below_agl",
     "altitude_m": 200.0
@@ -247,6 +249,10 @@
   "launch_altitude_m": 1401.0,
   "wind_m_s": 2.0,
   "rail_m": 5.0,
+  "launch_elevation_deg": 84,
+  "rail_exit_speed_m_s": 29.2,
+  "input_note": "Table 9 gives 1011 mbar and 15 C at the 1401 m site: sea-level air",
+  "air_altitude_m": 0.0,
   "apogee_agl_m": 3853.0,
   "apogee_agl_range_m": [3482.0, 3853.0],
   "time_to_apogee_s": 28.24,

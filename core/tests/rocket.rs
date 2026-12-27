@@ -1,0 +1,230 @@
+//! The rocket side: assembler and flight, against the asset files and the published sources.
+
+use serde_json::Value;
+use superior_core::environment::Environment;
+use superior_core::rocket::{Build, Catalog};
+use superior_core::world::{Command, EventKind, LaunchPad, Summary, World};
+
+fn close(what: &str, got: f64, want: f64, rel: f64) {
+    assert!((got - want).abs() <= rel * want.abs(), "{what}: got {got}, want {want}");
+}
+
+fn read(path: &str) -> String {
+    std::fs::read_to_string(format!("{}/../assets/{path}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+}
+
+fn json(text: &str) -> Value {
+    serde_json::from_str(text).unwrap()
+}
+
+const BUILDS: [&str; 4] = ["first_flight", "hybrid_hauler", "two_step", "space_shot"];
+const VEHICLES: [&str; 4] = ["sounding_lv31", "solid_hyak1", "solid_matterhorn", "liquid_lv4"];
+
+#[test]
+fn builds_match_the_reference_assembler() {
+    let catalog = Catalog::bundled();
+    for id in BUILDS {
+        let text = read(&format!("builds/{id}.json"));
+        let want = json(&text)["expected"].clone();
+        let rocket = catalog.assemble(&Build::from_json(&text).unwrap()).unwrap();
+        let got = serde_json::to_value(rocket.report()).unwrap();
+        assert!((got["length_m"].as_f64().unwrap() - want["length_m"].as_f64().unwrap()).abs() < 1e-4);
+        close(
+            "delta-v",
+            got["ideal_delta_v_m_s"].as_f64().unwrap(),
+            want["ideal_delta_v_m_s"].as_f64().unwrap(),
+            1e-3,
+        );
+        let (a, b) = (got["firing_order"].as_array().unwrap(), want["firing_order"].as_array().unwrap());
+        assert_eq!(a.len(), b.len());
+        for (a, b) in a.iter().zip(b) {
+            for (key, want) in b.as_object().unwrap() {
+                let diff = (a[key].as_f64().unwrap() - want.as_f64().unwrap()).abs();
+                assert!(diff < 0.0051, "{id} {key}: {} vs {want}", a[key]);
+            }
+        }
+    }
+}
+
+#[test]
+fn vehicles_match_their_files() {
+    let catalog = Catalog::bundled();
+    for id in VEHICLES {
+        let text = read(&format!("vehicles/{id}.json"));
+        let d = json(&text)["derived"].clone();
+        let r = catalog.vehicle(&text).unwrap();
+        for (state, left) in [("loaded", r.full_tanks()), ("burnout", vec![0.0])] {
+            let m = r.mass(0..1, &left);
+            close(id, m.mass, d[state]["mass_kg"].as_f64().unwrap(), 1e-4);
+            close(id, m.station, d[state]["cg_from_nose_m"].as_f64().unwrap(), 1e-4);
+            close(id, m.transverse, d[state]["inertia_transverse_kg_m2"].as_f64().unwrap(), 1e-3);
+            close(id, m.axial, d[state]["inertia_axial_kg_m2"].as_f64().unwrap(), 1e-2);
+        }
+        let (slope, cp) = superior_core::aero::centre_of_pressure(&r, 0..1, 0.0);
+        close(id, slope, d["normal_force_slope_per_rad"].as_f64().unwrap(), 1e-3);
+        close(id, cp, d["cp_from_nose_m"].as_f64().unwrap(), 1e-4);
+    }
+}
+
+fn pad(rail_length_m: f64, elevation_deg: f64) -> LaunchPad {
+    LaunchPad { latitude_deg: 32.94, longitude_deg: -106.92, rail_length_m, elevation_deg, azimuth_deg: 0.0 }
+}
+
+fn to_ground(mut w: World) -> (Summary, Vec<EventKind>, World) {
+    w.sync_in(&[Command::Ignite]);
+    while !w.finished() && w.time() < 4000.0 {
+        w.step();
+    }
+    let events = w.sync_out().events.iter().map(|e| e.kind).collect();
+    (*w.summary(), events, w)
+}
+
+/// Straight up in still air, the full simulation must agree with the simple point-mass estimate.
+#[test]
+fn vertical_flights_match_the_point_mass_estimate() {
+    let catalog = Catalog::bundled();
+    for id in BUILDS {
+        let text = read(&format!("builds/{id}.json"));
+        let want = json(&text)["expected"]["vertical_flight"].clone();
+        let rocket = catalog.assemble(&Build::from_json(&text).unwrap()).unwrap();
+        let mut w = World::new(rocket, Environment::earth("calm", 0.0).unwrap(), pad(9.8, 90.0));
+        w.autopilot.staging_delay_s = 0.0;
+        let (s, events, _) = to_ground(w);
+        println!("{id}: {:.0} m, point mass {}, {events:?}", s.apogee_m, want["apogee_agl_m"]);
+        close(id, s.apogee_m, want["apogee_agl_m"].as_f64().unwrap(), 0.02);
+        close(id, s.max_mach, want["max_mach"].as_f64().unwrap(), 0.02);
+    }
+}
+
+// ---- against the published sources ----
+//
+// Nothing in the simulation is adjusted to pass these. Where a limit is wide, TRACKING.md says why.
+
+fn reference(id: &str, elevation: f64, wind: &str) -> (Value, Summary) {
+    let text = read(&format!("vehicles/{id}.json"));
+    let r = json(&text)["reference_flight"].clone();
+    let ground = r["air_altitude_m"].as_f64().or(r["launch_altitude_m"].as_f64()).unwrap();
+    let rocket = Catalog::bundled().vehicle(&text).unwrap();
+    let env = Environment::earth(wind, ground).unwrap();
+    let (s, _, _) = to_ground(World::new(rocket, env, pad(r["rail_m"].as_f64().unwrap(), elevation)));
+    (r, s)
+}
+
+#[test]
+fn lv31_flies_as_published() {
+    let (r, s) = reference("sounding_lv31", 90.0, "calm");
+    close("apogee", s.apogee_m, r["apogee_agl_m"].as_f64().unwrap(), 0.01);
+    close("time", s.apogee_time_s, r["time_to_apogee_s"].as_f64().unwrap(), 0.01);
+    close("speed", s.max_speed_m_s, r["max_speed_m_s"].as_f64().unwrap(), 0.01);
+    close("Mach", s.max_mach, r["max_mach"].as_f64().unwrap(), 0.01);
+    close("touchdown", s.touchdown_speed_m_s.unwrap(), r["ground_hit_speed_m_s"].as_f64().unwrap(), 0.02);
+}
+
+#[test]
+fn matterhorn_lands_inside_the_teams_own_spread() {
+    let (r, s) = reference("solid_matterhorn", 84.0, "light");
+    let range = r["apogee_agl_range_m"].as_array().unwrap();
+    assert!(s.apogee_m > range[0].as_f64().unwrap() && s.apogee_m < range[1].as_f64().unwrap());
+}
+
+#[test]
+fn hyak1_and_lv4_are_no_further_off_than_recorded() {
+    let (r, s) = reference("solid_hyak1", 84.0, "calm");
+    close("Hyak-1 apogee", s.apogee_m, r["apogee_agl_m"].as_f64().unwrap(), 0.13);
+    let (r, s) = reference("liquid_lv4", 89.3, "calm");
+    close("LV4 apogee", s.apogee_m, r["apogee_agl_m"].as_f64().unwrap(), 0.09);
+    close("LV4 max q", s.max_dynamic_pressure_pa, r["max_dynamic_pressure_pa"].as_f64().unwrap(), 0.02);
+}
+
+// ---- behaviour ----
+
+fn world(id: &str, wind: &str, elevation: f64) -> World {
+    let build = Build::from_json(&read(&format!("builds/{id}.json"))).unwrap();
+    let rocket = Catalog::bundled().assemble(&build).unwrap();
+    World::new(rocket, Environment::earth(wind, 0.0).unwrap(), pad(9.8, elevation))
+}
+
+fn run(w: &mut World, seconds: f64) {
+    let end = w.time() + seconds;
+    while w.time() < end {
+        w.step();
+    }
+}
+
+#[test]
+fn stands_still_until_lit() {
+    let mut w = world("first_flight", "jet_stream", 85.0);
+    let before = w.sync_out().bodies[0].position_scene_m;
+    run(&mut w, 20.0);
+    let s = w.sync_out();
+    assert!((s.bodies[0].position_scene_m - before).norm() < 1e-6);
+    assert!(s.events.is_empty() && s.bodies[0].telemetry.unwrap().speed_m_s < 1e-6);
+}
+
+#[test]
+fn a_stable_rocket_turns_into_the_wind() {
+    let mut w = world("first_flight", "jet_stream", 90.0);
+    w.sync_in(&[Command::Ignite]);
+    run(&mut w, 4.0);
+    let nose = w.sync_out().bodies[0].attitude_scene.rotate(superior_core::math::vec3(0.0, 1.0, 0.0));
+    let [e, n, _] = w.environment.wind.at(100.0);
+    // Scene z points south.
+    let into_wind = -(nose.x * e - nose.z * n) / e.hypot(n);
+    assert!(into_wind > 0.01, "nose {nose:?}, wind east {e} north {n}");
+}
+
+#[test]
+fn repeats_exactly() {
+    let fly = || {
+        let mut w = world("two_step", "jet_stream", 86.0);
+        w.sync_in(&[Command::Ignite]);
+        run(&mut w, 60.0);
+        serde_json::to_string(&w.sync_out()).unwrap()
+    };
+    assert_eq!(fly(), fly());
+}
+
+#[test]
+fn solids_cannot_be_stopped_but_liquids_can() {
+    for (id, stops) in [("first_flight", false), ("space_shot", true)] {
+        let mut w = world(id, "calm", 90.0);
+        w.sync_in(&[Command::Ignite]);
+        run(&mut w, 2.0);
+        w.sync_in(&[Command::Throttle { level: f64::NAN }, Command::Shutdown]);
+        run(&mut w, 0.5);
+        let s = w.sync_out();
+        assert_eq!(s.bodies[0].engine_on, !stops, "{id}");
+        assert!(s.bodies[0].propellant_kg.is_finite());
+    }
+}
+
+#[test]
+fn staging_neither_makes_nor_loses_motion() {
+    let mut w = world("two_step", "calm", 88.0);
+    w.autopilot.staging = false;
+    w.sync_in(&[Command::Ignite]);
+    run(&mut w, 12.0);
+    let whole = w.sync_out().bodies[0].clone();
+    w.sync_in(&[Command::Stage, Command::Shutdown]);
+    w.step();
+    let s = w.sync_out();
+    assert_eq!(s.bodies.len(), 2);
+    close("mass", s.bodies.iter().map(|b| b.mass_kg).sum(), whole.mass_kg, 1e-3);
+    for b in &s.bodies {
+        // Both halves still share the point where the complete rocket's tail was.
+        assert!((b.position_planet_m - s.bodies[0].position_planet_m).norm() < 0.02);
+        close("speed", b.telemetry.unwrap().speed_m_s, whole.telemetry.unwrap().speed_m_s, 0.02);
+    }
+}
+
+#[test]
+fn bad_builds_are_explained() {
+    let c = Catalog::bundled();
+    let check = |t: &str| c.check(&Build::from_json(t).unwrap());
+    assert_eq!(check(r#"{"stages":[{"stack":["warp_core"]}]}"#), ["unknown part: warp_core"]);
+    let no_engine = check(r#"{"stages":[{"stack":["nose_von_karman","body_long"]}]}"#);
+    assert_eq!(
+        no_engine,
+        ["stage 1 needs exactly one engine", "add a recovery bay, or the rocket cannot land"]
+    );
+}

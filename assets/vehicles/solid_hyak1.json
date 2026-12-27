@@ -118,7 +118,8 @@
     "shape": "cylinder",
     "radius_m": 0.05842,
     "height_m": 0.0508
-   }
+   },
+   "aft_radius_m": 0.0515
   }
  ],
  "fins": {
@@ -214,6 +215,9 @@
   "apogee_agl_m": 9256.0,
   "max_mach": 1.88,
   "max_speed_m_s": 618.0,
+  "time_to_apogee_s": 40.0,
+  "rail_exit_speed_m_s": 36.1,
+  "max_acceleration_m_s2": 211.0,
   "liftoff_mass_kg": 26.649,
   "cg_loaded_from_nose_m": 2.24,
   "cg_burnout_from_nose_m": 1.945,

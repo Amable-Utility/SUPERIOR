@@ -2,7 +2,13 @@
 //! `core/check-wasm.mjs` compares the WASM value with the one from `tests/environment.rs`.
 
 use superior_core::atmosphere::{Atmosphere, SolarActivity};
+use superior_core::environment::Environment;
+use superior_core::rocket::{Build, Catalog};
 use superior_core::wind::Wind;
+use superior_core::world::{Command, LaunchPad, World};
+
+const BUILDS: [&str; 2] =
+    [include_str!("../../assets/builds/two_step.json"), include_str!("../../assets/builds/space_shot.json")];
 
 #[unsafe(no_mangle)]
 pub extern "C" fn fingerprint() -> u64 {
@@ -27,6 +33,30 @@ pub extern "C" fn fingerprint() -> u64 {
             add(a.viscosity_pa_s);
             wind.at(z).into_iter().for_each(&mut add);
         }
+    }
+    // Whole flights: launch, staging, parachutes and landing.
+    for text in BUILDS {
+        let rocket = Catalog::bundled().assemble(&Build::from_json(text).unwrap()).unwrap();
+        let pad = LaunchPad {
+            latitude_deg: 32.94,
+            longitude_deg: -106.92,
+            rail_length_m: 9.8,
+            elevation_deg: 86.0,
+            azimuth_deg: 40.0,
+        };
+        let mut world = World::new(rocket, Environment::earth("jet_stream", 1400.0).unwrap(), pad);
+        world.sync_in(&[Command::Ignite]);
+        while !world.finished() && world.time() < 2000.0 {
+            world.step();
+            if ((world.time() * 240.0) as u64).is_multiple_of(240) {
+                for b in world.sync_out().bodies {
+                    let (p, q) = (b.position_planet_m, b.attitude_scene);
+                    [p.x, p.y, p.z, q.w, q.x, q.y, q.z, b.mass_kg].into_iter().for_each(&mut add);
+                }
+            }
+        }
+        add(world.time());
+        add(world.summary().apogee_m);
     }
     hash
 }

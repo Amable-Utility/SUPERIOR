@@ -6,8 +6,8 @@
   {
    "path": "aero/drag.json",
    "kind": "data",
-   "bytes": 2099,
-   "sha256": "8f1fecfb67d19e4bdb108623076a3a40ca281225166bbb8037464178139dfa19"
+   "bytes": 2535,
+   "sha256": "23adb60d192aedcbd567a2d6a1903de79325a41f31ff600ba181c9b36aecb53a"
   },
   {
    "path": "builds/first_flight.json",
@@ -25,7 +25,7 @@
    "path": "builds/space_shot.json",
    "kind": "data",
    "bytes": 1989,
-   "sha256": "1324fe3b2a78f6349b8a46bb29742803b69d22ba5f912393991c23d8d3ab169a"
+   "sha256": "a30e7ba967853c9dad332e1bbd36c8963a28713a638c714fccd321dc019f98d2"
   },
   {
    "path": "builds/two_step.json",
@@ -517,14 +517,14 @@
   {
    "path": "parts/catalogue.json",
    "kind": "data",
-   "bytes": 10804,
-   "sha256": "5cea40353e7a7529d061baee24432c36dc50759a799d6c74eb1dbae5b397bd22"
+   "bytes": 11113,
+   "sha256": "441d2f97a389f86b41207bc940ad4d96f17f3057ecfdfbd7a66c7eead7e1b9a1"
   },
   {
    "path": "propulsion/engines.json",
    "kind": "data",
-   "bytes": 5292,
-   "sha256": "ff3379ad4e625df8041da7ca4bf8fbf12556706681a6dab14cba7b36647bc105"
+   "bytes": 5289,
+   "sha256": "f3196d64653a94b3afdf348abf64e37c2ad8537a4a959c4854b76ee3fc23366e"
   },
   {
    "path": "propulsion/propellants.json",
@@ -535,20 +535,20 @@
   {
    "path": "vehicles/liquid_lv4.json",
    "kind": "data",
-   "bytes": 6874,
-   "sha256": "8543d869c197b0505b3340e7a34612b70dc52ff12356695893389ee2a786efb3"
+   "bytes": 7065,
+   "sha256": "f37f84f7b45601b90273abc5642156124899d74ab32cc5b148d6efd0142f638d"
   },
   {
    "path": "vehicles/solid_hyak1.json",
    "kind": "data",
-   "bytes": 5625,
-   "sha256": "f889078740c8750c2ac258520bfdcfd48ee7dd09d6a0621d401c671e14697937"
+   "bytes": 5745,
+   "sha256": "5eccd77ef991cbf2ccf3b0d4a3746e615216a8b8006963425b29c9bbeed8148a"
   },
   {
    "path": "vehicles/solid_matterhorn.json",
    "kind": "data",
-   "bytes": 6516,
-   "sha256": "5a901b30d0580d0e22b5ef2862a7d12e85406fef9de03a9bd9fc9cc4eeed49f6"
+   "bytes": 6746,
+   "sha256": "11e278d1fd4d970eb8bdfca36d7fba84f4949116e319fa5578b535f4b3c9d5d8"
   },
   {
    "path": "vehicles/sounding_lv31.json",

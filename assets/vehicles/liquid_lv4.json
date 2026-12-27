@@ -280,6 +280,10 @@
   "burnout_mass_kg": 156.543,
   "liftoff_net_acceleration_g": 2.6558,
   "max_dynamic_pressure_pa": 126220.0,
+  "max_acceleration_m_s2": 79.2,
+  "rail_exit_speed_m_s": 31.01,
+  "launch_elevation_deg": 89.3,
+  "input_note": "31.0 m/s at rail exit needs an 18.3 m rail; PSAS's current code says 9.8 m",
   "length_m": 8.6464,
   "liftoff_thrust_N": 14134.3
  }

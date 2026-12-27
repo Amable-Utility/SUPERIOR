@@ -166,7 +166,10 @@ def summarise(build, parts, engines, drag):
         items = [m for s in above for m in s["dry"] + s["loads"]]
         m, cg, long, axial = ph.mass_properties(items)
         burnt = [m2 for s in above for m2 in s["dry"]] + [l for s in above[:-1] for l in s["loads"]]
-        burnt += [(l[0] * (1 - above[-1]["usable"]), *l[1:]) for l in above[-1]["loads"]]
+        left = 1 - above[-1]["usable"]  # leftover liquid settles at the bottom of its tank
+        full = left if above[-1]["engine"]["type"] == "liquid" else 1
+        burnt += [(m0 * left, x + length * (1 - full) / 2, length * full, *rest)
+                  for m0, x, length, *rest in above[-1]["loads"]]
         m1, cg1, _, _ = ph.mass_properties(burnt)
         cn, moment = 2.0, 2.0 * 0.5 * nose
         for si, f in fins:

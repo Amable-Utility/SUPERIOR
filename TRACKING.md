@@ -4,7 +4,9 @@ Update this file whenever something is finished, decided or found broken.
 Status: `done`, `next`, `todo`, `blocked`.
 
 ## Now
-**Phase 2, the Rust flight core: started.** The atmosphere layer is done. Next up is the build assembler.
+**Phase 2, the Rust flight core: flies launch to landing.** Next: ground contacts (Rapier) and gusts.
+Rule for this phase (owner): prove the world physics alone, then compare rockets with their sources and
+trace every mismatch. Never tune to match.
 
 ## Assets
 | Item | Status | Where |
@@ -29,51 +31,82 @@ Status: `done`, `next`, `todo`, `blocked`.
 | Cargo workspace | done, `core/` |
 | Atmosphere: `Atmosphere::at(h)` for temperature, pressure, density, speed of sound, mean free path | done, `core/src/atmosphere.rs` |
 | Steady wind by height | done, `core/src/wind.rs` |
-| Build assembler matching `assembly.py` | next |
-| `World` with command queue, fixed `step(dt)`, event buffer | todo |
-| 6-DOF flight: gravity harmonics, rotation, thrust, drag, lift, damping, using the air and wind above | todo |
-| Free-molecular drag for thin air (`Air::flow_regime` already says when) | todo |
+| World physics without rockets: gravity, rotating Earth, free bodies | done, `earth.rs`, `environment.rs`, `body.rs` |
+| Build assembler matching `assembly.py` | done, `core/src/rocket.rs` |
+| Engines | done, `core/src/propulsion.rs` |
+| Air forces at any angle, spin damping, parachutes | done, `core/src/aero.rs` |
+| `World`: commands, fixed step, rail, staging, events, snapshot | done, `core/src/world.rs` |
+| Comparison with the sources | done, `cargo run --release --example compare` |
+| Rapier contacts: pad, ground, stage separation, tip-over | next. For now a body stops where it touches down |
 | Seeded Dryden turbulence | todo |
-| Rapier contacts: pad, rail, ground, stage separation, landing | todo |
-| Regression tests against the reference flights | todo |
-| WASM build running in a Web Worker | todo |
+| Free-molecular drag for thin air (`Air::flow_regime` already says when) | todo |
+| Drag worked out from the actual parts | todo |
+| WASM build running in a Web Worker | todo. The core already gives identical results in WASM |
 
-## Accuracy checks
-| Check | Ours | Source | Status |
-|---|---|---|---|
-| LV3.1 apogee | 4745 m | 4727 m (OpenRocket) | within 0.4% |
-| LV3.1 maximum Mach | 1.135 | 1.133 | within 0.2% |
-| LV3.1 centre of pressure | 2.737 m | 2.735 m | match |
-| LV3.1 centre of gravity, loaded | 2.437 m | 2.375 m | 1.6% of length |
-| LV3.1 transverse inertia, loaded | 37.0 kg m2 | 48.7 kg m2 | **24% low, open** |
-| Hyak-1 stability, loaded / burnout | 2.15 / 4.65 cal | 2.3 / 4.85 cal (UVic plot) | close |
-| Hyak-1 maximum Mach | 1.97 | 1.88 | 5% high |
-| Hyak-1 apogee | 10.46 km | 9.26 km | **13% high, open** |
-| Matterhorn apogee | 3779 m | 3482-3853 m (three EPFL simulations) | in range |
-| Matterhorn maximum speed | 316 m/s | 263-284 m/s | **11% high, open** |
-| Matterhorn centre of pressure | 1.850 m | 1.919 m | 2.6% of length |
-| LV4 maximum dynamic pressure | 130.8 kPa | 126.2 kPa | within 4% |
-| LV4 apogee | 128.6 km | 100.3 km | **too high, open** |
-| Air below 86 km | - | US76 published values | within 0.1% |
-| Air density at 110-500 km, average Sun | - | Vallado's table | within 30% |
-| Browser and native air and wind values | - | each other | bit-identical |
+Speed: about 3 microseconds per step natively, so a 5-minute flight takes 0.2 s.
 
-All "ours" flights are vertical point-mass estimates, not the real core. The sources are themselves
-simulations, not measured flights.
+## World physics checks (no rocket involved)
+`cargo test --test world`. All pass.
+
+| Check | Ours | Expected |
+|---|---|---|
+| 400 km orbit returns to its start | 5 micrometres off after 93 minutes | exact |
+| Orbit plane turned by Earth's bulge | 0.9905 deg/day | 0.9854 (first-order theory) |
+| Eastward drift of a dropped body, latitude 0 / 45 / 80 | 0.6956 / 0.4910 / 0.1205 m | 0.6972 / 0.4908 / 0.1201 m |
+| Gravity at the surface, all latitudes | - | WGS-84, within 0.002% |
+| Swing period of a finned body | 0.355431 s | 0.355431 s |
+| Free wobble while spinning at 19 rev/s for 60 s | 0.3 -> 0.299998 rad/s | unchanged |
+| Air below 86 km | - | US76, within 0.1% |
+| Air density at 110-500 km, average Sun | - | Vallado's table, within 30% |
+| Browser and native, whole flights | - | bit-identical |
+
+## Rocket checks against their sources
+Full 6-DOF flights with each team's own launch inputs. The sources are simulations too, not measured
+flights.
+
+| Rocket | Value | Ours | Source | Difference |
+|---|---|---|---|---|
+| LV3.1 | apogee | 4747 m | 4727 m | +0.4% |
+| | maximum speed | 374.8 m/s | 373.8 m/s | +0.3% |
+| | time to apogee | 29.93 s | 29.84 s | +0.3% |
+| | landing speed, no wind | - | 5.12 m/s | within 2% |
+| | transverse inertia, loaded | 37.0 kg m2 | 48.7 kg m2 | **-24%, open** |
+| Matterhorn | apogee | 3550 m | 3482, 3486, 3853 m | in range |
+| | maximum speed | 313 m/s | 263-284 m/s | **+10%, open** |
+| LV4 | apogee | 107.9 km | 100.3 km | **+7.6%, open** (was +28%) |
+| | maximum dynamic pressure | 124.7 kPa | 126.2 kPa | -1.2% |
+| | thrust at burnout | 16.57 kN | 16.56 kN | +0.1% |
+| Hyak-1 | apogee | 10.35 km | 9.26 km | **+12%, open** |
+| | maximum speed | 649 m/s | 618 m/s | **+5%, open** |
+| | stability, loaded / burnout | 2.15 / 4.65 cal | 2.3 / 4.85 cal | close |
+
+### What caused each mismatch
+| Found | Where the fault was | Fixed |
+|---|---|---|
+| Wobble faded by itself at high spin | world physics (step too long) | yes, long steps are split |
+| LV4 drag 30-45% too low: we had copied PSAS's demo table, not the model they flew | source input | yes, `make_lv4_drag.py` |
+| LV4 engine: "vacuum" thrust was really thrust at burnout; film-coolant loss was missing | source input | yes |
+| LV3.1 landed 5% too fast: the main parachute replaced the drogue instead of joining it | rocket system | yes |
+| Leftover liquid spread along the whole tank at burnout | rocket system (`assembly.py`) | yes |
+| Matterhorn: EPFL entered 1011 mbar at a 1,401 m site, which is sea-level air | source input | flown with their input; real air gives 3750 m |
+| LV4 rail exit 22.8 against 31.0 m/s: their result needs an 18.3 m rail, their code says 9.8 m | source disagrees with itself | no, kept 9.8 m |
 
 ## Known issues
-1. **LV4 and Hyak-1 fly too high.** Their teams simulated inclined launches; ours goes straight up.
-   LV4 also has a coarse 6-point drag table. How much each cause contributes is not known. Re-test with
-   the 6-DOF core before trusting LV4, Hyak-1 or Space Shot altitudes.
-2. **LV3.1 inertia disagrees with OpenRocket.** Cause not confirmed. Compare again once the core exists.
-3. **Player builds all borrow the Hyak-1 drag table** (real data to Mach 3, held constant above).
+1. **Hyak-1 flies 12% too high, cause not found.** Launch tilt explains only about 1%. From the report's
+   own burnout speed and height, our drag gives 9.3-9.5 km against its 9.26 km, so the gap opens during
+   the burn. Sea-level air, as in Matterhorn's case, would bring apogee, time and Mach within about 1%,
+   but the report says the real site altitude was used, so this is a suspicion only. Our thrust curve was
+   read from a plot by eye.
+2. **LV4 is still 7.6% high.** Not yet modelled: PSAS's wind, thruster firings and extra drag at an angle.
+3. **Matterhorn's thrust curve shape is estimated** (its impulse, burn time and masses are not). That may
+   explain the high maximum speed; a 5.4 s burn, as in an older listing, lowers it to about 300 m/s.
+4. **LV3.1 inertia disagrees with OpenRocket.** Cause not confirmed. It does not affect the values above.
+5. **Player builds all borrow the Hyak-1 drag table** (real data to Mach 3, held constant above).
    LV3.1 drag above Mach 1.13 is that same table, scaled.
-   The core needs a drag build-up from the actual parts.
-4. **Matterhorn's thrust curve shape is estimated** (its impulse, burn time and masses are not).
-   That may explain the high maximum speed.
-5. **The atmosphere is an average.** Below 86 km there is no weather, season or latitude. Above it, solar
+6. **The atmosphere is an average.** Below 86 km there is no weather, season or latitude. Above it, solar
    activity is modelled, but day and night, season and latitude are averaged out. Matters for orbits,
    not for suborbital flights.
+7. **The ground is a level surface** at the launch site's height. Terrain is not used yet.
 
 ## Log
 - **2026-12-27** Read the handoff and idea files. Studied PSAS and OpenRocket sources. Chose the
@@ -84,3 +117,7 @@ simulations, not measured flights.
 - **2026-12-27** Added the atmosphere layer as the first part of the Rust core: US76 below 86 km and
   NRLMSISE-00 above, plus steady wind. Replaced the old upper-air table, which gave zero pressure and
   a constant speed of sound above 86 km. Reference flights did not change noticeably.
+- **2026-12-27** Built and proved the world physics on its own, then the rocket system on top of it:
+  assembler, engines, air forces, parachutes, staging and `World`. Compared all four reference rockets
+  with their sources and traced the mismatches. LV4's error fell from 28% to 8%, all from wrong source
+  data. An earlier guess, that tilted launches explain the high altitudes, was wrong.

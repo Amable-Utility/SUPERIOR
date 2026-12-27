@@ -104,7 +104,9 @@ def test_liquid_engine_agrees_with_source():
     e = ENGINES["liquid_lfe_14kn"]
     assert e["efficiency"] == pytest.approx(1, abs=0.02)
     pa = env.us76(1384.4)[1]
-    assert assembly.thrust(e, 1, pa) == pytest.approx(14134.3, rel=0.02)
+    assert assembly.thrust(e, 1, pa) == pytest.approx(14134.3, rel=0.005)
+    # PSAS's "vacuum" thrust, read at burnout near 20 km. Not used to set the preset.
+    assert assembly.thrust(e, 1, env.us76(20000)[1]) == pytest.approx(16560, rel=0.005)
 
 
 @pytest.mark.parametrize("motor,impulse", [("solid_n2501", 15282.5), ("solid_n3800", 17631.7),
@@ -152,7 +154,6 @@ def test_lv31_against_openrocket():
 
 
 def test_lv4_against_psas():
-    """Apogee is not asserted: a vertical point mass overshoots PSAS's 6-DOF result."""
     v = load("vehicles/liquid_lv4.json")
     r, d, e = v["reference_flight"], v["derived"], ENGINES["liquid_lfe_14kn"]
     assert v["length_m"] == pytest.approx(r["length_m"], abs=1e-3)
@@ -160,7 +161,10 @@ def test_lv4_against_psas():
     usable = 242.096 * (1 - e["residual_fraction"])
     assert r["liftoff_mass_kg"] - usable == pytest.approx(r["burnout_mass_kg"], rel=0.005)
     f = assembly.ascend([(e, usable, 393.978)], v["reference_area_m2"], DRAG["lv4"], 1384.4)
-    assert f["max_dynamic_pressure_pa"] == pytest.approx(r["max_dynamic_pressure_pa"], rel=0.05)
+    assert usable / e["mass_flow_kg_s"] == pytest.approx(r["burnout_s"], rel=0.001)
+    assert f["max_dynamic_pressure_pa"] == pytest.approx(r["max_dynamic_pressure_pa"], rel=0.02)
+    # A vertical point mass must overshoot PSAS's 6-DOF result a little.
+    assert 1.0 < f["apogee_agl_m"] / r["apogee_agl_m"] < 1.10
 
 
 def solid_flight(v):
