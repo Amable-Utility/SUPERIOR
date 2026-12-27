@@ -6,7 +6,8 @@ import { balanced, machine, places, saveSetup, savedSetup, siteFor } from '../dr
 import { Controller, type Pad } from '../gamepad.ts';
 import type { App } from '../main.ts';
 import { timePick } from './time.ts';
-import { Whirr } from '../sound.ts';
+import { BEACH_M, Whirr, ambience } from '../sound.ts';
+import { WIND } from '../view/site.ts';
 import { choice, clock, far, h, icon, iconButton, mass, num } from '../ui.ts';
 import { clamp } from '../view/math.ts';
 import type { CameraMode } from '../view/view.ts';
@@ -99,7 +100,7 @@ export function droneScreen(app: App, root: HTMLElement) {
   const left = stick('Left stick', ['Up', 'Turn right', 'Down', 'Turn left'], (x, y) => { hand.yaw = x; hand.throttle = y; }), right = stick('Right stick', ['Forward', 'Right', 'Back', 'Left'], (x, y) => { hand.roll = x; hand.pitch = y; });
   const fly = h('button', { type: 'button', class: 'primary big', onclick: () => upOrDown() }, 'Take off'), engines = h('button', { type: 'button', onclick: () => startStop() }, 'Start fans'), again = h('button', { type: 'button', onclick: () => void ready() }, 'Back to start');
   const modes = choice<FlyMode>('Flight mode', [['steady', 'Steady'], ['tilt', 'Tilt'], ['manual', 'Manual']], m => setMode(m)), cams = choice<CameraMode>('Camera', [['chase', 'Follow'], ['onboard', 'On board'], ['ground', 'Pilot']], m => setCam(m));
-  const mute = iconButton('sound', 'Sound off', () => { sound.on = !sound.on; mute.replaceChildren(icon(sound.on ? 'sound' : 'mute') as unknown as Node); mute.setAttribute('aria-label', sound.on ? 'Sound off' : 'Sound on'); mute.title = sound.on ? 'Sound off' : 'Sound on'; });
+  const mute = iconButton('sound', 'Sound off', () => { sound.on = ambience.on = !sound.on; hear(0); mute.replaceChildren(icon(sound.on ? 'sound' : 'mute') as unknown as Node); mute.setAttribute('aria-label', sound.on ? 'Sound off' : 'Sound on'); mute.title = sound.on ? 'Sound off' : 'Sound on'; });
   const state = h('span', {}), modeHint = h('p', { class: 'hint' });
   const rows: [string, string, string][] = [['Left stick up, down', 'W, S', 'Climb, sink'], ['Left stick sideways', 'A, D', 'Turn'], ['Right stick', 'Arrow keys', 'Fly forward, back, sideways'], ['✕', 'F', 'Start or stop the fans'], ['△', 'T', 'Take off or land by itself'], ['□', 'M', 'Next flight mode'], ['○', 'C', 'Next camera'], ['D-pad up, down', 'R, V', 'Lean the camera'], ['Options', 'Backspace', 'Back to start']];
   const helpBox = h('dialog', { class: 'keys', 'aria-label': 'Controls' }, h('h2', {}, 'Controls'), h('p', { class: 'hint' }, 'Same layout as most drone transmitters (mode 2). Plug the PS4 controller in by USB or pair it by Bluetooth, then press any button. On the ground, holding the left stick down for a second also stops the fans.'),
@@ -145,7 +146,7 @@ export function droneScreen(app: App, root: HTMLElement) {
     const l = await core.droneReady(setup.loading, siteFor(setup), fieldSolids(places.find(p => p.id === setup.site)!)); if (mine !== visit || !here) return;
     look = l; touched = packed = false; saveSetup(setup); title.textContent = ''; view.gaze = -0.15; view.setLive(false);
     if (!same) { void weigh(false); view.flyer = l; view.field.blow(setup.wind); try { await view.setField(places.find(p => p.id === setup.site)!, l); } catch (e) { app.say(`The scenery did not load. ${(e as Error).message}`); } if (mine !== visit) return; setCam(cam); }
-    view.flyer = l; draw(true); fit(); view.redraw();
+    view.flyer = l; draw(true); fit(); view.redraw(); hear(0);
   }
 
   // ---- flying ----
@@ -183,6 +184,7 @@ export function droneScreen(app: App, root: HTMLElement) {
       const was = look; look = l; view.flyer = l;
       for (const e of l.events) { const t = news[e]; if (t) say(t); if (e === 'hit_ground' || e === 'hit_object' || e === 'tipped_over') pad?.rumble(1, 500); else if (e === 'landed') pad?.rumble(0.3, 120); }
       sound.set(l.fans.map(f => f.rpm), view.mode === 'onboard' ? 0.5 : view.mode === 'ground' ? Math.hypot(l.position.x, l.position.y, l.position.z) : view.dist);
+      hear(Math.hypot(l.velocity.x, l.velocity.y, l.velocity.z));
       const turning = l.fans.some(f => f.rpm > 1) || [l, ...l.pieces ?? []].some(({ velocity: u }) => Math.hypot(u.x, u.y, u.z) > 0.02);
       if (!on() && !turning) { view.setLive(false); if (l.phase === 'off') touched = false; sound.set([0, 0, 0, 0], 1e6); }
       draw(was?.phase !== l.phase);
@@ -209,6 +211,11 @@ export function droneScreen(app: App, root: HTMLElement) {
     if (on() || touched || p === 'crashed') map.fans(l.fans);
   }
 
+  /** What the place sounds like from where the camera is. The fans are too quiet to scare the birds. */
+  function hear(speed_m_s: number) {
+    const e = view.ears; ambience.set({ surface: places.find(p => p.id === setup.site)!.surface, time: view.time, wind: WIND[setup.wind], height_m: e.y, speed_m_s: view.mode === 'onboard' ? speed_m_s : view.mode === 'chase' ? speed_m_s * 0.4 : 0, beach_m: BEACH_M - e.x, noisy: false });
+  }
+
   function fit() {
     const small = innerWidth <= 760, b = controls.getBoundingClientRect(), r = read.getBoundingClientRect(); title.style.bottom = `${innerHeight - b.top + 14}px`;
     root.style.setProperty('--low', `${b.height}px`);
@@ -219,10 +226,10 @@ export function droneScreen(app: App, root: HTMLElement) {
   const keyUp = (e: KeyboardEvent) => { down.delete(e.key.toLowerCase()); }, letGo = () => down.clear();
   return {
     enter() {
-      here = true; view.flyer = null; windPick.value = setup.wind; placePick.value = setup.site; day.value = view.time; setMode(setup.mode); showLoad(); void ready();
+      here = true; ambience.on = sound.on; hear(0); ambience.start(); view.flyer = null; windPick.value = setup.wind; placePick.value = setup.site; day.value = view.time; setMode(setup.mode); showLoad(); void ready();
       addEventListener('keydown', keyDown); addEventListener('keyup', keyUp); addEventListener('blur', letGo); last = performance.now(); pollId = requestAnimationFrame(poll);
     },
-    leave() { here = false; visit++; down.clear(); look = null; cancelAnimationFrame(pollId); removeEventListener('keydown', keyDown); removeEventListener('keyup', keyUp); removeEventListener('blur', letGo); sound.set([0, 0, 0, 0], 1e6); view.setLive(false); helpBox.close(); },
+    leave() { here = false; visit++; down.clear(); look = null; cancelAnimationFrame(pollId); removeEventListener('keydown', keyDown); removeEventListener('keyup', keyUp); removeEventListener('blur', letGo); sound.set([0, 0, 0, 0], 1e6); ambience.stop(); view.setLive(false); helpBox.close(); },
     resize: fit,
     key(k: string) {
       const does: Record<string, () => void> = { f: startStop, t: upOrDown, m: nextMode, c: nextCam, Backspace: () => void ready() }, f = does[k.length === 1 ? k.toLowerCase() : k];

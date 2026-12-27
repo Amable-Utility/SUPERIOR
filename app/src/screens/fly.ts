@@ -4,7 +4,8 @@ import type { App } from '../main.ts';
 import type { CameraMode } from '../view/view.ts';
 import { between, damage, headline, place, request } from '../flight.ts';
 import { choice, clock, far, h, icon, iconButton, num, short } from '../ui.ts';
-import { Rumble } from '../sound.ts';
+import { BEACH_M, Rumble, ambience } from '../sound.ts';
+import { WIND } from '../view/site.ts';
 
 type State = 'wait' | 'count' | 'fly' | 'done';
 const COUNT_S = 5;
@@ -25,7 +26,7 @@ export function flyScreen(app: App, root: HTMLElement) {
   const cams = choice<CameraMode>('Camera', [['chase', 'Follow'], ['ground', 'From the ground'], ['onboard', 'On board']], m => { view.setMode(m); cams.set(m); });
   const speeds = choice<number>('Speed of time', [[1, '1×'], [2, '2×'], [5, '5×'], [20, '20×'], [60, '60×']], w => { warp = w; speeds.set(w); });
   const pause = iconButton('pause', 'Pause', () => setPause(!paused));
-  const mute = iconButton('sound', 'Sound off', () => { sound.on = !sound.on; mute.replaceChildren(icon(sound.on ? 'sound' : 'mute') as unknown as Node); mute.setAttribute('aria-label', sound.on ? 'Sound off' : 'Sound on'); mute.title = sound.on ? 'Sound off' : 'Sound on'; });
+  const mute = iconButton('sound', 'Sound off', () => { sound.on = ambience.on = !sound.on; hear(0, false); mute.replaceChildren(icon(sound.on ? 'sound' : 'mute') as unknown as Node); mute.setAttribute('aria-label', sound.on ? 'Sound off' : 'Sound on'); mute.title = sound.on ? 'Sound off' : 'Sound on'; });
   const go = h('button', { type: 'button', class: 'primary big', onclick: () => launch() }, 'Launch');
   const act = (label: string, type: 'stage' | 'shutdown' | 'deploy_parachute' | 'ignite', done: string) => h('button', { type: 'button', onclick: () => { if (state === 'fly') void core.command('live', { type }).then(() => app.say(done)); } }, label);
   const hands = h('details', { class: 'hands' }, h('summary', {}, 'Take over by hand'), h('div', {}, act('Drop this stage', 'stage', 'Stage dropped.'), act('Stop engine', 'shutdown', 'Engine told to stop. Solid motors cannot stop.'), act('Relight engine', 'ignite', 'Engine told to light.'), act('Open parachute', 'deploy_parachute', 'Parachute told to open.')));
@@ -94,7 +95,8 @@ export function flyScreen(app: App, root: HTMLElement) {
     if (state === 'fly' && !slowed && warp > 1 && t && t.climb_m_s < -2 && t.height_m < -t.climb_m_s * (3 + warp * 0.15)) { slowed = true; warp = 1; speeds.set(1); }
     while (told < events.length && events[told]!.time_s <= shown + 0.02) { const t = headline(events[told]!); if (t) { title.textContent = t; title.classList.remove('go'); void title.offsetWidth; title.classList.add('go'); } if (events[told]!.type === 'liftoff') sound.start(); told++; }
     const thrust = a.bodies.reduce((s, x) => s + (x.engine_on ? 1 : 0), 0);
-    sound.set(thrust && !paused ? store.facts.layout.diameter_m : 0, view.listener, Math.exp(-Math.max(view.moment.height_m, 0) / 7200), view.mode === 'onboard');
+    sound.set(thrust && !paused ? store.facts.layout.diameter_m : 0, view.listener, Math.exp(-Math.max(view.moment.height_m, 0) / 7200), view.mode === 'onboard', view.ears.y);
+    hear(t && !paused ? t.speed_m_s : 0, !!thrust && !paused);
     if ((textClock += dt) > 0.1) { textClock = 0; time.textContent = clock(shown); readout(near); tanks(near); if (state === 'fly') flown.push(place(near)); drawMini(place(near)); if (!paused && state === 'done') seek.value = String(shown); }
     if (state === 'fly' && ended && shown >= last.time_s - 1e-6) finish();
   });
@@ -126,6 +128,11 @@ export function flyScreen(app: App, root: HTMLElement) {
     if (at) { x.fillStyle = st.getPropertyValue('--hot'); x.beginPath(); x.arc(4 + at[0] / mx * (w - 8), H - 4 - at[1] / my * (H - 8), 5, 0, 7); x.fill(); }
   }
 
+  /** What the place sounds like from where the camera is. */
+  function hear(speed_m_s: number, noisy: boolean) {
+    const e = view.ears; ambience.set({ surface: store.site.surface, time: view.time, wind: WIND[store.design.wind], height_m: e.y, speed_m_s: view.mode === 'onboard' ? speed_m_s : view.mode === 'chase' ? speed_m_s * 0.2 : 0, beach_m: BEACH_M - e.x, noisy });
+  }
+
   function finish() {
     const l = looks.at(-1)!, s = l.summary, o = events.find(e => e.type === 'orbit'), d = events.find(e => e.type === 'touchdown' && !e.body), no = events.some(e => e.type === 'no_liftoff');
     readout(l); time.textContent = clock(l.time_s);
@@ -144,8 +151,8 @@ export function flyScreen(app: App, root: HTMLElement) {
     title.style.bottom = `${innerHeight - controls.getBoundingClientRect().top + 14}px`;
     const p = innerWidth <= 640, r = read.getBoundingClientRect(), b = controls.getBoundingClientRect(); view.setInsets(p ? { left: 0, right: 0, top: r.bottom, bottom: innerHeight - b.top } : { left: r.right * 0.5, right: 0, top: 60, bottom: (innerHeight - b.top) * 0.85 }); }
   return {
-    enter() { show(); fit(); cams.set('chase'); view.setMode('chase'); void ready().then(() => { fit(); if (view.mode === 'chase' && state === 'wait') view.setMode('chase'); }); },
-    leave() { visit++; state = 'wait'; looks = []; view.moment = null; view.setLive(false); sound.set(0, 1, 0, false); view.mode = 'orbit'; },
+    enter() { ambience.on = sound.on; hear(0, false); ambience.start(); show(); fit(); cams.set('chase'); view.setMode('chase'); void ready().then(() => { fit(); if (view.mode === 'chase' && state === 'wait') view.setMode('chase'); }); },
+    leave() { visit++; state = 'wait'; looks = []; view.moment = null; view.setLive(false); sound.set(0, 1, 0, false); ambience.stop(); view.mode = 'orbit'; },
     resize() { fit(); drawMini(); },
     key(k: string) { if (k === ' ') { if (state === 'wait') launch(); else setPause(!paused); return true; } const i = ['1', '2', '3'].indexOf(k); if (i >= 0) { const m = (['chase', 'ground', 'onboard'] as const)[i]!; view.setMode(m); cams.set(m); return true; } return false; },
   };

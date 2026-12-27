@@ -86,7 +86,7 @@ function mat(): THREE.Mesh {
 const SOCK: Record<Wind, [number, number]> = { calm: [45, 1.4], light: [45, 0.75], jet_stream: [70, 0.1] };
 
 /** How hard it blows near the ground, 0 to 1. */
-const WIND: Record<Wind, number> = { calm: 0.12, light: 0.45, jet_stream: 1 };
+export const WIND: Record<Wind, number> = { calm: 0.12, light: 0.45, jet_stream: 1 };
 /** Lean plants with the wind at the pad. */
 export const blow = (wind: Wind) => blowing(SOCK[wind][0], WIND[wind]);
 

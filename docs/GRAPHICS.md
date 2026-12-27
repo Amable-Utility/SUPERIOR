@@ -36,7 +36,7 @@ What holds the picture back:
 | 3 | Procedural generation | done | From one seed for each place: hills, rocks, several tree shapes in three levels of detail, grass that moves in the wind | Triangles |
 | 4 | Environmental blend | done | The sky's haze on every object. Ground colour and dust creeping up what stands on it, worn edges around the pad, scorch marks, shoreline, plants thinning out instead of stopping | Almost nothing |
 | 5 | Volumetrics | done | Clouds with depth to fly through, ground mist, sun rays, launch smoke that the flame lights up. Clouds are drawn small and enlarged | Graphics card, the largest. Off at the lowest quality |
-| 6 | Ambience: sound | todo | Wind, birds, sea, and echo of the launch | Almost nothing |
+| 6 | Ambience: sound | done | Wind, birds, sea, and echo of the launch | Almost nothing |
 
 Why this order: textures look wrong under the wrong light, so light comes first. Blending needs the final
 surfaces and land. Volumetrics cost the most, so they get what is left of the budget.
@@ -92,6 +92,14 @@ surfaces and land. Volumetrics cost the most, so they get what is left of the bu
 - Smoke near the pad is shaded like lumpy balls, lit by the flame, and ends softly at the ground.
 - Clouds are only for looks. They do not change the air a rocket flies through. Models do not get dark in a cloud's shadow.
 - All of this is off at the lowest quality.
+
+## How step 6 works
+- All sound is worked out by our own code (`sound.ts`). There are no recordings, so there is nothing to download.
+- Wind grows with the chosen wind, with height and with the speed of the camera. On the coast, waves get louder towards the beach.
+- Birds call by day on the coast and now and then in the desert, most of all early in the morning. Crickets sing in the evening.
+- Birds go quiet when an engine runs, and start again about 9 seconds after it stops.
+- Seen from the ground, the roar arrives late, at 340 m/s, and its note drops as the rocket leaves. Near the ground it echoes.
+- How loud each sound is comes from one small function, `levels`, which has its own test. It all fades out where the air ends.
 
 ## Also in this round
 - The rivets that float beside the Mercury capsule: removed, along with doubled ones (`tools/nasa/tidy.mjs`).

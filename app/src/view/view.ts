@@ -424,6 +424,8 @@ export class View {
     return true;
   }
 
+  /** Where the ears are: metres from the pad, y above the ground. */
+  get ears(): V3 { const p = air.uAirAt.value; return v(p.x, p.y, p.z); }
   /** How far away the camera is from the nose piece, m. For sound. */
   get listener(): number { const b = this.moment?.bodies[0]; return b ? this.mode === 'ground' ? len(b.position) : this.dist : 1e9; }
 }

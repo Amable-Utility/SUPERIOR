@@ -197,3 +197,16 @@ test('the sun stands where the time of day says, and is weaker and redder when l
   assert.ok(b.sun[0] < a.sun[0] && b.sun[2] / b.sun[0] < a.sun[2] / a.sun[0]);
   assert.ok(space.sun[2] > 20.9 && space.sky[2] < 0.01, 'no air, no blue');
 });
+
+test('the place sounds as it should', async () => {
+  const { levels } = await import('../src/sound.ts'), here = { surface: 'coast', time: 'morning', wind: 0.45, height_m: 2, speed_m_s: 0, beach_m: 1250, noisy: false } as const;
+  const l = levels(here);
+  assert.ok(l.birds > 0 && l.crickets === 0 && l.sea > 0 && l.wind > 0);
+  assert.equal(levels({ ...here, noisy: true }).birds, 0);
+  const night = levels({ ...here, time: 'evening' }); assert.ok(night.birds === 0 && night.crickets > 0);
+  assert.ok(levels({ ...here, beach_m: 20 }).sea > 5 * l.sea);
+  assert.ok(levels({ ...here, speed_m_s: 20 }).wind > l.wind);
+  // Nothing carries sound in space.
+  const up = levels({ ...here, height_m: 120_000, speed_m_s: 7000 }); assert.ok(up.wind < 1e-6 && up.birds < 1e-6 && up.sea < 1e-3);
+  const dry = levels({ ...here, surface: 'dry_lakebed' }); assert.ok(dry.birds === 0 && dry.sea === 0);
+});
