@@ -207,7 +207,7 @@
   "static_margin_cal_burnout": 4.65
  },
  "reference_flight": {
-  "source": "Team's ASTOS and OpenRocket simulations. The real rocket broke up at launch, so there is no flight to compare with",
+  "source": "Team's ASTOS and OpenRocket simulations, not a measured flight",
   "launch_altitude_m": 1400.6,
   "launch_elevation_deg": 84,
   "rail_m": 5.18,

@@ -270,8 +270,7 @@ def hyak1():
               "deploy": {"event": "descent_below_agl", "altitude_m": 457.2}}],
             f"published: {ph.HYAK} for length, diameter, fins, motor, payload and total mass. The split of "
             "the airframe into bays is estimated.",
-            {"source": "Team's ASTOS and OpenRocket simulations. The real rocket broke up at launch, so "
-                       "there is no flight to compare with",
+            {"source": "Team's ASTOS and OpenRocket simulations, not a measured flight",
              "launch_altitude_m": 1400.6, "launch_elevation_deg": 84, "rail_m": 5.18,
              "apogee_agl_m": 9256.0, "max_mach": 1.88, "max_speed_m_s": 618.0,
              "liftoff_mass_kg": 26.649, "cg_loaded_from_nose_m": 2.24, "cg_burnout_from_nose_m": 1.945,

@@ -541,8 +541,8 @@
   {
    "path": "vehicles/solid_hyak1.json",
    "kind": "data",
-   "bytes": 5677,
-   "sha256": "ad75f11b751dd726c0fde231dab3c74abac2bc5efcd34e272f633d5bc4f4d1e3"
+   "bytes": 5625,
+   "sha256": "f889078740c8750c2ac258520bfdcfd48ee7dd09d6a0621d401c671e14697937"
   },
   {
    "path": "vehicles/solid_matterhorn.json",
