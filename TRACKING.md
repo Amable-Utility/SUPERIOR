@@ -253,3 +253,6 @@ Weights are ours, paths are planned by the core and flown in calm air.
   colours. Build has four tabs: Parts (cards with pictures and an Add or Replace button), Rocket, Materials, Joints. "Replace" is offered
   for parts of the same kind that fit in the place of the picked one. It checks widths, not what a tank holds, so the status chip can ask for a fix.
   Pictures of parts are drawn by the game itself, once, when a card comes into view (`app/src/view/pictures.ts`).
+- **2026-12-27** Next big step written down, not started: an in-game part maker with an empty base, then sliding wrecks and crashes by force
+  direction. The full plan, checks and open questions are in `docs/PART_MAKER.md`. Read it first.
+  Also: credits moved to an About window on the main menu, and the result buttons no longer cover the damage list.
