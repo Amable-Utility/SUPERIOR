@@ -3,6 +3,8 @@ import math
 
 PSAS31 = "PSAS lv3.1-airframe, LV3.1 Sim for Launch 14 2026.ork"
 PSAS4 = "PSAS liquid-engine-analysis, LV4_canonical"
+HYAK = "UVic Rocketry Hyak-1, Team 117 technical report, 2018 Spaceport America Cup"
+MATT = "EPFL Matterhorn, Team 35 technical report, 2018 Spaceport America Cup"
 
 
 def _m(color, metallic, roughness, physical=None, **render):
@@ -60,6 +62,14 @@ N2501_RAW = [(0, 0), (0.01, 220), (0.04, 1540), (0.07, 2883), (0.1, 3122), (0.13
              (1.24, 3074), (1.99, 3019), (2.59, 2964), (3.04, 2896), (3.49, 2779),
              (4.09, 2574), (4.54, 2415), (4.69, 2187), (4.84, 1943), (5.14, 1721),
              (5.44, 1321), (5.74, 828), (6.04, 290), (6.188, 0)]
+# Read by eye from the report's figure 21 (pounds-force), good to about 2%.
+N3800_RAW = [(t, round(f * 4.44822)) for t, f in [
+    (0, 0), (0.03, 600), (0.07, 1045), (0.12, 990), (0.2, 975), (0.5, 992), (0.94, 1018),
+    (1.41, 1050), (1.88, 1063), (2.35, 1052), (2.6, 1030), (2.82, 980), (3.1, 935), (3.29, 915),
+    (3.45, 905), (3.52, 850), (3.65, 660), (3.76, 595), (3.9, 500), (4.0, 360), (4.2, 218),
+    (4.36, 208), (4.5, 130), (4.65, 60), (4.7, 0)]]
+M1850_RAW = [(0, 0), (0.05, 2110), (0.5, 2335), (1.0, 2394), (1.5, 2354), (2.0, 2237), (2.5, 2040),
+             (3.0, 1746), (3.5, 1226), (3.8, 490), (4.1, 0)]
 VIRTUAL = ("Virtual engine preset for simulation. Holds performance only: no propellant "
            "formulation, grain design or manufacturing detail.")
 
@@ -68,20 +78,33 @@ def impulse(curve):
     return sum((b[0] - a[0]) * (a[1] + b[1]) / 2 for a, b in zip(curve, curve[1:]))
 
 
-def engines():
-    itot = impulse(N2501_RAW)
-    solid = {
-        "id": "solid_n2501", "type": "solid", "display": "Solid N-class, 15 kN s",
-        "propellant": "composite_solid", "provenance":
-            f"published: Cesaroni 15227N2501-P thrust history resampled from {PSAS31}",
-        "thrust_curve_s_N": [list(p) for p in N2501_RAW],
-        "total_impulse_ns": round(itot, 1), "burn_time_s": 6.188,
-        "loaded_mass_kg": 13.303, "propellant_mass_kg": 8.699,
-        "length_m": 1.010, "diameter_m": 0.098,
-        "isp_effective_s": round(itot / 8.699 / 9.80665, 1),
+def solid_motor(eid, display, provenance, curve, loaded, propellant, length, diameter):
+    itot = impulse(curve)
+    return {
+        "id": eid, "type": "solid", "display": display, "propellant": "composite_solid",
+        "provenance": provenance, "thrust_curve_s_N": [list(p) for p in curve],
+        "total_impulse_ns": round(itot, 1), "burn_time_s": curve[-1][0],
+        "loaded_mass_kg": loaded, "propellant_mass_kg": propellant,
+        "length_m": length, "diameter_m": diameter,
+        "isp_effective_s": round(itot / propellant / 9.80665, 1),
         "mass_model": "propellant remaining falls in proportion to impulse delivered",
         "ambient_correction": "none: the curve is near-sea-level static data",
         "throttle": [1.0, 1.0], "restarts": 0}
+
+
+def engines():
+    solids = [
+        solid_motor("solid_n2501", "Solid N-class, 15 kN s",
+                    f"published: Cesaroni 15227N2501-P thrust history resampled from {PSAS31}",
+                    N2501_RAW, 13.303, 8.699, 1.010, 0.098),
+        solid_motor("solid_n3800", "Solid N-class, 18 kN s",
+                    f"published: Cesaroni 17631N3800-P; curve read from {HYAK}, figure 21; "
+                    "masses and length from a search summary of thrustcurve.org",
+                    N3800_RAW, 14.261, 8.449, 1.239, 0.098),
+        solid_motor("solid_m1850", "Solid M-class, 7.7 kN s",
+                    f"masses published: {MATT}; impulse and length (AeroTech M1850W) from a search "
+                    "summary of thrustcurve.org; curve shape estimated from the report's peak "
+                    "acceleration", M1850_RAW, 6.719, 3.962, 0.923, 0.075)]
     liquid = {
         "id": "liquid_lfe_14kn", "type": "liquid", "display": "Liquid 14 kN pump-fed",
         "propellant": "lox_alcohol", "provenance": f"published: {PSAS4}, psas_rocket_traj.txt",
@@ -113,7 +136,7 @@ def engines():
         "thrust_model": "constant thrust; needs power and ambient pressure below 0.01 Pa",
         "propellant_mass_kg": 5.0, "gimbal_deg": 0.0, "throttle": [0.6, 1.0], "restarts": 5000}
     return {"schema": "superior/engines@1", "notice": VIRTUAL,
-            "engines": [liquid, solid, hybrid, electric]}
+            "engines": [liquid, *solids, hybrid, electric]}
 
 
 def propellants():
@@ -131,7 +154,12 @@ def propellants():
 LV31_CD = [(0.0, 0.472), (0.1, 0.472), (0.2, 0.476), (0.3, 0.482), (0.4, 0.488), (0.5, 0.497),
            (0.6, 0.510), (0.7, 0.525), (0.8, 0.541), (0.87, 0.557), (0.93, 0.568),
            (1.0, 0.574), (1.05, 0.566), (1.1, 0.552), (1.13, 0.546)]
-LV31_EXTRA = [(1.5, 0.49), (2.0, 0.42), (3.0, 0.34), (5.0, 0.27)]
+# Hyak-1 figure 25 at zero angle of attack, read by eye, good to about 0.01.
+HYAK_CD = [(0.0, 0.48), (0.05, 0.475), (0.1, 0.455), (0.2, 0.43), (0.3, 0.41), (0.4, 0.40),
+           (0.55, 0.393), (0.7, 0.398), (0.91, 0.405), (1.05, 0.583), (1.15, 0.56), (1.3, 0.525),
+           (1.5, 0.48), (1.75, 0.44), (2.0, 0.41), (2.22, 0.394), (2.5, 0.355), (3.0, 0.30)]
+# Above its data, LV3.1 follows Hyak-1's decline, scaled to join at Mach 1.13.
+LV31_EXTRA = [(m, round(c * 0.546 / 0.5646, 3)) for m, c in HYAK_CD if m > 1.13]
 LV4_CD = [(0.0, 0.381), (0.1, 0.381), (0.523, 0.360), (0.963, 0.451), (2.0, 0.351),
           (2.85, 0.294), (4.7, 0.238)]
 
@@ -145,13 +173,16 @@ def aero():
             "reference": "cd is axial at zero angle of attack on the maximum body cross-section",
             "tables": [
                 t("lv31", LV31_CD + LV31_EXTRA,
-                  f"published to Mach 1.13: {PSAS31}; estimated above", [0.02, 1.13]),
+                  f"published to Mach 1.13: {PSAS31}; above that, estimated by scaling the hyak1 table",
+                  [0.02, 1.13]),
+                t("hyak1", HYAK_CD, f"published: {HYAK}, figure 25 (RASAero II), read by eye",
+                  [0.02, 3.0]),
                 t("lv4", LV4_CD, "published: PSAS liquid-engine-analysis, "
                   "aero_database_demo.csv. Coarse between Mach 0.96 and 2.0", [0.1, 4.7])],
             "parachute_drag": "F = 0.5 rho v^2 cd area, area = pi d^2 / 4 on nominal diameter"}
 
 
-def barrowman(nose_len, radius, fins):
+def barrowman(nose_len, radius, fins, boat=None):
     """Subsonic normal-force slope (per rad) and centre of pressure from the nose tip."""
     cn_n, x_n = 2.0, 0.5 * nose_len  # von Karman nose encloses half its cylinder
     n, cr, ct, s, sw = (fins[k] for k in ("count", "root_chord_m", "tip_chord_m",
@@ -161,8 +192,14 @@ def barrowman(nose_len, radius, fins):
             * (1 + radius / (s + radius)))
     x_f = (fins["leading_edge_from_nose_m"] + sw * (cr + 2 * ct) / (3 * (cr + ct))
            + (cr + ct - cr * ct / (cr + ct)) / 6)
-    cn = cn_n + cn_f
-    return cn, (cn_n * x_n + cn_f * x_f) / cn
+    cn, moment = cn_n + cn_f, cn_n * x_n + cn_f * x_f
+    if boat:  # (station of its front, length, end radius)
+        x0, length, r_end = boat
+        k = r_end / radius
+        cn_b = 2 * (k * k - 1)
+        cn += cn_b
+        moment += cn_b * (x0 + length / 3 * (1 + (1 - 1 / k) / (1 - 1 / k ** 2)))
+    return cn, moment / cn
 
 
 def mass_properties(items):

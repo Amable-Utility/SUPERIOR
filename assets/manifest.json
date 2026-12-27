@@ -6,32 +6,32 @@
   {
    "path": "aero/drag.json",
    "kind": "data",
-   "bytes": 1323,
-   "sha256": "a5e3eb37cd972ee1b912f13e134ffb4b3bf43e5cdb3463622def69c8cfb3870c"
+   "bytes": 2099,
+   "sha256": "8f1fecfb67d19e4bdb108623076a3a40ca281225166bbb8037464178139dfa19"
   },
   {
    "path": "builds/first_flight.json",
    "kind": "data",
-   "bytes": 1497,
-   "sha256": "65a14780331e32b371f96e51f0d6cdb8e4de01493343c28a494ea2624680e3de"
+   "bytes": 1500,
+   "sha256": "4f46e4b73c0a877f53c399f8c18f1dc9b01c0ccdf508368a0acd1e854281d656"
   },
   {
    "path": "builds/hybrid_hauler.json",
    "kind": "data",
-   "bytes": 1596,
-   "sha256": "3fdc445dbf68bd86abb0b9984f0cfe57d178c817a27772abebecd28af4aa7514"
+   "bytes": 1600,
+   "sha256": "f4024566e926fb432bf312a6f72090b77afc2b27a7264814da07cd87e2e34067"
   },
   {
    "path": "builds/space_shot.json",
    "kind": "data",
-   "bytes": 1988,
-   "sha256": "5a93ec86bd00d880ee5120efc8894d181106bcb953d1752e44ca1cc8512445d9"
+   "bytes": 1989,
+   "sha256": "a85a5a7cbf0f9a22efec83efc3bd4a215f834af749e1bd06f9fa1b5453385ad4"
   },
   {
    "path": "builds/two_step.json",
    "kind": "data",
-   "bytes": 2151,
-   "sha256": "91786ab1cff8ae46071c2cb0307074bed8f90bc19a8138ced03ad64c67015797"
+   "bytes": 2154,
+   "sha256": "e5b88ca978f443e5ce87132d7d7fe13ba9a4b03384b213baa40f3c82e70954c3"
   },
   {
    "path": "environment/atmosphere_us76.json",
@@ -432,25 +432,6 @@
    "bounds_max": [2.361, 6.0651, 0.32]
   },
   {
-   "path": "models/vehicles/hpr_irec_30k.glb",
-   "kind": "model",
-   "bytes": 327312,
-   "sha256": "4717979cac36001cdbadf7bccafb92673ed0b2a14f66bc3e1f4019c7a926e8bd",
-   "triangles": 13120,
-   "nodes": [
-    "nose",
-    "payload",
-    "main_bay",
-    "avionics",
-    "drogue_bay",
-    "booster",
-    "fins",
-    "engine"
-   ],
-   "bounds_min": [-0.1068, -0.013, -0.1068],
-   "bounds_max": [0.1068, 3.5, 0.1068]
-  },
-  {
    "path": "models/vehicles/liquid_lv4.glb",
    "kind": "model",
    "bytes": 591248,
@@ -470,6 +451,46 @@
    ],
    "bounds_min": [-0.3963, -0.15, -0.3963],
    "bounds_max": [0.3963, 8.6464, 0.3963]
+  },
+  {
+   "path": "models/vehicles/solid_hyak1.glb",
+   "kind": "model",
+   "bytes": 306776,
+   "sha256": "036646e18530a72d14271094c37757ed6956a318b16c742a7b9f8e71ed5b960c",
+   "triangles": 12288,
+   "nodes": [
+    "nose",
+    "main_bay",
+    "payload",
+    "avionics",
+    "booster",
+    "boat_tail",
+    "fins",
+    "engine"
+   ],
+   "bounds_min": [-0.1657, -0.01, -0.1239],
+   "bounds_max": [0.1239, 3.5179, 0.1657]
+  },
+  {
+   "path": "models/vehicles/solid_matterhorn.glb",
+   "kind": "model",
+   "bytes": 363592,
+   "sha256": "090c091be9e3e34535f1bfc4944a5a87572da2b73139fc9e3146b3a9312dbaea",
+   "triangles": 14400,
+   "nodes": [
+    "nose",
+    "payload",
+    "recovery",
+    "avionics",
+    "airbrakes",
+    "lower_frame",
+    "fin_module",
+    "boat_tail",
+    "fins",
+    "engine"
+   ],
+   "bounds_min": [-0.1659, -0.01, -0.1225],
+   "bounds_max": [0.1225, 2.67, 0.1659]
   },
   {
    "path": "models/vehicles/sounding_lv31.glb",
@@ -502,8 +523,8 @@
   {
    "path": "propulsion/engines.json",
    "kind": "data",
-   "bytes": 3123,
-   "sha256": "ed69bba995224b9c7a8b36bc739b7db2e861650347f6f8390d7dd480c9d14f56"
+   "bytes": 5292,
+   "sha256": "ff3379ad4e625df8041da7ca4bf8fbf12556706681a6dab14cba7b36647bc105"
   },
   {
    "path": "propulsion/propellants.json",
@@ -512,22 +533,28 @@
    "sha256": "1f4c471036655e298c1afb40a3981a9420dd0e5273335ea9db4eaa274da73d28"
   },
   {
-   "path": "vehicles/hpr_irec_30k.json",
-   "kind": "data",
-   "bytes": 4976,
-   "sha256": "1b3200d52a5db473f6c0dd5067c64f2f2787fd8481e4984f3f2cc261e21204d7"
-  },
-  {
    "path": "vehicles/liquid_lv4.json",
    "kind": "data",
    "bytes": 6874,
    "sha256": "8543d869c197b0505b3340e7a34612b70dc52ff12356695893389ee2a786efb3"
   },
   {
+   "path": "vehicles/solid_hyak1.json",
+   "kind": "data",
+   "bytes": 5677,
+   "sha256": "ad75f11b751dd726c0fde231dab3c74abac2bc5efcd34e272f633d5bc4f4d1e3"
+  },
+  {
+   "path": "vehicles/solid_matterhorn.json",
+   "kind": "data",
+   "bytes": 6516,
+   "sha256": "5a901b30d0580d0e22b5ef2862a7d12e85406fef9de03a9bd9fc9cc4eeed49f6"
+  },
+  {
    "path": "vehicles/sounding_lv31.json",
    "kind": "data",
-   "bytes": 6884,
-   "sha256": "00032685f0f5085173825e3cf57bb602e028567f8a09cc6f4fef5cd7b18112b6"
+   "bytes": 6899,
+   "sha256": "fba5b289b85b5cf829ec4fee064a052d27a66c8c0c7930104eabb213fbfc2a91"
   }
  ]
 }

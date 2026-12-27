@@ -28,7 +28,7 @@ const starters = ['first_flight', 'hybrid_hauler', 'two_step', 'space_shot'].fla
 const views = {
   builds: { size: [1000, 1100], camera: [0, 4.4, 18], target: [0, 4.2, 0], items: starters },
   vehicles: { size: [900, 1100], camera: [0, 4.4, 18], target: [0, 4.2, 0], items: [
-    { model: V('hpr_irec_30k'), at: [-2.1, 0, 0], rot: [0, .5, 0] }, { model: V('sounding_lv31'), at: [-.5, 0, 0], rot: [0, .5, 0] },
+    { model: V('solid_matterhorn'), at: [-2.6, 0, 0], rot: [0, .5, 0] }, { model: V('solid_hyak1'), at: [-1.4, 0, 0], rot: [0, .5, 0] }, { model: V('sounding_lv31'), at: [-.1, 0, 0], rot: [0, .5, 0] },
     { model: V('liquid_lv4'), at: [1.5, 0, 0], rot: [0, .5, 0] }] },
   exploded: { size: [600, 1100], camera: [-1.5, 2.2, 11.5], target: [0, .75, 0], items: [
     { model: V('sounding_lv31'), at: [0, 0, 0], rot: [0, 0, 0], explode: .19 }] },

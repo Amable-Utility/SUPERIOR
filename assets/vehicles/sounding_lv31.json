@@ -210,7 +210,7 @@
    "mass_kg": 8.699,
    "cg_full_from_nose_m": 3.3091,
    "length_full_m": 0.9,
-   "radius_m": 0.044,
+   "radius_m": 0.044000000000000004,
    "drains": "radial"
   }
  ],

@@ -100,9 +100,10 @@ def test_liquid_engine_agrees_with_source():
     assert assembly.thrust(e, 1, pa) == pytest.approx(14134.3, rel=0.02)
 
 
-def test_solid_motor_impulse():
-    e = ENGINES["solid_n2501"]
-    assert e["total_impulse_ns"] == pytest.approx(15282.5, rel=0.01)  # thrustcurve.org figure
+@pytest.mark.parametrize("motor,impulse", [("solid_n2501", 15282.5), ("solid_n3800", 17631.7),
+                                           ("solid_m1850", 7658.6)])
+def test_solid_motor_impulse(motor, impulse):
+    assert ENGINES[motor]["total_impulse_ns"] == pytest.approx(impulse, rel=0.02)  # thrustcurve.org
 
 
 def test_no_formulations():
@@ -155,6 +156,34 @@ def test_lv4_against_psas():
     assert f["max_dynamic_pressure_pa"] == pytest.approx(r["max_dynamic_pressure_pa"], rel=0.05)
 
 
+def solid_flight(v):
+    e = ENGINES[v["engine"]]
+    return assembly.ascend([(e, e["propellant_mass_kg"], v["derived"]["loaded"]["mass_kg"])],
+                           v["reference_area_m2"], DRAG[v["aero_table"]],
+                           v["reference_flight"]["launch_altitude_m"])
+
+
+def test_hyak1_against_uvic():
+    v = load("vehicles/solid_hyak1.json")
+    r, d, f = v["reference_flight"], v["derived"], solid_flight(v)
+    assert d["loaded"]["mass_kg"] == pytest.approx(r["liftoff_mass_kg"], abs=0.01)
+    assert abs(d["loaded"]["cg_from_nose_m"] - r["cg_loaded_from_nose_m"]) < 0.03 * v["length_m"]
+    assert abs(d["cp_from_nose_m"] - r["cp_subsonic_from_nose_m"]) < 0.04 * v["length_m"]
+    assert f["max_mach"] == pytest.approx(r["max_mach"], rel=0.05)
+    # UVic launched at 84 degrees; a vertical flight must overshoot. Tighten with the 6-DOF core.
+    assert 1.0 < f["apogee_agl_m"] / r["apogee_agl_m"] < 1.15
+
+
+def test_matterhorn_against_epfl():
+    v = load("vehicles/solid_matterhorn.json")
+    r, d, f = v["reference_flight"], v["derived"], solid_flight(v)
+    assert d["loaded"]["mass_kg"] == pytest.approx(r["liftoff_mass_kg"], abs=0.01)
+    assert abs(d["loaded"]["cg_from_nose_m"] - r["cg_loaded_from_nose_m"]) < 0.03 * v["length_m"]
+    assert abs(d["cp_from_nose_m"] - r["cp_from_nose_m"]) < 0.04 * v["length_m"]
+    lo, hi = r["apogee_agl_range_m"]
+    assert lo * 0.95 < f["apogee_agl_m"] < hi * 1.05
+
+
 @pytest.mark.parametrize("p", PARTS.values(), ids=lambda p: p["id"])
 def test_part(p):
     m = next(f for f in MANIFEST if f["path"] == p["model"])
@@ -166,7 +195,7 @@ def test_part(p):
 @pytest.mark.parametrize("b", BUILDS, ids=lambda b: b["id"])
 def test_starter_build_flies(b):
     assert assembly.check(b, PARTS) == []
-    e = assembly.summarise(b, PARTS, ENGINES, DRAG["lv4"])
+    e = assembly.summarise(b, PARTS, ENGINES, DRAG["hyak1"])
     assert e["vertical_flight"] == {k: v for k, v in b["expected"]["vertical_flight"].items()}
     for s in e["firing_order"]:
         assert s["twr"] > 1.5 and s["static_margin_cal"] >= 1

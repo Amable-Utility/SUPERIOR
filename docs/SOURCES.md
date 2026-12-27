@@ -11,9 +11,13 @@ or **estimated** (our judgement). Treat estimated values as placeholders to impr
 | [PSAS sw-cad-airframe-lv3.0](https://github.com/psas/sw-cad-airframe-lv3.0) | Looked over for layout only | PSAS licence in repo | No |
 | [OpenRocket](https://github.com/openrocket/openrocket) and [parts database](https://github.com/openrocket/openrocket-database) | `.ork` structure, component breakdown | GPL / Apache 2.0 | No |
 | [FreeCAD Rocket Workbench](https://github.com/davesrocketshop/Rocket) | Cloned; layout looked over only | LGPL 2.1 | No |
-| [UVic Rocketry](https://onlineacademiccommunity.uvic.ca/rocketry/rockets/) | Hyak-1 envelope, via a search summary only | - | No |
-| Spaceport America Cup / IREC reports | **Not read**: site blocked here | - | No |
+| [UVic Hyak-1 report](https://www.soundingrocket.org/uploads/9/0/6/4/9064598/117_project_report.pdf) (Team 117, 2018) | Dimensions, fins, masses, stability, drag to Mach 3, thrust curve | Free to read | No |
+| [EPFL Matterhorn report](https://www.soundingrocket.org/uploads/9/0/6/4/9064598/35_project_report.pdf) (Team 35, 2018) | Dimensions, mass budget, stability, reefed parachute | Free to read; its appendices restrict reuse | No |
+| [thrustcurve.org](https://www.thrustcurve.org/) | Motor impulse, mass and length, via search summaries only | - | No |
 | Natural Earth 1:110m land, via `world-atlas` 2.0.2 | Continents | Public domain | Yes: `tools/assetgen/data/land-110m.json` |
+
+More winners' reports are on the [2018 results page](https://www.soundingrocket.org/2018-sa-cup.html).
+Chart values were read by eye.
 
 US76, WGS-84, EGM-96, Vallado's density table, MIL-F-8785C and SPT-100 figures were entered from
 general knowledge. The tests check US76 values and that the density layers join up; the rest should
@@ -26,6 +30,10 @@ files. If a CAD file is ever copied in, its licence comes with it; get that revi
 - **LV3.1 mass.** Modules add up to 25.61 kg but the file sets the stage to 20.87 kg. The stage value
   gives the published lift-off mass, so we use it. The main parachute can (6.48 kg listed, 2.26 kg in
   another PSAS file) looked wrong and absorbs the difference at 1.73 kg.
+- **Hyak-1 length.** The parts listed add up to 139.5 in but the total is given as 138.5 in. We keep the
+  total and shorten the fuselage by 1 in.
+- **M1850W peak thrust.** Listings disagree (2.4 kN and 4.5 kN). EPFL's peak acceleration implies about
+  2.4 kN, so we use that.
 - **LV4 length.** The OpenRocket file has a 1.41 m LOX tank, too short for the published 149.7 kg of
   LOX. The optimizer output says 2.15 m. We use that and shorten the recovery module to 0.83 m so the
   total matches the published 8.646 m.

@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets"
 MODELS = []
 CF, FG, AL = "carbon_nomex_panel", "fiberglass_panel", "aluminum_6061_t6"
-R31, R4, RI = 0.084455, 0.1524, 0.0585
+R31, R4, RH, RM = 0.084455, 0.1524, 0.05842, 0.0612
 
 
 def save_json(rel, data):
@@ -46,7 +46,7 @@ def comp(i, name, length, mass, mesh, material, cg=None, kind="module", collider
 
 
 def vehicle(vid, display, radius, comps, fin, fin_mesh, engine, aero, recovery, provenance,
-            reference, notes, engine_mesh=None, propellant=None):
+            reference, notes, engine_mesh=None, propellant=None, boat_r=None):
     """comps run nose to tail. fin: planform plus trailing-edge height above the base."""
     total = sum(c["length"] for c in comps)
     x, items, out, nodes = 0.0, [], [], []
@@ -85,7 +85,9 @@ def vehicle(vid, display, radius, comps, fin, fin_mesh, engine, aero, recovery, 
     if propellant["case"]:
         dry.append(propellant["case"])
     wet = dry + propellant["loads"]
-    cn, cp = ph.barrowman(comps[0]["length"], radius, fin)
+    tail = comps[-1]["length"]
+    cn, cp = ph.barrowman(comps[0]["length"], radius, fin,
+                          (total - tail, tail, boat_r) if boat_r else None)
 
     def props(its):
         m, cg, il, ia = ph.mass_properties(its)
@@ -126,10 +128,11 @@ def fin_spec(count, cr, ct, span, sweep, t, y, mass, material, prov):
             "material": material, "provenance": prov}
 
 
-def solid_propellant(total, overhang=0.01303):
-    cg = total + overhang - 0.505
-    return {"case": (13.303 - 8.699, cg, 1.01, 0.049, True), "drains": "radial",
-            "names": ["motor_grain"], "loads": [(8.699, cg, 0.9, 0.044, False)]}
+def solid_propellant(total, overhang=0.01303, loaded=13.303, grain=8.699, length=1.01, radius=0.049):
+    cg = total + overhang - length / 2
+    return {"case": (loaded - grain, cg, length, radius, True), "drains": "radial",
+            "names": ["motor_grain"],
+            "loads": [(grain, cg, round(length - 0.11, 3), radius - 0.005, False)]}
 
 
 def lv31():
@@ -232,34 +235,90 @@ def lv4():
             None, {"case": None, "drains": "from_top", "names": ["fuel", "oxidizer"], "loads": loads})
 
 
-def irec():
+def boat_tail(length, r, r_end):
+    m = sh.Mesh()
+    return sh.lathe(m, "aluminum_6061_t6", [(r_end - 0.003, 0), (r_end, 0), (r, length),
+                                            (r - 0.003, length), (r_end - 0.003, 0)], 64)
+
+
+def hyak1():
     est = {"mass_source": "estimated"}
-    total = 3.5
-    c = [comp("nose", "Von Karman nose cone", 0.585, 1.9, sh.nose(0.585, RI, "painted_white", 0.06), FG,
-              0.36, "nose", **est),
-         comp("payload", "Payload bay, 3U class", 0.40, 4.4, sh.bay(0.40, RI, FG, 0.003), FG,
+    thin = {"wall": 0.003}
+    c = [comp("nose", "Nose cone with drogue", 0.5842, 1.9, sh.nose(0.5842, RH, "painted_white", 0.06),
+              FG, 0.38, "nose", **est),
+         comp("main_bay", "Main parachute bay", 0.75, 2.4, sh.bay(0.75, RH, "painted_orange", **thin),
+              CF, kind="recovery", **est),
+         comp("payload", "Payload bay", 0.45, 5.0, sh.bay(0.45, RH, CF, **thin), CF,
               kind="payload", **est),
-         comp("main_bay", "Main parachute bay", 0.52, 1.7,
-              sh.bay(0.52, RI, "painted_orange", 0.003), FG, kind="recovery", **est),
-         comp("avionics", "Avionics bay", 0.28, 1.6, sh.bay(0.28, RI, AL, 0.003, windows=2), FG,
+         comp("avionics", "Avionics bay with radio window", 0.49, 0.8,
+              sh.bay(0.49, RH, "painted_white", windows=2, **thin), FG, kind="avionics", **est),
+         comp("booster", "Lower fuselage and motor mount", 1.1929, 1.7, sh.bay(1.1929, RH, CF, **thin), CF,
+              kind="fin_can", **est),
+         comp("boat_tail", "Boat tail", 0.0508, 0.1, boat_tail(0.0508, RH, 0.0515), AL,
+              kind="boattail", **est)]
+    y = 0.0708
+    fin = fin_spec(3, 0.3302, 0.115824, 0.11176, 0.193574, 0.01016, y, 0.488, CF,
+                   f"planform published: {ph.HYAK}, table 1 (mean thickness); mass and position estimated")
+    total = sum(k["length"] for k in c)
+    vehicle("solid_hyak1", "Hyak-1-class supersonic solid rocket", RH, c, fin,
+            sh.fins(3, 0.3302, 0.115824, 0.11176, 0.193574, 0.01016, RH, "painted_orange", y),
+            "solid_n3800", "hyak1",
+            [{"id": "drogue", "model": "models/recovery/parachute_drogue.glb", "diameter_m": 0.5,
+              "cd": 1.1, "lines": 4, "line_length_m": 0.6, "deploy": {"event": "apogee"}},
+             {"id": "main", "model": "models/recovery/parachute_main.glb", "diameter_m": 3.65,
+              "cd": 2.2, "lines": 12, "line_length_m": 3.65,
+              "deploy": {"event": "descent_below_agl", "altitude_m": 457.2}}],
+            f"published: {ph.HYAK} for length, diameter, fins, motor, payload and total mass. The split of "
+            "the airframe into bays is estimated.",
+            {"source": "Team's ASTOS and OpenRocket simulations. The real rocket broke up at launch, so "
+                       "there is no flight to compare with",
+             "launch_altitude_m": 1400.6, "launch_elevation_deg": 84, "rail_m": 5.18,
+             "apogee_agl_m": 9256.0, "max_mach": 1.88, "max_speed_m_s": 618.0,
+             "liftoff_mass_kg": 26.649, "cg_loaded_from_nose_m": 2.24, "cg_burnout_from_nose_m": 1.945,
+             "cp_subsonic_from_nose_m": 2.51},
+            "Main parachute cd is derived from the published 3.5 m/s descent.",
+            sh.Mesh().merge(sh.solid_motor(1.239, 0.049), (0, -0.01, 0)),
+            solid_propellant(total, 0.01, 14.261, 8.449, 1.239, 0.049), boat_r=0.0515)
+
+
+def matterhorn():
+    est = {"mass_source": "estimated"}
+    c = [comp("nose", "Nose cone with telemetry", 0.56, 1.261, sh.nose(0.56, RM, "painted_white", 0.05),
+              FG, 0.38, "nose", **est),
+         comp("payload", "Payload bay", 0.30, 4.753, sh.bay(0.30, RM, CF, 0.0012), CF, kind="payload", **est),
+         comp("recovery", "Reefed parachute bay", 0.45, 3.278,
+              sh.bay(0.45, RM, CF, 0.0012, stripe=(0.2, 0.26, "painted_orange")), CF, kind="recovery", **est),
+         comp("avionics", "Control avionics bay", 0.345, 1.844, sh.bay(0.345, RM, CF, 0.0012), CF,
               kind="avionics", **est),
-         comp("drogue_bay", "Drogue bay", 0.415, 1.1, sh.bay(0.415, RI, "painted_white", 0.003), FG,
-              kind="recovery", **est),
-         comp("booster", "Booster and motor mount", 1.30, 1.997, sh.bay(1.30, RI, CF, 0.003), CF,
-              kind="fin_can", **est)]
-    fin = fin_spec(4, 0.24, 0.08, 0.09, 0.15, 0.005, 0.02, 0.6, CF, "estimated")
-    vehicle("hpr_irec_30k", "IREC-class 30k ft solid rocket", RI, c, fin,
-            sh.fins(4, 0.24, 0.08, 0.09, 0.15, 0.005, RI, "painted_orange", 0.02),
-            "solid_n2501", "lv31",
-            [{"id": "drogue", "model": "models/recovery/parachute_drogue.glb", "diameter_m": 0.9,
-              "cd": 0.97, "lines": 4, "line_length_m": 1.0, "deploy": {"event": "apogee"}},
-             {"id": "main", "model": "models/recovery/parachute_main.glb", "diameter_m": 2.4,
-              "cd": 2.2, "lines": 12, "line_length_m": 2.4,
-              "deploy": {"event": "descent_below_agl", "altitude_m": 450.0}}],
-            "Envelope (3.5 m, 117 mm, 26.6 kg at lift-off) from a search summary of UVic Rocketry's "
-            "Hyak-1 page, which could not be opened. Everything inside the envelope is estimated.",
-            None, "Generic class vehicle, not a replica of Hyak-1. Borrows the LV3.1 drag table.",
-            sh.Mesh().merge(sh.solid_motor(1.01, 0.049), (0, -0.01303, 0)), solid_propellant(total))
+         comp("airbrakes", "Airbrake module", 0.07, 1.347, sh.bay(0.07, RM, AL, 0.0012), AL,
+              kind="airbrake", **est),
+         comp("lower_frame", "Lower airframe", 0.635, 1.5, sh.bay(0.635, RM, CF, 0.0012), CF, kind="body", **est),
+         comp("fin_module", "Fin module, fins included", 0.26, 1.0, sh.bay(0.26, RM, CF, 0.0012), CF,
+              kind="fin_can", **est),
+         comp("boat_tail", "Boat tail", 0.05, 0.258, boat_tail(0.05, RM, 0.05167), AL, kind="boattail", **est)]
+    fin = fin_spec(3, 0.24, 0.12, 0.11, 0.06, 0.004, 0.06, 0.0, CF,
+                   f"planform published: {ph.MATT}, table 2; thickness and position estimated. "
+                   "Mass is inside the fin module.")
+    vehicle("solid_matterhorn", "Matterhorn-class 10k ft rocket", RM, c, fin,
+            sh.fins(3, 0.24, 0.12, 0.11, 0.06, 0.004, RM, CF, 0.06, "painted_orange"),
+            "solid_m1850", "lv31",
+            [{"id": "reefed", "model": "models/recovery/parachute_main.glb", "diameter_m": 4.5,
+              "cd": 0.0427, "lines": 12, "line_length_m": 4.5, "deploy": {"event": "apogee"}},
+             {"id": "main", "model": "models/recovery/parachute_main.glb", "diameter_m": 4.5,
+              "cd": 0.604, "lines": 12, "line_length_m": 4.5,
+              "deploy": {"event": "descent_below_agl", "altitude_m": 200.0}}],
+            f"published: {ph.MATT} for length, diameter, planform and subsystem masses. How structure mass "
+            "is shared between bays is estimated.",
+            {"source": "Team's OpenRocket (3853 m), RockSim (3482 m) and own 6-DOF (3486 m) simulations",
+             "launch_altitude_m": 1401.0, "wind_m_s": 2.0, "rail_m": 5.0,
+             "apogee_agl_m": 3853.0, "apogee_agl_range_m": [3482.0, 3853.0], "time_to_apogee_s": 28.24,
+             "max_speed_m_s": 284.4, "max_acceleration_m_s2": 99.7, "liftoff_mass_kg": 21.96,
+             "cg_loaded_from_nose_m": 1.54, "cg_no_motor_from_nose_m": 1.30,
+             "cp_from_nose_m": 1.9188, "airbrake_apogee_cut_m": 180.0},
+            "One parachute, held partly closed by a reefing line until 200 m: modelled as two drag states "
+            "of the same canopy, not two parachutes. Borrows the LV3.1 drag table.",
+            sh.Mesh().merge(sh.solid_motor(0.923, 0.0375, 0.028), (0, -0.01, 0)),
+            solid_propellant(2.67, 0.01, 6.719, 3.962, 0.923, 0.0375), boat_r=0.05167)
 
 
 def parts():
@@ -362,8 +421,8 @@ def builds():
             raise SystemExit(f"{bid}: {problems}")
         b["expected"] = {
             "provenance": "derived: tools/assetgen/assembly.py; vertical, windless, sea-level "
-                          "launch on a non-rotating Earth with the LV4 drag table",
-            **assembly.summarise(b, parts_by_id, engines, ph.LV4_CD)}
+                          "launch on a non-rotating Earth with the hyak1 drag table",
+            **assembly.summarise(b, parts_by_id, engines, ph.HYAK_CD)}
         save_json(f"builds/{bid}.json", b)
 
 
@@ -439,7 +498,8 @@ def main():
     environment()
     lv31()
     lv4()
-    irec()
+    hyak1()
+    matterhorn()
     parts()
     builds()
     scenery()

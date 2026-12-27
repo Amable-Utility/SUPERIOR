@@ -24,7 +24,7 @@
   }
  ],
  "expected": {
-  "provenance": "derived: tools/assetgen/assembly.py; vertical, windless, sea-level launch on a non-rotating Earth with the LV4 drag table",
+  "provenance": "derived: tools/assetgen/assembly.py; vertical, windless, sea-level launch on a non-rotating Earth with the hyak1 drag table",
   "length_m": 4.2657,
   "ideal_delta_v_m_s": 840.7,
   "firing_order": [
@@ -41,11 +41,11 @@
    }
   ],
   "vertical_flight": {
-   "apogee_agl_m": 7047.94,
-   "time_to_apogee_s": 40.3,
-   "max_speed_m_s": 399.14,
-   "max_mach": 1.22,
-   "max_dynamic_pressure_pa": 71965.3
+   "apogee_agl_m": 6663.49,
+   "time_to_apogee_s": 39.17,
+   "max_speed_m_s": 380.13,
+   "max_mach": 1.16,
+   "max_dynamic_pressure_pa": 65503.88
   },
   "placements": [
    {
