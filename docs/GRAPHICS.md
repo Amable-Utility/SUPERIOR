@@ -158,3 +158,27 @@ Known weak points: rock and concrete look coarse from a few metres; painted wood
 with soft foam; the waterfall is thin. Landing: see `app/src/view/view.ts` (`sunk`). A rocket that comes down off the cliffs is drawn on the sea or
 the hill below or above the flight core's level ground, but the core treats it as solid ground, so one that lands "safely" in the sea floats.
 Rock stacks, buildings and trees cannot be hit.
+
+## The view from space (2026-12-28)
+
+Everything here fades in with height (12 to 90 km), so the views from the ground are pixel for pixel as before.
+
+- **A bug first:** above 60 km the Earth was black at quality 1 and 2, because the unused cloud picture was cleared solid.
+- **Weather** is made in code, on the planet's own axes: cyclones (the air turned round six middles, opposite ways in the two
+  hemispheres), a slow cover with rain belts and long fronts, fields of heaps and streaks of ice. Brightness follows thickness; a second
+  look towards the sun gives lit and shaded sides, a third gives shadows on sea and land, long at a low sun. It is weather that
+  looks right, not measured weather.
+- **Air:** ozone takes green and red out of long paths (coefficients from Bruneton, *Precomputed Atmospheric Scattering*, 2017, at 0.6
+  of their value for three colours); less exposure and less of the fill light high up.
+- **Sea glint:** slopes of the waves spread with wind, Cox and Munk (1954), with a Beckmann distribution and Schlick's Fresnel term.
+- **Stars and Milky Way** stay in their real places; stars are fewer to the eye in glare, brighter and more coloured in the dark;
+  satellites are fainter. Above the air the Milky Way is broad grey-brown cloud with dark lanes.
+- **The rocket:** sun 28% weaker and slightly cooler above 90 km, light from the surroundings (mostly the Earth) 40% stronger.
+
+Cost, counted as noise evaluations for a pixel of the Earth seen from above at quality 2: about 42 before, about 39 now. Between 25 and
+90 km both the old and the new clouds are worked out while one fades into the other (about 65): that part of a climb is dearer.
+Triangles (65,500) and draws (60) unchanged, no new downloads of data, the program 2 kB larger packed.
+
+**Still weak:** near the edge of the Earth the clouds turn into flat strokes and have no height; cyclones are not recognisable from
+152 km; land is hard to tell from sea under haze; straight down, clouds are soft lumps without distinct cumulus cells or cirrus; the
+rocket is black on the night side (no moonlight); a dark oval shows low on the left in one dusk view, cause not found.

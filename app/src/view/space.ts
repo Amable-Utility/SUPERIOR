@@ -32,13 +32,14 @@ float flux(float mag) { return pow(10.0, -.4 * mag); }
 `;
 const dotFragment = /* glsl */`
 varying vec3 vC; varying float vWide;
-void main() { vec2 q = (gl_PointCoord - .5) * vWide; float r = length(q); gl_FragColor = vec4(vC * (exp(-r * r * 1.4) + .03 / (1.0 + r * r) * step(4.0, vWide)) * smoothstep(.5 * vWide, .3 * vWide, r), 1.0);
+void main() { vec2 q = (gl_PointCoord - .5) * vWide; float r = length(q); gl_FragColor = vec4(vC * (exp(-r * r * 2.0) + .03 / (1.0 + r * r) * step(4.0, vWide)) * smoothstep(.5 * vWide, .3 * vWide, r), 1.0);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`;
 /** Size and light of a dot. Brighter ones grow a little, as they do in an eye or a camera. */
 const dot_ = /* glsl */`
-void show(float light) { float l = light * 2.2; vWide = clamp(2.6 + 1.6 * pow(l, .33), 2.6, 11.0); gl_PointSize = vWide * uDots; vC *= min(pow(l, .72), 2.6) / uEye; }
+// In glare the eye is shut far down and only the brightest show; in the dark it opens and the faint ones come out.
+void show(float light) { float open = smoothstep(.22, 1.0, uEye), l = light * mix(2.2, 4.5, open); vWide = clamp(2.3 + 1.7 * pow(l, .36), 2.3, 13.0); gl_PointSize = vWide * uDots; vC *= min(pow(l, .92), 5.0) * mix(.9, 1.3, open) / uEye; }
 `;
 
 export class Space {
@@ -65,7 +66,7 @@ void main() {
   vec3 d = normalize(uSky_ * position); gl_Position = shoot(d);
   // Colour of a glowing body by its B-V: Ballesteros' formula for the temperature, then roughly its red and blue.
   float bv = aLook.y, T = 4600.0 * (1.0 / (.92 * bv + 1.7) + 1.0 / (.92 * bv + .62)), k = clamp((T - 3000.0) / 9000.0, 0.0, 1.0);
-  vC = mix(vec3(1.0, .62, .36), vec3(1.0, .97, .93), smoothstep(0.0, .33, k)); vC = mix(vC, vec3(.66, .78, 1.0), smoothstep(.33, 1.0, k));
+  vC = mix(vec3(1.0, .50, .22), vec3(1.0, .96, .90), smoothstep(0.0, .33, k)); vC = mix(vC, vec3(.52, .68, 1.0), smoothstep(.33, .85, k));
   show(flux(aLook.x) * 7.0); vC *= open_(d) * dark(gl_Position);
 }`);
     const sats: number[] = [], look: number[] = [];
@@ -81,7 +82,7 @@ void main() {
   // Only in sunlight, and in front of the Earth or beside it.
   float lit = along > 0.0 ? 1.0 : smoothstep(R, R + 60000.0, length(p - uSun * along));
   float b = dot(d, uUp) * (1.0 + uH / R), c = uH / R * (2.0 + uH / R), hides = b < 0.0 && b * b > c ? step((-b - sqrt(b * b - c)) * R, far) : 0.0;
-  vC = vec3(1.0, .97, .90); show(flux(aRun.z) * 7.0 * pow(1.0e6 / far, 2.0) * (.35 + .65 * max(-dot(d, uSun) * -.5 + .5, 0.0))); vC *= lit * (1.0 - hides) * dark(gl_Position);
+  vC = vec3(1.0, .97, .90); show(flux(aRun.z) * 2.5 * pow(1.0e6 / far, 2.0) * (.35 + .65 * max(-dot(d, uSun) * -.5 + .5, 0.0))); vC *= lit * (1.0 - hides) * dark(gl_Position);
 }`);
     this.moonAt.fromArray(at(bodies.moon.ra_deg, bodies.moon.dec_deg)); this.u.uWide.value = Math.tan(bodies.moon.width_deg * Math.PI / 360); this.u.uFace.value = face; face.colorSpace = THREE.SRGBColorSpace;
     const moon = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,

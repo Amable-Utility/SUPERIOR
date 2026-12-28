@@ -326,3 +326,6 @@ Weights are ours, paths are planned by the core and flown in calm air.
 - **2026-12-28** **New grass and undergrowth** at the cliff coast and on the drone's field: real blades, ten kinds of herbs and shrubs, stones,
   bent by wind, fans and engines, kept off roads and rock. By the owner's word, looks from above come before close-up detail.
   Moving the drawing to WebGPU was discussed: possible later, piece by piece, with WebGL2 kept for older browsers.
+- **2026-12-28** **The view from space** redone: weather with shadows, ozone, sun glint on the sea, a soft Milky Way, a rocket that
+  is not burnt white. Fixes a black Earth above 60 km at the higher quality steps. Ground views unchanged pixel for pixel; 33 app tests
+  pass. Weak points in `docs/GRAPHICS.md`.
