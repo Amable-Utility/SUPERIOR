@@ -17,13 +17,13 @@ export function keepOwn(all: { sketch: Sketch; made: Made }[]) {
   for (const { sketch, made } of [...all].reverse()) {
     const part = finished(sketch, made); parts.set(part.id, part); partList.unshift(part);
     const like = engines.get(sketch.engine?.like ?? '');
-    if (part.engine && like) engines.set(part.id, { ...like, id: part.id, display: part.display, exit_area_m2: (like.exit_area_m2 ?? 0) * made.scale, thrust_vacuum_N: (like.thrust_vacuum_N ?? 0) * made.scale });
+    if (part.engine && like) engines.set(part.id, { ...like, id: part.id, display: part.display, exit_area_m2: part.mouth_m ? Math.PI / 4 * part.mouth_m ** 2 : (like.exit_area_m2 ?? 0) * made.scale, thrust_vacuum_N: (like.thrust_vacuum_N ?? 0) * made.scale });
   }
 }
 function finished(sketch: Sketch, made: Made): Part {
   let mark = 0; for (const c of JSON.stringify(sketch)) mark = (mark * 31 + c.charCodeAt(0)) >>> 0;
   const path = `own/${sketch.id}/${mark.toString(36)}`, part: Part = { ...made.part, model: path };
-  if (part.tanks || part.recovery) { part.interior = `${path}/inside`; ownShapes.set(part.interior, { sketch, part }); }
+  if (['tank', 'recovery', 'capsule', 'avionics', 'payload', 'rcs'].includes(sketch.kind)) { part.interior = `${path}/inside`; ownShapes.set(part.interior, { sketch, part }); }
   ownShapes.set(path, { sketch, part });
   return part;
 }
@@ -81,11 +81,10 @@ export function toBuild(items: Item[]): Build {
 const face = (p: Part | undefined, id: 'top' | 'bottom') => p?.attach_nodes.find(n => n.id === id)?.size_m;
 
 /** Whether `lower` may hang under `upper`. Mirrors the core, which has the last word. */
-export function joins(upper: Part, lower: Part): boolean {
-  const a = face(upper, 'bottom'), b = face(lower, 'top');
-  if (b === undefined) return false;
-  if (a !== undefined) return a === b;
-  return (upper.category === 'engine' && !!lower.separates) || face(upper, 'top') === b;
+export function joins(upper: Part, lower: Part, loose = false): boolean {
+  // Only a part that separates can hang under an engine.
+  const a = face(upper, 'bottom') ?? (upper.category === 'engine' && lower.separates ? face(upper, 'top') : undefined), b = face(lower, 'top');
+  return a !== undefined && b !== undefined && (loose || a === b);
 }
 
 /** Lightest and heaviest a player may make a part, kg. The core checks it too. */
@@ -104,21 +103,21 @@ export const isSurface = (p: Part) => p.category === 'fins' || p.category === 'w
 const isFront = (p: Part) => ['nose', 'escape', 'capsule'].includes(p.category);
 
 /** Whether a part can go in at this place in the list, or, for fins, onto the item there. */
-export function fitsAt(p: Part, items: Item[], at: number): boolean {
+export function fitsAt(p: Part, items: Item[], at: number, loose = false): boolean {
   if (isSurface(p)) {
     const host = parts.get(items[at]?.part ?? '');
-    return !!host && (p.fits ?? p.diameter_m) === host.diameter_m && p.length_m <= host.length_m;
+    return !!host && (loose || (p.fits ?? p.diameter_m) === host.diameter_m) && p.length_m <= host.length_m;
   }
   const up = parts.get(items[at - 1]?.part ?? ''), down = parts.get(items[at]?.part ?? '');
   // A rocket that already has its front keeps it. Until then it can grow upwards too.
   if (!up && !isFront(p) && (!down || isFront(down))) return false;
-  return (!up || joins(up, p)) && (!down || joins(p, down));
+  return (!up || joins(up, p, loose)) && (!down || joins(p, down, loose));
 }
 
 /** Best place for a part: as near as possible to `near`, or -1. */
-export function placeFor(p: Part, items: Item[], near: number): number {
+export function placeFor(p: Part, items: Item[], near: number, loose = false): number {
   const n = isSurface(p) ? items.length : items.length + 1;
-  return [...Array(n).keys()].filter(i => fitsAt(p, items, i)).sort((a, b) => Math.abs(a - near) - Math.abs(b - near) || b - a)[0] ?? -1;
+  return [...Array(n).keys()].filter(i => fitsAt(p, items, i, loose)).sort((a, b) => Math.abs(a - near) - Math.abs(b - near) || b - a)[0] ?? -1;
 }
 
 /** Where everything sits, measured up from the tail. */
@@ -146,7 +145,7 @@ export function layOut(build: Build): Layout {
     });
     (s.surface ?? []).forEach((f, index) => {
       const part = parts.get(f.part);
-      if (part) out.push({ part, stage, index, surface: true, base_m: (bases[f.on] ?? y) + f.offset_y_m });
+      if (part) out.push({ part, stage, index, surface: true, base_m: (bases[f.on] ?? y) + f.offset_y_m, out_m: ((s.stack[f.on]?.diameter_m ?? part.diameter_m) - (part.fits ?? part.diameter_m)) / 2 });
     });
     stages.push({ bottom_m: y, top_m });
   });

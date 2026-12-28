@@ -20,6 +20,8 @@ export const num = (x: number, digits = 0) => x.toLocaleString('en-US', { maximu
 /** Three figures or so: 5.2, 48, 1,240. */
 export const short = (x: number) => num(x, Math.abs(x) >= 100 ? 0 : Math.abs(x) >= 10 ? 1 : 2);
 export const mass = (kg: number) => kg >= 10_000 ? `${short(kg / 1000)} t` : kg >= 1 ? `${short(kg)} kg` : `${num(kg * 1000)} g`;
+/** Exact, as joints need it: 304.8 mm, 1.78 m. */
+export const exact = (m: number) => m < 1 ? `${Number((m * 1000).toFixed(3))} mm` : `${Number(m.toFixed(6))} m`;
 export const far = (m: number) => Math.abs(m) >= 10_000 ? `${short(m / 1000)} km` : `${num(m)} m`;
 export const volume = (m3: number) => m3 >= 0.1 ? `${short(m3)} m³` : `${short(m3 * 1000)} L`;
 export function clock(s: number, sign = true) {

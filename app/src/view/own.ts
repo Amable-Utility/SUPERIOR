@@ -47,14 +47,15 @@ export function finPoints(s: Sketch): [number, number][] {
 export function shapeOf(s: Sketch, p: Part): THREE.Group {
   const g = new THREE.Group(), put = (geo: THREE.BufferGeometry | THREE.BufferGeometry[], m: THREE.Material) => { for (const x of [geo].flat()) g.add(new THREE.Mesh(x, m)); };
   if (s.fins && p.fins) {
-    const { count, span_m: span } = s.fins, r = (s.fits_m ?? 1) / 2, step = Math.PI * 2 / count, root = p.length_m, lean = -(s.fins.cant_deg ?? 0) * Math.PI / 180;
+    const { count, span_m: span } = s.fins, r = (s.fits_m ?? 1) / 2, step = Math.PI * 2 / count, root = p.length_m, wings = s.kind === 'wings', lean = -(s.fins.cant_deg ?? 0) * Math.PI / 180;
     // Each stands on the +x side first, leans about the middle of its foot, then goes to its place.
-    const stand = (geo: THREE.BufferGeometry, i: number) => geo.translate(0, -root / 2, 0).rotateX(lean).translate(0, root / 2, 0).rotateY(-(step / 2 + i * step));
+    const stand = (geo: THREE.BufferGeometry, i: number) => geo.translate(0, -root / 2, 0).rotateX(lean).translate(0, root / 2, 0).rotateY(-((wings ? 0 : step / 2) + i * step));
     if (s.fins.tube) {
       const o = span / 2, w = s.wall_m;
       for (let i = 0; i < count; i++) for (const b of turned([[o - w, 0], [o, 0], [o, root], [o - w, root], [o - w, 0]])) put(stand(b.translate(r + o, 0, 0), i), outside(s));
       return g;
     }
+    if (wings) { for (let i = 0; i < 2; i++) put(stand(wing(finPoints(s), r, root, s.thick_m ?? 0.1), i), outside(s)); return g; }
     // The foot reaches a little into the round body, so that no gap shows.
     const deep = r - Math.sqrt(Math.max(r * r - s.wall_m * s.wall_m / 4, 0)) + s.wall_m * 0.2;
     const plate = new THREE.Shape([new THREE.Vector2(r - deep, root), new THREE.Vector2(r - deep, 0), ...[...finPoints(s)].reverse().map(([x, y]) => new THREE.Vector2(r + y, root - x))]);
@@ -64,7 +65,7 @@ export function shapeOf(s: Sketch, p: Part): THREE.Group {
   const up = rising(p), low = up[0]!, high = up.at(-1)!;
   put(turned([[0, low[1]], ...up, ...(high[0] > 1e-6 ? [[0, high[1]] as [number, number]] : [])]), outside(s));
   if (s.engine) {
-    const e = s.engine.exit_diameter_m / 2, below = p.overhang_m ?? 0;
+    const e = (p.mouth_m ?? s.engine.exit_diameter_m) / 2, below = p.overhang_m ?? 0;
     // A bell: narrow at the throat, wide at the mouth.
     const bell = Array.from({ length: 13 }, (_, i): [number, number] => { const u = i / 12; return [e * (0.26 + 0.74 * Math.pow(1 - u, 0.62)), -below + u * (below + 0.02)]; });
     for (const [x, z] of p.nozzles_m ?? [[0, 0]]) {
@@ -73,7 +74,33 @@ export function shapeOf(s: Sketch, p: Part): THREE.Group {
       put(new THREE.TorusGeometry(e, e * 0.025, 6, ROUND).rotateX(Math.PI / 2).translate(x, -below, z), stuff(['engine_metal', [0.33, 0.31, 0.29], 0.95, 0.36]));
     }
   }
+  const wide = (y: number) => { for (let i = 1; i < up.length; i++) { const [a, b] = [up[i - 1]!, up[i]!]; if (y <= b[1] && b[1] > a[1]) return a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]); } return high[0]; };
+  const dark = stuff(['nozzle_inside', [0.05, 0.045, 0.042], 0.5, 0.65], THREE.DoubleSide), long = p.length_m, most = p.diameter_m / 2;
+  if (s.kind === 'capsule') {
+    // Heat shield, and a window for each of the crew.
+    const t = Math.max(s.shield_m ?? 0, most * 0.03); put(turned([[0, -t], [low[0] * 0.8, -t * 0.8], [low[0], 0], [0, 0]]), dark);
+    const y = long * 0.55, r = wide(y), tilt = Math.atan2(wide(y - long * 0.05) - wide(y + long * 0.05), long * 0.1), n = Math.min(s.crew ?? 0, 6), size = Math.min(r * 0.3, long * 0.16);
+    for (let i = 0; i < n; i++) put(new THREE.CylinderGeometry(size / 2, size / 2, r * 0.05, 20).rotateZ(-Math.PI / 2 + tilt).translate(r, y, 0).rotateY((i - (n - 1) / 2) * 0.55), dark);
+  }
+  if (s.kind === 'escape') for (let i = 0; i < 4; i++) { const y = long * 0.45, r = wide(y), e = Math.max(r * 0.35, most * 0.08); put(new THREE.CylinderGeometry(e * 0.45, e, e * 2.2, 16, 1, true).rotateZ(0.5).translate(r + e * 0.7, y, 0).rotateY(i * Math.PI / 2), dark); }
+  if (s.kind === 'rcs') for (let i = 0; i < 4; i++) for (const k of [-1, 1]) { const y = long / 2, r = wide(y), e = Math.min(r * 0.09, long * 0.2); put(new THREE.CylinderGeometry(e * 0.4, e, e * 1.8, 14, 1, true).rotateX(k * -Math.PI / 2).translate(r + e * 0.5, y, k * e * 1.1).rotateY((i + 0.5) * Math.PI / 2), dark); }
   return g;
+}
+
+/** A thick wing on the +x side: rounded in front, thin at the back, thinner towards its tip. */
+function wing(pts: [number, number][], r: number, root: number, thick: number): THREE.BufferGeometry {
+  const M = 10, N = 12, span = Math.max(...pts.map(q => q[1])), at = (y: number) => {
+    const xs: number[] = []; for (let i = 0; i < pts.length; i++) { const [a, b] = [pts[i]!, pts[(i + 1) % pts.length]!]; if (a[1] === b[1]) { if (Math.abs(a[1] - y) < 1e-9) xs.push(a[0], b[0]); } else if (y >= Math.min(a[1], b[1]) - 1e-9 && y <= Math.max(a[1], b[1]) + 1e-9) xs.push(a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1])); }
+    return [Math.min(...xs), Math.max(...xs)] as const;
+  };
+  const pos: number[] = [], ix: number[] = [], foot = at(0)[1] - at(0)[0];
+  for (let j = 0; j <= M; j++) {
+    const y = span * j / M, [a, b] = at(y), t = thick / 2 * Math.min(1, Math.max(0.12, (b - a) / foot));
+    for (let i = 0; i < 2 * N; i++) { const u = i <= N ? i / N : (2 * N - i) / N, half = t * 2.6 * Math.sqrt(u) * (1 - u); pos.push(r - (j ? 0 : thick * 0.3) + y, root - (a + (b - a) * u), (i <= N ? 1 : -1) * half); }
+  }
+  for (let j = 0; j < M; j++) for (let i = 0; i < 2 * N; i++) { const a = j * 2 * N + i, b = j * 2 * N + (i + 1) % (2 * N); ix.push(a, b, a + 2 * N, b, b + 2 * N, a + 2 * N); }
+  for (let i = 1; i < 2 * N - 1; i++) ix.push(M * 2 * N, M * 2 * N + i, M * 2 * N + i + 1);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
 
 const contents: Record<string, number[]> = { liquid_oxygen: [0.55, 0.72, 0.86], liquid_hydrogen: [0.8, 0.86, 0.9], kerosene: [0.62, 0.4, 0.2], alcohol: [0.7, 0.74, 0.7], nitrogen_tetroxide: [0.5, 0.2, 0.08], nitric_acid: [0.62, 0.42, 0.14] };
@@ -81,7 +108,7 @@ const contents: Record<string, number[]> = { liquid_oxygen: [0.55, 0.72, 0.86], 
 export function insideOf(s: Sketch, p: Part): THREE.Group {
   const g = new THREE.Group(), up = rising(p), thin = (r: number) => Math.max(r - s.wall_m - r * 0.01, 0);
   const add = (name: string, geo: THREE.BufferGeometry[], m: THREE.Material) => { const all = new THREE.Group(); all.name = name; for (const x of geo) all.add(new THREE.Mesh(x, m)); g.add(all); };
-  if (p.tanks) {
+  if (s.kind === 'tank' && p.tanks) {
     // Rounded at both ends, like the tank's domes.
     const long = p.length_m, at = (y: number) => { for (let i = 1; i < up.length; i++) { const [a, b] = [up[i - 1]!, up[i]!]; if (y <= b[1] && b[1] > a[1]) return a[0] + (b[0] - a[0]) * Math.max(0, (y - a[1]) / (b[1] - a[1])); } return up.at(-1)![0]; };
     const r0 = thin(up[0]![0]), r1 = thin(up.at(-1)![0]), d0 = Math.min(r0 * 0.707, long * 0.45), d1 = Math.min(r1 * 0.707, long * 0.45), pts: [number, number][] = [];
@@ -91,8 +118,13 @@ export function insideOf(s: Sketch, p: Part): THREE.Group {
     add(s.holds!, turned(pts), new THREE.MeshStandardMaterial({ color: new THREE.Color(...(contents[s.holds!] ?? [0.6, 0.6, 0.6]) as [number, number, number]), roughness: 0.3 }));
   }
   if (p.recovery) {
-    const cloth = p.made_of.filter(m => m.what === 'parachutes' || m.what === 'lines').reduce((a, m) => a + m.volume_m3 * 2.5, 0), r = thin(Math.min(...up.map(q => q[0]))) * 0.95, tall = Math.min(cloth / (Math.PI * r * r), p.length_m * 0.98), y = (p.length_m - tall) / 2;
+    const cloth = p.made_of.filter(m => m.what === 'parachutes' || m.what === 'lines').reduce((a, m) => a + m.volume_m3 * 2.5, 0), r = thin(Math.min(...up.map(q => q[0]))) * 0.95, tall = Math.min(cloth / (Math.PI * r * r), p.length_m * (s.kind === 'capsule' ? 0.4 : 0.98)), y = s.kind === 'capsule' ? p.length_m * 0.97 - tall : (p.length_m - tall) / 2;
     add('packed parachutes', turned([[0, y], [r, y], [r, y + tall], [0, y + tall]]), stuff(['ripstop_nylon', [0.86, 0.17, 0.02], 0, 0.85]));
+  }
+  const load = p.made_of.find(m => /^(flight computer|experiment|gas bottles|instruments)/.test(m.what));
+  if (load && load.volume_m3 > 0) {
+    const r = thin(Math.min(...up.map(q => q[0]).filter(q => q > 0.01))) * 0.8, tall = Math.min(load.volume_m3 / (Math.PI * r * r), p.length_m * 0.5);
+    add(load.what, turned([[0, load.at_m - tall / 2], [r, load.at_m - tall / 2], [r, load.at_m + tall / 2], [0, load.at_m + tall / 2]]), stuff(load.material === 'titanium' ? ['titanium_grey', [0.34, 0.33, 0.32], 0.9, 0.4] : ['electronics', [0.05, 0.12, 0.09], 0.2, 0.6]));
   }
   return g;
 }

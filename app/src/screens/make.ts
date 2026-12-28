@@ -3,17 +3,25 @@ import type { Made, OwnKind, Sketch } from '../contract.ts';
 import type { App } from '../main.ts';
 import { engines } from '../kit.ts';
 import { force } from '../flight.ts';
-import { choice, h, iconButton, mass, num, short, volume } from '../ui.ts';
+import { exact, h, iconButton, mass, num, short, volume } from '../ui.ts';
 import { join } from '../view/models.ts';
 import { finPoints, shapeOf } from '../view/own.ts';
 
-const kinds: [OwnKind, string][] = [['nose', 'Nose'], ['tube', 'Tube or adapter'], ['tank', 'Fuel tank'], ['engine', 'Engine'], ['recovery', 'Parachutes'], ['fins', 'Fins']];
+const kinds: [OwnKind, string][] = [['nose', 'Nose'], ['tube', 'Tube or adapter'], ['tank', 'Fuel tank'], ['engine', 'Engine'], ['recovery', 'Parachutes'], ['fins', 'Fins'], ['wings', 'Wings'], ['capsule', 'Capsule'], ['escape', 'Escape tower'], ['avionics', 'Electronics'], ['payload', 'Payload'], ['rcs', 'Thrusters']];
 const metals: [string, string][] = [['aluminum_2219', 'Aluminium 2219'], ['aluminum_2014', 'Aluminium 2014'], ['aluminum_6061_t6', 'Aluminium 6061'], ['aluminum_7075', 'Aluminium 7075'], ['aluminum_lithium', 'Aluminium lithium'], ['aluminum_5052', 'Aluminium 5052'], ['magnesium', 'Magnesium'], ['titanium', 'Titanium'],
   ['stainless_304', 'Stainless steel'], ['carbon_steel', 'Carbon steel'], ['nickel_alloy', 'Nickel alloy'], ['copper', 'Copper'], ['carbon_nomex_panel', 'Carbon panel'], ['fiberglass_panel', 'Glass fibre']];
 const colours: [string, string][] = [['bare', 'Bare'], ['white', 'White'], ['black', 'Black'], ['orange', 'Orange'], ['green', 'Green'], ['foam', 'Orange foam']];
 const liquids: [string, string][] = [['liquid_oxygen', 'Liquid oxygen'], ['kerosene', 'Kerosene'], ['liquid_hydrogen', 'Liquid hydrogen'], ['alcohol', 'Alcohol'], ['udmh', 'UDMH'], ['nitrogen_tetroxide', 'Nitrogen tetroxide'], ['nitric_acid', 'Nitric acid']];
-const real = [...engines.values()].filter(e => e.type === 'liquid' && e.exit_area_m2);
-const mouth = (id: string) => 2 * Math.sqrt((engines.get(id)?.exit_area_m2 ?? 1) / Math.PI);
+const real = [...engines.values()].filter(e => !e.id.startsWith('own_')), kindsOf = { liquid: 'Liquid', solid: 'Solid motor', hybrid: 'Hybrid', electric: 'Electric, only works in space' };
+/** Width and length of motors that the file of engines does not give. The same as in the flight core. */
+const cases: Record<string, [number, number]> = { srb: [3.71, 40.23], hybrid_5kn: [0.14, 1.3], electric_hall_1350w: [0.1, 0.1], nstar: [0.3, 0.1] };
+const liquid = (id: string) => engines.get(id)?.type === 'liquid';
+/** Width of a liquid engine's nozzle or of a motor's case. */
+const mouth = (id: string) => { const e = engines.get(id); return e?.type === 'liquid' ? 2 * Math.sqrt((e.exit_area_m2 ?? 1) / Math.PI) : e?.diameter_m ?? cases[id]?.[0] ?? 1; };
+const longOf = (id: string) => liquid(id) ? 0 : engines.get(id)?.length_m ?? cases[id]?.[1] ?? 0;
+const nozzle = (e: { like: string; exit_diameter_m: number }) => { const t = engines.get(e.like)?.type, m = e.exit_diameter_m * (t === 'solid' ? 0.7 : 1); return { mouth: m, below: m * (t === 'liquid' ? 0.6 : 0.3) }; };
+/** Make the part long enough for its motor. */
+function roomy(s: Sketch) { const e = s.engine!, need = Math.ceil(longOf(e.like) * e.exit_diameter_m / mouth(e.like) * 1000 + 1) / 1000, end = s.outline_m.at(-1)!; if (!liquid(e.like) && end[0] < need && need <= 60) { const k = need / end[0]; for (const p of s.outline_m) p[0] = round(p[0] * k, 1e-6); end[0] = need; } }
 
 type FinShape = 'four' | 'round' | 'free' | 'tube';
 const finShapes: [FinShape, string][] = [['four', 'Four corners'], ['round', 'Ellipse'], ['free', 'Free outline'], ['tube', 'Tubes']];
@@ -26,6 +34,13 @@ const small = (m: number) => m < 1e-5 ? 'under 0.01 mm' : m < 0.01 ? `${short(m 
 const area = (m2: number) => m2 < 0.1 ? `${short(m2 * 1e4)} cm²` : `${short(m2)} m²`;
 const round = (x: number, step: number) => Number((Math.round(x / step) * step).toFixed(6));
 
+/** What each kind carries, as the field is called. */
+const loads: Partial<Record<OwnKind, string>> = { capsule: 'Equipment, kg', escape: 'Escape propellant, kg', avionics: 'Electronics, kg', payload: 'Payload, kg', rcs: 'Gas bottles and valves, kg' };
+function kindPicker(pick: (k: OwnKind) => void) {
+  const el = h('select', { class: 'kind', 'aria-label': 'Kind of part', onchange: () => pick(el.value as OwnKind) }, kinds.map(([v, t]) => h('option', { value: v }, t)));
+  return { el, set(k: OwnKind) { el.value = k; } };
+}
+
 /** A first shape of each kind, for a body this wide. */
 export function fresh(kind: OwnKind, wide: number, id: string): Sketch {
   const r = wide / 2, d = (k: number) => round(wide * k, 0.001);
@@ -34,10 +49,19 @@ export function fresh(kind: OwnKind, wide: number, id: string): Sketch {
   if (kind === 'tank') { s.outline_m = [[0, r], [d(3), r]]; s.holds = 'liquid_oxygen'; }
   if (kind === 'engine') {
     // The real engine that fills most of this width without sticking out.
-    const like = [...real].sort((a, b) => Math.abs(mouth(a.id) - wide * 0.8) - Math.abs(mouth(b.id) - wide * 0.8))[0]!.id;
+    const like = real.filter(e => e.type === 'liquid').sort((a, b) => Math.abs(mouth(a.id) - wide * 0.8) - Math.abs(mouth(b.id) - wide * 0.8))[0]!.id;
     s.engine = { like, exit_diameter_m: round(Math.min(mouth(like), wide * 0.95), 0.001), count: 1 }; s.finish = 'bare';
   }
   if (kind === 'recovery') { s.outline_m = [[0, r], [d(1.4), r]]; s.chute_m = Math.min(round(wide * 6, 0.1) || 0.5, 40); }
+  if (kind === 'wings') {
+    const m = (k: number, top: number) => Math.min(d(k), top);
+    s.outline_m = []; s.fits_m = wide; s.wall_m = Math.max(0.0008, round(wide * 0.001, 0.0001)); s.thick_m = Math.max(0.01, d(0.1));
+    s.fins = { count: 2, root_chord_m: m(2, 20), tip_chord_m: m(0.6, 6), span_m: m(1.4, 14), sweep_length_m: m(1.2, 12) };
+  }
+  if (kind === 'capsule') { s.outline_m = [[0, round(r * 0.35, 0.001)], [d(0.25), round(r * 0.4, 0.001)], [d(1.2), r]]; s.crew = wide >= 3.5 ? 3 : wide >= 1.6 ? 1 : 0; s.shield_m = Math.max(0.005, d(0.03)); s.load_kg = Number((60 * wide ** 3).toPrecision(2)); s.chute_m = Math.min(60, round(wide * (wide < 0.5 ? 6 : 10), 0.1)); }
+  if (kind === 'escape') { s.outline_m = [[0, 0], [d(0.4), round(r * 0.35, 0.001)], [d(2), round(r * 0.35, 0.001)], [d(2.6), r]]; s.load_kg = Number((40 * wide ** 3).toPrecision(2)); }
+  if (kind === 'avionics' || kind === 'rcs') { s.outline_m = [[0, r], [d(0.5), r]]; s.load_kg = Number(((kind === 'rcs' ? 40 : 60) * wide ** 3).toPrecision(2)); }
+  if (kind === 'payload') s.load_kg = Number((100 * wide ** 3).toPrecision(2));
   if (kind === 'fins') { s.outline_m = []; s.fits_m = wide; s.wall_m = Math.max(0.003, round(wide * 0.01, 0.0005)); s.fins = { count: 4, root_chord_m: d(1.2), tip_chord_m: d(0.6), span_m: d(0.7), sweep_length_m: d(0.6) }; }
   return s;
 }
@@ -48,7 +72,7 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
   let widths: number[] = [];
 
   const name = h('input', { 'aria-label': 'Name of this part', maxlength: 40, spellcheck: false, oninput: () => { s.name = name.value; save.disabled = !good || !s.name.trim(); } });
-  const pickKind = choice<OwnKind>('Kind of part', kinds, k => { if (k === s.kind) return; const was = s, plain = kinds.some(([x]) => fresh(x, 1, '').name === was.name); s = fresh(k, widthNow(), was.id); if (!plain) s.name = was.name; if (was.material !== 'aluminum_2219') s.material = was.material; at = 0; build(); });
+  const pickKind = kindPicker(k => { if (k === s.kind) return; const was = s, plain = kinds.some(([x]) => fresh(x, 1, '').name === was.name); s = fresh(k, widthNow(), was.id); if (!plain) s.name = was.name; if (was.material !== 'aluminum_2219') s.material = was.material; at = 0; build(); });
   const save = h('button', { type: 'button', class: 'primary', onclick: () => void keep(false) }, 'Save');
   const copy = h('button', { type: 'button', onclick: () => void keep(true) }, 'Save as a new part');
   const bin = iconButton('bin', 'Delete this part', () => {
@@ -61,7 +85,7 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
     h('div', { class: 'head' }, name, pickKind.el, h('div', { class: 'row ends' }, bin, copy, h('button', { type: 'button', onclick: () => cancel() }, 'Cancel'), save)),
     h('div', { class: 'work' }, fields, h('div', { class: 'draw' }, paper as unknown as Node, spot), facts));
 
-  const widthNow = () => s.kind === 'fins' ? s.fits_m! : 2 * Math.max(...s.outline_m.map(p => p[1]));
+  const widthNow = () => s.fins ? s.fits_m! : 2 * Math.max(...s.outline_m.map(p => p[1]));
   async function keep(asNew: boolean) {
     if (!good) return;
     if (asNew) { s.id = newId(); if (store.design.own.some(o => o.name === s.name)) s.name = `${s.name} copy`.slice(0, 40); }
@@ -85,11 +109,14 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
     if (s.kind === 'tank') list.push(field('Holds', select(liquids, s.holds!, v => { s.holds = v; }), true));
     if (s.engine) {
       const e = s.engine;
-      list.push(field('Works like', select(real.map(r => [r.id, r.display]), e.like, v => { e.like = v; e.exit_diameter_m = round(mouth(v), 0.001); }), true),
-        field('Nozzle width, m', number(e.exit_diameter_m, 0.02, 12, 0.05, x => { e.exit_diameter_m = x; })), field('Engines', number(e.count, 1, 37, 1, x => { e.count = Math.round(x); })));
+      const pick = h('select', { onchange: () => { e.like = pick.value; e.exit_diameter_m = round(liquid(e.like) ? mouth(e.like) : Math.min(mouth(e.like), widthNow() * 0.9), 0.001); roomy(s); changed(); } }, Object.entries(kindsOf).map(([t, name]) => h('optgroup', { label: name }, real.filter(r => r.type === t).map(r => h('option', { value: r.id, selected: r.id === e.like }, r.display)))));
+      list.push(field('Works like', pick, true),
+        field(liquid(e.like) ? 'Nozzle width, m' : 'Motor width, m', number(e.exit_diameter_m, 0.02, 12, 0.05, x => { e.exit_diameter_m = x; roomy(s); })), field('Engines', number(e.count, 1, 37, 1, x => { e.count = Math.round(x); })));
     }
     if (s.kind === 'recovery') list.push(field('Main parachute, m wide', number(s.chute_m!, 0.2, 60, 0.5, x => { s.chute_m = x; }), true));
-    if (s.fins) { const f = s.fins, t = finShape(s); list.push(field('Shape', select(finShapes, t, v => {
+    if (s.kind === 'capsule') list.push(field('Main parachute, m wide', number(s.chute_m!, 0.2, 60, 0.5, x => { s.chute_m = x; })), field('Crew', number(s.crew!, 0, 20, 1, x => { s.crew = Math.round(x); })), field('Heat shield, mm', number(s.shield_m! * 1000, 0, 1000, 5, x => { s.shield_m = x / 1000; })));
+    if (loads[s.kind]) list.push(field(loads[s.kind]!, number(s.load_kg ?? 0, 0, 1e6, 1, x => { s.load_kg = x; }), s.kind !== 'capsule'));
+    if (s.fins) { const f = s.fins, t = finShape(s), wings = s.kind === 'wings'; list.push(field('Shape', select(finShapes.filter(x => !wings || x[0] !== 'tube'), t, v => {
       const root = t === 'free' ? s.fin_outline_m!.at(-1)![0] : f.root_chord_m;
       if (v === 'free') s.fin_outline_m = t === 'round' ? Array.from({ length: 9 }, (_, i): [number, number] => [round(root / 2 * (1 - Math.cos(Math.PI * i / 8)), 0.001), i % 8 ? round(f.span_m * Math.sin(Math.PI * i / 8), 0.001) : 0])
         : [[0, 0], [f.sweep_length_m, f.span_m], [f.sweep_length_m + Math.max(f.tip_chord_m, 0.01), f.span_m], [root, 0]];
@@ -97,8 +124,8 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
       s.fin_round = v === 'round'; f.root_chord_m = root; at = 0;
       if (v === 'tube') { f.tube = true; f.count = 6; f.span_m = round(Math.min(widestTube(s.fits_m!, 6), s.fits_m!) - 0.0005, 0.001); f.root_chord_m = round(f.span_m * 1.5, 0.001); s.wall_m = Math.min(s.wall_m, Math.max(0.0005, f.span_m / 60)); } else if (f.tube) { delete f.tube; f.count = 4; }
     }), true));
-    list.push(field(f.tube ? 'Tubes' : 'Fins', number(f.count, 1, 8, 1, x => { f.count = Math.round(x); })), field('Body width, m', number(s.fits_m!, 0.02, 20, 0.1, x => { s.fits_m = x; })), field('Lean, degrees', number(f.cant_deg ?? 0, -20, 20, 0.5, x => { f.cant_deg = x; }))); }
-    list.push(field('Material', select(metals, s.material, v => { s.material = v; }), true), field(s.fins && !s.fins.tube ? 'Thickness, mm' : 'Wall, mm', number(s.wall_m * 1000, 0.2, 500, 0.5, x => { s.wall_m = x / 1000; })), field('Colour', select(colours, s.finish, v => { s.finish = v; })));
+    list.push(wings ? field('Thickness, mm', number(s.thick_m! * 1000, 1, 5000, 5, x => { s.thick_m = x / 1000; })) : field(f.tube ? 'Tubes' : 'Fins', number(f.count, 1, 8, 1, x => { f.count = Math.round(x); })), field('Body width, m', number(s.fits_m!, 0.02, 20, 0.1, x => { s.fits_m = x; })), field('Lean, degrees', number(f.cant_deg ?? 0, -20, 20, 0.5, x => { f.cant_deg = x; }))); }
+    list.push(field('Material', select(metals, s.material, v => { s.material = v; }), true), field(s.fins && !s.fins.tube && s.kind !== 'wings' ? 'Thickness, mm' : 'Wall, mm', number(s.wall_m * 1000, 0.2, 500, 0.5, x => { s.wall_m = x / 1000; })), field('Colour', select(colours, s.finish, v => { s.finish = v; })));
     if (!s.fins) { const b = h('input', { type: 'checkbox', checked: s.smooth, onchange: () => { s.smooth = b.checked; changed(); } }); list.push(h('label', { class: 'check' }, b, 'Rounded')); }
     if (s.kind === 'tube') { const b = h('input', { type: 'checkbox', checked: !!s.separates, onchange: () => { s.separates = b.checked; changed(); } }); list.push(h('label', { class: 'check' }, b, 'Splits here')); }
     fields.replaceChildren(...list.filter((x): x is HTMLElement => !!x));
@@ -118,14 +145,14 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
     }
     const p = s.outline_m, end = p.length - 1;
     return p.map((q, i) => ({ x: q[0], y: q[1], name: i === 0 ? 'Front' : i === end ? 'Back' : `Point ${i + 1}`, move: (x, y) => {
-      q[1] = Math.min(10, Math.max(i === 0 && s.kind === 'nose' ? 0 : 0.01, y));
+      q[1] = Math.min(10, Math.max(i === 0 && ['nose', 'capsule', 'escape'].includes(s.kind) ? 0 : 0.01, y));
       // The front stays where it is. The back takes the length with it.
       if (i) q[0] = Math.min(i === end ? 60 : p[i + 1]![0], Math.max(p[i - 1]![0] + (i === end && end === 1 ? 0.02 : 0), x));
     } }));
   }
   let scale = 1, ox = 0, oy = 0, held = false;
   function fit() {
-    const b = paper.getBoundingClientRect(), all = spots(), below = s.engine ? s.engine.exit_diameter_m * 0.6 : 0, long = Math.max(...all.map(p => p.x)) + below, high = Math.max(...all.map(p => p.y), 0.01), w = b.width || 500, t = b.height || 190;
+    const b = paper.getBoundingClientRect(), all = spots(), below = s.engine ? nozzle(s.engine).below : 0, long = Math.max(...all.map(p => p.x)) + below, high = Math.max(...all.map(p => p.y), 0.01), w = b.width || 500, t = b.height || 190;
     const fins = !!s.fins, left = Math.min(0, ...all.map(p => p.x));
     scale = Math.min((w - 70) / (long - left), (t - 44) / (fins ? high : 2 * high)); ox = (w - (long + left) * scale) / 2; oy = fins ? t - 22 : t / 2;
     paper.setAttribute('viewBox', `0 0 ${w} ${t}`);
@@ -139,10 +166,10 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
       const line = shown ?? s.outline_m, wall = Math.max(s.wall_m, 1.5 / scale);
       const shape = (pts: [number, number][]) => 'M' + [...pts.map(([x, r]) => `${X(x)} ${Y(r)}`), ...[...pts].reverse().map(([x, r]) => `${X(x)} ${Y(-r)}`)].join('L') + 'Z';
       const end = s.outline_m.at(-1)![0], w = widths.find(w => all.some(p => Math.abs(p.y * 2 - w) < 1e-6));
-      if (s.engine) { const e = s.engine, r = e.exit_diameter_m / 2, long = e.exit_diameter_m * 0.6, rows = e.count === 1 ? [0] : [-1, 1].map(k => k * Math.max(...(places ?? [[0, 0]]).map(p => Math.abs(p[1])))); out += rows.map(c => `<path class="bell" d="M${X(end)} ${Y(c + r * 0.3)}Q${X(end + long * 0.3)} ${Y(c + r * 0.85)} ${X(end + long)} ${Y(c + r)}L${X(end + long)} ${Y(c - r)}Q${X(end + long * 0.3)} ${Y(c - r * 0.85)} ${X(end)} ${Y(c - r * 0.3)}Z"/>`).join(''); }
+      if (s.engine) { const e = s.engine, r = nozzle(e).mouth / 2, long = nozzle(e).below, rows = e.count === 1 ? [0] : [-1, 1].map(k => k * Math.max(...(places ?? [[0, 0]]).map(p => Math.abs(p[1])))); out += rows.map(c => `<path class="bell" d="M${X(end)} ${Y(c + r * 0.3)}Q${X(end + long * 0.3)} ${Y(c + r * 0.85)} ${X(end + long)} ${Y(c + r)}L${X(end + long)} ${Y(c - r)}Q${X(end + long * 0.3)} ${Y(c - r * 0.85)} ${X(end)} ${Y(c - r * 0.3)}Z"/>`).join(''); }
       out += `<path class="body" d="${shape(line)}"/>`;
       // The empty room inside.
-      if (s.kind === 'tank' || s.kind === 'recovery') out += `<path class="room" d="${shape(line.map(([x, r]) => [Math.min(end - wall, Math.max(wall, x)), Math.max(0, r - wall)]))}"/>`;
+      if (['tank', 'recovery', 'capsule', 'avionics', 'payload', 'rcs'].includes(s.kind)) out += `<path class="room" d="${shape(line.map(([x, r]) => [Math.min(end - wall, Math.max(wall, x)), Math.max(0, r - wall)]))}"/>`;
       if (w) out += [w / 2, -w / 2].map(y => `<line class="same" x1="0" x2="4000" y1="${Y(y)}" y2="${Y(y)}"/>`).join('');
       out += `<line class="axis" x1="0" x2="4000" y1="${Y(0)}" y2="${Y(0)}"/>`;
     }
@@ -210,14 +237,15 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
   function drawFacts(m: Made) {
     const f = m.facts, row = (k: string, value: string, first = false) => h('div', { class: first && 'first' }, h('dt', {}, k), h('dd', {}, value)), out: HTMLElement[] = [], weight = row('Weight', mass(f.weight_kg), s.kind !== 'tank' && s.kind !== 'engine');
     if (s.kind === 'tank') out.push(row('Empty room', volume(f.empty_m3), true), row(`Full of ${liquids.find(l => l[0] === s.holds)![1].replace(/^Liquid (.)/, (_, c) => 'liquid ' + c).replace(/^([A-Z])(?=[a-z])/, c => c.toLowerCase())}`, mass(f.propellant_kg!)), weight);
-    else if (s.engine) out.push(row('Most push, in space', force(f.thrust_vacuum_n!), true), row('At sea level', force(f.thrust_ground_n!)), row('Nozzle cross-section', area(f.nozzle_area_m2!)), weight);
+    else if (s.engine) out.push(row(f.burns_s === null ? 'Most push, in space' : 'Most push', force(f.thrust_vacuum_n!), true), ...(f.burns_s === null ? [row('At sea level', force(f.thrust_ground_n!)), row('Nozzle cross-section', area(f.nozzle_area_m2!))] : [row('Burns', f.burns_s > 86400 ? `${short(f.burns_s / 86400)} days` : `${short(f.burns_s)} s`), row('Propellant inside', mass(f.propellant_kg!))]), row(f.burns_s === null ? 'Weight' : 'Weight when empty', mass(f.weight_kg)));
     else out.push(weight);
     if (f.lands_kg !== null) out.push(row('Lands gently with', `up to ${mass(f.lands_kg)}`));
     if (f.lift_n !== null) out.push(row('Turning push, 100 m/s', force(f.lift_n)), ...(s.fins?.tube ? [] : [row('Tip bends then', small(f.bends_m))]), ...(s.fins?.cant_deg ? [row('Spins, at 100 m/s', `up to ${short(100 * Math.sin(Math.abs(s.fins.cant_deg) * Math.PI / 180) / (s.fits_m! / 2 + s.fins.span_m * 0.45) / (2 * Math.PI))} turns a second`)] : []));
     else out.push(row('Sags on its ends', small(f.bends_m)));
     out.push(row('Air drag, 100 m/s', force(f.drag_n)));
     if (f.folds_n !== null) out.push(row('Folds under', force(f.folds_n)));
-    if (!s.fins) { if (!s.engine) out.push(row('Cross-section', area(f.area_m2))); if (s.kind !== 'tank') out.push(row('Empty room', volume(f.empty_m3))); }
+    if (s.kind === 'rcs') out.push(row('Turning the rocket', 'Not simulated yet'));
+    if (!s.fins) { if (!s.engine) out.push(row('Joins', [...(m.part.attach_nodes)].map(n => exact(n.size_m)).filter((x, i, a) => a.indexOf(x) === i).join(' and ')), row('Cross-section', area(f.area_m2))); if (s.kind !== 'tank') out.push(row('Empty room', volume(f.empty_m3))); }
     facts.classList.remove('wait'); facts.replaceChildren(h('dl', {}, ...out));
   }
 

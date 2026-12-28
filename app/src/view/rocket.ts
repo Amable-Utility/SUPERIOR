@@ -8,6 +8,21 @@ import { add, len, scale, sub, turn, unit, v } from './math.ts';
 
 const whole = /engine_metal|nozzle|copper|tank_red/;
 
+/** Move every fin of a set away from the middle, or towards it, for a body of another width. */
+function moveOut(root: THREE.Object3D, f: { count: number; planar?: boolean }, by: number) {
+  const step = Math.PI * 2 / f.count, first = f.planar ? 0 : step / 2, a = new THREE.Vector3();
+  root.updateMatrixWorld(true);
+  root.traverse(o => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const g = (o.geometry as THREE.BufferGeometry).clone(), p = g.attributes.position!, to = o.matrixWorld, back = to.clone().invert();
+    for (let i = 0; i < p.count; i++) {
+      a.fromBufferAttribute(p, i).applyMatrix4(to); const way = first + Math.round((Math.atan2(a.z, a.x) - first) / step) * step;
+      a.x += Math.cos(way) * by; a.z += Math.sin(way) * by; a.applyMatrix4(back); p.setXYZ(i, a.x, a.y, a.z);
+    }
+    g.computeBoundingSphere(); g.computeBoundingBox(); o.geometry = g;
+  });
+}
+
 export class Rocket {
   readonly group = new THREE.Group();
   layout: Layout | null = null;
@@ -66,8 +81,9 @@ export class Rocket {
     this.version++;
     const own = new Map<string, THREE.Material>();
     layout.parts.forEach((p, i) => {
-      const g = new THREE.Group();
+      const g = new THREE.Group(), out = p.out_m ?? 0;
       g.position.y = p.base_m;
+      if (Math.abs(out) > 1e-6) got[i]!.forEach(m => moveOut(m, p.part.fins!, out));
       got[i]!.forEach((m, k) => {
         if (!k) { m.position.y = p.part.model_base_m ?? 0; m.scale.setScalar(p.part.model_scale ?? 1); }
         const stays = k > 0;
@@ -82,7 +98,7 @@ export class Rocket {
       if (['escape', 'fins', 'wings'].includes(p.part.category)) got[i]!.forEach(castAll);
       else { const o = outline(got[i]![0]!, p.part.length_m, this.shade); if (o) g.add(o); }
       if (p.part.category === 'escape') this.tower.push(g);
-      const s = p.part.fins ? p.part.diameter_m / 2 + p.part.fins.span_m : p.part.diameter_m / 2;
+      const s = p.part.fins ? p.part.diameter_m / 2 + out + p.part.fins.span_m : p.part.diameter_m / 2;
       const shell = new THREE.Mesh(new THREE.CylinderGeometry(s, s, p.part.length_m, 12), new THREE.MeshBasicMaterial({ visible: false }));
       shell.position.y = p.part.length_m / 2; shell.userData.part = i;
       g.add(shell); this.shells.push(shell);
@@ -158,7 +174,7 @@ export class Rocket {
     const p = index === null ? undefined : this.layout?.parts[index];
     this.mark.visible = !!p;
     if (!p) return;
-    const r = (p.part.diameter_m / 2 + (p.part.fins?.span_m ?? 0)) * 1.04, [tube, low, high] = this.mark.children;
+    const r = (p.part.diameter_m / 2 + (p.out_m ?? 0) + (p.part.fins?.span_m ?? 0)) * 1.04, [tube, low, high] = this.mark.children;
     tube!.scale.set(r, p.part.length_m, r); tube!.position.y = p.base_m + p.part.length_m / 2;
     low!.scale.setScalar(r); low!.position.y = p.base_m;
     high!.scale.setScalar(r); high!.position.y = p.base_m + p.part.length_m;

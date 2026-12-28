@@ -246,7 +246,7 @@ test('a design with a part that cannot be is opened without it', async () => {
 
 test('every first shape of a part is one the core accepts, small and large', async () => {
   const { fresh } = await vite.ssrLoadModule('/src/screens/make.ts') as typeof import('../src/screens/make.ts');
-  for (const wide of [0.1, 0.3048, 1, 3.7, 10.06]) for (const k of ['nose', 'tube', 'tank', 'engine', 'recovery', 'fins'] as const) await core.sketch(fresh(k, wide, 'own_x')).catch(e => assert.fail(`${k} ${wide}: ${e.message}`));
+  for (const wide of [0.1, 0.3048, 1, 3.7, 10.06]) for (const k of ['nose', 'tube', 'tank', 'engine', 'recovery', 'fins', 'wings', 'capsule', 'escape', 'avionics', 'payload', 'rcs'] as const) await core.sketch(fresh(k, wide, 'own_x')).catch(e => assert.fail(`${k} ${wide}: ${e.message}`));
 });
 
 test('values the player sets survive the list of parts, and change the rocket', async () => {
@@ -308,4 +308,20 @@ test('the search for a better rocket finds the top of a hill, and keeps a rocket
   const r = (await better.improve({ core, store: s } as never, chosen, { aim: 'high', height_m: 0, widths: 1, most_g: null }, 40, () => true, () => {}))!;
   assert.ok(!r.before.good && r.best.good, JSON.stringify([r.before.climb, r.best.climb])); assert.ok(r.best.climb.least!.widths >= 1);
   assert.equal(JSON.stringify(s.design), was);
+});
+
+test('with precision fitting off, any widths join, and the choice is saved with the rocket', async () => {
+  const s = new shop.Store(core, shop.emptyDesign()); await s.refresh();
+  const p = (id: string) => kit.parts.get(id)!;
+  assert.equal(kit.joins(p('nose_von_karman'), p('redstone_tank_fuel')), false); assert.equal(kit.joins(p('nose_von_karman'), p('redstone_tank_fuel'), true), true);
+  // No tank hangs straight under an engine, whatever the widths.
+  assert.equal(kit.joins(p('engine_a7'), p('redstone_tank_fuel')), false); assert.equal(kit.joins(p('engine_a7'), p('redstone_tank_fuel'), true), false);
+  await s.edit('test', d => { d.build.loose = true; });
+  for (const id of ['nose_von_karman', 'recovery_bay', 'redstone_tank_fuel', 'redstone_tank_oxidizer', 'engine_a7', 'fins_large']) {
+    const at = kit.placeFor(p(id), s.items, s.items.length, true); assert.ok(at >= 0 || !s.items.length, id);
+    await s.restack('test', it => { if (kit.isSurface(p(id))) it[at]!.surface.push({ part: id, offset_y_m: 0.03 }); else it.splice(Math.max(at, 0), 0, { part: id, surface: [] }); });
+  }
+  assert.deepEqual(s.facts.problems, []); assert.equal(shop.readDesign(JSON.stringify(s.design))!.build.loose, true);
+  assert.ok(Math.abs(s.facts.layout.parts.find(x => x.surface)!.out_m! - (1.78 - 0.3048) / 2) < 1e-9);
+  await s.edit('test', d => { delete d.build.loose; }); assert.match(s.facts.problems.join(), /304\.8 mm and 1\.78 m/);
 });

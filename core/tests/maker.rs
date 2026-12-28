@@ -137,3 +137,68 @@ fn a_rocket_of_own_parts_flies() {
     c.keep_own(&[]);
     assert!(c.assemble(&build).is_err());
 }
+
+/// A copy of a motor at its own size is that motor. Twice as wide: four times the push, eight times the impulse.
+#[test]
+fn motors_scale_with_their_volume() {
+    let c = Catalog::bundled();
+    for (like, d, long, n, kg, burns) in [
+        ("solid_n2501", 0.098, 1.01, 3438.0, 8.699, 6.188),
+        ("solid_m1850", 0.075, 0.923, 2394.0, 3.962, 4.1),
+        ("solid_n3800", 0.098, 1.239, 4728.0, 8.449, 4.7),
+        ("hybrid_5kn", 0.14, 1.3, 5215.5, 33.0, 14.25),
+        ("electric_hall_1350w", 0.1, 0.1, 0.083, 5.0, 5.0 / 5.29e-6),
+    ] {
+        let one = |k: f64| {
+            let text = format!(
+                r#""kind":"engine","outline_m":[[0,0.4],[{},0.4]],"wall_m":0.002,"engine":{{"like":"{like}","exit_diameter_m":{},"count":1}}"#,
+                long * k,
+                d * k
+            );
+            c.make(&sketch(&text)).unwrap_or_else(|e| panic!("{like}: {e}")).facts
+        };
+        let (a, b) = (one(1.0), one(2.0));
+        close(a.thrust_vacuum_n.unwrap(), n, 0.001);
+        close(a.propellant_kg.unwrap(), kg, 1e-6);
+        close(a.burns_s.unwrap(), burns, 0.001);
+        close(b.thrust_vacuum_n.unwrap(), 4.0 * n, 0.001);
+        close(b.propellant_kg.unwrap(), 8.0 * kg, 1e-6);
+        close(b.burns_s.unwrap(), 2.0 * burns, 0.001);
+    }
+}
+
+/// Every kind that holds something weighs its shell plus what it holds.
+#[test]
+fn parts_weigh_what_they_carry() {
+    let c = Catalog::bundled();
+    for kind in ["avionics", "payload", "rcs", "escape", "capsule"] {
+        let one = |kg: f64| {
+            let more = format!(
+                r#""kind":"{kind}","outline_m":[[0,0.4],[1.5,0.9]],"wall_m":0.003,"chute_m":10,"crew":1,"shield_m":0.03,"load_kg":{kg}"#
+            );
+            c.make(&sketch(&more)).unwrap_or_else(|e| panic!("{kind}: {e}"))
+        };
+        close(one(200.0).facts.weight_kg - one(50.0).facts.weight_kg, 150.0, 1e-6);
+        assert_eq!(one(5.0).part["category"], kind);
+    }
+    let w = c.make(&sketch(r#""kind":"wings","fits_m":1,"thick_m":0.2,"wall_m":0.002,"fins":{"count":4,"root_chord_m":2,"tip_chord_m":1,"span_m":2,"sweep_length_m":1}"#)).unwrap();
+    close(w.facts.weight_kg, 2.0 * (2.0 * 3.0 * 0.002 + 2.0 * 0.196 * 0.002) * 2700.0, 1e-9);
+    assert_eq!(w.part["fins"]["planar"], true);
+}
+
+/// With loose fitting, parts of any width join, the step stays in the outline and costs drag.
+#[test]
+fn loose_builds_join_any_width() {
+    let c = Catalog::bundled();
+    let stack = r#""stages":[{"stack":["nose_von_karman","recovery_bay","redstone_tank_fuel","redstone_tank_oxidizer","engine_a7"],"surface":[{"part":"fins_large","on":2,"offset_y_m":0.1}]}]"#;
+    let tight = Build::from_json(&format!("{{{stack}}}")).unwrap();
+    assert!(c.check(&tight).iter().any(|e| e.contains("different diameters")));
+    assert!(c.check(&tight).iter().any(|e| e.contains("made for a different diameter")));
+    let loose = Build::from_json(&format!(r#"{{"loose":true,{stack}}}"#)).unwrap();
+    let r = c.assemble(&loose).unwrap();
+    close(r.stages[0].fins[0].body_radius, 0.89, 1e-9);
+    assert!(r.outline.windows(2).any(|w| w[1].1 - w[0].1 > 0.7 && w[1].0 - w[0].0 < 1e-5));
+    // A flat face this wide pushes much harder than a pointed nose.
+    println!("Cd at Mach 0.5: {}", r.drag_coefficient(&(0..1), 0.5));
+    assert!(r.drag_coefficient(&(0..1), 0.5) > 0.6);
+}

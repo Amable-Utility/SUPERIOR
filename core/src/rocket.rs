@@ -374,6 +374,9 @@ pub struct StageReport {
 #[derive(Clone, Debug, Deserialize)]
 pub struct Build {
     pub stages: Vec<BuildStage>,
+    /// Parts of any width join. Steps between them stay, and the air feels them.
+    #[serde(default)]
+    pub loose: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -508,8 +511,51 @@ impl Catalog {
     /// An engine from the catalogue that own engines may copy: its performance and what one is made of.
     fn preset(&self, id: &str) -> Option<Preset> {
         let e = self.engines[..self.given.1].iter().find(|e| e.id == id)?;
-        let Kind::Fluid { exit_area_m2, hybrid: false, .. } = e.kind else { return None };
-        let p = self.parts[..self.given.0].iter().find(|p| p.engine.as_deref() == Some(id))?;
+        let p = self.parts[..self.given.0].iter().find(|p| p.engine.as_deref() == Some(id));
+        let class = e.class();
+        let round = |d: f64| PI * d * d / 4.0;
+        // The space it takes: a nozzle for liquids, the case for the others.
+        let (area_m2, length_m) = match (&e.kind, e.case) {
+            (Kind::Fluid { exit_area_m2, hybrid: false, .. }, _) => (*exit_area_m2, 0.0),
+            (_, Some(c)) => (round(c.diameter_m), c.length_m),
+            (Kind::Electric { .. }, _) => (round(if e.gimbal_deg > 0.0 { 0.3 } else { 0.1 }), 0.1),
+            (Kind::Fluid { .. }, _) => (round(0.14), 1.3),
+            (Kind::Solid { .. }, _) => (round(p?.diameter_m), p?.length_m),
+            (Kind::None, _) => return None,
+        };
+        let most = |pa: f64| match &e.kind {
+            Kind::Solid { curve, .. } => curve.iter().map(|c| c.1).fold(0.0, f64::max),
+            _ => e.thrust(0.0, 1.0, pa),
+        };
+        let shared = Preset {
+            class,
+            area_m2,
+            length_m,
+            propellant_kg: e.propellant_kg,
+            burns_s: match &e.kind {
+                Kind::Solid { .. } => e.burn_time(),
+                _ => e.propellant_kg * (1.0 - e.residual) / e.flow(1.0),
+            },
+            thrust_vacuum_n: most(0.0),
+            thrust_ground_n: most(101_325.0),
+            made_of: vec![],
+        };
+        if class != Class::Liquid {
+            let made_of = match (e.case, p) {
+                (Some(c), _) => {
+                    let m3 = c.hardware_kg / self.densities["aluminum_6061_t6"];
+                    vec![("motor hardware".into(), "aluminum_6061_t6".into(), m3)]
+                }
+                (None, Some(p)) => {
+                    const AROUND: [&str; 4] = ["tube", "coupling rings", "centring plates", "plate"];
+                    let own = p.made_of.iter().filter(|m| !AROUND.contains(&m.what.as_str()));
+                    own.map(|m| (m.what.clone(), m.material.clone(), m.volume_m3)).collect()
+                }
+                _ => return None,
+            };
+            return Some(Preset { made_of, ..shared });
+        }
+        let p = p?;
         // Only the engine itself, not the skirts, beams and tanks around it.
         const ALSO: [&str; 4] =
             ["chamber and nozzle", "pumps and valves", "thrust frame", "motor drive and batteries"];
@@ -519,12 +565,8 @@ impl Catalog {
                 && !NOT.contains(&m.what.as_str())
         });
         let n = f64::from(p.count);
-        Some(Preset {
-            exit_area_m2,
-            thrust_vacuum_n: e.thrust(0.0, 1.0, 0.0),
-            thrust_ground_n: e.thrust(0.0, 1.0, 101_325.0),
-            made_of: own.map(|m| (m.what.clone(), m.material.clone(), m.volume_m3 / n)).collect(),
-        })
+        let made_of = own.map(|m| (m.what.clone(), m.material.clone(), m.volume_m3 / n)).collect();
+        Some(Preset { made_of, ..shared })
     }
 
     fn part(&self, id: &str) -> Option<&Part> {
@@ -600,8 +642,17 @@ impl Catalog {
                     errors
                         .push(format!("{} has no bottom node; put an interstage under an engine", upper.id));
                 }
-                (a, Some(b)) if a.or(upper.node("top")).is_some_and(|a| a.size_m != b.size_m) => {
-                    errors.push(format!("{} and {} have different diameters", upper.id, lower.id));
+                (a, Some(b))
+                    if !build.loose && a.or(upper.node("top")).is_some_and(|a| a.size_m != b.size_m) =>
+                {
+                    let a = a.or(upper.node("top")).map_or(0.0, |a| a.size_m);
+                    errors.push(format!(
+                        "{} and {} have different diameters: {} and {}",
+                        upper.id,
+                        lower.id,
+                        width(a),
+                        width(b.size_m)
+                    ));
                 }
                 _ => {}
             }
@@ -613,7 +664,7 @@ impl Catalog {
                 room += p.length_m;
                 continue;
             };
-            if let Some(a) = above.filter(|_| room + high < -1e-6) {
+            if let Some(a) = above.filter(|_| !build.loose && room + high < -1e-6) {
                 errors.push(format!(
                     "{a} and {} run into each other inside; put a longer hollow part between them",
                     p.id
@@ -683,8 +734,14 @@ impl Catalog {
                     Some(_) if p.fins.is_none() => {
                         errors.push(format!("{} cannot be attached to a side", p.id));
                     }
-                    Some(h) if p.fits.unwrap_or(p.diameter_m) != h.diameter_m => {
-                        errors.push(format!("{} is made for a different diameter than {}", p.id, h.id));
+                    Some(h) if !build.loose && p.fits.unwrap_or(p.diameter_m) != h.diameter_m => {
+                        let made = width(p.fits.unwrap_or(p.diameter_m));
+                        errors.push(format!(
+                            "{} is made for a different diameter than {}: {made} and {}",
+                            p.id,
+                            h.id,
+                            width(h.diameter_m)
+                        ));
                     }
                     _ => {}
                 }
@@ -790,7 +847,7 @@ impl Catalog {
                 }
                 if let Some(g) = &p.grain {
                     let full = Lump {
-                        mass: engine.propellant_kg,
+                        mass: engine.propellant_kg * f64::from(engine.count),
                         station: base - g.base_m - g.length_m / 2.0,
                         length: g.length_m,
                         radius: g.radius_m,
@@ -841,6 +898,9 @@ impl Catalog {
                 f.leading_edge = fronts[on] + host.length_m - s.offset_y_m - p.length_m;
                 if f.body_radius == 0.0 {
                     f.body_radius = p.diameter_m / 2.0;
+                }
+                if build.loose && p.fits.unwrap_or(p.diameter_m) != host.diameter_m {
+                    f.body_radius += (host.diameter_m - p.fits.unwrap_or(p.diameter_m)) / 2.0;
                 }
                 let own = s.set.cd.map(|cd| cd * PI * f.body_radius * f.body_radius);
                 f.set_drag_m2 = if bs.set_stage.cd.is_some() { Some(0.0) } else { own };
@@ -983,6 +1043,11 @@ impl Catalog {
             sections: vec![],
         })
     }
+}
+
+/// Exact, for people: 304.8 mm or 1.78 m.
+fn width(m: f64) -> String {
+    if m < 1.0 { format!("{} mm", (m * 1e6).round() / 1e3) } else { format!("{} m", (m * 1e6).round() / 1e6) }
 }
 
 fn one() -> u32 {

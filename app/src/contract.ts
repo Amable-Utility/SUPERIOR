@@ -5,7 +5,7 @@
 export interface V3 { x: number; y: number; z: number }
 export interface Quat { w: number; x: number; y: number; z: number }
 
-export interface Build { stages: BuildStage[] }
+export interface Build { stages: BuildStage[]; /** Parts of any width join. */ loose?: boolean }
 export interface BuildStage {
   /** Part ids, nose to tail. */
   stack: string[];
@@ -313,6 +313,8 @@ export interface Part {
   nozzles_m?: [number, number][];
   /** How far the nozzle reaches below the lower face. */
   overhang_m?: number;
+  /** Width of a motor's nozzle. */
+  mouth_m?: number;
   engine_check?: { mass_kg: number; shapes_alone_kg: number; source: string };
   /** A new stage begins at this part. */
   separates?: boolean;
@@ -338,6 +340,8 @@ export interface Engine {
   throttle: [number, number];
   restarts: number;
   burn_time_s?: number;
+  /** Case of a motor. */
+  diameter_m?: number; length_m?: number;
 }
 
 // ---- a build, laid out ----
@@ -350,6 +354,8 @@ export interface PlacedPart {
   surface: boolean;
   /** Height of its lower face above the rocket's tail. */
   base_m: number;
+  /** Fins on a body of another width than theirs stand this much further out. */
+  out_m?: number;
 }
 
 export interface EngineMount {
@@ -375,7 +381,7 @@ export interface Layout {
 
 // ---- parts the player makes ----
 
-export type OwnKind = 'nose' | 'tube' | 'tank' | 'engine' | 'recovery' | 'fins';
+export type OwnKind = 'nose' | 'tube' | 'tank' | 'engine' | 'recovery' | 'fins' | 'wings' | 'capsule' | 'escape' | 'avionics' | 'payload' | 'rcs';
 /** What the player draws and picks. The flight core works out everything else. */
 export interface Sketch {
   id: string;
@@ -396,6 +402,13 @@ export interface Sketch {
   fin_round?: boolean;
   fits_m?: number;
   chute_m?: number;
+  /** What it carries: instruments, an experiment, gas, or an escape rocket's propellant. */
+  load_kg?: number;
+  crew?: number;
+  /** Heat shield of a capsule. */
+  shield_m?: number;
+  /** Outside thickness of wings. */
+  thick_m?: number;
   separates?: boolean;
 }
 export interface MadeFacts {
@@ -405,7 +418,7 @@ export interface MadeFacts {
   folds_n: number | null; tears_n: number | null;
   /** At 100 m/s at sea level. */
   drag_n: number; lift_n: number | null;
-  propellant_kg: number | null; thrust_vacuum_n: number | null; thrust_ground_n: number | null; nozzle_area_m2: number | null; lands_kg: number | null;
+  propellant_kg: number | null; thrust_vacuum_n: number | null; thrust_ground_n: number | null; nozzle_area_m2: number | null; burns_s: number | null; lands_kg: number | null;
 }
 export interface Made { part: Part; facts: MadeFacts; /** Nozzle area against the engine it copies. */ scale: number }
 

@@ -26,7 +26,7 @@ export function forSharing(d: Design): Design {
   return { ...d, own: d.own.filter(o => used.has(o.id)) };
 }
 /** Only the outer form is looked at here. The flight core judges the rest. */
-const isSketch = (o: Sketch) => !!o && /^own_[a-z0-9]{1,30}$/.test(o.id) && typeof o.name === 'string' && ['nose', 'tube', 'tank', 'engine', 'recovery', 'fins'].includes(o.kind)
+const isSketch = (o: Sketch) => !!o && /^own_[a-z0-9]{1,30}$/.test(o.id) && typeof o.name === 'string' && ['nose', 'tube', 'tank', 'engine', 'recovery', 'fins', 'wings', 'capsule', 'escape', 'avionics', 'payload', 'rcs'].includes(o.kind)
   && Array.isArray(o.outline_m) && o.outline_m.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite));
 
 /** Saved or pasted designs may be old or damaged. Null if this is not one. */
@@ -44,7 +44,7 @@ export function readDesign(raw: unknown): Design | null {
       s.surface = (s.surface ?? []).map(f => ({ part: f.part, on: f.on, offset_y_m: f.offset_y_m, ...cleanSet(f) }));
     }
     const base = fromPreset(typeof d.from === 'string' ? d.from : 'saturn_v');
-    const out = { ...base, ...d, name: String(d.name ?? base.name).slice(0, 60), build: { stages }, own } as Design & { stages?: unknown };
+    const out = { ...base, ...d, name: String(d.name ?? base.name).slice(0, 60), build: { stages, ...(d.build?.loose === true && { loose: true }) }, own } as Design & { stages?: unknown };
     delete out.stages;
     if (!sites.some(s => s.id === out.site)) out.site = base.site;
     if (!['calm', 'light', 'jet_stream'].includes(out.wind)) out.wind = base.wind;
@@ -94,7 +94,7 @@ export class Store {
   }
   /** Change the stack of parts. The old path no longer fits the rocket, so it goes. */
   restack(label: string, change: (items: Item[]) => void, merge?: string) {
-    return this.edit(label, d => { const it = toItems(d.build); change(it); d.build = toBuild(it); d.path = null; }, merge);
+    return this.edit(label, d => { const it = toItems(d.build); change(it); d.build = { ...d.build, ...toBuild(it) }; d.path = null; }, merge);
   }
   /** Keep a part the player made. Where it is already in the rocket, the rocket changes with it. */
   async keep(sketch: Sketch) {
@@ -133,7 +133,7 @@ export class Store {
       // A damaged design may hold parts that cannot be. They are left out.
       if (good.length < d.own.length) {
         d.own = good.map(g => g.sketch); this.sentOwn = JSON.stringify(d.own);
-        d.build = toBuild(toItems(d.build).filter(i => parts.has(i.part)).map(i => ({ ...i, surface: i.surface.filter(s => parts.has(s.part)) })));
+        d.build = { ...d.build, ...toBuild(toItems(d.build).filter(i => parts.has(i.part)).map(i => ({ ...i, surface: i.surface.filter(s => parts.has(s.part)) }))) };
       }
     }
     const [weights, result] = await Promise.all([this.core.weights(),

@@ -4,6 +4,7 @@
 //! Virtual parts for a game. Engines are the presets made larger or smaller, never new ones.
 
 use crate::drag;
+use crate::propulsion::Class;
 use crate::rocket::Fins;
 use core::f64::consts::PI;
 use libm::{pow, sqrt};
@@ -52,6 +53,25 @@ pub enum Kind {
     Engine,
     Recovery,
     Fins,
+    /// A thick, hollow pair in one plane.
+    Wings,
+    Capsule,
+    /// The tower that pulls a capsule clear.
+    Escape,
+    Avionics,
+    Payload,
+    /// Small thrusters to turn with. For now they are weight only.
+    Rcs,
+}
+
+impl Kind {
+    /// May end in a point at the front.
+    fn leads(self) -> bool {
+        matches!(self, Kind::Nose | Kind::Capsule | Kind::Escape)
+    }
+    fn on_side(self) -> bool {
+        matches!(self, Kind::Fins | Kind::Wings)
+    }
 }
 
 /// What the player draws and picks.
@@ -90,6 +110,17 @@ pub struct Sketch {
     pub fits_m: f64,
     #[serde(default)]
     pub chute_m: f64,
+    /// What it carries: instruments, an experiment, gas for its thrusters, or an escape rocket's propellant.
+    #[serde(default)]
+    pub load_kg: f64,
+    #[serde(default)]
+    pub crew: u32,
+    /// Thickness of a capsule's heat shield.
+    #[serde(default)]
+    pub shield_m: f64,
+    /// Outside thickness of wings, whose walls are `wall_m`.
+    #[serde(default)]
+    pub thick_m: f64,
     /// Everything from here down drops off when it is empty.
     #[serde(default)]
     pub separates: bool,
@@ -99,6 +130,7 @@ pub struct Sketch {
 pub struct Thruster {
     /// The engine preset it is a larger or smaller copy of.
     pub like: String,
+    /// Mouth of the nozzle for a liquid engine, width of the case for any other.
     pub exit_diameter_m: f64,
     pub count: u32,
 }
@@ -129,13 +161,20 @@ pub struct Facts {
     pub thrust_ground_n: Option<f64>,
     /// All nozzles together.
     pub nozzle_area_m2: Option<f64>,
+    pub burns_s: Option<f64>,
     /// Heaviest load that still lands at 8 m/s.
     pub lands_kg: Option<f64>,
 }
 
 /// Performance of a preset, for scaling.
 pub struct Preset {
-    pub exit_area_m2: f64,
+    pub class: Class,
+    /// Mouth of the nozzle for a liquid engine, cross-section of the case for any other.
+    pub area_m2: f64,
+    /// Room a motor needs. 0 for liquids.
+    pub length_m: f64,
+    pub propellant_kg: f64,
+    pub burns_s: f64,
     pub thrust_vacuum_n: f64,
     pub thrust_ground_n: f64,
     /// What one engine is made of: (what, material, m3).
@@ -279,10 +318,15 @@ impl Sketch {
         if !good(self.wall_m, 0.0002, 0.5) {
             return Err("a wall must be between 0.2 mm and 50 cm thick".into());
         }
-        if self.kind == Kind::Fins {
+        if self.kind.on_side() {
             let f = self.fins.as_ref().ok_or("draw the fins first")?;
             if !(1..=8).contains(&f.count) || !good(f.root, 0.02, 20.0) || !good(f.tip, 0.0, 20.0) {
                 return Err("fins need a base between 2 cm and 20 m, and at most 8 of them".into());
+            }
+            if self.kind == Kind::Wings
+                && !(good(self.thick_m, 0.001, 5.0) && self.wall_m * 2.0 < self.thick_m)
+            {
+                return Err("wings need a skin thinner than half their thickness".into());
             }
             if !good(f.cant_deg, -20.0, 20.0) {
                 return Err("fins can lean up to 20 degrees".into());
@@ -312,11 +356,14 @@ impl Sketch {
             return Err("the outline must run from front to back".into());
         }
         let widest = p.iter().map(|p| p.1).fold(0.0, f64::max);
-        if widest < 0.01 || p[p.len() - 1].1 < 0.01 || (self.kind != Kind::Nose && p[0].1 < 0.01) {
+        if widest < 0.01 || p[p.len() - 1].1 < 0.01 || (!self.kind.leads() && p[0].1 < 0.01) {
             return Err("the ends must be at least 2 cm wide, to join the next part".into());
         }
         if self.wall_m >= widest {
             return Err("the wall is thicker than the part".into());
+        }
+        if !good(self.load_kg, 0.0, 1e6) || !good(self.shield_m, 0.0, 1.0) || self.crew > 20 {
+            return Err("a part can carry up to 1,000 t and 20 people".into());
         }
         Ok(())
     }
@@ -328,7 +375,7 @@ impl Sketch {
             |id: &str| m.densities.get(id).copied().ok_or_else(|| format!("unknown material: {id}"));
         let stiff = STIFFNESS.iter().find(|s| s.0 == self.material).ok_or("a wall cannot be made of that")?.1;
         let strength = *m.strengths.get(&self.material).ok_or("a wall cannot be made of that")?;
-        if self.kind == Kind::Fins {
+        if self.kind.on_side() {
             return self.make_fins(density(&self.material)?, stiff);
         }
         let outline = full_outline(&self.outline_m, self.smooth);
@@ -343,7 +390,9 @@ impl Sketch {
         put("shell", &self.material, metal, length - balance);
         // A square ring, three walls thick, at each end that joins another part.
         let ring = |r: f64| 2.0 * PI * r * 9.0 * self.wall_m * self.wall_m;
-        if self.kind != Kind::Nose {
+        // A part that ends in a point carries nothing in front.
+        let open_top = !self.kind.leads() || (self.kind != Kind::Nose && front >= 0.01);
+        if open_top {
             put("coupling rings", &self.material, ring(front), length);
         }
         put("coupling rings", &self.material, ring(back), 0.0);
@@ -353,7 +402,9 @@ impl Sketch {
             "id": self.id, "display": self.name.trim(), "family": "Your own parts",
             "category": match self.kind {
                 Kind::Nose => "nose", Kind::Tube => "structure", Kind::Tank => "tank", Kind::Engine => "engine",
-                Kind::Recovery => "recovery", Kind::Fins => "fins",
+                Kind::Recovery => "recovery", Kind::Fins => "fins", Kind::Wings => "wings",
+                Kind::Capsule => "capsule", Kind::Escape => "escape", Kind::Avionics => "avionics",
+                Kind::Payload => "payload", Kind::Rcs => "rcs",
             },
             "length_m": length, "diameter_m": tidy(2.0 * widest), "outline_m": outline,
             "model": format!("own/{}", self.id), "provenance": "Made by you. Weights are volume times density.",
@@ -390,11 +441,17 @@ impl Sketch {
                 let t = self.engine.as_ref().ok_or("choose an engine")?;
                 let e = preset(&t.like).ok_or("choose an engine")?;
                 let area = PI * t.exit_diameter_m * t.exit_diameter_m / 4.0;
-                scale = area / e.exit_area_m2;
+                scale = area / e.area_m2;
                 if !(0.02..=9.0).contains(&scale) {
                     return Err(
                         "this engine can be made between a seventh and three times its real width".into()
                     );
+                }
+                let long = e.length_m * sqrt(scale);
+                if long > length + 1e-6 {
+                    return Err(format!(
+                        "this motor is {long:.2} m long at that width. Make the part longer, or the motor narrower"
+                    ));
                 }
                 if !(1..=37).contains(&t.count) {
                     return Err("an engine part can hold 1 to 37 engines".into());
@@ -409,8 +466,27 @@ impl Sketch {
                 }
                 facts.thrust_vacuum_n = Some(e.thrust_vacuum_n * scale * n);
                 facts.thrust_ground_n = Some(e.thrust_ground_n * scale * n);
-                facts.nozzle_area_m2 = Some(area * n);
-                let below = tidy(t.exit_diameter_m * 0.6);
+                let liquid = e.class == Class::Liquid;
+                // The nozzle of a motor is narrower than its case.
+                let mouth = tidy(t.exit_diameter_m * if e.class == Class::Solid { 0.7 } else { 1.0 });
+                let below = tidy(mouth * if liquid { 0.6 } else { 0.3 });
+                if liquid {
+                    facts.nozzle_area_m2 = Some(area * n);
+                } else {
+                    let kg = e.propellant_kg * cube;
+                    facts.propellant_kg = Some(kg * n);
+                    facts.burns_s = Some(e.burns_s * sqrt(scale));
+                    part["mouth_m"] = json!(mouth);
+                    if e.class == Class::Electric {
+                        let m3 = kg * n / density("xenon")?;
+                        let tall = long.max(length * 0.5);
+                        part["tanks"] = json!([{ "holds": "xenon", "material": "xenon", "volume_m3": m3,
+                            "base_m": 0.0, "length_m": tall, "radius_m": sqrt(m3 / tall / PI) }]);
+                    } else {
+                        part["grain"] =
+                            json!({ "base_m": 0.0, "length_m": long, "radius_m": t.exit_diameter_m * 0.45 });
+                    }
+                }
                 part["engine"] = json!(self.id);
                 part["count"] = json!(t.count);
                 part["nozzles_m"] = json!(spots);
@@ -439,10 +515,59 @@ impl Sketch {
                       "deploy": { "event": "descent_below_agl", "altitude_m": 500.0 } },
                 ]);
             }
+            Kind::Capsule => {
+                let people = f64::from(self.crew);
+                // About what a Mercury capsule gave its pilot.
+                if inside < people {
+                    return Err("each of the crew needs a cubic metre. Make the capsule larger".into());
+                }
+                if !(0.2..=60.0).contains(&self.chute_m) {
+                    return Err("a parachute can be 20 cm to 60 m wide".into());
+                }
+                put("heat shield", "ablator", PI * back * back * self.shield_m, 0.0);
+                put("crew in suits", "people", people * 0.1, length * 0.3);
+                put(
+                    "instruments and life support",
+                    "electronics",
+                    self.load_kg / density("electronics")?,
+                    length * 0.3,
+                );
+                let small = tidy(self.chute_m / 4.0);
+                let cloth = PI / 4.0 * (self.chute_m * self.chute_m + small * small);
+                put("parachutes", "ripstop_nylon", cloth * CLOTH_M, length * 0.8);
+                put("lines", "kevlar_cord", cloth * LINES_M, length * 0.8);
+                let used = cloth * (CLOTH_M + LINES_M) * PACKED + self.load_kg / density("electronics")?;
+                if used + people * 0.1 > inside {
+                    return Err(
+                        "all of this does not fit inside. Make the capsule larger, or carry less".into()
+                    );
+                }
+                let pull = 0.75 * PI / 4.0 * self.chute_m * self.chute_m;
+                facts.lands_kg = Some(0.5 * AIR * 64.0 * pull / G0);
+                part["crew"] = json!(self.crew);
+                part["recovery"] = json!([
+                    { "id": "drogue", "diameter_m": small, "cd": 0.7, "deploy": { "event": "descent_below_agl", "altitude_m": 6400.0 } },
+                    { "id": "main", "diameter_m": self.chute_m, "cd": 0.75,
+                      "deploy": { "event": "descent_below_agl", "altitude_m": 3000.0 } },
+                ]);
+            }
+            Kind::Escape | Kind::Avionics | Kind::Payload | Kind::Rcs => {
+                let (what, material) = match self.kind {
+                    Kind::Escape => ("escape propellant", "solid_propellant"),
+                    Kind::Avionics => ("flight computer, radios and battery", "electronics"),
+                    Kind::Payload => ("experiment", "electronics"),
+                    _ => ("gas bottles and valves", "titanium"),
+                };
+                let m3 = self.load_kg / density(material)?;
+                if m3 > inside {
+                    return Err("this load does not fit inside. Make the part larger, or carry less".into());
+                }
+                put(what, material, m3, length * if self.kind == Kind::Escape { 0.75 } else { 0.5 });
+            }
             _ => {}
         }
         let mut nodes = vec![];
-        if self.kind != Kind::Nose {
+        if open_top {
             nodes.push(json!({ "id": "top", "position_m": [0, length, 0], "direction": [0, 1, 0], "size_m": tidy(2.0 * front) }));
         }
         if self.kind != Kind::Engine {
@@ -465,8 +590,7 @@ impl Sketch {
         facts.empty_m3 = inside;
         facts.bends_m = sag(&outline, self.wall_m, stiff, mass);
         // The weakest cut is the narrowest one that carries a neighbour. A nose carries nothing at its tip.
-        let thin =
-            if self.kind == Kind::Nose { back } else { outline.iter().map(|p| p.1).fold(f64::MAX, f64::min) };
+        let thin = if !open_top { back } else { outline.iter().map(|p| p.1).fold(f64::MAX, f64::min) };
         let cut = PI * (thin * thin - pow((thin - self.wall_m).max(0.0), 2.0));
         facts.tears_n = Some(cut * strength);
         facts.folds_n = Some(cut * strength * m.buckling_share);
@@ -478,7 +602,11 @@ impl Sketch {
 
     fn make_fins(&self, density: f64, stiff: f64) -> Result<Made, String> {
         let mut f = *self.fins.as_ref().ok_or("draw the fins first")?;
-        f.thickness = self.wall_m;
+        let wings = self.kind == Kind::Wings;
+        f.thickness = if wings { self.thick_m } else { self.wall_m };
+        if wings {
+            (f.planar, f.count, f.tube) = (true, 2, false);
+        }
         f.body_radius = self.fits_m / 2.0;
         let free = !self.fin_outline_m.is_empty();
         if f.tube {
@@ -496,7 +624,9 @@ impl Sketch {
         let n = f64::from(f.count);
         // A tube is its skin rolled out flat.
         let one = if f.tube { PI * (f.span - self.wall_m) * f.root } else { f.span * (f.root + f.tip) / 2.0 };
-        let volume = n * one * self.wall_m;
+        // Wings are two skins and a spar near a third of their depth.
+        let spar = f.span * (self.thick_m - 2.0 * self.wall_m).max(0.0) * self.wall_m;
+        let volume = n * if wings { 2.0 * one * self.wall_m + spar } else { one * self.wall_m };
         // From the foot of the leading edge to the rearmost corner. The balance point is the middle of the plate.
         let sum = f.root + f.tip;
         let middle = (f.root * f.root + f.root * f.tip + f.tip * f.tip + f.sweep * (f.root + 2.0 * f.tip))
@@ -506,25 +636,26 @@ impl Sketch {
         let lift = push * slope * 5.0_f64.to_radians();
         // One fin as a plate held at its foot, with its share of the lift spread evenly. Two of four face the wind.
         let facing = (n / 2.0).max(1.0);
-        let inertia = sum / 2.0 * pow(self.wall_m, 3.0) / 12.0;
+        let hole = if wings { f.thickness - 2.0 * self.wall_m } else { 0.0 };
+        let inertia = sum / 2.0 * (pow(f.thickness, 3.0) - pow(hole, 3.0)) / 12.0;
         let facts = Facts {
             weight_kg: volume * density,
             balance_m: foot - middle,
             material_m3: volume,
-            area_m2: n * self.wall_m * if f.tube { PI * f.span } else { f.span },
+            area_m2: n * f.thickness * if f.tube { PI * f.span } else { f.span },
             bends_m: if f.tube { 0.0 } else { lift / facing * pow(f.span, 3.0) / (8.0 * stiff * inertia) },
             drag_n: push * drag::fin_area(&f, 10.0 * self.fits_m, SHOWN_SPEED / 340.3),
             lift_n: Some(lift),
             ..Facts::default()
         };
         let part = json!({
-            "id": self.id, "display": self.name.trim(), "family": "Your own parts", "category": "fins",
+            "id": self.id, "display": self.name.trim(), "family": "Your own parts", "category": if wings { "wings" } else { "fins" },
             "length_m": tidy(foot), "diameter_m": tidy(self.fits_m), "fits": tidy(self.fits_m),
             "model": format!("own/{}", self.id), "provenance": "Made by you. Weights are volume times density.",
-            "made_of": [{ "what": "plates", "material": self.material, "volume_m3": volume, "at_m": foot - middle }],
+            "made_of": [{ "what": if wings { "skins and spars" } else { "plates" }, "material": self.material, "volume_m3": volume, "at_m": foot - middle }],
             "attach_nodes": [{ "id": "surface", "position_m": [self.fits_m / 2.0, 0, 0], "direction": [-1, 0, 0], "size_m": 0 }],
             "fins": { "count": f.count, "root_chord_m": f.root, "tip_chord_m": f.tip, "span_m": f.span,
-                "sweep_length_m": f.sweep, "thickness_m": self.wall_m, "cant_deg": f.cant_deg, "tube": f.tube },
+                "sweep_length_m": f.sweep, "thickness_m": f.thickness, "cant_deg": f.cant_deg, "tube": f.tube, "planar": f.planar },
         });
         Ok(Made { part, facts, scale: 1.0 })
     }
