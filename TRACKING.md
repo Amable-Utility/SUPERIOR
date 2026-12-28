@@ -272,4 +272,4 @@ Weights are ours, paths are planned by the core and flown in calm air.
   tries many flights with small changes (pattern search) for the highest, fastest or lightest rocket that stays stable. It works for
   rockets that fly straight off the rail, not for steered ones.
 - **2026-12-28** Flew RocketPy's example rocket Calisto from its published inputs, first try, nothing tuned: 3309 m above the pad after
-  25.9 s, 285.9 m/s. Full output in `docs/CALISTO_FIRST_TRY.md`. Not yet compared with RocketPy's own numbers.
+  25.9 s, 285.9 m/s. RocketPy itself gives 3306 m and 285.9 m/s in the same air (`docs/CALISTO_COMPARISON.md`).
