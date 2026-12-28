@@ -17,11 +17,14 @@ export function flyScreen(app: App, root: HTMLElement) {
   /** Flights of this visit, newest first. */
   let record: Flight | null = null, flights: Flight[] = [];
   let state: State = 'wait', looks: Look[] = [], shown = 0, warp = 1, paused = false, asking = false, visit = 0, plan: [number, number][] = [], ended = false, slowed = false;
-  let events: FlightEvent[] = [], told = 0, countdown = 0, flown: [number, number][] = [], textClock = 0;
+  let events: FlightEvent[] = [], told = 0, passed = 0, countdown = 0, flown: [number, number][] = [], textClock = 0;
 
   // ---- on the page ----
   const time = h('output', { class: 'clock' }, 'T−00:05');
   const title = h('p', { class: 'headline', role: 'status' });
+  const say = (t: string) => { title.textContent = t; title.classList.remove('go'); void title.offsetWidth; title.classList.add('go'); };
+  /** Said once on the way up. */
+  const marks: [number, string][] = [[12_000, '12 km: above the weather'], [50_000, '50 km: the sky is black by day'], [100_000, '100 km: this is space'], [420_000, '420 km: as high as the Space Station'], [2_000_000, '2,000 km: end of low Earth orbit'], [35_786_000, '35,786 km: satellites here stand still over one place']];
   const cell = (k: string) => { const v = h('b', {}, '–'), u = h('small'); return { el: h('div', {}, h('span', {}, k), h('p', {}, v, u)), set(a: string, b: string) { if (v.textContent !== a) v.textContent = a; if (u.textContent !== b) u.textContent = b; } }; };
   const c = { alt: cell('Height'), speed: cell('Speed'), g: cell('Crew feels'), mach: cell('Mach'), q: cell('Air pressure on it'), orbit: cell('Orbit if engines stop') };
   const fuel = h('div', { class: 'tanks', 'aria-label': 'Propellant left' });
@@ -47,7 +50,7 @@ export function flyScreen(app: App, root: HTMLElement) {
 
   async function ready() {
     const mine = ++visit;
-    state = 'wait'; looks = []; events = []; told = 0; flown = []; shown = 0; warp = 1; ended = slowed = false; speeds.set(1); setPause(false); title.textContent = ''; view.fire.clear(); show();
+    state = 'wait'; looks = []; events = []; told = passed = 0; flown = []; shown = 0; warp = 1; ended = slowed = false; speeds.set(1); setPause(false); title.textContent = ''; view.fire.clear(); show();
     go.disabled = true;
     const bad = store.facts.problems;
     if (bad.length) { title.textContent = bad[0]!; view.moment = null; return; }
@@ -98,7 +101,8 @@ export function flyScreen(app: App, root: HTMLElement) {
     const near = shown >= b.time_s - 1e-6 ? b : a, t = near.bodies[0]!.telemetry;
     // Nobody should miss the landing: back to real speed shortly before it. Faster again is one click away.
     if (state === 'fly' && !slowed && warp > 1 && t && t.climb_m_s < -2 && t.height_m < -t.climb_m_s * (3 + warp * 0.15)) { slowed = true; warp = 1; speeds.set(1); }
-    while (told < events.length && events[told]!.time_s <= shown + 0.02) { const t = headline(events[told]!); if (t) { title.textContent = t; title.classList.remove('go'); void title.offsetWidth; title.classList.add('go'); } if (events[told]!.type === 'liftoff') sound.start(); told++; }
+    while (told < events.length && events[told]!.time_s <= shown + 0.02) { const t = headline(events[told]!); if (t) say(t); if (events[told]!.type === 'liftoff') sound.start(); told++; }
+    if (t && passed < marks.length && t.climb_m_s > 0 && t.height_m > marks[passed]![0]) say(marks[passed++]![1]);
     const thrust = a.bodies.reduce((s, x) => s + (x.engine_on ? 1 : 0), 0);
     sound.set(thrust && !paused ? store.facts.layout.diameter_m : 0, view.listener, Math.exp(-Math.max(view.moment.height_m, 0) / 7200), view.mode === 'onboard', view.ears.y);
     hear(t && !paused ? t.speed_m_s : 0, !!thrust && !paused);

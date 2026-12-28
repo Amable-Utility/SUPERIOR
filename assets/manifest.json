@@ -10,6 +10,24 @@
    "sha256": "23adb60d192aedcbd567a2d6a1903de79325a41f31ff600ba181c9b36aecb53a"
   },
   {
+   "path": "benchmarks/calisto/Cesaroni_M1670.eng",
+   "kind": "source",
+   "bytes": 163,
+   "sha256": "a18a3ae712108760c5fdbf5c5ddaefe50bb6a429d75bc5ab4bcf7ce7716548d8"
+  },
+  {
+   "path": "benchmarks/calisto/LICENSE",
+   "kind": "source",
+   "bytes": 1079,
+   "sha256": "c96e7b71dcf3295c4514afa19b1e345f323cead81ddc336696e7397b81934a13"
+  },
+  {
+   "path": "benchmarks/calisto/drag.csv",
+   "kind": "source",
+   "bytes": 3362,
+   "sha256": "94760a42d5f5fad4fb815f448db72201fafd2b2a3c6ec2d2c83618b2953207e0"
+  },
+  {
    "path": "builds/first_flight.json",
    "kind": "data",
    "bytes": 1683,
@@ -1988,6 +2006,36 @@
    "kind": "data",
    "bytes": 1112,
    "sha256": "734daf2a2dd4ec51b5eec30cc1353bb95392faf784083cd7f4746757f5b8e8bc"
+  },
+  {
+   "path": "sky/LICENSE-d3-celestial",
+   "kind": "source",
+   "bytes": 1491,
+   "sha256": "95e8d6c281db702112e3f990c9c2958a4b412e2cfc09d419ec33f1227aa8dce4"
+  },
+  {
+   "path": "sky/bodies.json",
+   "kind": "data",
+   "bytes": 54588,
+   "sha256": "91ffc81d89c9f8c0407958ea13d8f9543006716d133e0d2e9b1cb3d4d50474f6"
+  },
+  {
+   "path": "sky/earth_day.jpg",
+   "kind": "picture",
+   "bytes": 237892,
+   "sha256": "7deaaca6b5a5378d84a84d51644c505361a92408f76e66df8ff53d60b0300cb5"
+  },
+  {
+   "path": "sky/earth_more.jpg",
+   "kind": "picture",
+   "bytes": 198314,
+   "sha256": "5f21310a106ab8cd1a9ecea4ccbff51959a1561c78b81775fedd06c09b2edd39"
+  },
+  {
+   "path": "sky/moon.jpg",
+   "kind": "picture",
+   "bytes": 15084,
+   "sha256": "33bff32f1daefe60e2c38727244b72f7e8d8b2792248462ed9505e6b47c049b4"
   },
   {
    "path": "vehicles/liquid_lv4.json",

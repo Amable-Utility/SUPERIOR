@@ -14,6 +14,7 @@ import { Pictures } from './pictures.ts';
 import { Rocket } from './rocket.ts';
 import { Field, Place } from './site.ts';
 import { EARTH_R, Sky } from './sky.ts';
+import { Space } from './space.ts';
 
 export type CameraMode = 'orbit' | 'chase' | 'ground' | 'onboard';
 export interface Insets { left: number; right: number; top: number; bottom: number }
@@ -33,7 +34,7 @@ export class View {
   readonly fire = new Fire();
   readonly drone = new DroneModel();
   readonly field = new Field();
-  readonly sky: Sky;
+  readonly sky: Sky; private space: Space;
   readonly hills: Hills;
   time: TimeOfDay = savedTime();
   sunDir = sunAt(28.6, this.time);
@@ -76,11 +77,11 @@ export class View {
     const r = this.renderer; this.pictures = new Pictures(r, this.scene);
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = this.light.exposure; drawSkins(r);
     r.shadowMap.enabled = true; r.localClippingEnabled = true;
-    this.sky = new Sky(() => this.redraw()); this.hills = new Hills(this.sky); this.hills.onReady = () => this.redraw();
+    this.sky = new Sky(() => this.redraw()); this.hills = new Hills(this.sky); this.hills.onReady = () => this.redraw(); this.space = new Space(this.sky);
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048);
     // The map is made again only when what it shows has changed.
     this.sun.shadow.autoUpdate = false; this.sun.shadow.camera.layers.set(SHADOW);
-    this.scene.add(this.sky.mesh, this.hills.mesh, this.sun, this.sun.target, this.rocket.group, this.place.group, this.fire.group, this.drone.group, this.field.group);
+    this.scene.add(this.sky.mesh, this.space.group, this.hills.mesh, this.sun, this.sun.target, this.rocket.group, this.place.group, this.fire.group, this.drone.group, this.field.group);
     this.shadowed.receiveShadow = true; this.shadowed.visible = false; this.scene.add(this.shadowed);
     this.drone.group.visible = this.field.group.visible = false;
     this.setQuality(location.search === '?test' ? 0 : matchMedia('(pointer: coarse)').matches ? 1 : 2);
@@ -360,7 +361,7 @@ export class View {
     u.uUp.value.set(r.x, r.y, r.z); u.uSun.value.set(s.x, s.y, s.z); u.uPad.value.set(eye.x, eye.y - groundY, eye.z);
     u.uH.value = H; u.uTime.value = time;
     u.uPlanet.value.set(ax.x, ay.x, az.x, ax.y, ay.y, az.y, ax.z, ay.z, az.z);
-    this.relight(H, r);
+    this.relight(H, r); this.space.update(this.axes, s, this.flyer ? 0 : H, this.renderer.toneMappingExposure, this.renderer.getPixelRatio(), () => this.redraw());
     // The air in between, for models and hills.
     const mu = dot(r, s); air.uAirAt.value.copy(u.uPad.value); air.uAirAt.value.y = H; air.uDrift.value.set(8, 5).multiplyScalar(this.clock); air.uMist.value = this.quality ? mist(this.time, this.surface) : 0; air.uAirH.value = H; air.uAirUp.value.set(r.x, r.y, r.z); air.uAirTo.value.set(s.x, s.y, s.z); air.uAirSun.value.set(...sunlight(H, mu)).multiplyScalar(SUN); air.uAirDim.value = SUN * 0.045 * smooth(-0.1, 0.2, mu);
     const wide = this.rocket.layout?.diameter_m ?? 1, soot = !this.flyer && this.place.ground_y ? this.moment ? smooth(-1, 4, this.moment.time_s) * 0.3 + 0.7 : 0.7 : 0;

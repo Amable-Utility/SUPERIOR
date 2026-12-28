@@ -1,0 +1,123 @@
+// What shows in the sky once the air gets thin: the real stars, planets and the Moon where they stood on the
+// day of the flight, and satellites on their real orbits. The graphics card works out where each one is.
+import * as THREE from 'three';
+import type { V3 } from '../contract.ts';
+import { assetUrl } from '../kit.ts';
+import { cross } from './math.ts';
+import { EARTH_R, type Sky } from './sky.ts';
+
+/** Equator and spring point to the middle and the pole of the Milky Way, IAU 1958 for J2000. Rows. */
+const GALAXY = [-0.054876, -0.873437, -0.483835, 0.494109, -0.444830, 0.746982, -0.867666, -0.198076, 0.455984] as const;
+
+/**
+ * Satellites: height, tilt, planes, how many in each. The heights and tilts are real, and so is the pattern of
+ * the first Starlink shell. Where each one is along its orbit is not.
+ */
+const ORBITS: [number, number, number, number, number][] = [
+  // km, degrees, planes, in each plane, magnitude at 1,000 km
+  [418, 51.6, 1, 1, 0], [385, 41.5, 1, 1, 0.5], [550, 53, 72, 22, 5], [20180, 55, 6, 4, 4], [35786, 0, 1, 90, 3.5],
+];
+
+/** Shared by everything here. Hides what the Earth covers, and fades in the bright sky. */
+const common = /* glsl */`
+uniform mat3 uSky_;              // sky axes to pad axes
+uniform vec3 uUp, uSun; uniform float uH, uTime, uEye, uDots;
+uniform sampler2D uPicture;
+const float R = ${EARTH_R}.0;
+vec4 shoot(vec3 d) { vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * d, 1.0); p.z = p.w * .999999; return p; }
+// 0 where the Earth is in front.
+float open_(vec3 d) { float b = dot(d, uUp) * (1.0 + uH / R), c = uH / R * (2.0 + uH / R); return b < 0.0 && b * b > c ? 0.0 : 1.0; }
+float dark(vec4 p) { if (p.w <= 0.0) return 0.0; vec3 s = textureLod(uPicture, p.xy / p.w * .5 + .5, 0.0).rgb * uEye; return 1.0 - smoothstep(.01, .14, dot(s, vec3(.3, .5, .2))); }
+float flux(float mag) { return pow(10.0, -.4 * mag); }
+`;
+const dotFragment = /* glsl */`
+varying vec3 vC; varying float vWide;
+void main() { vec2 q = (gl_PointCoord - .5) * vWide; float r = length(q); gl_FragColor = vec4(vC * (exp(-r * r * 1.4) + .03 / (1.0 + r * r) * step(4.0, vWide)) * smoothstep(.5 * vWide, .3 * vWide, r), 1.0);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`;
+/** Size and light of a dot. Brighter ones grow a little, as they do in an eye or a camera. */
+const dot_ = /* glsl */`
+void show(float light) { float l = light * 2.2; vWide = clamp(2.6 + 1.6 * pow(l, .33), 2.6, 11.0); gl_PointSize = vWide * uDots; vC *= min(pow(l, .72), 2.6) / uEye; }
+`;
+
+export class Space {
+  readonly group = new THREE.Group();
+  private u;
+  private asked = false;
+  private moonAt = new THREE.Vector3();
+  private sky: Sky;
+  constructor(sky: Sky) {
+    this.sky = sky; const s = sky.u;
+    this.u = { uSky_: { value: new THREE.Matrix3() }, uUp: s.uUp, uSun: s.uSun, uH: s.uH, uTime: s.uTime, uEye: s.uEye, uDots: { value: 1 }, uPicture: { value: sky.picture }, uMoon: { value: this.moonAt }, uWide: { value: 0 }, uFace: { value: null as THREE.Texture | null } };
+    this.group.visible = false;
+  }
+  /** Loaded when a rocket first gets high enough. */
+  private async load(redraw: () => void) {
+    const get = (p: string) => fetch(assetUrl('sky/' + p)), [bodies, face] = await Promise.all([get('bodies.json').then(r => r.json()), new THREE.TextureLoader().loadAsync(assetUrl('sky/moon.jpg'))]);
+    const raw = atob(bodies.stars), n = new Uint16Array(Uint8Array.from(raw, c => c.charCodeAt(0)).buffer), all: [number, number, number, number][] = [];
+    for (let i = 0; i < n.length; i += 4) all.push([n[i]! / 65535 * 360, n[i + 1]! / 65535 * 180 - 90, n[i + 2]! / 1000 - 2, n[i + 3]! / 1000 - 1]);
+    for (const p of bodies.planets) all.push([p.ra_deg, p.dec_deg, p.mag, p.colour]);
+    const at = (ra: number, dec: number) => { const a = ra * Math.PI / 180, d = dec * Math.PI / 180; return [Math.cos(d) * Math.cos(a), Math.cos(d) * Math.sin(a), Math.sin(d)]; };
+    this.dots('position', all.flatMap(([ra, dec]) => at(ra, dec)), 'aLook', all.flatMap(([, , mag, bv]) => [mag, bv]), 2, /* glsl */`
+attribute vec2 aLook;
+void main() {
+  vec3 d = normalize(uSky_ * position); gl_Position = shoot(d);
+  // Colour of a glowing body by its B-V: Ballesteros' formula for the temperature, then roughly its red and blue.
+  float bv = aLook.y, T = 4600.0 * (1.0 / (.92 * bv + 1.7) + 1.0 / (.92 * bv + .62)), k = clamp((T - 3000.0) / 9000.0, 0.0, 1.0);
+  vC = mix(vec3(1.0, .62, .36), vec3(1.0, .97, .93), smoothstep(0.0, .33, k)); vC = mix(vC, vec3(.66, .78, 1.0), smoothstep(.33, 1.0, k));
+  show(flux(aLook.x) * 7.0); vC *= open_(d) * dark(gl_Position);
+}`);
+    const sats: number[] = [], look: number[] = [];
+    ORBITS.forEach(([km, tilt, planes, each, mag], k) => {
+      for (let i = 0; i < planes; i++) for (let j = 0; j < each; j++) { const r = EARTH_R + km * 1000; sats.push(r, tilt * Math.PI / 180, (i / planes + k * 0.13) * Math.PI * 2); look.push((j / each + i * 0.37 + k * 0.21) * Math.PI * 2, Math.sqrt(3.986004418e14 / r ** 3), mag); }
+    });
+    this.dots('position', sats, 'aRun', look, 3, /* glsl */`
+attribute vec3 aRun;
+void main() {
+  float a = aRun.x + mod(aRun.y * uTime, 6.2831853), ci = cos(position.y), si = sin(position.y), co = cos(position.z), so = sin(position.z);
+  vec3 p = position.x * (uSky_ * vec3(co * cos(a) - so * ci * sin(a), so * cos(a) + co * ci * sin(a), si * sin(a)));
+  vec3 way = p - uUp * (R + uH); float far = length(way), along = dot(p, uSun); vec3 d = way / far; gl_Position = shoot(d);
+  // Only in sunlight, and in front of the Earth or beside it.
+  float lit = along > 0.0 ? 1.0 : smoothstep(R, R + 60000.0, length(p - uSun * along));
+  float b = dot(d, uUp) * (1.0 + uH / R), c = uH / R * (2.0 + uH / R), hides = b < 0.0 && b * b > c ? step((-b - sqrt(b * b - c)) * R, far) : 0.0;
+  vC = vec3(1.0, .97, .90); show(flux(aRun.z) * 7.0 * pow(1.0e6 / far, 2.0) * (.35 + .65 * max(-dot(d, uSun) * -.5 + .5, 0.0))); vC *= lit * (1.0 - hides) * dark(gl_Position);
+}`);
+    this.moonAt.fromArray(at(bodies.moon.ra_deg, bodies.moon.dec_deg)); this.u.uWide.value = Math.tan(bodies.moon.width_deg * Math.PI / 360); this.u.uFace.value = face; face.colorSpace = THREE.SRGBColorSpace;
+    const moon = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: common + /* glsl */`
+uniform vec3 uMoon; uniform float uWide; varying vec3 vD, vX, vY, vZ; varying vec2 vQ;
+void main() {
+  // Its north is that of the Earth's path around the Sun, to within a degree and a half.
+  vec3 z = -normalize(uMoon), x = normalize(cross(vec3(0.0, -.3978, .9175), z)), y = cross(z, x);
+  vX = uSky_ * x; vY = uSky_ * y; vZ = uSky_ * z; vQ = position.xy; vD = normalize(-vZ + (vX * vQ.x + vY * vQ.y) * uWide); gl_Position = shoot(vD);
+}`,
+      fragmentShader: common.replace(/vec4 shoot.*\n/, '') + /* glsl */`
+uniform sampler2D uFace; varying vec3 vD, vX, vY, vZ; varying vec2 vQ;
+void main() {
+  float r = dot(vQ, vQ), edge = fwidth(length(vQ)); if (r >= 1.0) discard;
+  vec3 n = vX * vQ.x + vY * vQ.y + vZ * sqrt(1.0 - r); float mu = dot(n, uSun);
+  // Moon dust throws light back the way it came, so a lit limb is nearly as bright as the middle. Then the Earth's own light on it.
+  float light = 21.0 * (2.0 * max(mu, 0.0) / (max(mu, 0.0) + sqrt(1.0 - r) + .05)) * .35 + .012;
+  gl_FragColor = vec4(texture2D(uFace, vQ * .5 + .5).rgb * light * open_(normalize(vD)) * smoothstep(1.0, 1.0 - 2.0 * edge, length(vQ)), 1.0);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}` }));
+    moon.frustumCulled = false; moon.renderOrder = -98; this.group.add(moon); redraw();
+  }
+  private dots(a: string, A: number[], b: string, B: number[], size: number, vertex: string) {
+    const g = new THREE.BufferGeometry(); g.setAttribute(a, new THREE.Float32BufferAttribute(A, 3)); g.setAttribute(b, new THREE.Float32BufferAttribute(B, size));
+    const p = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: common + 'varying vec3 vC; varying float vWide;' + dot_ + vertex, fragmentShader: dotFragment, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    p.frustumCulled = false; p.renderOrder = -99; this.group.add(p);
+  }
+  /** Once a frame. `axes` are those of the Earth, seen from the pad. */
+  update(axes: [V3, V3, V3], sun: V3, height: number, exposure: number, ratio: number, redraw: () => void) {
+    this.sky.u.uEye.value = exposure; this.u.uDots.value = ratio;
+    const [, , north] = axes, east = cross(north, sun), m = this.u.uSky_.value;
+    // On the day of the equinox the Sun marks the spring point, from which all places in the sky are counted.
+    m.set(sun.x, east.x, north.x, sun.y, east.y, north.y, sun.z, east.z, north.z);
+    this.sky.u.uGal.value.set(...GALAXY).multiply(m.clone().transpose());
+    if (height > 4000 && !this.asked) { this.asked = true; this.load(redraw).catch(() => { this.asked = false; }); }
+    this.group.visible = height > 9000;
+  }
+}

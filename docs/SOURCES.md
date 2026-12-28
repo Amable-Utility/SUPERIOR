@@ -36,6 +36,18 @@ files. If a CAD file is ever copied in, its licence comes with it; get that revi
 Sizes of what is inside each rocket, with a mark for how well each is known, are in
 `docs/ROCKET_INTERIOR.txt`.
 
+### Sky seen from space
+Packed by `tools/sky.py` into `assets/sky/`.
+| Source | Used for | Licence | Copied files? |
+|---|---|---|---|
+| [d3-celestial](https://github.com/ofrohn/d3-celestial), from the Hipparcos catalogue | 5,044 stars to magnitude 6: place, brightness, colour | BSD 3-Clause, kept beside the files | Yes, repacked |
+| NASA Visible Earth: Blue Marble and Earth at Night, as shipped with [three-globe](https://github.com/vasturiano/three-globe) (MIT) | Land by day, town lights by night | NASA pictures, free to use, no endorsement | Yes, made smaller |
+| [PIA14011](https://images.nasa.gov/details/PIA14011), Lunar Reconnaissance Orbiter | Face of the Moon | NASA picture, free to use, no endorsement | Yes, made smaller |
+| [astropy](https://www.astropy.org) | Places of the Moon and five planets on 20 March 2025 | BSD 3-Clause | No, only the results |
+
+Satellites: heights and tilts of the Space Station, Tiangong, the first Starlink shell, GPS and the geostationary ring are real.
+Where each one is along its orbit is made up. The Milky Way, aurora and glowing air are drawn by our own code.
+
 ### Drone
 | Source | Used for | Licence | Copied files? |
 |---|---|---|---|

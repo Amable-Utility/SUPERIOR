@@ -278,3 +278,14 @@ Weights are ours, paths are planned by the core and flown in calm air.
   file. Checked against measurements of the RM-10 rocket (NACA 1160): our body drag is not too low up to Mach 2, so the likely cause is the fins,
   whose thickness and edges are not published; not proven. Weak spots found: suction behind tapered tails near Mach 1.5 (too strong) and
   nose pressure beyond Mach 2 (too weak). Next: let the player choose surface finish and fin edges. Details in `docs/CALISTO_COMPARISON.md`.
+- **2026-12-28** Owner's list, steps 1 to 3. Cards show the **exact** width of the ends that join (304.8 mm, not 0.30 m), and problems name both
+  widths. No automatic adapters. A checkbox below the status chip, **Disable precision fitting**, lets any widths join; steps in the
+  outline stay and the air pushes on them. It is saved with the rocket. Add and Swap are both offered. A tank can no longer be put
+  straight under an engine. The part maker has six new kinds: wings, capsule, escape tower, electronics, payload, thrusters; and
+  engines can be solid, hybrid or electric, scaled from the presets. Thrusters are weight only: the flight core does not turn a
+  rocket with them, ready-made ones included.
+- **2026-12-28** The sky changes on the way up: real stars, five planets and the Moon where they stood on 20 March 2025, the Milky Way, satellites,
+  aurora, glowing air, NASA's Earth by day and town lights by night, and weather that looks like weather from above. Short
+  notices at 12, 50, 100 and 420 km and higher. Nearly all of it runs on the graphics card (4 draw calls more).
+- **2026-12-28** Read OpenRocket's documentation (openrocket.readthedocs.io) for ideas, at the owner's wish. We take the published science it
+  names, not its text or code.

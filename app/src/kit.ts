@@ -42,7 +42,7 @@ const files = {
   ...import.meta.glob<string>(['@assets/models/parts/*.glb', '@assets/models/interior/*.glb', '@assets/models/recovery/*.glb',
     '@assets/models/scenery/{hangar,launch_pad,ground_station,windsock,tree,shrub,rock}.glb'], { eager: true, query: '?url', import: 'default' }),
   ...import.meta.glob<string>(['@assets/nasa/*.glb', '!**/{crawler,dsn_dish,external_tank,lunar_module}.glb'], { eager: true, query: '?url', import: 'default' }),
-  ...import.meta.glob<string>('@assets/environment/land_mask.png', { eager: true, query: '?url', import: 'default' }),
+  ...import.meta.glob<string>('@assets/sky/*.{jpg,json}', { eager: true, query: '?url', import: 'default' }),
 };
 const urls = new Map(Object.entries(files).map(([k, v]) => [k.slice(k.lastIndexOf('assets/') + 7), v]));
 /** Address of a file under `assets/`. */

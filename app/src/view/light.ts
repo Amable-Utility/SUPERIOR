@@ -79,7 +79,7 @@ export function lightAt(h: number, mu: number): Light {
   const sun = sunlight(h, mu).map(x => x * SUN) as RGB, sky = skylight(h, mu), s = bright(sun), k = bright(sky), level = s * Math.max(mu, 0);
   // Eyes and cameras open up when it gets darker, but not all the way: an evening still looks darker than noon.
   const seen = s * (0.35 + 0.4 * Math.max(mu, 0)) + k;
-  return { sun, sky, share: level / Math.max(level + k, 1e-6), exposure: clamp(0.33 * (12.8 / Math.max(seen, 0.01)) ** 0.9, 0.2, 2), white: sun.map((x, i) => (x * 0.6 + sky[i]!) / Math.PI) as RGB };
+  return { sun, sky, share: level / Math.max(level + k, 1e-6), exposure: clamp(0.33 * (12.8 / Math.max(seen, 0.01)) ** 0.9 * (1 - 0.3 * smooth(2e4, 1.2e5, h)), 0.2, 2), white: sun.map((x, i) => (x * 0.6 + sky[i]!) / Math.PI) as RGB };
 }
 /** What to lay over a picture that is already finished, so that this share of its light is gone. */
 export const veil = (share: number) => 1 - Math.max(1 - share, 0) ** (1 / 2.2);

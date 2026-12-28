@@ -26,7 +26,9 @@ uniform float uH, uPix, uTime, uFlat;  // camera height, angle of a pixel, secon
 uniform mat3 uPlanet;            // pad axes to planet axes
 uniform vec3 uBlue;              // light of the sky on level ground here
 uniform bool uAll;               // seen as light for other things: without the sun itself, which is a lamp of its own
-uniform sampler2D uMask;
+uniform sampler2D uDay, uMore;
+uniform mat3 uGal;                // pad axes to those of the Milky Way
+uniform float uEye;              // how far the camera's eye opens
 uniform highp sampler2DArray uSkin; uniform float uDetail;
 uniform int uLand, uSteps, uOct, uWalk;
 uniform sampler2D uClouds, uShafts; uniform vec4 uPix2;
@@ -72,17 +74,13 @@ vec3 tilt_ = vec3(0.0);
 float shoal_ = 0.0, foam_ = 0.0;
 vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   float lat = asin(clamp(n.z, -1.0, 1.0)), lon = atan(n.y, n.x);
-  float mask = textureLod(uMask, vec2(lon / 6.2831853 + .5, lat / 3.1415927 + .5), 0.0).r;
   float away = length(p.xz), foot = t * uPix;
   float rough = fbm(n * 160.0, uOct);
-  float land = smoothstep(.46, .54, mask + (rough - .5) * .45);
-  float warm = abs(degrees(lat));
-  // How much light each kind of ground gives back.
-  vec3 green = mix(vec3(.085, .125, .042), vec3(.16, .185, .072), rough);
-  vec3 sand = mix(vec3(.33, .25, .15), vec3(.42, .33, .21), rough);
-  float dry = smoothstep(.42, .62, fbm(n * 9.0 + 4.0, 4) + .22 * exp(-pow((warm - 24.0) / 9.0, 2.0)) - .06);
-  vec3 col = mix(green, sand, dry);
-  col = mix(col, vec3(.75, .8, .85), smoothstep(62.0, 72.0, warm + (rough - .5) * 14.0));
+  // NASA's pictures of the Earth by day and by night. Closer than their dots, noise adds what is missing.
+  vec2 at_ = vec2(lon / 6.2831853 + .5, lat / 3.1415927 + .5); float lod_ = log2(max(foot / max(-dot(d, up), .08) / 19546.0, 1.0));
+  vec3 day = textureLod(uDay, at_, lod_).rgb; vec2 more_ = textureLod(uMore, at_, lod_).rg;
+  float land = smoothstep(.42, .58, more_.g + (rough - .5) * .3 * (1.0 - smoothstep(8000.0, 40000.0, foot)));
+  vec3 col = pow(day, vec3(.72)) * .78 * mix(.75 + .5 * rough, 1.0, smoothstep(8000.0, 40000.0, foot));
   // Around the pad, where the map is far too coarse.
   float near = 1.0 - smoothstep(18000.0, 70000.0, away + (rough - .5) * 20000.0);
   vec3 slope = vec3(0.0);
@@ -140,6 +138,12 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   float graze = pow(1.0 - max(dot(-d, nn), 0.0), 5.0);
   vec3 shine = blue / 3.1416 * (1.0 + 1.4 * graze) * (.02 + .98 * graze) + sunny * .55 * (.02 + .98 * graze) * pow(max(dot(reflect(d, nn), uSun), 0.0), 90.0);
   col *= (sunny * max(dot(normalize(up + slope * near + tilt_), uSun), 0.0) + blue) / 3.1416;
+  // Towns light up after sunset.
+  if (mu < .05 && !uAll && more_.r > .02) {
+    // The picture's dots are 20 km wide: gather the light into towns and villages, with roads in between.
+    float k = 1.0 - smoothstep(2500.0, 14000.0, foot), town = pow(noise(n * 520.0), 3.0) * 4.0, lamp = pow(noise(n * 2900.0), 5.0) * 5.0 * (.3 + 1.4 * noise(n * 9000.0));
+    col += mix(vec3(1.0, .60, .26), vec3(1.0, .82, .58), rough) * more_.r * more_.r * mix(1.0, town * lamp * 2.2 + .015, k) * 1.1 * smoothstep(.03, -.12, mu) * (1.0 - near);
+  }
   return mix(sea + shine, col, land);
 }
 `;
@@ -178,24 +182,52 @@ void main() {
     col = ground(p, uPlanet * up, up, d, t1, w) * T;
   } else {
     float dark = 1.0 - smoothstep(.0, .12, S.g);
-    vec3 q = d * 420.0, id = floor(q);
-    float star = step(.9965, hash(id)) * smoothstep(.35, .0, length(fract(q) - .5)) * (.3 + hash(id + 7.0));
-    col = vec3(star) * dark * 4.0 + (uAll ? vec3(0.0) : vec3(1.0, .95, .85) * T * (smoothstep(.99995, .99997, cs) * 300.0 + pow(max(cs, 0.0), 1800.0) * 4.0));
+    // The Milky Way: a band of stars too faint to see one by one, brightest towards its middle, with dark clouds of dust along it.
+    vec3 milky = vec3(0.0);
+    if (dark > 0.0 && !uAll) {
+      vec3 g = uGal * d; float mid = .5 + .5 * g.x / max(length(g.xy), .01), knots = fbm(g * 7.0, uOct), fine = fbm(g * 26.0 + 3.0, 4);
+      float band = exp(-pow(g.z / mix(.10, .20, mid * mid), 2.0)) * (.25 + 1.1 * mid * mid * mid) * (.45 + 1.1 * knots);
+      float dust = smoothstep(.42, .7, fbm(g * vec3(5.0, 5.0, 11.0) + 9.0, uOct) + .22 * exp(-pow((g.z - .015) / .045, 2.0)) + (fine - .5) * .3) * exp(-pow(g.z / .11, 2.0));
+      milky = mix(vec3(.66, .76, 1.0), vec3(1.0, .90, .78), mid * mid) * band * band * 1.3 * (1.0 - .88 * dust) * (.35 + 1.3 * smoothstep(.3, .75, fine)) * .042 * dark / uEye;
+    }
+    col = milky + (uAll ? vec3(0.0) : vec3(1.0, .95, .85) * T * (smoothstep(.99995, .99997, cs) * 300.0 + pow(max(cs, 0.0), 1800.0) * 4.0));
   }
   col += S;
+  // Night side, seen from high up: the thin green line of glowing air, and the northern and southern lights.
+  if (uH > 15000.0 && !uAll) {
+    if (b < 0.0 && uH > 90000.0) {
+      float far = -b * R, low = heightAt(b, far), night = smoothstep(.02, -.18, dot(normalize(uUp * (R + uH) + d * far), uSun));
+      if (night > 0.0) col += night * (vec3(.20, .55, .16) * exp(-pow((low - 93000.0) / 7000.0, 2.0)) + vec3(.30, .06, .03) * exp(-pow((low - 230000.0) / 60000.0, 2.0)) + vec3(.03, .07, .03) * smoothstep(93000.0, 60000.0, low) * exp(-max(60000.0 - low, 0.0) / 40000.0)) * .05 / uEye;
+    }
+    for (int i = 0; i < 6; i++) {
+      float h = 100000.0 + 28000.0 * float(i), ta = uH < h ? (hit ? -1.0 : shell(b, h, true)) : (b < 0.0 ? shell(b, h, false) : -1.0); if (ta <= 0.0 || ta > 6.0e6) continue;
+      vec3 up = normalize(uUp * (R + uH) + d * ta); float night = smoothstep(-.02, -.2, dot(up, uSun)); if (night <= 0.0) continue;
+      vec3 n = uPlanet * up; float mag = abs(degrees(asin(clamp(dot(n, vec3(.0481, -.1543, .9869)), -1.0, 1.0)))), wind = noise(n * 9.0 + uTime * .004) * 5.0;
+      float ring = exp(-pow((mag - 65.5 - wind + 2.5) / 1.1, 2.0)); if (ring < .01) continue;
+      float rays = smoothstep(.25, .8, noise(n * 260.0 + vec3(0.0, 0.0, uTime * .03))) * (.4 + noise(n * 30.0 + uTime * .02));
+      col += mix(vec3(.10, .75, .28), vec3(.50, .10, .30), float(i) / 5.0) * ring * (.15 + rays) * night * exp(-float(i) * .55) * .16 / uEye / max(abs(dot(d, up)), .15);
+    }
+  }
 
   // One layer of clouds, seen from below or above.
   float tc = uH < DECK ? (hit ? -1.0 : shell(b, DECK, true)) : (b < 0.0 ? shell(b, DECK, false) : -1.0);
   if (tc > 0.0 && tc < 9.0e6) {
     vec3 up = normalize(uUp * (R + uH) + d * tc), n = uPlanet * up;
-    float foot = tc * uPix, much = fbm(n * 14.0 + 2.0, 4) * .62 + fbm(n * 90.0 + 5.0, 3) * .38;
+    float foot = tc * uPix, much = fbm(n * 14.0 + 2.0, 4) * .62 + fbm(n * 90.0 + 5.0, 3) * .38, afar = smoothstep(25000.0, 90000.0, uH), wide_ = 0.0;
     float k = 1.0 - smoothstep(300.0, 9000.0, foot);
     vec3 q = n * 1500.0 + uTime * .0015;
     // Near by, the clouds with depth take over.
     float puff = mix(.5, fbm(q, uOct), k), a = smoothstep(.635, .82, much * .62 + puff * .62) * (uVol > .5 && !uAll ? smoothstep(38000.0, 70000.0, tc) : 1.0);
     a *= smoothstep(20.0, 500.0, abs(uH - DECK)) * (uH < DECK ? smoothstep(.0, .09, dot(d, uUp)) : 1.0);
+    if (afar > 0.0) {
+      // From space: weather systems drawn out and curled by the wind, down to the small tufts.
+      vec3 w = vec3(noise(n * 9.0), noise(n * 9.0 + 7.0), noise(n * 9.0 + 13.0)) - .5, w2 = vec3(fbm(n * 34.0, 3), fbm(n * 34.0 + 5.0, 3), fbm(n * 34.0 + 11.0, 3)) - .5;
+      vec3 z = n * vec3(1.0, 1.0, 1.7); float lat = abs(n.z), belt = .06 * exp(-pow(lat / .12, 2.0)) - .07 * exp(-pow((lat - .42) / .14, 2.0)) + .05 * smoothstep(.55, .8, lat);
+      wide_ = fbm(z * 7.0 + w * 2.2 + w2 * .7, 5) + belt; float tufts = fbm(z * 95.0 + w2 * 9.0, uOct), fine = mix(.5, fbm(z * 900.0 + w2 * 30.0, uOct), 1.0 - smoothstep(1500.0, 12000.0, foot));
+      float b_ = smoothstep(.50, .80, wide_ * .62 + tufts * .30 + fine * .16); a = mix(a, b_ * (.55 + .45 * b_), afar); puff = mix(puff, mix(.5, tufts * .6 + fine * .4, .8), afar);
+    }
     if (a > .003) {
-      float lit = puff - mix(.5, fbm(q + uPlanet * uSun * .7, max(uOct - 2, 2)), k);
+      float lit = puff - mix(.5, fbm(q + uPlanet * uSun * .7, max(uOct - 2, 2)), k); if (afar > 0.0) lit = mix(lit, (puff - .5) * .9, afar);
       float mu = dot(up, uSun);
       vec3 c = sunlight(DECK, mu) * SUN / 3.1416 * (uH < DECK ? .55 : .75) * (1.0 + lit * 1.6) + uBlue * .28 * smoothstep(-.1, .2, mu);
       vec3 haze = pow(T, vec3(clamp(tc / max(t1, 1.0), 0.0, 1.0)));
@@ -273,7 +305,7 @@ export class Sky {
     uUp: { value: new THREE.Vector3(0, 1, 0) }, uSun: { value: new THREE.Vector3() }, uPad: { value: new THREE.Vector3() },
     uH: { value: 10 }, uPix: { value: 0.001 }, uTime: { value: 0 }, uFlat: { value: 0 }, uPlanet: { value: new THREE.Matrix3() },
     uBlue: { value: new THREE.Vector3() }, uAll: { value: false },
-    uMask: { value: null as THREE.Texture | null }, uLand: { value: 0 }, uSteps: { value: 14 }, uOct: { value: 5 }, uWalk: { value: 24 }, uClouds: { value: this.clouds.texture as THREE.Texture }, uShafts: { value: this.shafts.texture as THREE.Texture }, uPix2: { value: new THREE.Vector4() }, uSkin: skin.uSkin, uDetail: skin.uDetail, ...air,
+    uDay: { value: null as THREE.Texture | null }, uMore: { value: null as THREE.Texture | null }, uGal: { value: new THREE.Matrix3() }, uEye: { value: 1 }, uLand: { value: 0 }, uSteps: { value: 14 }, uOct: { value: 5 }, uWalk: { value: 24 }, uClouds: { value: this.clouds.texture as THREE.Texture }, uShafts: { value: this.shafts.texture as THREE.Texture }, uPix2: { value: new THREE.Vector4() }, uSkin: skin.uSkin, uDetail: skin.uDetail, ...air,
   };
   constructor(redraw: () => void) {
     const g = new THREE.BufferGeometry();
@@ -290,11 +322,11 @@ export class Sky {
       uniforms: { uSky: { value: this.target.texture } }, depthWrite: false, depthTest: false }));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = -100;
-    this.u.uMask.value = new THREE.TextureLoader().load(assetUrl('environment/land_mask.png'), redraw);
-    this.u.uMask.value.wrapS = THREE.RepeatWrapping;
-    this.u.uMask.value.generateMipmaps = false;
-    this.u.uMask.value.minFilter = THREE.LinearFilter;
+    const get = (path: string) => { const t = new THREE.TextureLoader().load(assetUrl(path), redraw); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
+    this.u.uDay.value = get('sky/earth_day.jpg'); this.u.uDay.value.colorSpace = THREE.SRGBColorSpace; this.u.uMore.value = get('sky/earth_more.jpg');
   }
+  /** The picture of the sky as it was drawn last. Stars look at it to see whether they can be seen. */
+  get picture() { return this.target.texture; }
   setSurface(surface: string) { this.u.uLand.value = lands[surface] ?? 3; }
   quality(q: number) { this.u.uSteps.value = [8, 12, 16][q]!; this.u.uOct.value = [3, 4, 5][q]!; this.grain = [0.38, 0.7, 1][q]!; this.u.uWalk.value = [0, 14, 26][q]!; air.uVol.value = q ? 1 : 0; this.sun = q > 1; }
   /** Draw something small, and wipe out its grain. */
