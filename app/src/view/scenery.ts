@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { dice } from '../field.ts';
 import { SEA, coastAt, wave } from './coastline.ts';
 import { foliage } from './coast.ts';
-import { padSide, padTop, roadway } from './paving.ts';
+import { padSide, padTop, roadway, yard } from './paving.ts';
 import { landAt, type Keep } from './coast.ts';
 import { still } from './shade.ts';
 import { Coat, dress } from './surface.ts';
@@ -67,9 +67,11 @@ class Heap {
   }
 }
 const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68, metalness: 0.08 }); dress(painted, { look: [Coat.paint, 2.6, 0.9] });
+const turfed = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }); dress(turfed, { look: [Coat.grass, 2.2, 1.5], clean: true });
 const distant = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }); dress(distant, { clean: true });
-const flat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }); dress(flat, { clean: true });
 const wet = new THREE.MeshStandardMaterial({ color: 0x35322c, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }); dress(wet, { clean: true });
+let yard_: THREE.MeshStandardMaterial | null = null;
+const concreted = () => { if (!yard_) { yard_ = new THREE.MeshStandardMaterial({ map: yard(), vertexColors: true, roughness: 0.8, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); dress(yard_, { clean: true }); } return yard_; };
 let road_: THREE.MeshStandardMaterial | null = null, side_: THREE.MeshStandardMaterial | null = null;
 const tarmac = () => { if (!road_) { road_ = new THREE.MeshStandardMaterial({ map: roadway(), roughness: 0.85, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }); dress(road_, { clean: true }); } return road_; };
 const sides = () => { if (!side_) { const map = padSide(); side_ = new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 2, roughness: 0.85 }); dress(side_, { look: [Coat.concrete, 5, 1] }); } return side_; };
@@ -208,6 +210,16 @@ export function camp(size: Size): { group: THREE.Group; taken: Keep } {
   const claim = (x: number, z: number, r: number) => used.push([x, z, r]);
   const lawns = new Heap(), lawn = (x: number, z: number, r: number) => { lawns.add(new THREE.CircleGeometry(r, 24).rotateX(-Math.PI / 2).translate(x, 0.008, z), GRASS); };
   const roads: THREE.BufferGeometry[] = [], signs: THREE.BufferGeometry[] = [], turf: [number, number, number, number][] = [];
+  const yards: THREE.BufferGeometry[] = [];
+  /** Concrete on the ground, its edge breaking up into the grass over two metres. */
+  const apron = (x: number, z: number, turn: number, w: number, d: number, dx = 0, dz = 0) => {
+    const g = new THREE.PlaneGeometry(1, 1, 3, 3).rotateX(-Math.PI / 2), p = g.attributes.position!, uv = g.attributes.uv!, col = new Float32Array(p.count * 4);
+    for (let i = 0; i < p.count; i++) {
+      const u = Math.round(uv.getX(i) * 3), v = Math.round(uv.getY(i) * 3), px = [-w / 2, -w / 2 + 2, w / 2 - 2, w / 2][u]!, pz = [d / 2, d / 2 - 2, -d / 2 + 2, -d / 2][v]!;
+      p.setXYZ(i, px + dx, 0.006 + yards.length * 0.0001, pz + dz); uv.setXY(i, (px + dx) / 16, (pz + dz) / 16); col.set([1, 1, 1, u % 3 && v % 3 ? 1 : 0], i * 4);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 4)); yards.push(g.rotateY(turn).translate(x, 0, z));
+  };
   /** A road along a smooth line. Posts stand along its bends. */
   const road = (wide: number, points: [number, number][]) => {
     const line = new THREE.CatmullRomCurve3(points.map(([x, z]) => new THREE.Vector3(x, 0, z))), long = line.getLength(), n = Math.ceil(long / 4), p = line.getSpacedPoints(n), w = wide * 256 / 204;
@@ -287,7 +299,7 @@ export function camp(size: Size): { group: THREE.Group; taken: Keep } {
       cube(1.6, high * 0.3, long + 2, e * half, high * 0.15, 0, WHITE); cube(1.9, 0.25, long + 2.2, e * half, high * 0.3 + 0.1, 0, GREY);
       for (let i = 0; i < 9; i++) { const dz = ((i + 0.5) / 9 - 0.5) * long; cube(0.14, high * 0.13, long / 14, e * (half + 0.82), high * 0.18, dz, GLASS); cube(0.22, high * 0.3, 0.22, e * (half + 0.85), high * 0.15, dz + long / 18, STEEL); }
     }
-    near.add(new THREE.BoxGeometry(half * 2.6, 0.1, long + 26).rotateY(turn).translate(x, -0.035, z), VERGE);
+    apron(x, z, turn, half * 2.6, long + 30);
     claim(x, z, Math.max(half, long / 2) + 14);
   };
   const truck = (x: number, z: number, turn: number, body: Color) => {
@@ -300,12 +312,21 @@ export function camp(size: Size): { group: THREE.Group; taken: Keep } {
   };
   const at = (x: number, z: number): [number, number] => [x * s, z * s];
 
-  // Roads: a loop behind the pad, round two lawns to the hangars, and off into the hills.
+  // Roads: a loop behind the pad through two roundabouts to the hangars, and off into the hills.
   const gate = m.z + m.high * 6, join = gate + 14 * s + 5;
-  road(7, [[-m.x * 0.7, gate - 1], [-m.x * 0.8, join], at(-130, 165), at(-165, 128), at(-150, 82), at(-140, 46), at(-150, 8), at(-240, 10), at(-380, -40), at(-520, -30)]);
-  road(6, [[-m.x * 0.8, join], at(0, 168), at(70, 150), at(112, 96), at(100, 20), [m.x + m.spread + 10, -8]]);
+  type Spot2 = [number, number];
+  /** A roundabout with grass in it: roads that meet it end on its ring. Returns where one going towards a point does. */
+  const round = (c: Spot2, r: number, wide: number) => {
+    lawn(c[0], c[1], r - wide * 0.4); road(wide, Array.from({ length: 17 }, (_, i) => [c[0] + Math.cos(i / 16 * 6.2832) * r, c[1] + Math.sin(i / 16 * 6.2832) * r] as Spot2));
+    return (to: Spot2): Spot2 => { const d = Math.hypot(to[0] - c[0], to[1] - c[1]); return [c[0] + (to[0] - c[0]) * r / d, c[1] + (to[1] - c[1]) * r / d]; };
+  };
+  const one = round([-m.x * 0.8, join + 4 * s], 18 * s + 4, 6), two = round(at(56, 160), 14 * s + 4, 5.5), foot: Spot2 = [-m.x * 0.7, gate - 1];
+  apron(foot[0], gate + 2, 0, Math.min(12, m.x * 0.5) + 4, 8);
+  road(7, [foot, one(foot)]);
+  road(7, [one(at(-100, 160)), at(-100, 162), at(-130, 165), at(-165, 128), at(-150, 82), at(-140, 46), at(-150, 8), at(-240, 10), at(-380, -40), at(-520, -30)]);
+  road(6, [one(at(-14, 164)), at(-14, 165), at(18, 172), two(at(18, 172))]);
+  road(6, [two(at(92, 138)), at(92, 136), at(112, 96), at(100, 20), [m.x + m.spread + 10, -8]]);
   road(6, [at(-130, 165), at(-105, 235), at(-140, 330), at(-260, 390), at(-350, 540)]);
-  for (const [x, z, r] of [[-58, 132, 24], [42, 128, 17]] as const) { lawn(x * s, z * s, r * s); road(5 * Math.max(s, 0.7), Array.from({ length: 13 }, (_, i) => [x * s + Math.cos(i / 12 * 6.2832) * (r * s + 3), z * s + Math.sin(i / 12 * 6.2832) * (r * s + 3)] as [number, number])); }
   hangar(...at(-188, 112), 1.85, 24 * (0.5 + s * 0.5), 46 * (0.5 + s * 0.5), [0.42, 0.46, 0.48]);
   hangar(...at(-122, 222), 2.5, 22 * (0.5 + s * 0.5), 42 * (0.5 + s * 0.5), [0.05, 0.085, 0.025], true);
   hangar(...at(48, 215), 3.3, 13 * (0.5 + s * 0.5), 26 * (0.5 + s * 0.5), WHITE);
@@ -330,7 +351,7 @@ export function camp(size: Size): { group: THREE.Group; taken: Keep } {
     near.pipe(0.2, [tx + 12, 1.3, z], [tx + 12, 0.3, z], GREY); near.pipe(0.2, [tx + 12, 0.3, z], [-(m.x + m.spread - 1), 0.3, z], i ? RED : GREY);
     for (let x = tx + 14; x < -(m.x + m.spread); x += 3) near.box(0.3, 0.3, 0.9, x, 0.15, z, VERGE);
   }
-  near.box(30, 0.12, 22, tx - 1, 0.02, tz, VERGE);
+  apron(tx - 1, tz, 0, 33, 25);
   for (const e of [-1, 1]) near.railing([tx - 16, tz + e * 11], [tx + 14, tz + e * 11], 0.05, WHITE);
   near.railing([tx - 16, tz - 11], [tx - 16, tz + 11], 0.05, WHITE);
   claim(tx, tz, 21);
@@ -339,7 +360,7 @@ export function camp(size: Size): { group: THREE.Group; taken: Keep } {
     const [x, z] = at(-205 - i * 4, 165 + i * 20);
     near.add(new THREE.CylinderGeometry(6, 6, 11, 22, 1, true).translate(x, 5.8, z), i ? CREAM : WHITE); near.add(new THREE.SphereGeometry(6, 22, 4, 0, 7, 0, Math.PI / 2).scale(1, 0.3, 1).translate(x, 11.3, z), WHITE);
     for (const y of [0.4, 3.9, 7.5, 11.3]) near.add(new THREE.TorusGeometry(6.02, 0.09, 3, 22).rotateX(Math.PI / 2).translate(x, y, z), GREY);
-    near.add(new THREE.CylinderGeometry(7, 7.2, 0.5, 20).translate(x, 0.2, z), VERGE);
+    apron(x, z, 0, 18, 18); near.add(new THREE.CylinderGeometry(7, 7.2, 0.5, 20).translate(x, 0.2, z), VERGE);
     for (let k = 0; k < 12; k++) { const a = k / 12 * 6.2832; near.box(0.07, 1, 0.07, x + Math.cos(a) * 5.8, 11.8, z + Math.sin(a) * 5.8, YELLOW); }
     near.add(new THREE.TorusGeometry(5.8, 0.045, 3, 22).rotateX(Math.PI / 2).translate(x, 12.3, z), YELLOW);
     near.ladder(x, 0, z + 6.05, 12); near.pipe(0.25, [x + 6.3, 0.6, z], [x + 6.3, 9, z], GREY); near.pipe(0.25, [x + 6.3, 9, z], [x + 5.6, 9, z], GREY); near.pole(0.3, 0.9, x, 12.9, z, GREY);
@@ -362,7 +383,7 @@ export function camp(size: Size): { group: THREE.Group; taken: Keep } {
     sign('tunnel', x + dx * 26 + dz * 6, z + dz * 26 - dx * 6, turn, 1.8, 0.45, 2.2);
   }
   block(...at(108, 138), 0.4, 18, 5, 9, CREAM); block(...at(-188, 40), 0.1, 14, 4.5, 10, WHITE); block(...at(10, 265), 1.9, 22, 4, 8, CREAM); block(...at(130, -62), -0.3, 9, 3.6, 7, WHITE);
-  truck(...at(-152, 112), 1.8, WHITE); truck(...at(-96, 190), -0.6, ORANGE); truck(...at(36, 154), 1.6, WHITE); truck(-m.x * 0.7 - 2, gate + 8, 0.15, ORANGE);
+  truck(...at(-152, 112), 1.8, WHITE); truck(...at(-96, 190), -0.6, ORANGE); truck(...at(30, 188), 1.6, WHITE); truck(-m.x * 0.7 - 2, gate + 8, 0.15, ORANGE);
   // Lamps along the near road.
   for (const [x, z] of [[-142, 152], [-176, 105], [-108, 38], [-86, 172], [18, 176], [88, 138], [122, 58], [-190, -6]] as const) { const [a, b] = at(x, z); near.pole(0.14, 9, a, 0, b, GREY); near.pipe(0.06, [a, 9, b], [a + 1.2, 9.3, b], GREY); near.box(0.7, 0.18, 0.35, a + 1.4, 9.3, b, STEEL); near.box(0.4, 0.5, 0.3, a, 1.2, b, GREY); }
   // Boards beside the roads.
@@ -375,7 +396,8 @@ export function camp(size: Size): { group: THREE.Group; taken: Keep } {
   const group = new THREE.Group(), built = near.mesh(painted); still(built);
   const tar = new THREE.Mesh(mergeGeometries(roads), tarmac()); tar.renderOrder = -1; tar.receiveShadow = true;
   const boards = new THREE.Mesh(mergeGeometries(signs), lettering()); still(boards);
-  group.add(built, lawns.mesh(flat, false), tar, boards, tufts(turf));
+  const slabs = new THREE.Mesh(mergeGeometries(yards), concreted()); slabs.renderOrder = -2; slabs.receiveShadow = true;
+  group.add(built, lawns.mesh(turfed, false), slabs, tar, boards, tufts(turf));
   const taken: Keep = (x, z) => used.some(([ux, uz, r]) => Math.hypot(x - ux, z - uz) < r) || Math.abs(x) < m.x + m.spread + 8 && z > -m.z - m.spread - 8 && z < gate + 8;
   return { group, taken };
 }

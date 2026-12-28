@@ -74,3 +74,17 @@ export const crowns = () => sheet(512, 256, (x, rnd) => {
   for (let i = 0; i < 46; i++) { const a = rnd() * 7, d = Math.sqrt(rnd()) * 92; clump(128 + Math.cos(a) * d, 114 + Math.sin(a) * d * 0.95, 16 + rnd() * 16, 13 + (114 - Math.sin(a) * d) * 0.07); }
   for (let i = 0; i < 74; i++) { const t = i / 73, y = 232 - t * 214, w = (1 - t) * 92 + 6; clump(384 + (rnd() - 0.5) * 2 * w * 0.82, y + (rnd() - 0.5) * 12, 8 + (1 - t) * 14, 11 + t * 12); }
 }, 21);
+
+/** Concrete in front of hangars and round the tanks: slabs 4 m square, each a shade of its own, with oil and tyre marks. One picture covers 16 m. */
+export function yard(): THREE.CanvasTexture {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d')!;
+  let n = 7; const rnd = () => (n = n * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const l = 118 + rnd() * 30; x.fillStyle = `rgb(${l},${l * 0.97},${l * 0.91})`; x.fillRect(i * 128, j * 128, 128, 128); }
+  for (let i = 0; i < 9000; i++) { const l = 60 + rnd() * 140; x.fillStyle = `rgba(${l},${l},${l * 0.95},.3)`; x.fillRect(rnd() * 512, rnd() * 512, 1 + rnd() * 3, 1 + rnd() * 3); }
+  for (let i = 0; i < 26; i++) { const px = 60 + rnd() * 392, py = 60 + rnd() * 392, r = 6 + rnd() * 46, g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, `rgba(40,34,26,${0.12 + rnd() * 0.3})`); g.addColorStop(1, 'rgba(40,34,26,0)'); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); }
+  x.strokeStyle = 'rgba(30,28,24,.75)'; x.lineWidth = 2;
+  for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * 128, 0); x.lineTo(i * 128, 512); x.moveTo(0, i * 128); x.lineTo(512, i * 128); x.stroke(); }
+  x.lineWidth = 0.8; for (let i = 0; i < 14; i++) { let px = rnd() * 512, py = rnd() * 512; x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 9; k++) x.lineTo(px += (rnd() - 0.5) * 30, py += (rnd() - 0.3) * 22); x.stroke(); }
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  return map;
+}

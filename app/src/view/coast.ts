@@ -117,7 +117,8 @@ void main() {
   float k2_ = 1.0 - smoothstep(.6, 6.0, foot), k3_ = 1.0 - smoothstep(2.0, 14.0, foot);
   float patch_ = fbm(at / 23.0 + 11.0, 4), dry = smoothstep(.50, .66, patch_) * k3_;
   grass = mix(grass, vec3(.20, .155, .060) * (.8 + .4 * mid), dry * .7);
-  float scrub = smoothstep(.54, .70, fbm(at / 41.0 + 23.0, 3)) * smoothstep(.45, .68, mix(.5, noise(at / 3.3), k2_)) * smoothstep(90.0, 160.0, r);
+  // Scrub: small bushes each to itself, thicker here than there.
+  float scrub = smoothstep(.50, .72, fbm(at / 41.0 + 23.0, 3)) * smoothstep(.55, .75, mix(.5, noise(at / 1.7) * .6 + noise(at / .7) * .4, k2_)) * smoothstep(90.0, 160.0, r) * .85;
   grass = mix(grass, vec3(.018, .040, .012) * (.7 + .9 * mix(.5, noise(at / 1.1), k2_)), scrub);
   float earth = max(smoothstep(.66, .76, fbm(at / 31.0 + 41.0, 4)), smoothstep(.96, .88, n.y) * smoothstep(.45, .65, mid));
   float path = (1.0 - smoothstep(.004, .016, abs(noise(at / 170.0 + 5.0) + .08 * noise(at / 19.0) - .54))) * step(.42, noise(at / 260.0)) * smoothstep(150.0, 260.0, r) * k3_;
