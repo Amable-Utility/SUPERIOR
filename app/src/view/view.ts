@@ -288,8 +288,15 @@ export class View {
   private paint() {
     if (this.capture !== 'no') { const seen = this.sky.capture(this.renderer, this.capture === 'now'); if (seen) { this.scene.environment = seen; this.capture = 'no'; } }
     this.sky.render(this.renderer, this.camera, this.canvas.clientWidth, this.canvas.clientHeight);
-    if (this.quality > 1) this.post.draw(this.renderer, this.scene, this.camera); else this.renderer.render(this.scene, this.camera);
+    if (this.quality > 1) this.post.draw(this.renderer, this.scene, this.camera, this.sunDir, this.shafts()); else this.renderer.render(this.scene, this.camera);
   }
+
+  /** Strength of the shafts of light: only in air, most with a low Sun and in mist. */
+  private shafts(): number {
+    const high = this.sky.u.uH.value, up = this.upHere.dot(this.sunHere.set(this.sunDir.x, this.sunDir.y, this.sunDir.z));
+    return (1 - smooth(8000, 25_000, high)) * smooth(-0.05, 0.04, up) * (0.55 - 0.33 * smooth(0.1, 0.6, up) + 0.25 * air.uMist.value);
+  }
+  private upHere = new THREE.Vector3(0, 1, 0); private sunHere = new THREE.Vector3();
 
   /** The pad stands above the ground around it. A body coming down needs that height back before it lands. */
   private sunk(b: BodyPose, groundY: number): number {
@@ -492,7 +499,7 @@ export class View {
     this.space.update(this.north(), this.flyer ? s : this.spring, r, this.flyer ? 0 : H, moon && sub(moon, eye), this.renderer.toneMappingExposure, this.renderer.getPixelRatio(), () => this.redraw(), this.moment?.bodies[0] && !this.flyer ? sub(this.moment.bodies[0].position, eye) : null,
       this.flyer ? null : this.seen, cam, this.renderer.domElement.height, this.flyer ? null : this.gazeAt);
     // The air in between, for models and hills.
-    const mu = dot(r, s); air.uAirAt.value.copy(u.uPad.value); air.uAirAt.value.y = H; air.uDrift.value.set(8, 5).multiplyScalar(this.clock); air.uMist.value = this.quality ? mist(this.time, this.surface) : 0; air.uAirH.value = H; air.uAirUp.value.set(r.x, r.y, r.z); air.uAirTo.value.set(s.x, s.y, s.z); air.uAirSun.value.set(...sunlight(H, mu)).multiplyScalar(SUN); air.uAirDim.value = SUN * 0.045 * smooth(-0.1, 0.2, mu);
+    const mu = dot(r, s); air.uAirAt.value.copy(u.uPad.value); air.uAirAt.value.y = H; air.uDrift.value.set(8, 5).multiplyScalar(this.clock); air.uMist.value = this.quality ? mist(this.time, this.surface) : 0; air.uAirH.value = H; air.uAirUp.value.set(r.x, r.y, r.z); this.upHere.set(r.x, r.y, r.z); air.uAirTo.value.set(s.x, s.y, s.z); air.uAirSun.value.set(...sunlight(H, mu)).multiplyScalar(SUN); air.uAirDim.value = SUN * 0.045 * smooth(-0.1, 0.2, mu);
     const wide = this.rocket.layout?.diameter_m ?? 1, soot = !this.flyer && this.place.ground_y ? this.moment ? smooth(-1, 4, this.moment.time_s) * 0.3 + 0.7 : 0.7 : 0;
     skin.uHome.value.set(-target.x, groundY - target.y, -target.z); skin.uScorch.value.set(Math.max(2.6, wide * 2.4), soot, -groundY);
     this.push(groundY); skin.uTime.value = this.clock; this.hills.sink(groundY); this.hills.mesh.position.set(-target.x, -target.y, -target.z); this.terra.update(cam, target, this.flyer ? 0 : groundY, s); this.flora.update(this.terra, target, this.flyer ? 0 : groundY, eye.x, eye.y, eye.z, Math.tan(fov * Math.PI / 360) / 0.45); this.flora.group.visible &&= !this.flyer; this.flora.base.visible &&= !this.flyer;

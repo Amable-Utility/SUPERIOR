@@ -41,8 +41,24 @@ void main() {
   gl_FragColor.r = 1.0 - min(shut * .8, .8) * (1.0 - smoothstep(150.0, 320.0, far_));
 }`;
 
+/** Shafts of light from the Sun: a quarter size, what is bright in the open sky smeared towards the eye from where the
+ *  Sun stands in the picture. Whatever stands before the sky cuts them. */
+const shafts = /* glsl */`
+uniform sampler2D uColor, uDepth; uniform vec4 uSunOn; varying vec2 vUv;
+void main() {
+  vec2 step_ = (uSunOn.xy - vUv) / 24.0; float wide = uSunOn.w, sum = 0.0, fade = 1.0;
+  vec2 at = vUv + step_ * fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))));
+  for (int i = 0; i < 24; i++) {
+    vec2 off = (at - uSunOn.xy) * vec2(wide, 1.0);
+    if (at == clamp(at, 0.0, 1.0) && texture2D(uDepth, at).x >= 1.0) sum += smoothstep(.55, .95, dot(texture2D(uColor, at).rgb, vec3(.21, .72, .07))) * exp(-dot(off, off) * 9.0) * fade;
+    else if (at != clamp(at, 0.0, 1.0)) sum += .25 * exp(-dot(off, off) * 9.0) * fade;
+    at += step_; fade *= .965;
+  }
+  gl_FragColor = vec4(vec3(sum / 24.0), 1.0);
+}`;
+
 const compose = depth + /* glsl */`
-uniform sampler2D uColor, uShade;
+uniform sampler2D uColor, uShade, uShafts; uniform vec3 uShaftColour;
 void main() {
   vec4 c = texture2D(uColor, vUv); float far_ = min(-at_(vUv).z, 599.4), open_ = 0.0, all_ = 0.0;
   if (far_ < 320.0) {
@@ -56,15 +72,18 @@ void main() {
     // Shade takes away light from the sky; what the sun lights brightly loses less of it.
     c.rgb *= mix(1.0, mix(open_ / all_, 1.0, .6 * smoothstep(.45, .9, dot(c.rgb, vec3(.21, .72, .07)))), clamp(c.a * 2.0 - 1.0, 0.0, 1.0));
   }
+  // Light added to what is there, less to what is bright already.
+  c.rgb += texture2D(uShafts, vUv).r * 1.6 * uShaftColour * (1.0 - c.rgb * .65);
   gl_FragColor = vec4(c.rgb, 1.0);
 }`;
 
 export class Post {
   private target = new THREE.WebGLRenderTarget(2, 2, { samples: 4, depthTexture: new THREE.DepthTexture(2, 2, THREE.UnsignedIntType) });
   private shade = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false });
-  private u = { uDepth: { value: this.target.depthTexture }, uColor: { value: this.target.texture }, uShade: { value: this.shade.texture }, uProj: { value: new THREE.Matrix4() }, uInv: { value: new THREE.Matrix4() } };
+  private glare = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false }); private eye = new THREE.Vector3();
+  private u = { uShafts: { value: this.glare.texture }, uShaftColour: { value: new THREE.Vector3() }, uSunOn: { value: new THREE.Vector4() }, uDepth: { value: this.target.depthTexture }, uColor: { value: this.target.texture }, uShade: { value: this.shade.texture }, uProj: { value: new THREE.Matrix4() }, uInv: { value: new THREE.Matrix4() } };
   private full: THREE.Mesh; private cam = new THREE.OrthographicCamera(); private size = new THREE.Vector2();
-  private occlusion = this.material(occlusion); private compose = this.material(compose);
+  private occlusion = this.material(occlusion); private compose = this.material(compose); private shafts = this.material(shafts);
   constructor() {
     // Told that this is a screen, the renderer gives the same colours here as there, and compiles nothing twice.
     Object.assign(this.target, { isXRRenderTarget: true }); Object.assign(this.target.texture, { colorSpace: THREE.SRGBColorSpace, internalFormat: 'RGBA8' });
@@ -74,12 +93,24 @@ export class Post {
   private material(fragmentShader: string) { return new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: vertex, fragmentShader, depthTest: false, depthWrite: false }); }
   private pass(r: THREE.WebGLRenderer, m: THREE.Material, to: THREE.WebGLRenderTarget | null) { this.full.material = m; r.setRenderTarget(to); r.render(this.full, this.cam); }
   /** Gives the memory back while the quality is too low to use it. */
-  rest() { this.target.dispose(); this.shade.dispose(); }
-  draw(r: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
+  rest() { this.target.dispose(); this.shade.dispose(); this.glare.dispose(); }
+  /** `sun`: the way to it, and how strong its shafts are (0 where there is no air). */
+  draw(r: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, sun: { x: number; y: number; z: number }, strength: number) {
     const s = r.getDrawingBufferSize(this.size);
-    if (this.target.width !== s.x || this.target.height !== s.y) { this.target.setSize(s.x, s.y); this.shade.setSize(Math.ceil(s.x / 2), Math.ceil(s.y / 2)); }
+    if (this.target.width !== s.x || this.target.height !== s.y) { this.target.setSize(s.x, s.y); this.shade.setSize(Math.ceil(s.x / 2), Math.ceil(s.y / 2)); this.glare.setSize(Math.ceil(s.x / 4), Math.ceil(s.y / 4)); }
     mark.value = .5; r.setRenderTarget(this.target); r.render(scene, camera); mark.value = 1;
     this.u.uProj.value.copy(camera.projectionMatrix); this.u.uInv.value.copy(camera.projectionMatrixInverse);
-    this.pass(r, this.occlusion, this.shade); this.pass(r, this.compose, null);
+    this.pass(r, this.occlusion, this.shade);
+    // Only when the Sun is in the picture or near it.
+    const at = this.eye.set(sun.x, sun.y, sun.z).transformDirection(camera.matrixWorldInverse);
+    let lit = 0;
+    if (at.z < -0.1 && strength > 0) {
+      at.applyMatrix4(camera.projectionMatrix);
+      const x = at.x * 0.5 + 0.5, y = at.y * 0.5 + 0.5, out = Math.max(Math.abs(x - 0.5), Math.abs(y - 0.5));
+      lit = strength * Math.min(1, Math.max(0, (1.1 - out) / 0.5)); this.u.uSunOn.value.set(x, y, 0, s.x / s.y);
+    }
+    this.u.uShaftColour.value.set(1, 0.86, 0.66).multiplyScalar(lit);
+    if (lit > 0) this.pass(r, this.shafts, this.glare);
+    this.pass(r, this.compose, null);
   }
 }
