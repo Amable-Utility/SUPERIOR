@@ -271,3 +271,5 @@ Weights are ours, paths are planned by the core and flown in calm air.
   screen now flies every change in the background, shows height, speed, load and least stability, and warns. "Improve this rocket"
   tries many flights with small changes (pattern search) for the highest, fastest or lightest rocket that stays stable. It works for
   rockets that fly straight off the rail, not for steered ones.
+- **2026-12-28** Flew RocketPy's example rocket Calisto from its published inputs, first try, nothing tuned: 3309 m above the pad after
+  25.9 s, 285.9 m/s. Full output in `docs/CALISTO_FIRST_TRY.md`. Not yet compared with RocketPy's own numbers.
