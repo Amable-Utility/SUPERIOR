@@ -25,9 +25,13 @@ const MACHS: [f64; 26] = [
 
 /// Friction per area of skin, for a surface this long.
 fn friction(mach: f64, length: f64) -> f64 {
-    let re = (mach.max(0.03) * SOUND * length / VISCOSITY).max(1e4);
+    rub(mach, (mach.max(0.03) * SOUND * length / VISCOSITY).max(1e4), ROUGHNESS / length)
+}
+
+/// The same from the Reynolds number and the height of the bumps as a share of the length.
+fn rub(mach: f64, re: f64, bumps: f64) -> f64 {
     let smooth = 1.0 / pow(1.5 * log(re) - 5.6, 2.0);
-    let rough = 0.032 * pow(ROUGHNESS / length, 0.2);
+    let rough = 0.032 * pow(bumps, 0.2);
     let m2 = mach * mach;
     if mach < 1.0 {
         smooth.max(rough) * (1.0 - 0.1 * m2)
@@ -174,4 +178,42 @@ pub fn table(r: &Rocket, stages: Range<usize>) -> Vec<(f64, f64)> {
 /// `sin` of an angle in degrees, for tests and labels.
 pub fn slope_push(angle_deg: f64, mach: f64) -> f64 {
     slope(sin(angle_deg.to_radians()), mach)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The body of the RM-10 research rocket, polished, in the 8 by 6 foot tunnel at a Reynolds number of 30 million.
+    /// Read off figure 6 of NACA Report 1160 (1954), to about 0.002. Nothing is adjusted to pass this.
+    #[test]
+    fn rm10_measured_above_mach_1() {
+        // Mach, friction, pressure ahead of the base, base, total.
+        let measured = [(1.49, 0.080, 0.046, 0.035, 0.156), (1.98, 0.073, 0.042, 0.036, 0.148)];
+        let outline: Vec<_> =
+            (0..=400).map(|i| 0.8133 * f64::from(i) / 400.0).map(|x| (x, x / 7.5 * (1.0 - x))).collect();
+        let front = PI / 900.0;
+        for (mach, skin, push, behind, total) in measured {
+            let long = 0.8133;
+            let ours_skin = outline
+                .windows(2)
+                .map(|w| PI * (w[0].1 + w[1].1) * (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1))
+                .sum::<f64>()
+                * rub(mach, 30e6, 0.0)
+                * (1.0 + 1.0 / 30.0 / long)
+                / front;
+            // What is left of our own sum without its friction.
+            let game_skin = ours_skin * friction(mach, long) / rub(mach, 30e6, 0.0);
+            let ours_behind = PI * outline[400].1 * outline[400].1 * base(mach) / front;
+            let ours_push = body_area(&outline, long, true, mach) / front - game_skin - ours_behind;
+            let ours = ours_skin + ours_push + ours_behind;
+            println!(
+                "M{mach}: friction {ours_skin:.3} of {skin}, pressure {ours_push:.3} of {push}, \
+                 base {ours_behind:.3} of {behind}, total {ours:.3} of {total}"
+            );
+            assert!((ours_skin / skin - 1.0).abs() < 0.06);
+            assert!((ours_push / push - 1.0).abs() < 0.25);
+            assert!((ours / total - 1.0).abs() < 0.2);
+        }
+    }
 }

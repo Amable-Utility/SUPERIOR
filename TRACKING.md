@@ -275,4 +275,6 @@ Weights are ours, paths are planned by the core and flown in calm air.
   25.9 s, 285.9 m/s. RocketPy itself gives 3306 m and 285.9 m/s in the same air (`docs/CALISTO_COMPARISON.md`).
 - **2026-12-28** Calisto again with our own drag from shape: 3080 m, 6.9% under the flight with the published drag file. The main cause is the
   roughness of the skin, which we fix at ordinary paint and nobody published for Calisto. Above Mach 1 our drag is 15 to 19% below the
-  file; cause open. Details in `docs/CALISTO_COMPARISON.md`.
+  file. Checked against measurements of the RM-10 rocket (NACA 1160): our body drag is not too low up to Mach 2, so the likely cause is the fins,
+  whose thickness and edges are not published; not proven. Weak spots found: suction behind tapered tails near Mach 1.5 (too strong) and
+  nose pressure beyond Mach 2 (too weak). Next: let the player choose surface finish and fin edges. Details in `docs/CALISTO_COMPARISON.md`.

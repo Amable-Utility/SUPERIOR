@@ -56,3 +56,24 @@ Fin thickness is not published, so 3 mm was fixed before the run.
 - **Above Mach 1 we are 15 to 19% low, and smoother skin makes that worse.** So something in the supersonic part differs. Not found
   yet. This flight stays below Mach 0.86 and is not touched by it.
 - How the drag file itself was made is not stated in it, so it is a reference, not a measurement.
+
+## Tracing the gap above Mach 1 (2026-12-28)
+
+The line above that "something in the supersonic part differs" is about us against Calisto's drag file. To see which of the two is off, our
+formulas were set beside real measurements: the RM-10 research rocket, body without fins, polished, at a Reynolds number of 30 million
+(NACA Report 1160, 1954, figure 6, read to about 0.002). The code matches the handbook formulas as we know them. Now a test in `core/src/drag.rs`.
+
+| | Mach 1.49, ours | measured | Mach 1.98, ours | measured |
+|---|---|---|---|---|
+| Friction | 0.078 | 0.080 | 0.071 | 0.073 |
+| Pressure ahead of the base | 0.044 | 0.046 | 0.033 | 0.042 |
+| Suction behind the base | 0.062 | 0.035 | 0.047 | 0.036 |
+| Total | 0.185 | 0.156 | 0.150 | 0.148 |
+
+- **No missing drag on the body up to Mach 2.** We are 1 to 19% *above* the measurement there, so the body formulas do not explain
+  being 15 to 19% *below* Calisto's file.
+- **Two real weaknesses of ours:** suction behind a tapered tail is too strong near Mach 1.5, and pressure on the nose fades too fast
+  with speed (21% low at Mach 2). Against LV4's published table we are 11% low at Mach 3. Left as they are until there is a better formula with a source.
+- **Fins are the likely place, not proven.** The list gives neither their thickness nor their edges. We take rounded edges, 3 mm. Square edges would
+  add about 0.04, and 5 mm square ones about 0.11; the gap at Mach 1.3 and 2 is 0.10. The same change would also raise drag below Mach 1.
+- RM-10's own fins are thin and sharp, which our formula for rounded edges does not cover, so fins are not checked by this.
