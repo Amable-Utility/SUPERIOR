@@ -393,7 +393,7 @@ export class Sky {
       if (this.clouds.width !== a || this.clouds.height !== b) { this.clouds.setSize(a, b); this.rough.setSize(a, b); this.shafts.setSize(a >> 1, b >> 1); this.roughShafts.setSize(a >> 1, b >> 1); }
       this.u.uPix2.value.set(1 / W, 1 / H, 1 / a, 1 / b);
       // From far above, the flat sheet does.
-      if (high < 60_000) { this.small(r, camera, this.near, this.rough, this.clouds); if (this.sun) this.small(r, camera, this.rays, this.roughShafts, this.shafts); this.clear = false; } else if (!this.clear) { r.setRenderTarget(this.clouds); r.clear(); this.clear = true; }
+      if (high < 60_000) { this.small(r, camera, this.near, this.rough, this.clouds); if (this.sun) this.small(r, camera, this.rays, this.roughShafts, this.shafts); this.clear = false; } else if (!this.clear) { const was = r.getClearAlpha(); r.setClearAlpha(0); r.setRenderTarget(this.clouds); r.clear(); r.setClearAlpha(was); this.clear = true; }
     }
     r.setRenderTarget(this.target); r.render(this.own, camera); r.setRenderTarget(null);
   }
