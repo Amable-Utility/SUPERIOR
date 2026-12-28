@@ -604,3 +604,12 @@ test('the launch sites are real places: their peaks, shores and level pads', asy
   for (const id of ['kauai', 'alvord', 'wadi_rum']) for (const h of await ask(id, [[0, 0], [100, 0], [0, -150], [-170, 0]])) assert.ok(Math.abs(h) < 1e-6, `${id} ${h}`);
   const [sea, ridge] = await ask('kauai', [[-6000, 0], [9000, -6000]]); assert.ok(Math.abs(sea! + 1.4) < 0.7, `sea ${sea}`); assert.ok(ridge! > 500, `ridge ${ridge}`);
 });
+
+test('on the real sites the pad is raised, in the core as in the picture', async () => {
+  const { MOUNDS } = await vite.ssrLoadModule('/src/ground.ts') as typeof import('../src/ground.ts');
+  for (const [preset, m] of [['first_flight', MOUNDS.small], ['meridian', MOUNDS.big]] as const) {
+    const s = new shop.Store(core, { ...shop.fromPreset(preset), site: 'kauai' }); await s.refresh();
+    const site = flight.request({ store: s, core } as never).site, h = await core.land(site, [[0, 0], [m.x - 1, 0], [m.x + m.spread / 2, 0], [0, 150], [-6000, 0]]);
+    [0, 0, -m.high / 2, -m.high, -m.high - 1.5].forEach((want, i) => assert.ok(Math.abs(h[i]! - want) < 0.15, `${preset} ${i}: ${h[i]}`));
+  }
+});

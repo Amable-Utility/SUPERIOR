@@ -96,7 +96,8 @@ Hard ground, water, buildings and trees do not count as such yet: everything lan
 ## Real land
 
 Three launch sites have measured heights within 20 km of the pad (`core/src/land.rs`, `Grid`), read between four points 32 m apart. Changed on
-purpose: the ground is level within 180 m of the pad and as measured from 700 m, and over the last 2.5 km before the edge it goes over into the smooth
+purpose: the pad stands on a raised mound with sloping sides (3 to 8 m high, `app/src/ground.ts`), the yard round it is level within 260 m and the
+land is as measured from 560 m, and over the last 2.5 km before the edge it goes over into the smooth
 planet. The sea is what lies at zero height and joins the edge of the map, so low land inland stays dry. Rockets touch the mountains, also on
 the way up. Checked: Steens Mountain comes out at 2,961 m (published 2,967 m) and Jabal Ram at 1,730 m (published 1,734 m).
 

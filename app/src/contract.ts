@@ -338,7 +338,7 @@ export interface Look {
 
 export interface LaunchRequest {
   build: Build;
-  site: Pick<Site, 'latitude_deg' | 'longitude_deg' | 'altitude_m'> & { wind: Wind; surface?: string; terrain?: string; gusts?: Gusts; gust_seed?: number; weather?: Weather | null; sun_longitude_deg?: number };
+  site: Pick<Site, 'latitude_deg' | 'longitude_deg' | 'altitude_m'> & { wind: Wind; surface?: string; terrain?: string; mound?: [number, number, number, number]; gusts?: Gusts; gust_seed?: number; weather?: Weather | null; sun_longitude_deg?: number };
   /** Null flies without steering, straight off the rail. */
   path: Path | null;
   limit_g: number | null;

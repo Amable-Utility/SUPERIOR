@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use superior_core::breakup::Solid;
 use superior_core::drone::{Drone, Flight, Loading, Mode, Order, Sticks};
 use superior_core::environment::Environment;
-use superior_core::land::{Grid, Land};
+use superior_core::land::{Grid, Land, Mound};
 use superior_core::maker::{Made, Sketch};
 use superior_core::moon::Moon;
 use superior_core::path::{Goal, Path, estimate};
@@ -45,6 +45,9 @@ struct Site {
     /// A real place with measured heights, by the name they came in under with `Terrain`.
     #[serde(default)]
     terrain: Option<String>,
+    /// The raised pad of a real place: half its top east and south, reach of its sides, height, m. `altitude_m` is its top.
+    #[serde(default)]
+    mound: Option<[f64; 4]>,
     /// `none`, `light`, `moderate` or `severe`.
     #[serde(default = "none")]
     gusts: String,
@@ -274,8 +277,9 @@ fn environment(s: &Site) -> Result<Environment, String> {
     let mut e = Environment::earth(&s.wind, s.altitude_m)?;
     let (lat, lon, level) = (s.latitude_deg, s.longitude_deg, s.altitude_m);
     if let Some(id) = &s.terrain {
-        e.land = Land::measured(&e.planet, lat, lon, level, id);
-        e.sea = Sea::measured(&e.planet, lat, lon, level, id);
+        let mound = s.mound.map_or(Mound::default(), |[x, z, spread, high]| Mound { half: [x, z], spread, high });
+        e.land = Land::measured(&e.planet, lat, lon, level, id, mound);
+        e.sea = Sea::measured(&e.planet, lat, lon, level, id, mound);
         if e.land.is_none() {
             return Err("the map of that place has not arrived yet".into());
         }

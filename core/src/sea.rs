@@ -2,7 +2,7 @@
 //! follows too; everywhere else a map of the Earth in cells of half a degree.
 
 use crate::earth::{Compass, Planet};
-use crate::land::Grid;
+use crate::land::{Grid, Mound};
 use crate::math::Vec3;
 use libm::{asin, atan2, exp, sin, sqrt};
 use std::f64::consts::PI;
@@ -20,7 +20,7 @@ enum Shore {
     Beach,
     Cliffs,
     /// The sea of a measured map of the land.
-    Measured(&'static Grid),
+    Measured(&'static Grid, Mound),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -99,8 +99,15 @@ impl Sea {
     }
 
     /// The sea of a real place, by the name its heights were learned under.
-    pub fn measured(planet: &Planet, latitude_deg: f64, longitude_deg: f64, ground_m: f64, id: &str) -> Option<Self> {
-        let shore = Shore::Measured(Grid::known(id)?);
+    pub fn measured(
+        planet: &Planet,
+        latitude_deg: f64,
+        longitude_deg: f64,
+        ground_m: f64,
+        id: &str,
+        mound: Mound,
+    ) -> Option<Self> {
+        let shore = Shore::Measured(Grid::known(id)?, mound);
         let foot = planet.position(latitude_deg, longitude_deg, ground_m);
         Some(Self { foot, compass: planet.locate(foot).1, shore })
     }
@@ -114,7 +121,7 @@ impl Sea {
                 Shore::None => Some(None),
                 Shore::Beach => Some((east > beach(south)).then_some(0.0)),
                 Shore::Cliffs => Some((east > cliffs(south)).then_some(-CLIFFS)),
-                Shore::Measured(g) => g.sea(east, south),
+                Shore::Measured(g, ref m) => g.sea(east, south, m),
             };
             if let Some(level) = drawn {
                 return level;
