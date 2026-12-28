@@ -36,7 +36,7 @@ class Heap {
     x.setAttribute('color', new THREE.BufferAttribute(c, 3));
     // Rails, rungs and other slender things are left out when seen from far off.
     x.computeBoundingBox(); const size = x.boundingBox!.getSize(new THREE.Vector3()).toArray().sort((a, b) => a - b);
-    (size[1]! < 0.3 ? this.thin : this.parts).push(x);
+    (size[1]! < 1 ? this.thin : this.parts).push(x);
   }
   box(w: number, h: number, d: number, x: number, y: number, z: number, color: Color, turn = 0) { this.add(new THREE.BoxGeometry(w, h, d).rotateY(turn).translate(x, y, z), color); }
   pole(r: number, h: number, x: number, y: number, z: number, color: Color) { this.add(new THREE.CylinderGeometry(r * 0.7, r, h, 7).translate(x, y + h / 2, z), color); }
@@ -396,8 +396,9 @@ export function camp(size: Size): { group: THREE.Group; taken: Keep } {
   const group = new THREE.Group(), built = near.mesh(painted); still(built);
   const tar = new THREE.Mesh(mergeGeometries(roads), tarmac()); tar.renderOrder = -1; tar.receiveShadow = true;
   const boards = new THREE.Mesh(mergeGeometries(signs), lettering()); still(boards);
+  const green = tufts(turf); green.name = 'fine';
   const slabs = new THREE.Mesh(mergeGeometries(yards), concreted()); slabs.renderOrder = -2; slabs.receiveShadow = true;
-  group.add(built, lawns.mesh(turfed, false), slabs, tar, boards, tufts(turf));
+  group.add(built, lawns.mesh(turfed, false), slabs, tar, boards, green);
   const taken: Keep = (x, z) => used.some(([ux, uz, r]) => Math.hypot(x - ux, z - uz) < r) || Math.abs(x) < m.x + m.spread + 8 && z > -m.z - m.spread - 8 && z < gate + 8;
   return { group, taken };
 }
@@ -418,11 +419,11 @@ export function farThings(): THREE.Object3D {
     h.add(tip(new THREE.SphereGeometry(r * 0.11, 8, 6).translate(0, r * 0.82, 0)), DARK);
   }
   // Rows of solar panels on terraces.
-  for (let row = 0; row < 7; row++) for (let i = 0; i < 11; i++) {
-    const x = -420 + i * 18 + row * 3, z = 800 + row * 16, y = stand(x, z);
-    h.add(new THREE.BoxGeometry(17, 0.2, 7).rotateX(-0.55).translate(x, y + 2.4, z), CELL);
+  for (let row = 0; row < 6; row++) for (let i = 0; i < 9; i++) {
+    const x = -420 + i * 22 + row * 3, z = 800 + row * 19, y = stand(x, z);
+    h.add(new THREE.BoxGeometry(21, 0.2, 8).rotateX(-0.55).translate(x, y + 2.4, z), CELL);
     h.box(0.25, 2.2, 0.25, x, y + 1.1, z + 0.6, GREY);
-    h.box(18, 1.2, 1, x, y - 0.3, z - 4.5, VERGE);
+    h.box(22, 1.2, 1, x, y - 0.3, z - 4.5, VERGE);
   }
   // A ship: hull, deck house, mast and funnel.
   const sea = (x: number, z: number) => -SEA - sunk(x, z);

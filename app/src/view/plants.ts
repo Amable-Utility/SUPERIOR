@@ -130,7 +130,7 @@ export class Grove {
   readonly group = new THREE.Group();
   private crowds: Crowd[] = []; private last = p3(1e9, 0, 0); private lastZoom = 0; private low: number;
   /** The grass around the camera, and where the camera may be for it to lie on the ground. */
-  private turf: THREE.Object3D[] = []; private keep: ((x: number, z: number) => boolean) | null;
+  private turf: THREE.Object3D[] = []; aloft = false; private keep: ((x: number, z: number) => boolean) | null;
   constructor(site: Pick<Site, 'id' | 'surface'>, low: number, from: number, reach: number, more: number, grass: boolean, keep: ((x: number, z: number) => boolean) | null = null, woods: Spot[] = []) {
     this.low = low; this.keep = keep; const dry = site.surface !== 'coast', g = this.group, spots = spotsAt(site, from, reach, more).map(x => ({ ...x, spots: x.spots.filter(p => keep ? keep(p.x, p.z) : !(p.x < 0 && Math.abs(p.z) < 34 && from > 40)) }));
     // A temperate coast has no palms, and it has woods of its own.
@@ -146,7 +146,7 @@ export class Grove {
   update(x: number, y: number, z: number, zoom: number) {
     if (this.keep) for (const t of this.turf) t.visible = this.keep(x, z) && y - this.low < 60;
     if (Math.hypot(this.last.x - x, this.last.y - y, this.last.z - z) < 6 + Math.abs(y) * 0.04 && Math.abs(zoom / this.lastZoom - 1) < 0.2) return;
-    this.last.set(x, y, z); this.lastZoom = zoom; for (const c of this.crowds) c.sort(x, y - this.low, z, zoom);
+    this.last.set(x, y, z); this.lastZoom = zoom; for (const c of this.crowds) c.sort(x, y - this.low, z, this.aloft ? zoom * 2.5 : zoom);
   }
 }
 /** Grass follows the camera: a square this wide around it, which wraps around as it moves, m. */

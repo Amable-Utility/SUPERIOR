@@ -10,10 +10,10 @@ import { EARTH_R, groundGlsl, type Sky } from './sky.ts';
 import { dress } from './surface.ts';
 
 /** Columns of the mesh, m inland from the cliffs' edge, and how far up the face each of the first is. */
-const INLAND = [-6, -1, 1, 6, 7.5, 12, 13.5, 18, 24, 32, 40, 60, 90, 130, 180, 240, 310, 390, 480, 620, 780, 970, 1200, 1550, 2100, 2900, 4100, 6000, 9000, 15_500];
+const INLAND = [-6, -1, 1, 6, 7.5, 12, 13.5, 20, 32, 60, 100, 160, 240, 340, 480, 780, 970, 1200, 1550, 2100, 2900, 4100, 6000, 9000, 15_500];
 // Steep drops with ledges between them.
 const FACE = [-0.12, -0.04, 0.24, 0.3, 0.55, 0.61, 0.85, 0.94];
-const rows = (() => { const up = [0]; for (let z = 0; z < 14_500;) up.push(z += z < 400 ? 8 : z < 750 ? 14 : Math.min(600, 11 + (z - 750) * 0.1)); return [...up.slice(1).reverse().map(z => -z), ...up]; })();
+const rows = (() => { const up = [0]; for (let z = 0; z < 14_500;) up.push(z += z < 400 ? 12 : z < 750 ? 20 : Math.min(850, 18 + (z - 750) * 0.14)); return [...up.slice(1).reverse().map(z => -z), ...up]; })();
 const heightOf = (i: number, z: number) => { const x = coastAt(z) - INLAND[i]!, top = hill(x, z); return i < FACE.length ? -SEA + FACE[i]! * (SEA + top) : top; };
 
 /** Heights of the drawn land, kept for whatever stands on it. */
@@ -67,7 +67,7 @@ function shape(): THREE.BufferGeometry[] {
   });
 }
 /** Which piece of the ground a place belongs to: small ones near the pad, few large ones far out. */
-const tile = (x: number, z: number) => (x < -1200 ? 0 : x < -300 ? 1 : x < 150 ? 2 : x < 700 ? 3 : 4) + 10 * (z < -1500 ? 0 : z < -350 ? 1 : z < 50 ? 2 : z < 450 ? 3 : z < 1500 ? 4 : 5);
+const tile = (x: number, z: number) => (x < -700 ? 0 : x < 200 ? 1 : 2) + 10 * (z < -700 ? 0 : z < 80 ? 1 : z < 900 ? 2 : 3);
 
 /** How wide and deep the raised pad is, and how far its sides reach out: the ground is bare and shaded round its foot. */
 export const padFoot = { value: new THREE.Vector3(70, 66, 13) };
@@ -195,7 +195,7 @@ export function foliage(): THREE.MeshStandardMaterial {
 /** The woods: the far trees to draw, and the near ones for the grove to grow. */
 function forest(clear: Keep): { far: THREE.Object3D[]; near: Spot[] } {
   const rnd = dice(61), broad: [number, number, number, number][] = [], firs: typeof broad = [], near: Spot[] = [];
-  for (let n = 0; n < 60_000 && broad.length + firs.length + near.length < 2300; n++) {
+  for (let n = 0; n < 60_000 && broad.length + firs.length + near.length < 1250; n++) {
     // Most where they are seen from close by.
     const a = rnd() * Math.PI * 2, r = 55 + rnd() ** 1.7 * 1500, x = Math.cos(a) * r, z = Math.sin(a) * r, size = 5 + rnd() ** 1.5 * 8, pick = rnd();
     if (coastAt(z) - x < 30 || woodland(x, z) + (wave(x / 23, z / 23) - 0.5) * 1.6 < (r < 250 ? 0.55 : pick < 0.04 ? -1 : 0.25) || !(clear(x, z) && clear(x + 4, z) && clear(x - 4, z) && clear(x, z + 4) && clear(x, z - 4))) continue;
@@ -206,8 +206,8 @@ function forest(clear: Keep): { far: THREE.Object3D[]; near: Spot[] } {
   }
   // Tops of the stacks.
   for (const [x, z, r, h] of STACKS) for (let i = 0; i < r / 3; i++) broad.push([x + (rnd() - 0.5) * r * 0.6, -SEA + h * 0.86, z + (rnd() - 0.5) * r * 0.6, 3 + rnd() * 4]);
-  // In eight directions from the pad, near and far, for the same reason.
-  const quarter = (l: typeof broad) => Array.from({ length: 16 }, (_, q) => l.filter(([x, , z]) => (Math.floor((Math.atan2(z, x) / 6.2832 + 0.5) * 8) % 8) + (Math.hypot(x, z) < 550 ? 0 : 8) === q));
+  // In four directions from the pad, near and far, for the same reason.
+  const quarter = (l: typeof broad) => Array.from({ length: 8 }, (_, q) => l.filter(([x, , z]) => (Math.floor((Math.atan2(z, x) / 6.2832 + 0.5) * 4) % 4) + (Math.hypot(x, z) < 550 ? 0 : 4) === q));
   const far = [...quarter(broad).map(l => [l, 0] as const), ...quarter(firs).map(l => [l, 1] as const)].filter(([l]) => l.length).map(([list, kind]) => {
     const mesh = new THREE.InstancedMesh(card(kind === 1), foliage(), list.length), at = new THREE.Matrix4(), turn = new THREE.Quaternion(), tint = new THREE.Color();
     list.forEach(([x, y, z, s], i) => {
