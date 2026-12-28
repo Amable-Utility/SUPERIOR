@@ -11,6 +11,7 @@
 
 use crate::body::{Mass, Tensor};
 use crate::math::{Quat, Vec3, vec3};
+use crate::water::{self, Float, Motion};
 use libm::{ceil, sqrt};
 use serde::{Deserialize, Serialize};
 
@@ -29,6 +30,10 @@ const DULL: f64 = 0.35;
 const BLUFF: f64 = 1.1;
 /// A canopy collapses this long after its load has touched the ground, s.
 const COLLAPSE: f64 = 3.0;
+/// An open part under water fills in about this long, s. Our estimate.
+const FILLS: f64 = 4.0;
+/// Whatever is this deep is gone, m.
+const SUNK: f64 = 25.0;
 
 /// The most a joint can carry, one kind of load at a time.
 #[derive(Clone, Copy, Debug, Default, Serialize)]
@@ -122,6 +127,8 @@ pub struct Piece {
     pub contacts: Vec<Contact>,
     /// Lower end, upper end and radius of a round piece, for hitting other loose pieces.
     pub barrel: Option<[f64; 3]>,
+    /// How it lies in water: radius at its lower and upper end, and whether it stays shut when it is torn off.
+    pub hull: Option<([f64; 2], bool)>,
 }
 
 /// A machine as pieces and joints. Every joint's parent comes before its child in `pieces`.
@@ -315,6 +322,10 @@ pub struct Wreck {
     touching: bool,
     /// The last thing touched was not the ground.
     against_solid: bool,
+    /// Falls into water, not onto soil.
+    water: bool,
+    /// How much of the air in each piece is left.
+    dry: Vec<f64>,
 }
 
 fn sum_up(rig: &Rig, pieces: &[usize]) -> (Vec3, Tensor) {
@@ -377,7 +388,48 @@ impl Wreck {
             touched: None,
             touching: false,
             against_solid: false,
+            water: false,
+            dry: vec![1.0; rig.pieces.len()],
             rig,
+        }
+    }
+
+    /// There is water below, with its surface at 0, and no bottom.
+    pub fn over_water(&mut self) {
+        self.water = true;
+    }
+    pub fn on_water(&self) -> bool {
+        self.water
+    }
+    /// The clump a piece is part of has gone under for good.
+    pub fn sunk(&self, piece: usize) -> bool {
+        self.water && self.holder(piece).position.y < -SUNK
+    }
+    /// How a piece lies in the water: joints that are whole cover its ends.
+    fn float(&self, piece: usize) -> Option<Float> {
+        let p = &self.rig.pieces[piece];
+        let ([low, high, _], (radii, _)) = (p.barrel?, p.hull?);
+        let mut covered = [0.0; 2];
+        for (j, _) in self.rig.joints.iter().zip(&self.whole).filter(|(_, whole)| **whole) {
+            let other = if j.parent == piece {
+                j.child
+            } else if j.child == piece {
+                j.parent
+            } else {
+                continue;
+            };
+            let Some((r, _)) = self.rig.pieces[other].hull else { continue };
+            // The other's near end.
+            if j.at.y > (low + high) / 2.0 { covered[1] = r[0] } else { covered[0] = r[1] }
+        }
+        Some(Float { ends: [low, high], radii, covered, dry: self.dry[piece] })
+    }
+    /// A torn off piece that is open at an end fills up.
+    fn leak(&mut self, piece: usize, wet: f64, dt: f64) {
+        let shut = self.rig.pieces[piece].hull.is_none_or(|h| h.1);
+        let torn = self.rig.joints.iter().zip(&self.whole);
+        if !shut && torn.into_iter().any(|(j, whole)| !whole && (j.parent == piece || j.child == piece)) {
+            self.dry[piece] = (self.dry[piece] - wet * dt / FILLS).max(0.0);
         }
     }
 
@@ -537,7 +589,7 @@ impl Wreck {
         if let Some(t) = &mut self.touched {
             *t += dt;
             // Long after the crash, whatever still creeps is put to rest.
-            if *t > 30.0 {
+            if *t > if self.water { 60.0 } else { 30.0 } {
                 for c in self.clumps.iter_mut().filter(|c| c.velocity.norm() < 1.0) {
                     (c.asleep, c.velocity, c.spin) = (true, Vec3::ZERO, Vec3::ZERO);
                 }
@@ -701,7 +753,7 @@ impl Wreck {
         let c = &self.clumps[clump];
         let (mass, back) = (c.tensor.mass(), c.attitude.conj());
         let mut touched = false;
-        let mut drags = 0.0;
+        let mut drags = vec![0.0; n];
         let mut feet: Vec<Vec3> = vec![];
         for o in outside.iter().filter(|o| c.pieces.contains(&o.piece)) {
             pushes[o.piece].0 += o.force;
@@ -709,6 +761,34 @@ impl Wreck {
         }
         let through = back.rotate(c.velocity - wind);
         let blow = through * (-0.5 * density * BLUFF * through.norm());
+        let wets = self.water && near;
+        let motion = Motion {
+            up: back.rotate(vec3(0.0, 1.0, 0.0)),
+            height: c.position.y,
+            balance: c.balance,
+            velocity: back.rotate(c.velocity),
+            spin: c.spin,
+            mass,
+            dt,
+        };
+        let mut soaked = vec![];
+        for &i in c.pieces.iter().filter(|_| wets) {
+            let p = &self.rig.pieces[i];
+            let (force, twist, wet) = if let Some(f) = self.float(i) {
+                water::push(&f, &motion)
+            } else {
+                // Fins and legs: flat things that only drag.
+                let v = motion.velocity + c.spin.cross(p.at - c.balance);
+                let under = c.position.y + (p.at - c.balance).dot(motion.up) < 0.0;
+                let hard = (0.5 * water::DENSITY * BLUFF * p.area * v.norm()).min(0.2 * p.mass / dt);
+                let by = if under { v * -hard } else { Vec3::ZERO };
+                (by, p.at.cross(by), f64::from(u8::from(under)))
+            };
+            pushes[i].0 += force;
+            pushes[i].1 += twist;
+            soaked.push((i, wet));
+        }
+        touched |= soaked.iter().any(|s| s.1 > 0.0);
         for &i in &c.pieces {
             let p = &self.rig.pieces[i];
             pushes[i].0 += blow * p.area;
@@ -719,7 +799,9 @@ impl Wreck {
             let marks = self.dents[i].iter_mut().zip(&mut self.dug[i]).zip(&mut self.blows[i]);
             for (k, ((dent, dug), blow)) in p.contacts.iter().zip(marks) {
                 let arm = k.at - c.balance;
-                let Some((deep, out)) = depth(solids, c.position + c.attitude.rotate(arm)) else {
+                let place = c.position + c.attitude.rotate(arm);
+                let level = if self.water { place + vec3(0.0, 1e6, 0.0) } else { place };
+                let Some((deep, out)) = depth(solids, level) else {
                     *dug = 0.0;
                     continue;
                 };
@@ -782,7 +864,7 @@ impl Wreck {
                 };
                 let force = out_here * push - slide * hold;
                 feet.push(arm);
-                drags += ROLLS * push * arm.norm();
+                drags[i] += ROLLS * push * arm.norm();
                 if crumples && force.norm() > blow.0.norm() {
                     blow.0 = force;
                 }
@@ -803,10 +885,19 @@ impl Wreck {
             c.pieces.iter().fold((Vec3::ZERO, Vec3::ZERO), |a, &i| (a.0 + pushes[i].0, a.1 + pushes[i].1));
         let mut torque = about - c.balance.cross(force);
         let turning = c.tensor.momentum(c.spin);
-        if drags > 0.0 && turning.norm() > 1e-12 {
-            // It slows the turning, and never turns it round.
-            torque += turning * (-drags.min(0.25 * turning.norm() / dt) / turning.norm());
+        let all: f64 = drags.iter().sum();
+        if all > 0.0 && turning.norm() > 1e-12 {
+            // It slows the turning, and never turns it round. The joints feel it from the pieces that touch.
+            let slows = turning * (-all.min(0.25 * turning.norm() / dt) / turning.norm());
+            torque += slows;
+            for (p, by) in pushes.iter_mut().zip(&drags) {
+                p.1 += slows * (by / all);
+            }
         }
+        for (i, wet) in soaked {
+            self.leak(i, wet, dt);
+        }
+        let c = &self.clumps[clump];
         let felt = force * (1.0 / mass);
         let speeding = c.tensor.yields(torque - c.spin.cross(c.tensor.momentum(c.spin)));
         self.touching |= touched;
@@ -831,9 +922,12 @@ impl Wreck {
         let wide = feet.iter().map(|f| (*f - down * f.dot(down)).norm()).fold(0.0, f64::max);
         let high = feet.iter().map(|f| f.dot(down)).fold(0.0, f64::max);
         let stands = high < 12.0 * wide;
-        let calm = touched && stands && c.velocity.norm() < 0.08 && c.spin.norm() < 0.3;
+        let calm = touched
+            && (stands || wets)
+            && c.velocity.norm() < 0.08
+            && c.spin.norm() < if wets { 0.02 } else { 0.3 };
         c.still = if calm { c.still + dt } else { (c.still - 4.0 * dt).max(0.0) };
-        if c.still > 0.4 {
+        if c.still > if wets { 1.5 } else { 0.4 } || (wets && c.position.y < -SUNK) {
             c.asleep = true;
             (c.velocity, c.spin) = (Vec3::ZERO, Vec3::ZERO);
         }

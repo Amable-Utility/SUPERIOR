@@ -9,7 +9,7 @@ import { blend, mix, scale, sub } from './view/math.ts';
 export function request(app: App, space = false): LaunchRequest {
   const { design: d, site, facts } = app.store, steers = facts.steers, s = d.program?.start, orbit = space && !!s && s.at !== 'air', start = orbit || !steers && s?.at === 'air' ? s! : null;
   return {
-    build: d.build, site: { latitude_deg: site.latitude_deg, longitude_deg: site.longitude_deg, altitude_m: site.altitude_m, wind: d.wind, surface: site.surface, gusts: d.gusts, gust_seed: d.gust_seed, weather: d.weather, sun_longitude_deg: sunLongitude(site.longitude_deg, app.view?.time ?? 'morning', site.scenery === 'cliffs') },
+    build: d.build, site: { latitude_deg: site.latitude_deg, longitude_deg: site.longitude_deg, altitude_m: site.altitude_m, wind: d.wind, surface: site.scenery ?? site.surface, gusts: d.gusts, gust_seed: d.gust_seed, weather: d.weather, sun_longitude_deg: sunLongitude(site.longitude_deg, app.view?.time ?? 'morning', site.scenery === 'cliffs') },
     path: steers && !orbit ? d.path : null, limit_g: d.limit_g, rail_length_m: steers ? 1 : Math.max(site.rail_length_m, facts.layout.length_m * 0.9),
     elevation_deg: steers ? 90 : d.rail_elevation_deg, azimuth_deg: steers && !orbit ? 0 : d.azimuth_deg,
     ...(d.program && { program: { ...d.program, start } }),
@@ -83,7 +83,7 @@ export function between(a: Look, b: Look, k: number): Moment {
     const y = b.bodies[i], same = y && !x.down;
     return {
       stages: x.stages, position: same ? mix(x.position_scene_m, y.position_scene_m, k) : x.position_scene_m, attitude: same ? blend(x.attitude_scene, y.attitude_scene, k) : x.attitude_scene,
-      engine_on: x.engine_on, engines: x.engines, throttle: x.throttle, swivel: x.swivel, parachute: x.parachute, legs_out: x.legs_out, escape_tower: x.escape_tower, down: x.down,
+      engine_on: x.engine_on, engines: x.engines, throttle: x.throttle, swivel: x.swivel, parachute: x.parachute, legs_out: x.legs_out, brakes: x.brakes, bank: x.bank, escape_tower: x.escape_tower, down: x.down,
       velocity: y ? scale(sub(y.position_scene_m, x.position_scene_m), 1 / dt) : { x: 0, y: 0, z: 0 }, sides: x.sides, landing: landing(x, y, k),
     };
   });
@@ -102,15 +102,16 @@ export function headline(e: FlightEvent): string | null {
     case 'engine_out': return 'Middle engine stopped, to go easy on the crew';
     case 'separation': return e.body ? null : 'Stage separation';
     case 'escape_tower_away': return 'Escape tower away';
-    case 'legs_out': return 'Landing legs out';
-    case 'no_landing': return 'This engine cannot set it down here';
+    case 'legs_out': return e.body ? 'Dropped stage: landing legs out' : 'Landing legs out';
+    case 'no_landing': return e.body ? 'The dropped stage cannot land: its engine cannot set it down' : 'This engine cannot set it down here';
     case 'orbit': return 'In orbit';
     case 'boost_end': return 'Burn complete';
     case 'entry': return 'Back into the air';
+    case 'too_hot': return e.body ? null : 'Its skin is hotter than it stands';
     case 'flutter': return e.body ? null : 'The fins may begin to shake';
     case 'apogee': return e.body ? null : 'Highest point';
     case 'parachute': return e.body ? null : e.index ? 'Main parachutes open' : 'First parachute open';
-    case 'touchdown': return e.body ? 'A dropped part hit the ground' : 'Touchdown';
+    case 'touchdown': return e.water ? e.body ? 'A dropped part fell into the sea' : 'Splashdown' : e.body ? e.speed_m_s < 3 ? 'Dropped stage has landed' : 'A dropped part hit the ground' : 'Touchdown';
     case 'moon_landing': return e.body ? 'A dropped part hit the Moon' : 'On the Moon';
     case 'broke': return e.body ? null : 'It is breaking apart';
     default: return null;

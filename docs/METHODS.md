@@ -110,3 +110,59 @@ stand while the foot also slides (friction 0.7). "Catches at 3 m/s" is the rocke
 together can take. In the air every tube feels the flow across it, with a drag coefficient of 1.1. Left out: the balance point does not move
 when legs swing out, the ground is level, and legs do not touch the launch pad.
 
+A dropped first stage can do the same. It waits 2 s for the rest to get away, lights its engine at the least push, turns upright and comes down as above. The
+engine leans against the turning force of the air, which gyroscopes would show, and the speed is kept so low that a lean of ten degrees, with the legs
+out, takes at most half of what the engine can hold. Side boosters can come back the same way: they stop with a chosen share of propellant left. Left out: the exhaust of the stage above. There are no
+thrusters or steering fins for the way down, so the engine burns all the way; that costs propellant and suits stages dropped low.
+
+## Air brakes
+
+Plates hinged at their upper edge open up to 80 degrees. The push on a plate is square to it and falls with the sine of its angle to the wind, so the
+drag area is n x width x length x 1.17 x sin^2(angle) (flat plate: Hoerner, Fluid-Dynamic Drag, 1965), times the pressure of air brought to a stop,
+which grows with the Mach number. To turn round at a chosen height, the rocket flies ahead as a point ten times a second, with its own drag and
+that of the plates, and halves the range of openings until the top fits. In `core/tests/brakes.rs` it turns round within 1 m of the height it was told.
+Left out: air thrown from the plates onto the body and fins, and plates that bend. The part maker says from which speed they would.
+
+## Rotors
+
+Blades that fold out and spin by themselves can take the place of a parachute. Momentum theory for a freely spinning rotor gives a fall at 1.75 times
+the speed of the air it would push down in hovering (Leishman, Principles of Helicopter Aerodynamics). Balancing the work of blade friction
+against weight times speed adds 0.75 (cd / cl) x tip speed, with cl 0.6 and cd 0.03 along the whole blade: our estimates for small blades. That makes a
+drag factor of 0.8 to 1.1 on the circle the blades sweep. The blades weigh as thin carbon shells, and have to fit into the part folded.
+
+## Water
+
+Rockets that come down in the sea float, sink or break there. Three things push on every part: the weight of the water it takes the place of
+(Archimedes); drag with the density of sea water (1.1 across a barrel, 0.82 on a flat face); and the blow of hitting the surface, from the growth of
+the water that has to move along (von Karman, NACA TN 321, 1929): pi x density x radius x speed squared per metre for a barrel lying flat, at first
+touch. Checked by hand in `core/tests/water.rs`: floating depth, speed left after the blow, the first push, and sinking speed.
+
+Our estimates: flat ends are wet all over after 20% of their radius; bobbing dies out with 10% of critical damping; torn off parts that are open at an
+end fill in about 4 s. Left out: waves, leaks through crushed walls, and walls that fold from the blow of the water.
+
+Where the sea is: near a coastal site, a drawn shoreline that the picture shares. Elsewhere, a map in cells of half a degree, read from the picture of
+the Earth (`tools/sea.py`). White sea ice counts as land, and the far sea lies as high as the launch site.
+
+## Heat from fast air
+
+Every part has one skin temperature. A blunt end that meets the air first is heated as Sutton and Graves found (NASA TR R-376, 1971): 1.7415e-4 x root of
+(density / radius) x speed cubed. Skin along the flow is heated by the rubbing that also slows it (Reynolds analogy): half the friction factor x 1.24.
+In very thin air no more heat comes than the molecules carry. Skin gives heat back by glowing. Cork, foam and ablator lying over it hold heat back.
+
+Checked against aircraft: a cabin at Mach 2.02 and 17 km settles between 85 and 105 C (Concorde: 90 to 100), skin at Mach 3.2 and 24 km between 230 and
+320 C (SR-71: the same range over most of it).
+
+Each material has a temperature at which about half of its strength is left (rounded handbook values; for glued fibres, where the glue softens). The game
+says so when a part gets hotter, but the part does not lose strength yet. Our estimates: a heat shield chars at 1,900 K and takes 12 MJ with every
+kilogram; the sides behind a blunt end get 15% of the heat. Left out: the very tip of a nose, front edges of fins, shocks from one part on
+another, heat that flows on into the tanks.
+
+## Gliding wing
+
+A cloth wing of open cells takes the place of a parachute. Lift factor 0.55 flying by itself; drag factor 0.11 for cells, cloth and lines, plus the drag that lift
+costs any wing: lift squared / (pi x 0.85 x width / depth). With both brakes pulled: 1.0 and 0.15 more. These are our rounded values for ram-air
+wings. Lift stands at right angles to the air flow and leans into turns by up to 26 degrees; nothing else turns it.
+
+The pilot is a small computer. It flies to a point downwind of the pad, circles there, turns against the wind 26 s before the ground, weaves if it has
+height to spare, and pulls the brakes in the last 1.2 s. In ten test flights from 2.5 km, in still air and light wind, it lands within 50 m of the pad.
+Left out: a wing that folds up in rough air, and the slow drift of its trim. The rocket comes down moving forward and tips over, which often snaps a fin.

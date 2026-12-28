@@ -72,7 +72,7 @@ function joinRound(root: THREE.Object3D): THREE.Group {
 export async function model(path: string, whole = false): Promise<THREE.Group> {
   let p = kept.get(path);
   const own = ownShapes.get(path);
-  if (!p && own) kept.set(path, p = Promise.resolve(whole ? insideOf(own.sketch, own.part) : own.sketch.legs ? standing(shapeOf(own.sketch, own.part)) : join(shapeOf(own.sketch, own.part))));
+  if (!p && own) kept.set(path, p = Promise.resolve(whole ? insideOf(own.sketch, own.part) : own.sketch.legs || own.sketch.brakes ? standing(shapeOf(own.sketch, own.part)) : join(shapeOf(own.sketch, own.part))));
   if (!p) {
     p = load(assetUrl(path)).then(g => { if (whole) g.scene.traverse(o => { if (o instanceof THREE.Mesh) glass(o.material as THREE.MeshPhysicalMaterial); }); return whole ? g.scene : joinRound(g.scene); });
     p.catch(() => kept.delete(path));

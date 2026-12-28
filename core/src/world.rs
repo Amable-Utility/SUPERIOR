@@ -25,6 +25,8 @@ use serde::{Deserialize, Serialize};
 use std::ops::Range;
 
 mod beside;
+mod brake;
+pub mod glide;
 use beside::{Dropped, SideBurn};
 mod orbit;
 pub use orbit::Heading;
@@ -32,10 +34,13 @@ mod program;
 pub use program::{Program, Start};
 mod home;
 mod touchdown;
+mod warm;
 
 /// Length of one step. Fixed, so a flight always repeats exactly.
 pub const DT: f64 = 1.0 / 240.0;
 /// Below this the air is thick enough to pull a rocket down within one turn, however fast it goes.
+/// A dropped stage waits this long before it lights its engine again, s.
+const CLEAR_S: f64 = 2.0;
 const LOWEST_ORBIT_M: f64 = 100e3;
 
 #[derive(Clone, Copy, Debug)]
@@ -97,6 +102,10 @@ pub enum Command {
     Land,
     /// Swing the landing legs out. They stay out.
     Legs,
+    /// Open the air brakes this far, 0 to 1.
+    Brakes {
+        level: f64,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -167,6 +176,12 @@ pub enum EventKind {
         stage: usize,
         speed_m_s: f64,
     },
+    /// The skin of a part is hotter than its material stands.
+    TooHot {
+        stage: usize,
+        index: usize,
+        surface: bool,
+    },
     Region {
         region: Region,
     },
@@ -178,6 +193,8 @@ pub enum EventKind {
     },
     Touchdown {
         speed_m_s: f64,
+        /// Into water.
+        water: bool,
     },
     /// One of the player's own rules acted.
     Rule {
@@ -210,6 +227,10 @@ pub struct Summary {
     pub touchdown_speed_m_s: Option<f64>,
     /// Highest airspeed as a share of the speed at which a fin begins to flutter.
     pub max_flutter: f64,
+    /// The skin that came closest to what it stands.
+    pub skin: Option<crate::heat::Hottest>,
+    /// How much of the heat shield has charred away, of how much, m.
+    pub shield_m: Option<[f64; 2]>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -260,6 +281,10 @@ struct Body {
     landing: Option<Box<Landing>>,
     /// A side booster by itself.
     dropped: Option<Dropped>,
+    /// Coming down on Earth on the engine, and when a dropped stage begins with that.
+    home: bool,
+    back_at: Option<f64>,
+    glide: glide::Glide,
 }
 
 /// A body since it touched the ground, in a flat world around that place.
@@ -311,6 +336,8 @@ pub struct World {
     commands: Vec<Command>,
     events: Vec<Event>,
     summary: Summary,
+    /// Of every section, once it has flown.
+    warm: Vec<crate::heat::Warm>,
     guide: Option<Guide>,
     in_orbit: bool,
     flying_on: bool,
@@ -320,8 +347,8 @@ pub struct World {
     orders: program::Orders,
     /// A landing on the Moon that is under way.
     descent: Option<touchdown::Descent>,
-    /// Coming down on Earth on the engine.
-    home: bool,
+    /// Dropped stages come down on their engines.
+    returns: bool,
     tick: u64,
 }
 
@@ -358,6 +385,9 @@ impl World {
             swivel: [0.0, 0.0],
             landing: None,
             dropped: None,
+            home: false,
+            back_at: None,
+            glide: Default::default(),
         };
         let mut world = Self {
             left: rocket.full_tanks(),
@@ -375,6 +405,7 @@ impl World {
             commands: vec![],
             events: vec![],
             summary: Summary::default(),
+            warm: vec![],
             guide: None,
             in_orbit: false,
             flying_on: false,
@@ -382,7 +413,7 @@ impl World {
             boost_left: None,
             orders: program::Orders::default(),
             descent: None,
-            home: false,
+            returns: false,
             tick: 0,
         };
         world.bodies[0].state = world.on_rail(0.0, 0.0, 0.0);
@@ -466,6 +497,7 @@ impl World {
         }
         self.follow_rules();
         self.roll();
+        self.brake();
         if self.flying_on {
             self.descend();
             self.hold();
@@ -483,9 +515,11 @@ impl World {
         {
             self.separate();
         }
+        self.bring_back();
         for i in 0..self.bodies.len() {
             self.advance(i);
         }
+        self.warm_up();
         self.tick += 1;
     }
 
@@ -496,7 +530,7 @@ impl World {
         let engine = &self.rocket.stages[b.stages.end - 1].engine;
         let solid = matches!(engine.kind, Kind::Solid { .. });
         match c {
-            Command::Ignite => self.ignite(),
+            Command::Ignite => self.ignite(0),
             Command::Throttle { level } => {
                 let [low, high] = engine.throttle;
                 // NaN fails the comparison and is ignored.
@@ -528,26 +562,32 @@ impl World {
                 self.boost(by_m_s);
             }
             Command::Land => self.begin_landing(),
-            Command::Legs => self.legs_out(),
+            Command::Legs => self.legs_out(0),
+            Command::Brakes { level } => {
+                self.orders.top_at_m = None;
+                self.orders.brakes = level.clamp(0.0, 1.0);
+            }
         }
     }
 
-    fn ignite(&mut self) {
+    fn ignite(&mut self, i: usize) {
         let time_s = self.time();
-        let b = &mut self.bodies[0];
-        if matches!(self.rocket.stages[b.stages.end - 1].engine.kind, Kind::None) {
+        let stage = self.bodies[i].stages.end - 1;
+        let whole = self.bodies[i].dropped.is_none();
+        if matches!(self.ship(&self.bodies[i]).stages[stage].engine.kind, Kind::None) {
             return;
         }
+        let b = &mut self.bodies[i];
         match b.ignition {
             Ignition::Ready => {}
             Ignition::Stopped if b.restarts > 0 => b.restarts -= 1,
             _ => return,
         }
         if !matches!(b.phase, Phase::Down | Phase::Crashing) {
-            let first = b.ignition == Ignition::Ready && b.stages.end == self.rocket.stages.len();
+            let first = whole && b.ignition == Ignition::Ready && b.stages.end == self.rocket.stages.len();
             b.ignition = Ignition::Burning;
             let stage = b.stages.end - 1;
-            self.events.push(Event { time_s, body: 0, kind: EventKind::Ignition { stage } });
+            self.events.push(Event { time_s, body: i, kind: EventKind::Ignition { stage } });
             if first {
                 self.light_sides();
             }
@@ -585,13 +625,17 @@ impl World {
         upper.throttle = engine.throttle[1];
         upper.engines = engine.count;
         lower.ignition = Ignition::Spent;
+        if self.returns && self.left[split] > self.unusable(0, split) {
+            lower.ignition = Ignition::Stopped;
+            lower.back_at = Some(self.time() + CLEAR_S);
+        }
         lower.released = 0;
         self.bodies[0] = upper;
         self.bodies.push(lower);
         let dropped = self.bodies.len() - 1;
         self.emit(0, EventKind::Separation { dropped });
         if !self.bodies[0].past_apogee && !self.flying_on {
-            self.ignite();
+            self.ignite(0);
         }
     }
 
@@ -624,7 +668,13 @@ impl World {
         }
         if i == 0 {
             self.steer();
+        } else if self.bodies[i].home && self.bodies[i].ignition == Ignition::Burning {
+            let here = self.environment.at(self.bodies[i].state.position);
+            let b = &self.bodies[i];
+            let m = self.ship(b).mass(b.stages.clone(), self.tanks(b));
+            self.steer_home(i, &here, &m);
         }
+        self.steer_glide(i);
         let stage = self.bodies[i].stages.end - 1;
         let burn = self.plan_burn(i);
         let before = self.tanks(&self.bodies[i])[stage];
@@ -636,7 +686,11 @@ impl World {
             self.burn_sides();
         }
         if burn.running {
-            self.left[stage] = self.left_at(i, before, &burn, 1.0);
+            let left = self.left_at(i, before, &burn, 1.0);
+            match &mut self.bodies[i].dropped {
+                Some(d) => d.left[stage] = left,
+                None => self.left[stage] = left,
+            }
             self.bodies[i].burn_time += DT;
             self.note_burnout(i, stage);
         }
@@ -686,8 +740,8 @@ impl World {
                 self.bodies[0].throttle = level.clamp(e.throttle[0], e.throttle[1]);
             }
         }
-        if self.home {
-            return self.steer_home(&here, &m);
+        if self.bodies[0].home {
+            return self.steer_home(0, &here, &m);
         }
         let b = &self.bodies[0];
         let Some(mut guide) = self.guide.take() else { return };
@@ -766,25 +820,25 @@ impl World {
     fn plan_burn(&self, i: usize) -> Burn {
         let b = &self.bodies[i];
         let stage = b.stages.end - 1;
-        let e = &self.rocket.stages[stage].engine;
+        let e = &self.ship(&self.bodies[i]).stages[stage].engine;
         if b.ignition != Ignition::Burning {
             return Burn { share: 0.0, running: false };
         }
         let need = e.flow(b.throttle) * f64::from(b.engines) * DT;
-        let usable = self.left[stage] - self.unusable(stage);
+        let usable = self.tanks(b)[stage] - self.unusable(i, stage);
         let share = if need > 0.0 { (usable / need).clamp(0.0, 1.0) } else { 1.0 };
         Burn { share, running: true }
     }
 
-    fn unusable(&self, stage: usize) -> f64 {
-        let s = &self.rocket.stages[stage];
+    fn unusable(&self, i: usize, stage: usize) -> f64 {
+        let s = &self.ship(&self.bodies[i]).stages[stage];
         s.propellant() * s.engine.residual
     }
 
     /// Propellant left in the burning stage part way through a step.
     fn left_at(&self, i: usize, before: f64, burn: &Burn, share_of_step: f64) -> f64 {
         let b = &self.bodies[i];
-        let s = &self.rocket.stages[b.stages.end - 1];
+        let s = &self.ship(&self.bodies[i]).stages[b.stages.end - 1];
         if !burn.running {
             before
         } else if let Kind::Solid { .. } = s.engine.kind {
@@ -796,14 +850,14 @@ impl World {
 
     fn note_burnout(&mut self, i: usize, stage: usize) {
         let b = &self.bodies[i];
-        let e = &self.rocket.stages[stage].engine;
+        let e = &self.ship(&self.bodies[i]).stages[stage].engine;
         let empty = match e.kind {
             Kind::Solid { .. } => b.burn_time >= e.burn_time(),
-            _ => self.left[stage] <= self.unusable(stage) + 1e-9,
+            _ => self.tanks(b)[stage] <= self.unusable(i, stage) + 1e-9,
         };
         if empty {
             let time = self.time() + DT;
-            self.home &= i != 0;
+            self.bodies[i].home = false;
             self.bodies[i].ignition = Ignition::Spent;
             self.bodies[i].burnout_at = Some(time);
             self.emit(i, EventKind::Burnout { stage });
@@ -828,12 +882,12 @@ impl World {
         if !burn.running && !beside {
             return self.ship(b).mass(stages, self.tanks(b));
         }
-        let mut left = self.left.clone();
+        let mut left = self.tanks(b).to_vec();
         left[stage] = self.left_at(i, left[stage], burn, share_of_step);
         if beside {
             self.sides_left_at(&mut left, share_of_step);
         }
-        self.rocket.mass(stages, &left)
+        self.ship(b).mass(stages, &left)
     }
 
     fn thrust(&self, i: usize, burn: &Burn, share_of_step: f64, ambient_pa: f64) -> f64 {
@@ -841,7 +895,7 @@ impl World {
         if !burn.running {
             return 0.0;
         }
-        let e = &self.rocket.stages[b.stages.end - 1].engine;
+        let e = &self.ship(&self.bodies[i]).stages[b.stages.end - 1].engine;
         e.thrust(b.burn_time + share_of_step * DT, b.throttle, ambient_pa) * f64::from(b.engines) * burn.share
     }
 
@@ -920,8 +974,13 @@ impl World {
         let (swivel, lean) = (b.swivel, rocket.engine_lean);
         let mut settling = aero::settling_rate(rocket, stages.clone(), &m0, &here.air, speed);
         let canopy = self.canopy(i, speed);
+        let ([lift, more], bank) = (self.lift(i, speed), b.glide.bank);
+        let canopy = canopy + more;
         let line = m0.station - rocket.parachute_station;
-        settling += here.air.density_kg_m3 * speed * canopy * (1.0 / m0.mass + line * line / m0.transverse);
+        settling += here.air.density_kg_m3
+            * speed
+            * canopy.hypot(lift)
+            * (1.0 / m0.mass + line * line / m0.transverse);
 
         let (mut felt, mut total) = (0.0, 0.0);
         let next = body::step(&b.state, DT, settling, |s, share| {
@@ -948,7 +1007,11 @@ impl World {
             if canopy > 0.0 {
                 let arm = vec3(0.0, cg - rocket.parachute_station, 0.0);
                 let v = through_air + s.spin.cross(arm);
-                let pull = v * (-0.5 * here.air.density_kg_m3 * v.norm() * canopy);
+                let mut pull = v * (-0.5 * here.air.density_kg_m3 * v.norm() * canopy);
+                if lift > 0.0 && v.norm() > 0.1 {
+                    let up = s.attitude.conj().rotate(here.compass.up);
+                    pull += glide::lifts(v, up, bank) * (0.5 * here.air.density_kg_m3 * v.dot(v) * lift);
+                }
                 air.force += pull;
                 air.torque += arm.cross(pull);
             }
@@ -1077,7 +1140,7 @@ impl World {
         if (i == 0 || b.dropped.is_some())
             && self.autopilot.parachutes
             && self.bodies[i].past_apogee
-            && !(i == 0 && self.home)
+            && !self.bodies[i].home
         {
             let due = self.ship(&b).parachutes.get(b.released).is_some_and(|p| match p.deploy {
                 // From orbit there is no top of the flight. It waits until the fall is slower than sound.
@@ -1116,7 +1179,8 @@ impl World {
             if i == 0 {
                 self.summary.touchdown_speed_m_s = Some(speed_m_s);
             }
-            self.emit(i, EventKind::Touchdown { speed_m_s });
+            let water = self.environment.over_sea(self.bodies[i].rest.0);
+            self.emit(i, EventKind::Touchdown { speed_m_s, water });
         }
     }
 
@@ -1147,6 +1211,9 @@ impl World {
             spin,
         );
         wreck.clear_ground();
+        if self.environment.over_sea(position) {
+            wreck.over_water();
+        }
         let canopy = self.canopy(i, velocity.norm());
         let holds = |&(s, _): &(usize, usize)| {
             let c = &rocket.sections[s];
@@ -1318,6 +1385,7 @@ impl World {
                 ground: to_scene.rotate(l.origin - self.foot),
                 pieces: pieces.collect(),
                 joints: l.wreck.loads(),
+                water: l.wreck.on_water().then(|| if l.wreck.sunk(0) { "sunk" } else { "afloat" }),
             }
         };
         BodyView {
@@ -1327,12 +1395,18 @@ impl World {
             position_scene_m: to_scene.rotate(from_pad),
             attitude_scene: (to_scene * attitude).unit(),
             parachute: b.released.checked_sub(1),
+            bank: b.glide.bank,
             down: b.phase == Phase::Down,
             engine_on: b.ignition == Ignition::Burning,
             engines: b.engines,
             throttle: b.throttle,
             swivel: b.swivel,
             legs_out: rocket.stages[b.stages.clone()].iter().any(|s| s.legs.iter().any(|l| l.out)),
+            brakes: rocket.stages[b.stages.clone()]
+                .iter()
+                .flat_map(|s| &s.brakes)
+                .map(|x| x.open)
+                .fold(0.0, f64::max),
             escape_tower: b.stages.start == 0 && rocket.escape_tower.is_some(),
             mass_kg: m.mass,
             propellant_kg: left[b.stages.end - 1],
@@ -1396,6 +1470,7 @@ impl World {
             spin_hz: b.state.spin.y / core::f64::consts::TAU,
             region: b.region,
             flow: here.air.flow_regime(2.0 * rocket.radius),
+            skin_k: std::ptr::eq(b, &self.bodies[0]).then(|| self.skin_now()).flatten(),
             moon: self.environment.moon.as_ref().map(|m| {
                 let seen = m.seen(b.state.position, b.state.velocity, self.time());
                 let c = &self.pad_compass;
@@ -1421,6 +1496,8 @@ pub struct Snapshot {
 
 #[derive(Clone, Debug, Serialize)]
 pub struct BodyView {
+    /// How far a cloth wing leans into a turn, rad, positive to the right.
+    pub bank: f64,
     /// First stage and one past the last, counted from the nose. Every side booster counts as one more after them.
     pub stages: [usize; 2],
     /// Tail of the complete rocket, planet-fixed. Place part models from here with `base_y_m`.
@@ -1437,6 +1514,8 @@ pub struct BodyView {
     /// Sideways share of thrust in body x and z: tilt the exhaust by this.
     pub swivel: [f64; 2],
     pub legs_out: bool,
+    /// How far its air brakes are open, 0 to 1.
+    pub brakes: f64,
     pub escape_tower: bool,
     pub mass_kg: f64,
     pub propellant_kg: f64,
@@ -1466,6 +1545,8 @@ pub struct LandingView {
     pub pieces: Vec<PieceView>,
     /// Broken ones first, in the order they went. Then the rest, hardest pressed first.
     pub joints: Vec<JointLoad>,
+    /// In water: `afloat` or `sunk`. That goes for the first part.
+    pub water: Option<&'static str>,
 }
 
 /// One part, or one fin of a set.
@@ -1522,4 +1603,6 @@ pub struct Telemetry {
     pub region: Region,
     pub flow: FlowRegime,
     pub moon: Option<NearMoon>,
+    /// Hottest skin, K.
+    pub skin_k: Option<f64>,
 }

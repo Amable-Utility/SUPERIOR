@@ -47,6 +47,9 @@ export function swing(root: THREE.Object3D, k: number) {
   });
 }
 
+/** Air brakes between shut (0) and as wide as they go (1). */
+export function open(root: THREE.Object3D, k: number) { root.traverse(o => { if (o.name === 'flap') { o.position.x = o.userData.r; o.rotation.z = k * 80 * Math.PI / 180; } }); }
+
 /** Corners of a fin, [from the front, outwards], front to back. For tubes, the outline of one from the side. */
 export function finPoints(s: Sketch): [number, number][] {
   const f = s.fins!, root = f.root_chord_m;
@@ -72,6 +75,17 @@ export function shapeOf(s: Sketch, p: Part): THREE.Group {
     const deep = r - Math.sqrt(Math.max(r * r - s.wall_m * s.wall_m / 4, 0)) + s.wall_m * 0.2;
     const plate = new THREE.Shape([new THREE.Vector2(r - deep, root), new THREE.Vector2(r - deep, 0), ...[...finPoints(s)].reverse().map(([x, y]) => new THREE.Vector2(r + y, root - x))]);
     for (let i = 0; i < count; i++) put(stand(new THREE.ExtrudeGeometry(plate, { depth: s.wall_m, bevelEnabled: false }).translate(0, 0, -s.wall_m / 2), i), outside(s));
+    return g;
+  }
+  if (s.brakes) {
+    const b = s.brakes, r = (s.fits_m ?? 1) / 2, t = Math.max(s.wall_m, r * 0.012), step = Math.PI * 2 / b.count, half = b.wide_m / 2 / r, deep = b.tall_m / 12, m = outside(s);
+    // A piece of the round body, its middle on the +x side.
+    const sheet = (from: number, to: number, low: number, high: number) => { const a = new THREE.Shape(); a.absarc(0, 0, to, -half, half, false); a.absarc(0, 0, from, half, -half, true); return new THREE.ExtrudeGeometry(a, { depth: high - low, bevelEnabled: false, curveSegments: 10 }).rotateX(-Math.PI / 2).translate(0, low, 0); };
+    const plate = mergeGeometries([sheet(r + 0.3 * t, r + 1.3 * t, 0, b.tall_m), ...[-1, 1].map(k => new THREE.BoxGeometry(deep, b.tall_m * 0.92, t).toNonIndexed().translate(r - deep / 2 + 0.2 * t, b.tall_m * 0.5, k * b.wide_m * 0.3))].map(x => x.index ? x.toNonIndexed() : x)).translate(-r, -b.tall_m, 0), well = sheet(r - 0.5 * t, r + 0.25 * t, b.tall_m * 0.02, b.tall_m * 0.98), dark = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.9 });
+    for (let i = 0; i < b.count; i++) {
+      const side = new THREE.Group(), flap = new THREE.Mesh(plate, m); side.rotation.y = -(step / 2 + i * step); side.name = 'flapside';
+      flap.name = 'flap'; flap.userData.r = r; flap.position.set(r, b.tall_m, 0); side.add(flap, new THREE.Mesh(well, dark)); g.add(side);
+    }
     return g;
   }
   if (s.legs) {

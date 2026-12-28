@@ -112,7 +112,7 @@ export function cleanSet(x: SetValues | undefined): SetValues {
 /** How high the bumps on a surface are, m, from table 4-1 in Barrowman 1967, but for ordinary paint. The first one is what we count with unless told otherwise. */
 export const finishes: [number, string][] = [[60e-6, 'Ordinary paint'], [0.5e-6, 'Polished'], [2e-6, 'Smooth sheet metal'], [5e-6, 'Best spray paint'], [20e-6, 'Factory paint'], [50e-6, 'Bare steel plate'], [150e-6, 'Dipped in zinc'], [200e-6, 'Bad paint job'], [500e-6, 'Raw wood']];
 
-export const isSurface = (p: Part) => p.category === 'fins' || p.category === 'wings' || p.category === 'legs';
+export const isSurface = (p: Part) => p.category === 'fins' || p.category === 'wings' || p.category === 'legs' || p.category === 'brakes';
 /** How much of a body's length it is fixed to. Folded legs may reach further up. */
 export const footOf = (p: Part) => p.legs?.brace_m ?? p.length_m;
 

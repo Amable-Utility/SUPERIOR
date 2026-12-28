@@ -72,7 +72,7 @@ code for all of it: theirs is under the GPL.
 | Many flights with small changes, landing area on a map | RocketPy, Cambridge | Have: 17 things may differ, dropped stages too, and what decides the result |
 | Drag and lift from a table | OpenRocket, RocketPy | Have, by Mach number. Not by angle |
 | Surface finish and fin edges | OpenRocket | Have, per part or stage |
-| Air brakes and own control rules | RocketPy | **Partly**: control rules yes, air brakes not yet |
+| Air brakes and own control rules | RocketPy | Have: rules, and air brakes that turn round at a chosen height |
 | Graphs of any value, export as a table | All | Have |
 | Automatic improvement of a design (highest, most stable) | OpenRocket | Have, not for steered rockets |
 | Compare two designs or flights side by side | OpenRocket | Have, for flights of the same visit |

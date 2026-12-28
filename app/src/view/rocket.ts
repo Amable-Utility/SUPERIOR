@@ -4,7 +4,7 @@ import type { BodyPose, Layout, PieceView, V3 } from '../contract.ts';
 import { dented, type Fold } from './dents.ts';
 import { withBoosters, withSides } from '../kit.ts';
 import { model } from './models.ts';
-import { swing } from './own.ts';
+import { open, swing } from './own.ts';
 import { SHADOW, bells, castAll, outline } from './outline.ts';
 import { dress, skin, type Dress } from './surface.ts';
 import { add, len, scale, sub, turn, unit, v } from './math.ts';
@@ -43,6 +43,46 @@ function ribbon(long: number, wide: number): THREE.Mesh {
   return m;
 }
 
+/** Blades that spin by themselves in the air from below. */
+function rotor([n, long, wide]: [number, number, number]): THREE.Group {
+  const g = new THREE.Group(), spun = new THREE.Group(), skin = new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.45, side: THREE.DoubleSide }), tip = new THREE.MeshStandardMaterial({ color: 0xe2571e, roughness: 0.6, side: THREE.DoubleSide });
+  const piece = (from: number, to: number) => new THREE.SphereGeometry(0.5, 12, 8).scale(wide, wide * 0.18, 1).translate(0, 0, 0).scale(1, 1, to - from).translate(0, 0, (from + to) / 2);
+  const slab = (from: number, to: number) => new THREE.CylinderGeometry(wide / 2, wide / 2, to - from, 16).rotateX(Math.PI / 2).scale(1, 0.12, 1).translate(0, 0, (from + to) / 2);
+  for (let i = 0; i < n; i++) {
+    const arm = new THREE.Group(); arm.rotation.order = 'YXZ'; arm.rotation.y = i * Math.PI * 2 / n; arm.rotation.x = -0.09; arm.rotation.z = 0.05;
+    arm.add(new THREE.Mesh(slab(wide * 0.8, long * 0.86), skin), new THREE.Mesh(slab(long * 0.86, long * 0.97), tip), new THREE.Mesh(piece(long * 0.93, long), tip), new THREE.Mesh(new THREE.CylinderGeometry(wide * 0.12, wide * 0.12, wide, 10).rotateX(Math.PI / 2).translate(0, 0, wide * 0.5), skin)); spun.add(arm);
+  }
+  spun.add(new THREE.Mesh(new THREE.CylinderGeometry(wide * 0.35, wide * 0.4, wide * 0.5, 20), skin)); spun.position.y = wide * 0.6;
+  g.add(spun, new THREE.Mesh(new THREE.CylinderGeometry(wide * 0.14, wide * 0.14, wide * 0.8, 12).translate(0, wide * 0.3, 0), skin)); g.traverse(o => { o.castShadow = true; });
+  // Turns at the speed the flight core's formula gives, up to what a screen can show.
+  const full = n * wide / (Math.PI * long), tips = Math.sqrt(12 / (full * 0.6)), falls = 1.75 + 0.0375 * tips; let last = 0;
+  g.userData.wave = (speed: number) => { const now = performance.now() / 1000, dt = Math.min(0.05, now - last); last = now; spun.rotation.y += dt * Math.min(22, speed / falls * tips / long); };
+  return g;
+}
+
+/** A cloth wing of open cells on lines. It flies towards +z, and what hangs from it is at the middle. */
+function clothWing([span, chord]: [number, number]): THREE.Group {
+  const g = new THREE.Group(), far = span * 0.75, half = span / 2 / far, cells = Math.max(7, Math.min(31, Math.round(span / chord * 4) | 1)), fine = 4, across = cells * fine;
+  // One round of the section: from the trailing edge over the top to the open nose, and back below.
+  const top = [1, 0.85, 0.65, 0.45, 0.28, 0.14, 0.05, 0.01], ring: [number, number][] = [...top.map((x): [number, number] => [x, thick(x)]), ...[0.05, 0.14, 0.3, 0.5, 0.75, 1].map((x): [number, number] => [x, -0.35 * thick(x)])];
+  function thick(x: number) { return 0.9 * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1015 * x ** 4); }
+  const at: number[] = [], paint: number[] = [], id: number[] = [], on = (a: number, r: number, z: number) => [Math.sin(a) * (far + r), Math.cos(a) * (far + r), z];
+  const shades = [new THREE.Color(0xe2571e), new THREE.Color(0xf1efe8)];
+  for (let i = 0; i <= across; i++) {
+    const a = (i / across * 2 - 1) * half, puff = Math.sin(Math.PI * (i % fine) / fine), tip = Math.sqrt(Math.max(0.1, 1 - Math.pow(Math.abs(i / across * 2 - 1), 6))), c = shades[(Math.abs(i / fine - cells / 2) > cells * 0.3) ? 0 : 1]!;
+    for (const [x, y] of ring) { at.push(...on(a, y * chord * tip * (0.86 + 0.3 * puff), (0.35 - x * (0.97 + 0.03 * puff)) * chord * (0.75 + 0.25 * tip))); paint.push(c.r, c.g, c.b); }
+  }
+  const n = ring.length;
+  for (let i = 0; i < across; i++) for (let k = 0; k < n; k++) { if (k === 7) continue; const a = i * n + k, b = i * n + (k + 1) % n; id.push(a, a + n, b, b, a + n, b + n); }
+  const shape = new THREE.BufferGeometry(); shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setAttribute('color', new THREE.Float32BufferAttribute(paint, 3)); shape.setIndex(id); shape.computeVertexNormals();
+  const cloth = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide })); cloth.castShadow = true;
+  const lines: number[] = [], knot = far * 0.12;
+  for (let i = 0; i <= cells; i += 2) { const a = (i / cells * 2 - 1) * half, x = Math.sign(a) * span * 0.03; for (const c of [0.1, 0.38, 0.68, 0.98]) lines.push(...on(a, -0.35 * thick(c) * chord, (0.35 - c) * chord), x, knot, 0); }
+  for (const x of [-1, 1]) lines.push(x * span * 0.03, knot, 0, 0, 0, 0);
+  const cords = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lines, 3)), new THREE.LineBasicMaterial({ color: 0xd9d5c8, transparent: true, opacity: 0.7 }));
+  g.add(cloth, cords); return g;
+}
+
 export class Rocket {
   readonly group = new THREE.Group();
   layout: Layout | null = null;
@@ -62,6 +102,7 @@ export class Rocket {
   /** Things hidden inside a closed part: only drawn when the part is open. */
   private hidden: { stage: number; m: THREE.Object3D }[] = [];
   private legs: { i: number; m: THREE.Object3D; stage: number; folds: boolean; k: number }[] = [];
+  private plates: { i: number; m: THREE.Object3D; stage: number; k: number }[] = [];
   private swungAt = 0;
   /** Counts up whenever the shadow has to be made again. */
   version = 0;
@@ -102,7 +143,7 @@ export class Rocket {
     this.stages = layout.stages.map(() => new THREE.Group());
     for (const all of this.fins.values()) for (const f of all) { this.group.remove(f); f.children.forEach(m => (m as THREE.Mesh).geometry.dispose()); }
     this.holders = []; this.fins.clear(); this.scattered = false;
-    this.shells = []; this.cutters = []; this.caps = []; this.tower = []; this.chutes = []; this.insides = []; this.outsides = []; this.hidden = []; this.legs = [];
+    this.shells = []; this.cutters = []; this.caps = []; this.tower = []; this.chutes = []; this.insides = []; this.outsides = []; this.hidden = []; this.legs = []; this.plates = [];
     this.version++;
     const own = new Map<string, THREE.Material>();
     layout.parts.forEach((p, i) => {
@@ -110,6 +151,7 @@ export class Rocket {
       g.position.y = p.base_m;
       if (Math.abs(out) > 1e-6 && p.part.fins) got[i]!.forEach(m => moveOut(m, p.part.fins!, out));
       if (p.part.legs) { const m = got[i]![0]!; m.traverse(o => { if (o.name === 'leg') o.userData.r += out; }); this.legs.push({ i, m, stage: p.stage, folds: p.part.legs.folds, k: -1 }); }
+      if (p.part.brakes) { const m = got[i]![0]!; m.traverse(o => { if (o.name === 'flapside') { o.position.set(Math.cos(o.rotation.y) * out, 0, -Math.sin(o.rotation.y) * out); } }); this.plates.push({ i, m, stage: p.stage, k: 0 }); }
       got[i]!.forEach((m, k) => {
         if (!k) { m.position.y = p.part.model_base_m ?? 0; m.scale.setScalar(p.part.model_scale ?? 1); }
         const stays = k > 0;
@@ -121,7 +163,7 @@ export class Rocket {
         if (!stays) this.outsides.push(m);
       });
       // What throws the shadow: thin things themselves, everything else a plain outline.
-      if (['escape', 'fins', 'wings', 'legs'].includes(p.part.category)) got[i]!.forEach(castAll);
+      if (['escape', 'fins', 'wings', 'legs', 'brakes'].includes(p.part.category)) got[i]!.forEach(castAll);
       else { const o = outline(got[i]![0]!, p.part.length_m, this.shade); if (o) g.add(o); }
       if (p.part.category === 'escape') this.tower.push(g);
       const s = p.part.fins ? p.part.diameter_m / 2 + out + p.part.fins.span_m : p.part.diameter_m / 2;
@@ -133,6 +175,8 @@ export class Rocket {
         const group = new THREE.Group(); group.visible = false;
         this.chutes.push({ stage: p.stage, index, group });
         this.group.add(group);
+        if (r.wing_m) { group.add(clothWing(r.wing_m)); return; }
+        if (r.rotor_m) { group.add(rotor(r.rotor_m)); return; }
         if (r.strip_m) { group.add(ribbon(...r.strip_m)); return; }
         const n = r.count ?? 1;
         void model(`models/recovery/parachute_${index ? 'main' : 'drogue'}.glb`).then(m => {
@@ -238,7 +282,7 @@ export class Rocket {
       if (b) { s.position.set(b.position.x - origin.x, b.position.y - origin.y, b.position.z - origin.z); s.quaternion.set(b.attitude.x, b.attitude.y, b.attitude.z, b.attitude.w); }
       else { const p = this.layout?.stages[i]?.side, a = p?.at, q = p?.turn; s.position.set((a?.x ?? 0) - origin.x, (a?.y ?? 0) - origin.y, (a?.z ?? 0) - origin.z); if (q) s.quaternion.set(q.x, q.y, q.z, q.w); else s.quaternion.identity(); }
     });
-    this.swingLegs(bodies);
+    this.swingLegs(bodies); this.openPlates(bodies);
     this.spread(bodies, origin);
     // The top of a stage is in the open once what stood on it has gone.
     for (const h of this.hidden) h.m.visible = this.open || !!bodies?.some(b => b.stages[0] === h.stage || b.landing);
@@ -251,10 +295,15 @@ export class Rocket {
       const top = this.layout.stages[b.stages[0]]!.top_m - (b.escape_tower ? 0 : this.tower.length && b.stages[0] === 0 ? this.towerLength() : 0);
       const at = sub(add(b.position, turn(b.attitude, v(0, top, 0))), origin), speed = len(b.velocity);
       const up = speed > 1 ? unit(scale(b.velocity, -1)) : v(0, 1, 0);
-      if (b === bodies![0]) this.canopy_m = this.layout.parts.filter(p => p.stage === c.stage).reduce((a, p) => { const r = p.part.recovery?.[c.index]; return r ? r.strip_m ? r.strip_m[0] : r.diameter_m * (c.index ? 2.35 : 1.6) : a; }, 0);
+      if (b === bodies![0]) this.canopy_m = this.layout.parts.filter(p => p.stage === c.stage).reduce((a, p) => { const r = p.part.recovery?.[c.index]; return r ? r.wing_m ? r.wing_m[0] * 0.85 : r.rotor_m ? r.rotor_m[1] * 0.5 : r.strip_m ? r.strip_m[0] : r.diameter_m * (c.index ? 2.35 : 1.6) : a; }, 0);
       c.group.visible = true; for (const m of c.group.children) (m.userData.wave as ((speed: number) => void) | undefined)?.(speed);
       c.group.position.set(at.x, at.y, at.z);
-      c.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(up.x, up.y, up.z));
+      const wing = this.layout.parts.find(p => p.stage === c.stage && p.part.recovery?.[c.index]?.wing_m);
+      if (!wing) { c.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(up.x, up.y, up.z)); continue; }
+      // It hangs along its pull: lift, leaning into the turn, and a quarter as much drag.
+      const back = new THREE.Vector3(up.x, up.y, up.z), lift = new THREE.Vector3(0, 1, 0).addScaledVector(back, -back.y); if (lift.lengthSq() < 1e-6) lift.set(1, 0, 0);
+      lift.normalize().applyAxisAngle(back, -b.bank).addScaledVector(back, 0.27).normalize(); const right = lift.clone().cross(back.clone().negate()).normalize();
+      c.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, lift, right.clone().cross(lift)));
     }
   }
   /** Legs take a moment to swing out. */
@@ -263,6 +312,12 @@ export class Rocket {
     for (const l of this.legs) {
       const b = bodies?.find(x => l.stage >= x.stages[0] && l.stage < x.stages[1]), out = !l.folds || !!b?.legs_out, k = l.k < 0 || !b || b.landing ? Number(out) : Math.min(1, Math.max(0, l.k + (out ? step : -step)));
       if (k !== l.k) { l.k = k; swing(l.m, k * k * (3 - 2 * k)); this.version++; if (!b?.landing) this.forget(l.i); }
+    }
+  }
+  private openPlates(bodies: BodyPose[] | null) {
+    for (const l of this.plates) {
+      const k = bodies?.find(x => l.stage >= x.stages[0] && l.stage < x.stages[1])?.brakes ?? 0;
+      if (Math.abs(k - l.k) > 0.004 || k !== l.k && (k === 0 || k === 1)) { l.k = k; open(l.m, k); this.version++; }
     }
   }
   /** A set that was cut apart is cut anew the next time. */
@@ -290,6 +345,11 @@ export class Rocket {
         const [low, high] = p.crushed_m, k = part.legs ? 1 : Math.max(0.1, 1 - (low + high) / part.length_m), at = sub(add(p.position, turn(p.attitude, v(0, base_m + (part.legs ? 0 : low), 0))), origin), g = fin ?? this.holders[i]!;
         g.position.set(at.x, at.y, at.z); g.quaternion.set(p.attitude.x, p.attitude.y, p.attitude.z, p.attitude.w); g.scale.set(1, k, 1); g.visible = true;
         if (fin) this.outer(i).visible = false; else if (p.folds?.length) this.dent(i, p.folds, base_m);
+      }
+      // Air brakes stay on the part they are screwed to.
+      for (const l of this.plates) if (l.stage >= b.stages[0] && l.stage < b.stages[1]) {
+        const all = this.layout!.parts, mine = all[l.i]!, on = all.findIndex(x => x.stage === mine.stage && !x.surface && x.base_m <= mine.base_m + 1e-6 && x.base_m + x.part.length_m > mine.base_m + 1e-6); if (on < 0) continue;
+        const host = this.holders[on]!, g = this.holders[l.i]!; g.quaternion.copy(host.quaternion); g.position.set(0, (mine.base_m - all[on]!.base_m) * host.scale.y, 0).applyQuaternion(host.quaternion).add(host.position);
       }
     }
   }

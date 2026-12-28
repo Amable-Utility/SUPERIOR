@@ -75,6 +75,7 @@ export interface Site {
   longitude_deg: number;
   altitude_m: number;
   rail_length_m: number;
+  /** `coast` and `cliffs` have the sea to their east. */
   surface: string;
   /** Scenery of its own, drawn in place of the plain ground of its kind. */
   scenery?: 'cliffs';
@@ -187,7 +188,9 @@ export type Command =
   /** Near the Moon: come down on the engine. */
   | { type: 'land' }
   /** Swing the landing legs out. */
-  | { type: 'legs' };
+  | { type: 'legs' }
+  /** Open the air brakes this far, 0 to 1. */
+  | { type: 'brakes'; level: number };
 export type Heading = 'forward' | 'backward' | 'north' | 'south' | 'outward' | 'inward';
 
 export interface Telemetry {
@@ -202,6 +205,8 @@ export interface Telemetry {
   climb_m_s: number;
   mach: number;
   dynamic_pressure_pa: number;
+  /** Hottest skin. */
+  skin_k: number | null;
   angle_of_attack_deg: number;
   thrust_n: number;
   felt_g: number;
@@ -244,6 +249,10 @@ export interface BodyView {
   /** Sideways share of thrust along body x and z. */
   swivel: [number, number];
   legs_out: boolean;
+  /** How far the air brakes are open, 0 to 1. */
+  brakes: number;
+  /** Lean of a gliding wing into its turn, rad, positive to the right. */
+  bank: number;
   escape_tower: boolean;
   mass_kg: number;
   propellant_kg: number;
@@ -255,7 +264,7 @@ export interface BodyView {
   /** Sets still fixed to it. The propellant is that of one booster. */
   sides: { set: number; on: boolean; propellant_kg: number }[];
   /** From the first touch of the ground on. `ground` is that place. Broken joints come first. */
-  landing: { ground: V3; pieces: PieceView[]; joints: JointLoad[] } | null;
+  landing: { ground: V3; pieces: PieceView[]; joints: JointLoad[]; /** In water. Goes for the first part. */ water: 'afloat' | 'sunk' | null } | null;
 }
 
 export type FlightEvent = { time_s: number; body: number } & (
@@ -274,10 +283,11 @@ export type FlightEvent = { time_s: number; body: number } & (
   | { type: 'boost_end' }
   | { type: 'entry' }
   | { type: 'flutter'; stage: number; speed_m_s: number }
+  | { type: 'too_hot'; stage: number; index: number; surface: boolean }
   | { type: 'region'; region: string }
   | { type: 'apogee'; height_m: number }
   | { type: 'parachute'; index: number }
-  | { type: 'touchdown'; speed_m_s: number }
+  | { type: 'touchdown'; speed_m_s: number; /** Into water. */ water: boolean }
   | { type: 'legs_out' }
   /** Landing on the engine is not possible here and now. */
   | { type: 'no_landing' }
@@ -300,6 +310,10 @@ export interface Summary {
   touchdown_speed_m_s: number | null;
   /** Highest airspeed as a share of the speed at which a fin begins to flutter. */
   max_flutter: number;
+  /** The skin that came closest to what it stands. */
+  skin: { stage: number; index: number; surface: boolean; hottest_k: number; stands_k: number } | null;
+  /** How much of the heat shield has charred away, and how thick it was. */
+  shield_m: [number, number] | null;
 }
 
 export interface Look {
@@ -332,7 +346,7 @@ export interface LaunchRequest {
 
 export type Watch = 'time_s' | 'height_m' | 'climb_m_s' | 'speed_m_s' | 'mach' | 'pressure_pa' | 'felt_g' | 'propellant' | 'since_burnout_s' | 'since_staging_s' | 'since_top_s';
 export interface When { what: Watch; above: boolean; value: number }
-export type Act = { type: 'ignite' | 'shutdown' | 'stage' | 'deploy_parachute' | 'land' | 'legs' | 'end' } | { type: 'throttle'; level: number } | { type: 'hold_speed'; m_s: number } | { type: 'spin'; deg_s: number };
+export type Act = { type: 'ignite' | 'shutdown' | 'stage' | 'deploy_parachute' | 'land' | 'legs' | 'end' } | { type: 'throttle' | 'brakes'; level: number } | { type: 'top_at'; m: number } | { type: 'hold_speed'; m_s: number } | { type: 'spin'; deg_s: number };
 export interface Rule { when: When[]; act: Act }
 /** Another beginning than on the pad. In the air: only rockets without steering. */
 export type Start = { at: 'air'; height_m: number; speed_m_s: number } | { at: 'earth_orbit' | 'moon_orbit'; height_m: number };
@@ -341,6 +355,10 @@ export interface Program {
   start: Start | null;
   stages_by_rule: boolean;
   parachutes_by_rule: boolean;
+  /** Stages dropped with propellant left land on their engines. */
+  stages_return?: boolean;
+  /** Side boosters that can come back stop with this share of their propellant left. */
+  sides_keep?: number;
 }
 
 // ---- many flights with small differences ----
@@ -377,7 +395,7 @@ export interface Core {
 
 export type Category =
   | 'nose' | 'escape' | 'capsule' | 'tank' | 'engine' | 'structure' | 'avionics'
-  | 'payload' | 'recovery' | 'rcs' | 'fins' | 'wings' | 'legs';
+  | 'payload' | 'recovery' | 'rcs' | 'fins' | 'wings' | 'legs' | 'brakes';
 
 export interface Part {
   id: string;
@@ -414,12 +432,13 @@ export interface Part {
   engine_check?: { mass_kg: number; shapes_alone_kg: number; source: string };
   /** A new stage begins at this part. */
   separates?: boolean;
-  recovery?: { id: string; count?: number; diameter_m: number; cd: number; strip_m?: [number, number] | null; deploy?: { event: string; altitude_m?: number } }[];
+  recovery?: { id: string; count?: number; diameter_m: number; cd: number; strip_m?: [number, number] | null; rotor_m?: [number, number, number] | null; wing_m?: [number, number] | null; deploy?: { event: string; altitude_m?: number } }[];
   crew?: number;
   crew_limit_g?: number;
   fins?: { count: number; root_chord_m: number; tip_chord_m: number; span_m: number; sweep_length_m?: number; thickness_m?: number; planar?: boolean; cant_deg?: number; edge?: 'square' | 'rounded' | 'airfoil'; tube?: boolean };
   legs?: Legs;
-  /** Body width that fins, wings or legs are made for. */
+  brakes?: Brakes;
+  /** Body width that fins, wings, legs or air brakes are made for. */
   fits?: number;
   published?: { mass_kg: number; note?: string; source: string };
 }
@@ -487,7 +506,7 @@ export interface Layout {
 
 // ---- parts the player makes ----
 
-export type OwnKind = 'nose' | 'tube' | 'tank' | 'engine' | 'recovery' | 'fins' | 'wings' | 'legs' | 'capsule' | 'escape' | 'avionics' | 'payload' | 'rcs';
+export type OwnKind = 'nose' | 'tube' | 'tank' | 'engine' | 'recovery' | 'fins' | 'wings' | 'legs' | 'brakes' | 'capsule' | 'escape' | 'avionics' | 'payload' | 'rcs';
 /** What the player draws and picks. The flight core works out everything else. */
 /** A solid motor with its measured thrust curve. */
 export interface Motor {
@@ -499,7 +518,9 @@ export interface Motor {
 }
 /** `at_m` above the ground on the way down, or at the top of the flight without it. */
 /** `strip_m`: a streamer, length and width. */
-export interface Canopy { diameter_m: number; cd: number; strip_m?: [number, number] | null; at_m?: number | null; kg?: number }
+export interface Canopy { diameter_m: number; cd: number; strip_m?: [number, number] | null; /** Blades, their length and width. */ rotor_m?: [number, number, number] | null; /** A gliding wing: how wide and how deep. */ wing_m?: [number, number] | null; at_m?: number | null; kg?: number }
+/** Plates around the body, hinged at their upper edge. */
+export interface Brakes { count: number; wide_m: number; tall_m: number }
 /** Two lower tubes and a brace to each foot. */
 export interface Legs { count: number; reach_m: number; /** Feet below the lower end of the set. */ drop_m: number; /** Between the upper ends of brace and lower tubes. */ brace_m: number; tube_m: number; pad_m: number; stroke_m: number; folds: boolean }
 export interface Sketch {
@@ -520,6 +541,7 @@ export interface Sketch {
   /** Half an ellipse. */
   fin_round?: boolean;
   legs?: Legs;
+  brakes?: Brakes;
   fits_m?: number;
   chute_m?: number;
   /** Each parachute by itself, in place of a main one and a small one. */
@@ -529,6 +551,8 @@ export interface Sketch {
   crew?: number;
   /** Heat shield of a capsule. */
   shield_m?: number;
+  /** Cork glued over the outside. */
+  cork_m?: number;
   /** Outside thickness of wings. */
   thick_m?: number;
   separates?: boolean;
@@ -543,6 +567,8 @@ export interface MadeFacts {
   propellant_kg: number | null; thrust_vacuum_n: number | null; thrust_ground_n: number | null; nozzle_area_m2: number | null; burns_s: number | null; lands_kg: number | null;
   /** What one foot stands from below, and the heaviest rocket the feet catch at 3 m/s. */
   foot_n: number | null; soft_kg: number | null;
+  /** Drag of open air brakes at 100 m/s at sea level, and the speed there that bends their arms. */
+  brakes_n: number | null; brakes_bend_m_s: number | null;
 }
 export interface Made { part: Part; facts: MadeFacts; /** Nozzle area against the engine it copies. */ scale: number }
 
@@ -598,6 +624,8 @@ export interface BodyPose {
   swivel: [number, number];
   parachute: number | null;
   legs_out: boolean;
+  brakes: number;
+  bank: number;
   escape_tower: boolean;
   down: boolean;
   /** m/s, in pad axes. */

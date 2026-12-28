@@ -4,6 +4,7 @@
 //! Virtual parts for a game. Engines are the presets made larger or smaller, or a solid motor whose measured
 //! thrust curve the player opened from a file.
 
+use crate::brakes::Brakes;
 use crate::drag;
 use crate::legs::Legs;
 use crate::propulsion::Class;
@@ -84,6 +85,8 @@ pub enum Kind {
     /// A thick, hollow pair in one plane.
     Wings,
     Legs,
+    /// Plates that open into the wind.
+    Brakes,
     Capsule,
     /// The tower that pulls a capsule clear.
     Escape,
@@ -99,7 +102,7 @@ impl Kind {
         matches!(self, Kind::Nose | Kind::Capsule | Kind::Escape)
     }
     fn on_side(self) -> bool {
-        matches!(self, Kind::Fins | Kind::Wings | Kind::Legs)
+        matches!(self, Kind::Fins | Kind::Wings | Kind::Legs | Kind::Brakes)
     }
 }
 
@@ -136,6 +139,8 @@ pub struct Sketch {
     pub fin_round: bool,
     #[serde(default)]
     pub legs: Option<Legs>,
+    #[serde(default)]
+    pub brakes: Option<Brakes>,
     /// Body width the fins or legs are for.
     #[serde(default)]
     pub fits_m: f64,
@@ -152,6 +157,9 @@ pub struct Sketch {
     /// Thickness of a capsule's heat shield.
     #[serde(default)]
     pub shield_m: f64,
+    /// Cork glued over the outside, against the heat of fast air.
+    #[serde(default)]
+    pub cork_m: f64,
     /// Outside thickness of wings, whose walls are `wall_m`.
     #[serde(default)]
     pub thick_m: f64,
@@ -211,6 +219,13 @@ pub struct Canopy {
     /// A streamer: length and width of the ribbon. Its drag factor counts on the whole flat ribbon.
     #[serde(default)]
     pub strip_m: Option<[f64; 2]>,
+    /// A rotor that spins freely: number of blades, their length and width. Its drag factor is worked out, on the circle
+    /// the blades sweep.
+    #[serde(default)]
+    pub rotor_m: Option<[f64; 3]>,
+    /// A cloth wing that glides back to the pad: span and depth. Its drag factor is worked out.
+    #[serde(default)]
+    pub wing_m: Option<[f64; 2]>,
     pub cd: f64,
     /// Opens on the way down at this height above the ground. At the top of the flight if there is none.
     #[serde(default)]
@@ -218,6 +233,23 @@ pub struct Canopy {
     /// Weight of its cloth and lines, if known.
     #[serde(default)]
     pub kg: Option<f64>,
+}
+
+/// Weight and thickness of rotor blades: a carbon shell, 9% of the width thick on average, half of it hollow.
+const BLADE_THICK: f64 = 0.09 * 0.5;
+
+/// Drag factor of a freely spinning rotor on the circle it sweeps, falling straight down.
+///
+/// An ideal one falls at 1.75 times the speed of the air it would push down in hovering (Leishman, Principles of
+/// Helicopter Aerodynamics, on autorotation). Real blades also lose the work of their own friction. Balancing
+/// that against weight times speed adds 0.75 (cd / cl) x tip speed, with both coefficients the same along the blade.
+fn rotor_drag([blades, long, wide]: [f64; 3]) -> f64 {
+    const LIFT: f64 = 0.6;
+    const FRICTION: f64 = 0.03;
+    let full = blades * wide / (PI * long);
+    let tip = (12.0 / (full * LIFT)).sqrt();
+    let falls = 1.75 + 0.75 * FRICTION / LIFT * tip;
+    4.0 / (falls * falls)
 }
 
 /// The properties shown while modelling.
@@ -249,6 +281,10 @@ pub struct Facts {
     pub burns_s: Option<f64>,
     /// Push from below that one foot stands.
     pub foot_n: Option<f64>,
+    /// Drag of open air brakes at 100 m/s at sea level.
+    pub brakes_n: Option<f64>,
+    /// Speed at sea level at which the air bends their arms.
+    pub brakes_bend_m_s: Option<f64>,
     /// Heaviest rocket whose touchdown at 3 m/s its feet can soak up.
     pub soft_kg: Option<f64>,
     /// Heaviest load that still lands at 8 m/s.
@@ -410,6 +446,9 @@ impl Sketch {
         if self.kind == Kind::Legs {
             return self.check_legs();
         }
+        if self.kind == Kind::Brakes {
+            return self.check_brakes();
+        }
         if self.kind.on_side() {
             let f = self.fins.as_ref().ok_or("draw the fins first")?;
             if !(1..=8).contains(&f.count) || !good(f.root, 0.005, 20.0) || !good(f.tip, 0.0, 20.0) {
@@ -454,7 +493,11 @@ impl Sketch {
         if self.wall_m >= widest {
             return Err("the wall is thicker than the part".into());
         }
-        if !good(self.load_kg, 0.0, 1e6) || !good(self.shield_m, 0.0, 1.0) || self.crew > 20 {
+        if !good(self.load_kg, 0.0, 1e6)
+            || !good(self.shield_m, 0.0, 1.0)
+            || !good(self.cork_m, 0.0, 0.1)
+            || self.crew > 20
+        {
             return Err("a part can carry up to 1,000 t and 20 people".into());
         }
         Ok(())
@@ -467,6 +510,9 @@ impl Sketch {
             |id: &str| m.densities.get(id).copied().ok_or_else(|| format!("unknown material: {id}"));
         let stiff = STIFFNESS.iter().find(|s| s.0 == self.material).ok_or("a wall cannot be made of that")?.1;
         let strength = *m.strengths.get(&self.material).ok_or("a wall cannot be made of that")?;
+        if self.kind == Kind::Brakes {
+            return self.make_brakes(density(&self.material)?, strength);
+        }
         if self.kind == Kind::Legs {
             return self.make_legs(density(&self.material)?, stiff, strength);
         }
@@ -483,6 +529,9 @@ impl Sketch {
             made.push(json!({ "what": what, "material": material, "volume_m3": m3, "at_m": at }));
         };
         put("shell", &self.material, metal, length - balance);
+        if self.cork_m > 0.0 {
+            put("cork cover", "cork", metal / self.wall_m * self.cork_m, length - balance);
+        }
         // A square ring, three walls thick, at each end that joins another part.
         let ring = |r: f64| 2.0 * PI * r * 9.0 * self.wall_m * self.wall_m;
         // A part that ends in a point carries nothing in front.
@@ -497,7 +546,7 @@ impl Sketch {
             "id": self.id, "display": self.name.trim(), "family": "Your own parts",
             "category": match self.kind {
                 Kind::Nose => "nose", Kind::Tube => "structure", Kind::Tank => "tank", Kind::Engine => "engine",
-                Kind::Recovery => "recovery", Kind::Fins => "fins", Kind::Wings => "wings", Kind::Legs => "legs",
+                Kind::Recovery => "recovery", Kind::Fins => "fins", Kind::Wings => "wings", Kind::Legs => "legs", Kind::Brakes => "brakes",
                 Kind::Capsule => "capsule", Kind::Escape => "escape", Kind::Avionics => "avionics",
                 Kind::Payload => "payload", Kind::Rcs => "rcs",
             },
@@ -616,11 +665,21 @@ impl Sketch {
                         return Err("a parachute can be 20 cm to 60 m wide".into());
                     }
                     chutes = vec![
-                        Canopy { diameter_m: small, cd: 0.785, strip_m: None, at_m: None, kg: None },
+                        Canopy {
+                            diameter_m: small,
+                            cd: 0.785,
+                            strip_m: None,
+                            rotor_m: None,
+                            wing_m: None,
+                            at_m: None,
+                            kg: None,
+                        },
                         Canopy {
                             diameter_m: self.chute_m,
                             cd: 2.2,
                             strip_m: None,
+                            rotor_m: None,
+                            wing_m: None,
                             at_m: Some(500.0),
                             kg: None,
                         },
@@ -633,6 +692,36 @@ impl Sketch {
                     }
                     // The round cloth of the same area.
                     c.diameter_m = (4.0 * long * wide / PI).sqrt();
+                }
+                for c in &mut chutes {
+                    let Some([span, chord]) = c.wing_m else { continue };
+                    if !(0.3..=60.0).contains(&span) || !(1.5..=6.0).contains(&(span / chord)) {
+                        return Err(
+                            "a gliding wing is 30 cm to 60 m wide, and 1.5 to 6 times as wide as deep".into(),
+                        );
+                    }
+                    c.diameter_m = (4.0 * span * chord / PI).sqrt();
+                    c.cd = crate::world::glide::factors([span, chord], 0.0)[1];
+                    (c.strip_m, c.rotor_m) = (None, None);
+                }
+                let mut blades = 0.0;
+                for c in &mut chutes {
+                    let Some([n, long, wide]) = c.rotor_m else { continue };
+                    if !(2.0..=8.0).contains(&n)
+                        || n.fract() != 0.0
+                        || !(0.05..=30.0).contains(&long)
+                        || !(0.02 * long..=0.25 * long).contains(&wide)
+                    {
+                        return Err(
+                            "a rotor has 2 to 8 blades, 5 cm to 30 m long and 2 to 25% as wide".into()
+                        );
+                    }
+                    if long > length {
+                        return Err("the folded blades are longer than the part. Make it longer, or the blades shorter".into());
+                    }
+                    (c.diameter_m, c.cd, c.kg, c.strip_m) =
+                        (2.0 * long, rotor_drag([n, long, wide]), None, None);
+                    blades += n * long * wide * wide * BLADE_THICK;
                 }
                 let good = |c: &Canopy| {
                     (0.03..=60.0).contains(&c.diameter_m)
@@ -649,21 +738,32 @@ impl Sketch {
                 let nylon = density("ripstop_nylon")?;
                 let known: f64 =
                     chutes.iter().filter_map(|c| c.kg).map(|kg| kg.clamp(0.0, 1e4) / nylon).sum();
-                let cloth: f64 = chutes.iter().filter(|c| c.kg.is_none()).map(round).sum();
+                let cloth: f64 = chutes
+                    .iter()
+                    .filter(|c| c.kg.is_none() && c.rotor_m.is_none())
+                    // Cells: an upper and a lower cloth, and ribs between them.
+                    .map(|c| round(c) * if c.wing_m.is_some() { 2.5 } else { 1.0 })
+                    .sum();
                 // A streamer hangs on one short line, which weighs next to nothing.
-                let lines: f64 =
-                    chutes.iter().filter(|c| c.kg.is_none() && c.strip_m.is_none()).map(round).sum();
-                if (cloth * CLOTH_M + lines * LINES_M + known) * PACKED > inside {
+                let lines: f64 = chutes
+                    .iter()
+                    .filter(|c| c.kg.is_none() && c.strip_m.is_none() && c.rotor_m.is_none())
+                    .map(round)
+                    .sum();
+                if (cloth * CLOTH_M + lines * LINES_M + known + 2.0 * blades) * PACKED > inside {
                     return Err(
                         "the parachutes do not fit inside. Make the part larger, or the parachute smaller"
                             .into(),
                     );
                 }
                 put("parachutes", "ripstop_nylon", cloth * CLOTH_M + known, length / 2.0);
+                if blades > 0.0 {
+                    put("rotor blades", "carbon_fibre", blades, length / 2.0);
+                }
                 if lines > 0.0 {
                     put("lines", "aramid_cord", lines * LINES_M, length / 2.0);
                 }
-                let pull: f64 = chutes.iter().map(|c| c.cd * round(c)).sum();
+                let pull: f64 = chutes.iter().map(|c| round(c) * c.wing_m.map_or(c.cd, |_| 0.55)).sum();
                 facts.lands_kg = Some(0.5 * AIR * 64.0 * pull / G0);
                 let last = chutes.len() - 1;
                 part["recovery"] = json!(
@@ -676,7 +776,7 @@ impl Sketch {
                                 Some(m) => json!({ "event": "descent_below_agl", "altitude_m": m }),
                             };
                             json!({ "id": if i == last { "main" } else { "drogue" }, "diameter_m": c.diameter_m,
-                                "cd": c.cd, "deploy": deploy, "strip_m": c.strip_m })
+                                "cd": c.cd, "deploy": deploy, "strip_m": c.strip_m, "rotor_m": c.rotor_m, "wing_m": c.wing_m })
                         })
                         .collect::<Vec<_>>()
                 );
@@ -768,6 +868,60 @@ impl Sketch {
         facts.drag_n =
             push * drag::body_area(&outline, length.max(10.0 * widest), false, SHOWN_SPEED / 340.3);
         Ok(Made { part, facts, scale })
+    }
+
+    fn check_brakes(&self) -> Result<(), String> {
+        let b = self.brakes.as_ref().ok_or("draw the air brakes first")?;
+        let good = |x: f64, low: f64, high: f64| x.is_finite() && (low..=high).contains(&x);
+        if !(2..=12).contains(&b.count) {
+            return Err("a set of air brakes has 2 to 12 plates".into());
+        }
+        if !good(self.fits_m, 0.008, 20.0) || !good(b.wide_m, 0.003, 10.0) || !good(b.tall_m, 0.005, 10.0) {
+            return Err("these air brakes are too large or too small".into());
+        }
+        if b.wide_m * f64::from(b.count) > PI * self.fits_m {
+            return Err("these plates do not fit around the body. Use fewer, or narrower ones".into());
+        }
+        Ok(())
+    }
+
+    fn make_brakes(&self, density: f64, strength: f64) -> Result<Made, String> {
+        let b = *self.brakes.as_ref().ok_or("draw the air brakes first")?;
+        let (n, t) = (f64::from(b.count), self.wall_m);
+        // Behind every plate two ribs run from the hinge to the lower edge, a wall thick and a twelfth of the plate deep.
+        let deep = b.tall_m / 12.0;
+        let plates = n * b.wide_m * b.tall_m * t;
+        let ribs = n * 2.0 * b.tall_m * deep * t;
+        // The push of the air spreads evenly over a plate and bends the ribs most at the hinge, where half of it is held
+        // by an arm in the middle.
+        let push = |v: f64| 0.5 * AIR * v * v * b.drag_m2(1.0, v / 340.3) / n;
+        let holds = 2.0 * t * deep * deep / 6.0 * strength;
+        let bends = |v: f64| push(v) * b.tall_m / 8.0 > holds;
+        let (mut slow, mut fast) = (0.0, 3000.0);
+        for _ in 0..40 {
+            let v = 0.5 * (slow + fast);
+            if bends(v) { fast = v } else { slow = v }
+        }
+        let volume = plates + ribs;
+        let facts = Facts {
+            weight_kg: volume * density,
+            balance_m: b.tall_m / 2.0,
+            material_m3: volume,
+            area_m2: n * b.wide_m * b.tall_m,
+            brakes_n: Some(push(SHOWN_SPEED) * n),
+            brakes_bend_m_s: Some(slow),
+            ..Facts::default()
+        };
+        let part = json!({
+            "id": self.id, "display": self.name.trim(), "family": "Your own parts", "category": "brakes",
+            "length_m": tidy(b.tall_m), "diameter_m": tidy(self.fits_m), "fits": tidy(self.fits_m),
+            "model": format!("own/{}", self.id), "provenance": "Made by you. Weights are volume times density.",
+            "made_of": [{ "what": "plates", "material": self.material, "volume_m3": plates, "at_m": b.tall_m / 2.0 },
+                { "what": "ribs", "material": self.material, "volume_m3": ribs, "at_m": b.tall_m / 2.0 }],
+            "attach_nodes": [{ "id": "surface", "position_m": [self.fits_m / 2.0, 0, 0], "direction": [-1, 0, 0], "size_m": 0 }],
+            "brakes": b,
+        });
+        Ok(Made { part, facts, scale: 1.0 })
     }
 
     fn check_legs(&self) -> Result<(), String> {

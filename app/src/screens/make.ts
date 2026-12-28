@@ -6,9 +6,9 @@ import { shelf } from '../motor.ts';
 import { force } from '../flight.ts';
 import { exact, h, iconButton, mass, num, short, volume } from '../ui.ts';
 import { join, standing } from '../view/models.ts';
-import { finPoints, shapeOf } from '../view/own.ts';
+import { open as openPlates, finPoints, shapeOf } from '../view/own.ts';
 
-const kinds: [OwnKind, string][] = [['nose', 'Nose'], ['tube', 'Tube or adapter'], ['tank', 'Fuel tank'], ['engine', 'Engine'], ['recovery', 'Parachutes'], ['fins', 'Fins'], ['wings', 'Wings'], ['legs', 'Landing legs'], ['capsule', 'Capsule'], ['escape', 'Escape tower'], ['avionics', 'Electronics'], ['payload', 'Payload'], ['rcs', 'Thrusters']];
+const kinds: [OwnKind, string][] = [['nose', 'Nose'], ['tube', 'Tube or adapter'], ['tank', 'Fuel tank'], ['engine', 'Engine'], ['recovery', 'Parachutes'], ['fins', 'Fins'], ['wings', 'Wings'], ['legs', 'Landing legs'], ['brakes', 'Air brakes'], ['capsule', 'Capsule'], ['escape', 'Escape tower'], ['avionics', 'Electronics'], ['payload', 'Payload'], ['rcs', 'Thrusters']];
 const metals: [string, string][] = [['aluminum_2219', 'Aluminium 2219'], ['aluminum_2014', 'Aluminium 2014'], ['aluminum_6061_t6', 'Aluminium 6061'], ['aluminum_7075', 'Aluminium 7075'], ['aluminum_lithium', 'Aluminium lithium'], ['aluminum_5052', 'Aluminium 5052'], ['magnesium', 'Magnesium'], ['titanium', 'Titanium'],
   ['stainless_304', 'Stainless steel'], ['carbon_steel', 'Carbon steel'], ['nickel_alloy', 'Nickel alloy'], ['copper', 'Copper'], ['carbon_sandwich', 'Carbon panel'], ['fiberglass_panel', 'Glass fibre'], ['carbon_fibre', 'Carbon fibre'], ['birch', 'Birch plywood'], ['basswood', 'Basswood'], ['balsa', 'Balsa'], ['cardboard', 'Cardboard'], ['abs_plastic', 'ABS plastic']];
 const colours: [string, string][] = [['bare', 'Bare'], ['white', 'White'], ['black', 'Black'], ['orange', 'Orange'], ['green', 'Green'], ['foam', 'Orange foam']];
@@ -57,6 +57,7 @@ export function fresh(kind: OwnKind, wide: number, id: string): Sketch {
     s.outline_m = []; s.fits_m = wide; s.wall_m = Math.max(0.0008, round(wide * 0.001, 0.0001)); s.thick_m = Math.max(0.01, d(0.1));
     s.fins = { count: 2, root_chord_m: m(2, 20), tip_chord_m: m(0.6, 6), span_m: m(1.4, 14), sweep_length_m: m(1.2, 12) };
   }
+  if (kind === 'brakes') { const a = round(Math.min(wide * 0.4, 4), 0.001); s.outline_m = []; s.fits_m = wide; s.material = 'aluminum_7075'; s.finish = 'bare'; s.wall_m = Math.max(0.0005, round(wide * 0.01, 0.0001)); s.brakes = { count: 4, wide_m: a, tall_m: a }; }
   if (kind === 'legs') {
     // Strong enough for a rocket about as long as it is wide times four.
     const m = (k: number, top: number) => Math.min(d(k), top); s.outline_m = []; s.fits_m = wide; s.material = 'aluminum_7075'; s.finish = 'bare'; s.wall_m = Math.max(0.0005, round(wide * 0.0015, 0.0001));
@@ -89,7 +90,7 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
     h('div', { class: 'head' }, name, pickKind.el, h('div', { class: 'row ends' }, bin, copy, h('button', { type: 'button', onclick: () => cancel() }, 'Cancel'), save)),
     h('div', { class: 'work' }, fields, h('div', { class: 'draw' }, paper as unknown as Node, spot), facts));
 
-  const widthNow = () => s.fins || s.legs ? s.fits_m! : 2 * Math.max(...s.outline_m.map(p => p[1]));
+  const widthNow = () => side() ? s.fits_m! : 2 * Math.max(...s.outline_m.map(p => p[1]));
   async function keep(asNew: boolean) {
     if (!good) return;
     if (asNew) { s.id = newId(); if (store.design.own.some(o => o.name === s.name)) s.name = `${s.name} copy`.slice(0, 40); }
@@ -125,16 +126,19 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
       if (!c.length) list.push(field('Main parachute, m wide', number(s.chute_m!, 0.2, 60, 0.5, x => { s.chute_m = x; }), true));
       c.forEach((p, i) => {
         const when = select([['top', 'At the top'], ['low', 'Lower']], p.at_m ? 'low' : 'top', v => { if (v === 'low') p.at_m = 300; else delete p.at_m; });
-        const what = select([['round', 'Parachute'], ['strip', 'Streamer']], p.strip_m ? 'strip' : 'round', v => { delete p.kg; if (v === 'strip') { p.strip_m = [1.5, 0.15]; p.cd = 0.3; } else { delete p.strip_m; p.cd = 0.8; p.diameter_m = Math.max(0.2, p.diameter_m); } });
+        const what = select([['round', 'Parachute'], ['strip', 'Streamer'], ['rotor', 'Rotor'], ['wing', 'Gliding wing']], p.wing_m ? 'wing' : p.rotor_m ? 'rotor' : p.strip_m ? 'strip' : 'round', v => { delete p.kg; delete p.rotor_m; delete p.wing_m; if (v === 'wing') { delete p.strip_m; const wide = Math.max(1, round(Math.sqrt(p.diameter_m ** 2 * 2.3), 0.1)); p.wing_m = [wide, round(wide / 2.9, 0.05)]; return; } if (v === 'rotor') { const long = round(s.outline_m.at(-1)![0] * 0.9, 0.001); delete p.strip_m; p.rotor_m = [4, long, round(long * 0.08, 0.001)]; p.diameter_m = 2 * long; return; } if (v === 'strip') { p.strip_m = [1.5, 0.15]; p.cd = 0.3; } else { delete p.strip_m; p.cd = 0.8; p.diameter_m = Math.max(0.2, p.diameter_m); } });
         list.push(field(`Number ${i + 1}`, what, true));
         if (p.strip_m) { const b = p.strip_m, size = (k: 0 | 1, x: number) => { b[k] = x; delete p.kg; p.diameter_m = Math.sqrt(b[0] * b[1] * 4 / Math.PI); }; list.push(field('Ribbon, m long', number(b[0], 0.05, 100, 0.1, x => size(0, x))), field('m wide', number(b[1], 0.01, 5, 0.01, x => size(1, x)))); }
-        list.push(!p.strip_m && field('m across', number(p.diameter_m, 0.03, 60, 0.1, x => { p.diameter_m = x; delete p.kg; s.chute_m = Math.max(...c.map(q => q.diameter_m)); })), field('Drag factor', number(p.cd, 0.01, 5, 0.05, x => { p.cd = x; })), field('Opens', when, !p.at_m));
+        if (p.rotor_m) { const b = p.rotor_m; list.push(field('Blades', number(b[0], 2, 8, 1, x => { b[0] = Math.round(x); })), field('Blade, m long', number(b[1], 0.05, 30, 0.1, x => { b[1] = x; p.diameter_m = 2 * x; })), field('m wide', number(b[2], 0.001, 8, 0.01, x => { b[2] = x; }))); }
+        if (p.wing_m) { const b = p.wing_m; list.push(field('Wing, m wide', number(b[0], 0.3, 60, 0.1, x => { b[1] = round(b[1] * x / b[0], 0.01); b[0] = x; })), field('m deep', number(b[1], 0.05, 40, 0.1, x => { b[1] = x; }))); }
+        list.push(!p.strip_m && !p.rotor_m && !p.wing_m && field('m across', number(p.diameter_m, 0.03, 60, 0.1, x => { p.diameter_m = x; delete p.kg; s.chute_m = Math.max(...c.map(q => q.diameter_m)); })), !p.rotor_m && !p.wing_m && field('Drag factor', number(p.cd, 0.01, 5, 0.05, x => { p.cd = x; })), field('Opens', when, !p.at_m));
         if (p.at_m) list.push(field('Below, m', number(p.at_m, 1, 100000, 50, x => { p.at_m = x; })));
       });
       if (c.length) list.push(h('div', { class: 'row long' }, c.length < 6 && h('button', { type: 'button', onclick: () => { c.push({ diameter_m: s.chute_m!, cd: 0.8, at_m: 150 }); changed(); } }, 'Add one'), c.length > 1 && h('button', { type: 'button', onclick: () => { c.pop(); changed(); } }, 'Remove the last')));
     }
     if (s.kind === 'capsule') list.push(field('Main parachute, m wide', number(s.chute_m!, 0.2, 60, 0.5, x => { s.chute_m = x; })), field('Crew', number(s.crew!, 0, 20, 1, x => { s.crew = Math.round(x); })), field('Heat shield, mm', number(s.shield_m! * 1000, 0, 1000, 5, x => { s.shield_m = x / 1000; })));
     if (loads[s.kind]) list.push(field(loads[s.kind]!, number(s.load_kg ?? 0, 0, 1e6, 1, x => { s.load_kg = x; }), s.kind !== 'capsule'));
+    if (s.brakes) { const b = s.brakes; list.push(field('Plates', number(b.count, 2, 12, 1, x => { b.count = Math.round(x); })), field('Body width, m', number(s.fits_m!, 0.008, 20, 0.1, x => { s.fits_m = x; })), field('Plate width, m', number(b.wide_m, 0.003, 10, 0.02, x => { b.wide_m = x; })), field('Plate length, m', number(b.tall_m, 0.005, 10, 0.02, x => { b.tall_m = x; }))); }
     if (s.legs) {
       const l = s.legs, folds = h('input', { type: 'checkbox', checked: l.folds, onchange: () => { l.folds = folds.checked; changed(); } });
       list.push(field('Legs', number(l.count, 3, 8, 1, x => { l.count = Math.round(x); })), field('Body width, m', number(s.fits_m!, 0.008, 20, 0.1, x => { s.fits_m = x; })), field('Feet out, m', number(l.reach_m, 0.01, 20, 0.1, x => { l.reach_m = x; })), field('Feet down, m', number(l.drop_m, 0, 20, 0.1, x => { l.drop_m = x; })), field('Brace above, m', number(l.brace_m, 0.01, 20, 0.1, x => { l.brace_m = x; })),
@@ -160,8 +164,8 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
       const wide = 2 * Math.max(...s.outline_m.map(p => p[1])), long = s.outline_m.at(-1)![0];
       list.unshift(field('Widest, m', number(wide, 0.008, 20, 0.1, x => { for (const p of s.outline_m) p[1] = p[1] === wide / 2 ? x / 2 : round(p[1] * x / wide, 1e-5); if (s.engine) roomy(s); })), field('Length, m', number(long, 0.01, 60, 0.1, x => { for (const p of s.outline_m) p[0] = p[0] === long ? x : round(p[0] * x / long, 1e-5); })));
     }
-    list.push(field('Material', select(metals, s.material, v => { s.material = v; }), true), field(s.fins && !s.fins.tube && s.kind !== 'wings' ? 'Thickness, mm' : 'Wall, mm', number(s.wall_m * 1000, 0.2, 500, 0.5, x => { s.wall_m = x / 1000; })), field('Colour', select(colours, s.finish, v => { s.finish = v; })));
-    if (!s.fins && !s.legs) { const b = h('input', { type: 'checkbox', checked: s.smooth, onchange: () => { s.smooth = b.checked; changed(); } }); list.push(h('label', { class: 'check' }, b, 'Rounded')); }
+    list.push(field('Material', select(metals, s.material, v => { s.material = v; }), true), field(s.fins && !s.fins.tube && s.kind !== 'wings' ? 'Thickness, mm' : 'Wall, mm', number(s.wall_m * 1000, 0.2, 500, 0.5, x => { s.wall_m = x / 1000; })), field('Colour', select(colours, s.finish, v => { s.finish = v; })), !side() && field('Cork cover, mm', number((s.cork_m ?? 0) * 1000, 0, 100, 1, x => { if (x > 0) s.cork_m = x / 1000; else delete s.cork_m; })));
+    if (!side()) { const b = h('input', { type: 'checkbox', checked: s.smooth, onchange: () => { s.smooth = b.checked; changed(); } }); list.push(h('label', { class: 'check' }, b, 'Rounded')); }
     if (s.kind === 'tube') { const b = h('input', { type: 'checkbox', checked: !!s.separates, onchange: () => { s.separates = b.checked; changed(); } }); list.push(h('label', { class: 'check' }, b, 'Splits here')); }
     fields.replaceChildren(...list.filter((x): x is HTMLElement => !!x));
   }
@@ -169,6 +173,7 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
   // ---- the drawing ----
   /** Points that can be dragged, in metres: along the part, and away from its middle line. */
   function spots(): { x: number; y: number; name: string; move(x: number, y: number): void }[] {
+    if (s.brakes) { const b = s.brakes; return [{ x: b.tall_m, y: b.wide_m, name: 'Length and width', move: (x, y) => { b.tall_m = Math.max(0.005, x); b.wide_m = Math.max(0.003, y); } }]; }
     if (s.legs) {
       const l = s.legs;
       return [{ x: l.brace_m, y: 0, name: 'Lower hinge', move: x => { l.brace_m = Math.max(0.01, x); } }, { x: l.brace_m + l.drop_m, y: l.reach_m, name: 'Foot', move: (x, y) => { l.drop_m = Math.max(0, round(x - l.brace_m, 1e-6)); l.reach_m = Math.max(0.01, y); } }];
@@ -189,7 +194,7 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
       if (i) q[0] = Math.min(i === end ? 60 : p[i + 1]![0], Math.max(p[i - 1]![0] + (i === end && end === 1 ? 0.02 : 0), x));
     } }));
   }
-  const side = () => !!s.fins || !!s.legs;
+  const side = () => !!s.fins || !!s.legs || !!s.brakes;
   let scale = 1, ox = 0, oy = 0, held = false;
   function fit() {
     const b = paper.getBoundingClientRect(), all = spots(), below = s.engine ? nozzle(s.engine).below : 0, long = Math.max(...all.map(p => p.x)) + below, high = Math.max(...all.map(p => p.y), 0.01), w = b.width || 500, t = b.height || 190;
@@ -200,7 +205,9 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
   function draw() {
     if (!held) fit();
     const X = (x: number) => (ox + x * scale).toFixed(1), Y = (y: number) => (oy - y * scale).toFixed(1), all = spots(); let out = '';
-    if (s.legs) {
+    if (s.brakes) {
+      const b = s.brakes; out = `<path class="body" d="M${X(0)} ${Y(0)}L${X(0)} ${Y(b.wide_m)}L${X(b.tall_m)} ${Y(b.wide_m)}L${X(b.tall_m)} ${Y(0)}Z"/>`;
+    } else if (s.legs) {
       const l = s.legs; out = `<line class="axis" x1="0" x2="4000" y1="${Y(0)}" y2="${Y(0)}"/><path class="bell" d="M${X(0)} ${Y(0)}L${X(l.brace_m + l.drop_m)} ${Y(l.reach_m)}L${X(l.brace_m)} ${Y(0)}" fill="none"/><path class="body" d="M${X(l.brace_m + l.drop_m)} ${Y(l.reach_m - l.pad_m / 2)}L${X(l.brace_m + l.drop_m)} ${Y(l.reach_m + l.pad_m / 2)}"/>`;
     } else if (s.fins) {
       out = `<line class="axis" x1="0" x2="4000" y1="${Y(0)}" y2="${Y(0)}"/><path class="body" d="M${finPoints(s).map(([x, y]) => `${X(x)} ${Y(y)}`).join('L')}Z"/>`;
@@ -226,8 +233,8 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
     const all = spots(); at = Math.min(at, all.length - 1); const p = all[at]!, end = all.length - 1;
     const move = (x: number, y: number) => { p.move(x, y); };
     spot.replaceChildren(h('b', {}, p.name), ...(at || side() ? [h('label', {}, 'From front, m', number(p.x, s.fins ? -20 : 0, 60, 0.05, x => move(x, spots()[at]!.y)))] : []),
-      ...(p.name === 'Lower hinge' || s.fins && p.y === 0 && p.name.startsWith('End') ? [] : [h('label', {}, s.fins?.tube ? 'Width, m' : side() ? 'Out, m' : 'Width, m', number(p.y * (side() ? 1 : 2), 0, 20, 0.05, x => move(spots()[at]!.x, side() ? x : x / 2)))]),
-      ...(s.legs || s.fins && !s.fin_outline_m?.length ? [] : s.fins ? [h('button', { type: 'button', onclick: () => {
+      ...(p.name === 'Lower hinge' || s.fins && p.y === 0 && p.name.startsWith('End') ? [] : [h('label', {}, s.brakes || s.fins?.tube ? 'Width, m' : side() ? 'Out, m' : 'Width, m', number(p.y * (side() ? 1 : 2), 0, 20, 0.05, x => move(spots()[at]!.x, side() ? x : x / 2)))]),
+      ...(s.legs || s.brakes || s.fins && !s.fin_outline_m?.length ? [] : s.fins ? [h('button', { type: 'button', onclick: () => {
         const o = s.fin_outline_m!; if (o.length >= 24) { app.say('A fin can have 24 corners.'); return; }
         const [a, b] = [o[at]!, o[at + 1]!]; o.splice(at + 1, 0, [round((a[0] + b[0]) / 2, 0.001), round((a[1] + b[1]) / 2, 0.001)]); changed();
       } }, 'Add a corner'), h('button', { type: 'button', disabled: at === end || s.fin_outline_m!.length < 4, onclick: () => { s.fin_outline_m!.splice(at + 1, 1); at = Math.max(0, at - 1); changed(); } }, 'Remove it')] : [h('button', { type: 'button', onclick: () => {
@@ -272,8 +279,9 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
     busy = false;
   }
   function show(mine: Sketch, m: Made) {
-    const p = m.part, group = mine.legs ? standing(shapeOf(mine, p)) : join(shapeOf(mine, p)), f = mine.fins, l = mine.legs;
+    const p = m.part, group = mine.legs || mine.brakes ? standing(shapeOf(mine, p)) : join(shapeOf(mine, p)), f = mine.fins, l = mine.legs;
     if (l) { view.showPart({ group, base_m: l.drop_m + 0.02, length_m: l.brace_m, width_m: p.diameter_m + 2 * l.reach_m }); return; }
+    if (mine.brakes) { openPlates(group, 0.7); view.showPart({ group, base_m: 0.02, length_m: p.length_m, width_m: p.diameter_m + 2 * mine.brakes.tall_m }); return; }
     // A set of fins hangs in the air as it would sit on the body.
     view.showPart({ group, base_m: (p.overhang_m ?? 0) + (f ? Math.max(0, Math.max(...finPoints(mine).map(p => p[0])) - p.length_m) + 0.02 : 0.02), length_m: p.length_m + (p.overhang_m ?? 0), width_m: p.diameter_m + (f ? 2 * Math.max(...finPoints(mine).map(p => p[1])) : 0) });
   }
@@ -283,10 +291,11 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
     else if (s.engine) out.push(row(f.burns_s === null ? 'Most push, in space' : 'Most push', force(f.thrust_vacuum_n!), true), ...(f.burns_s === null ? [row('At sea level', force(f.thrust_ground_n!)), row('Nozzle cross-section', area(f.nozzle_area_m2!))] : [row('Burns', f.burns_s > 86400 ? `${short(f.burns_s / 86400)} days` : `${short(f.burns_s)} s`), row('Propellant inside', mass(f.propellant_kg!))]), row(f.burns_s === null ? 'Weight' : 'Weight when empty', mass(f.weight_kg)));
     else out.push(weight);
     if (f.lands_kg !== null) out.push(row('Lands gently with', `up to ${mass(f.lands_kg)}`));
-    if (f.foot_n !== null) out.push(row('One foot stands', force(f.foot_n)), row('Catches at 3 m/s', `up to ${mass(f.soft_kg!)}`));
+    if (f.brakes_n !== null) out.push(row('Slows it by, at 100 m/s', force(f.brakes_n)), row('Air bends them from', `${short(f.brakes_bend_m_s!)} m/s`));
+    else if (f.foot_n !== null) out.push(row('One foot stands', force(f.foot_n)), row('Catches at 3 m/s', `up to ${mass(f.soft_kg!)}`));
     else if (f.lift_n !== null) out.push(row('Turning push, 100 m/s', force(f.lift_n)), ...(s.fins?.tube ? [] : [row('Tip bends then', small(f.bends_m))]), ...(s.fins?.cant_deg ? [row('Spins, at 100 m/s', `up to ${short(100 * Math.sin(Math.abs(s.fins.cant_deg) * Math.PI / 180) / (s.fits_m! / 2 + s.fins.span_m * 0.45) / (2 * Math.PI))} turns a second`)] : []));
     else out.push(row('Sags on its ends', small(f.bends_m)));
-    out.push(row('Air drag, 100 m/s', force(f.drag_n)));
+    if (!s.brakes) out.push(row('Air drag, 100 m/s', force(f.drag_n)));
     if (f.folds_n !== null) out.push(row('Folds under', force(f.folds_n)));
     if (s.kind === 'rcs') out.push(row('Turning the rocket', 'Not simulated yet'));
     if (!side()) { if (!s.engine) out.push(row('Joins', [...(m.part.attach_nodes)].map(n => exact(n.size_m)).filter((x, i, a) => a.indexOf(x) === i).join(' and ')), row('Cross-section', area(f.area_m2))); if (s.kind !== 'tank') out.push(row('Empty room', volume(f.empty_m3))); }

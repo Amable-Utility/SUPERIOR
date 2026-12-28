@@ -43,7 +43,7 @@ impl World {
     /// Light the engine until it has changed the speed by this much.
     pub(super) fn boost(&mut self, by_m_s: f64) {
         if self.flying_on && by_m_s > 0.0 && by_m_s.is_finite() {
-            self.ignite();
+            self.ignite(0);
             if self.bodies[0].ignition == Ignition::Burning {
                 self.boost_left = Some(by_m_s);
             }

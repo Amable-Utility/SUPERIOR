@@ -156,14 +156,15 @@ The 436 km between plan and flight come from the plan: it flies the rocket as a 
 1. **Weights of the large rockets are on the light side**, and stay so (owner): they fly well.
 2. **High orbits come out lopsided** for engines that can only be lit once or twice, because the climb uses one long burn.
 3. **Drag** agrees with measured rockets within about 15% away from the speed of sound and is up to 35% too high close to it.
-4. **Landing on the sea counts as solid ground.** Rockets do not collide with cliffs, buildings, trees or their own dropped stages.
+4. Rockets do not collide with cliffs, buildings, trees or their own dropped stages.
 5. **Game controllers** were only tested with a simulated one.
 6. **Frame rate on a real graphics card** was never measured. The limits per frame are 250,000 triangles, 200 draws and 0.3 ms of processor time.
-7. **Heating** on the way back is not modelled.
+7. **Heating** only warns: hot parts keep their strength. By our formulas Space Shot (411 C on fibre that stands 127 C) and Tandem (344 C on aluminium that
+   stands 177 C) get too hot on the way up. Not tuned away; a cork cover on own parts helps.
 8. The Moon is a smooth ball for landings, its far side is a mirror picture of the near side, and small craters are made up.
 
 ## To do
-Landing a dropped booster on its engine (only the part with the nose can do it now), legs on side boosters, folded legs moving the balance point, choice of time step, better search for steered rockets, thrust by height for imported motors, helicopter and gliding recovery, water landings, folding in the air, collisions with buildings and cliffs.
+Folded legs moving the balance point, choice of time step, better search for steered rockets, thrust by height for imported motors, folding in the air, collisions with buildings and cliffs.
 
 ## Log
 - **2026-12-27** Assets, atmosphere, flight core, part kit, path planning, interiors, weights, playable app, drone, joints that break,
@@ -193,3 +194,17 @@ Landing a dropped booster on its engine (only the part with the nose can do it n
   3 km up, with and without legs and wind, touch down at 1.8 m/s and upright (`core/tests/home.rs`). First tries as they came: 5.4 m/s, because the
   plan for braking left out the push that braking itself takes; then legs that broke because they were too weak for the rocket, as the
   part maker's own number had said.
+- **2026-12-28** Air brakes as a part kind, with the rule "turn round at". The mission "On the mark" uses them and is proven: 2,000 m in the app.
+- **2026-12-28** Dropped first stages land on their engines ("Two ways home", proven). First tries as they came: the stack tumbled because an engine that
+  swivels does not steer without a path; then because a wide body without tail fins cannot be held past 70 m/s in a wind, so it now climbs at 45 m/s;
+  then the open legs turned the stage over, because the safe speed only counted fins. **Fault found in the crash physics**: the friction that slows
+  a rolling wreck was missing from the loads on the joints, and appeared as a bend at the topmost joint that nothing caused. Put right.
+- **2026-12-28** Rotors that spin the rocket down in place of a parachute. The time step stays fixed at 1/240 s.
+  Measured with half of it: the flight times of First Flight, Two Step, Space Shot and Lantern change by 0.15% at most.
+- **2026-12-28** The sea is water now (`core/src/water.rs`, `sea.rs`): rockets float, sink or break in it. New mission "Splashdown". Seen in the app:
+  First Flight and the capsule of Lantern float, off Florida and off the cliff coast. Still to draw: a splash, and foam round what floats.
+- **2026-12-28** Heat from fast air (`core/src/heat.rs`): skin temperature of every part, a warning, a curve in the graphs, heat shields that char, and a cork cover
+  as a choice in the part maker.
+- **2026-12-28** Side boosters come back: they stop with a chosen share of their propellant left, drop off, and land on their engines. Mission "Three ways home".
+  Boosters of one set swing their legs out together, at the moment the first of them needs to.
+- **2026-12-28** Gliding wing (`core/src/world/glide.rs`): a cloth wing that steers back to the pad and lands against the wind. Mission "Glide home".

@@ -53,7 +53,9 @@ pub fn effects(r: &Rocket, mach: f64) -> Vec<Effect> {
             holds_spin: 0.0,
         };
         if let Some((_, _)) = c.fins {
-            let fins = r.stages[c.stage].fins.get(c.index);
+            let before =
+                r.sections.iter().filter(|x| x.stage == c.stage && x.index < c.index && x.fins.is_some());
+            let fins = r.stages[c.stage].fins.get(before.count());
             let Some(f) = fins else { continue };
             e.cd = drag::fin_area(f, r.length, mach) / area;
             let (lift, at) = aero::fin_lift(f, area, mach);
@@ -64,6 +66,8 @@ pub fn effects(r: &Rocket, mach: f64) -> Vec<Effect> {
         } else if let Some((legs, _)) = &c.legs {
             let (force, _) = legs.air(2.0, crate::math::vec3(0.0, 1.0, 0.0), crate::math::Vec3::ZERO, 0.0);
             e.cd = -force.y / area;
+        } else if c.rides.is_some() {
+            // Shut air brakes lie flat against the body.
         } else {
             for l in r.stages[c.stage].loads.iter().filter(|l| here(l.full.station)) {
                 let m = e.mass_kg + l.full.mass;

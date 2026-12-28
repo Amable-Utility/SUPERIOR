@@ -13,6 +13,7 @@ export const columns: Column[] = [
   { id: 'felt', name: 'Felt acceleration', unit: 'g', of: t => t.felt_g },
   { id: 'mach', name: 'Mach number', unit: '', of: t => t.mach },
   { id: 'pressure', name: 'Air pressure on it', unit: 'kPa', of: t => t.dynamic_pressure_pa / 1000 },
+  { id: 'skin', name: 'Hottest skin', unit: '°C', of: t => t.skin_k === null ? NaN : t.skin_k - 273.15 },
   { id: 'thrust', name: 'Engine push', unit: 'kN', of: t => t.thrust_n / 1000 },
   { id: 'drag', name: 'Air drag', unit: 'kN', of: t => t.drag_n / 1000 },
   { id: 'mass', name: 'Weight', unit: 'kg', of: (_, l) => l.bodies[0]!.mass_kg },

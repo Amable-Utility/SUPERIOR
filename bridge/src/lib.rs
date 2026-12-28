@@ -13,6 +13,7 @@ use superior_core::maker::{Made, Sketch};
 use superior_core::moon::Moon;
 use superior_core::path::{Goal, Path, estimate};
 use superior_core::rocket::{Build, Catalog};
+use superior_core::sea::Sea;
 use superior_core::spread::{Spread, draw, fly};
 use superior_core::weather::Measured;
 use superior_core::world::{Command, LaunchPad, Program, World};
@@ -215,6 +216,7 @@ fn environment(s: &Site) -> Result<Environment, String> {
     }
     let mut e = Environment::earth(&s.wind, s.altitude_m)?;
     e.land = Land::around(&e.planet, s.latitude_deg, s.longitude_deg, s.altitude_m, &s.surface);
+    e.sea = Some(Sea::around(&e.planet, s.latitude_deg, s.longitude_deg, s.altitude_m, &s.surface));
     e.moon = s.sun_longitude_deg.filter(|l| l.is_finite()).map(|l| Moon::new(&e.planet, l));
     if let Some(m) = &s.weather {
         e.measure(m)?;
@@ -273,8 +275,9 @@ impl Bridge {
                 to_json(points)
             }
             Question::Land { site, at } => {
-                let land = environment(&site)?.land;
-                let high = |[x, z]: [f64; 2]| land.map_or(0.0, |l| l.rise(x, z));
+                let e = environment(&site)?;
+                let (foot, turn) = e.site(site.latitude_deg, site.longitude_deg);
+                let high = |[x, z]: [f64; 2]| e.rise(foot + turn.east * x - turn.north * z);
                 to_json(at.into_iter().map(high).collect::<Vec<f64>>())
             }
             Question::Launch {

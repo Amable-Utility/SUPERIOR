@@ -1,6 +1,8 @@
 //! Turn a player's build, or a reference vehicle file, into something that can fly.
 //! Stations run from the nose tip towards the tail, as in the asset files.
 
+use crate::brakes::Brakes;
+use crate::heat::{self, Skin};
 use crate::joints::{JointReport, Section, Strengths, Wall, is_wall};
 use crate::legs::Legs;
 use crate::maker::{Made, Materials, Preset, Sketch};
@@ -149,6 +151,9 @@ pub struct Parachute {
     /// The same canopy opening further, not a second one.
     #[serde(rename = "replaces_previous", default)]
     pub replaces: bool,
+    /// A cloth wing that glides: span and depth. Its drag factor counts on this area.
+    #[serde(rename = "wing_m", default)]
+    pub wing: Option<[f64; 2]>,
 }
 
 impl Parachute {
@@ -171,6 +176,7 @@ pub struct Stage {
     pub loads: Vec<Load>,
     pub fins: Vec<Fins>,
     pub legs: Vec<Legs>,
+    pub brakes: Vec<Brakes>,
     pub front: f64,
     pub back: f64,
     /// Widest body radius of this stage.
@@ -841,6 +847,41 @@ impl Catalog {
         out
     }
 
+    /// The outside of a part with so much skin, and so large a blunt end.
+    fn skin(&self, p: &Part, area: f64, face: f64) -> Skin {
+        let outer = p.made_of.iter().any(|m| m.what.contains("outer skin"));
+        let is_skin = |m: &&Piece| {
+            if outer {
+                m.what.contains("outer skin")
+            } else {
+                is_wall(&m.what) || p.category == "fins" || p.category == "wings"
+            }
+        };
+        let mut out = Skin::default();
+        let mut most = 0.0;
+        for m in p.made_of.iter().filter(is_skin) {
+            if !self.strengths.strength_pa.contains_key(&m.material) || area <= 0.0 {
+                continue;
+            }
+            let (heat, stands) = heat::of_material(&m.material);
+            out.holds += m.volume_m3 / area * self.densities[&m.material] * heat;
+            if m.volume_m3 > most {
+                (most, out.stands_k) = (m.volume_m3, stands);
+            }
+        }
+        for m in &p.made_of {
+            if m.what == "heat shield" && face > 0.0 {
+                out.shield = [m.volume_m3 / face, self.densities[&m.material]];
+            } else if let Some(carries) = heat::cover_of(&m.material).filter(|_| area > 0.0) {
+                // Hydrogen tanks have theirs on the inside.
+                if !m.what.contains("hydrogen") && !m.what.contains("base") {
+                    out.cover += m.volume_m3 / area / carries;
+                }
+            }
+        }
+        out
+    }
+
     fn weigh_part(&self, p: &Part) -> (f64, f64) {
         let of = |m: &Piece| self.densities[&m.material] * m.volume_m3;
         let mass: f64 = p.made_of.iter().map(of).sum();
@@ -998,7 +1039,7 @@ impl Catalog {
                     Some(h) if s.offset_y_m < 0.0 || s.offset_y_m + p.foot() > h.length_m + 1e-9 => {
                         errors.push(format!("{} hangs off {}", p.id, h.id));
                     }
-                    Some(_) if p.fins.is_none() && p.legs.is_none() => {
+                    Some(_) if p.fins.is_none() && p.legs.is_none() && p.brakes.is_none() => {
                         errors.push(format!("{} cannot be attached to a side", p.id));
                     }
                     Some(h) if !build.loose && p.fits.unwrap_or(p.diameter_m) != h.diameter_m => {
@@ -1046,7 +1087,7 @@ impl Catalog {
         for (si, bs) in build.stages.iter().enumerate() {
             let first = sections.len();
             let (mut dry, mut loads, mut fins, mut fronts) = (vec![], vec![], vec![], vec![]);
-            let mut feet = vec![];
+            let (mut feet, mut plates) = (vec![], vec![]);
             let front = station;
             let mut engine = Engine::none();
             for id in &bs.stack {
@@ -1100,6 +1141,11 @@ impl Catalog {
                     tower: p.category == "escape",
                     fins: None,
                     legs: None,
+                    rides: None,
+                    shut: ["tank", "motor", "solid", "capsule", "booster"]
+                        .iter()
+                        .any(|w| p.category.contains(w)),
+                    skin: self.skin(p, 2.0 * PI * radius * length, PI * radius * radius),
                 });
                 if p.category == "escape" {
                     escape_tower = Some(lump);
@@ -1196,12 +1242,43 @@ impl Catalog {
                         tower: false,
                         fins: None,
                         legs: Some((legs, first + on)),
+                        rides: None,
+                        shut: false,
+                        skin: Skin::default(),
                     });
                     dry.push(lump);
                     feet.push(legs);
                     continue;
                 }
-                let mut f = p.fins.ok_or("only fins and legs can be attached to a side")?;
+                if let Some(shape) = p.brakes {
+                    let hinge = fronts[on] + host.length_m - s.offset_y_m - p.length_m;
+                    let b = Brakes { body_radius: host.diameter_m / 2.0, hinge, ..shape };
+                    let mut lump = b.lump(mass);
+                    if let Some(m) = s.set.balance_m {
+                        lump.station = hinge + p.length_m - m;
+                    }
+                    sections.push(Section {
+                        stage: si,
+                        index,
+                        surface: true,
+                        name: p.display.clone(),
+                        front: hinge,
+                        length: p.length_m,
+                        radius: b.body_radius,
+                        lump,
+                        wall: Wall::default(),
+                        tower: false,
+                        fins: None,
+                        legs: None,
+                        rides: Some(first + on),
+                        shut: false,
+                        skin: self.skin(p, 2.0 * f64::from(b.count) * b.wide_m * b.tall_m, 0.0),
+                    });
+                    dry.push(lump);
+                    plates.push(b);
+                    continue;
+                }
+                let mut f = p.fins.ok_or("only fins, legs and air brakes can be attached to a side")?;
                 f.leading_edge = fronts[on] + host.length_m - s.offset_y_m - p.length_m;
                 if f.body_radius == 0.0 {
                     f.body_radius = p.diameter_m / 2.0;
@@ -1230,6 +1307,9 @@ impl Catalog {
                     tower: false,
                     fins: Some((f, first + on)),
                     legs: None,
+                    rides: None,
+                    shut: false,
+                    skin: self.skin(p, f64::from(f.count) * (f.root + f.tip) * f.span, 0.0),
                 });
                 dry.push(lump);
                 fins.push(f);
@@ -1243,7 +1323,17 @@ impl Catalog {
             if let Some(cd) = bs.set_stage.cd {
                 set_drag.push((front, station, cd * PI * widest * widest));
             }
-            stages.push(Stage { engine, dry, loads, fins, legs: feet, front, back: station, radius: widest });
+            stages.push(Stage {
+                engine,
+                dry,
+                loads,
+                fins,
+                legs: feet,
+                brakes: plates,
+                front,
+                back: station,
+                radius: widest,
+            });
         }
         let (parachute_station, parachutes) = recovery.unwrap_or_default();
         let radius = stages.iter().map(|s| s.radius).fold(0.0, f64::max);
@@ -1312,7 +1402,15 @@ impl Catalog {
             all.add_all(one, f64::from(s.count));
         }
         let turn = s.turn_deg.to_radians();
-        rocket.sides.push(Side { rocket: Box::new(own), count: s.count, front, off, turn, attached: true });
+        rocket.sides.push(Side {
+            rocket: Box::new(own),
+            count: s.count,
+            front,
+            off,
+            turn,
+            attached: true,
+            keeps: 0.0,
+        });
         Ok(())
     }
 
@@ -1390,6 +1488,7 @@ impl Catalog {
                 loads,
                 fins: vec![fins],
                 legs: vec![],
+                brakes: vec![],
                 front: 0.0,
                 back: v.length_m,
                 radius,
@@ -1489,6 +1588,7 @@ struct Part {
     count: u32,
     fins: Option<Fins>,
     legs: Option<Legs>,
+    brakes: Option<Brakes>,
     /// Body diameter these fins are made for, if not their own.
     fits: Option<f64>,
     #[serde(default)]

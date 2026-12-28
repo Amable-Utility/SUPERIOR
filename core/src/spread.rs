@@ -328,7 +328,7 @@ pub fn fly(mut world: World, trial: Trial) -> Outcome {
             match e.kind {
                 EventKind::Liftoff => lifted = true,
                 EventKind::Orbit { .. } => orbit = true,
-                EventKind::Touchdown { speed_m_s } => {
+                EventKind::Touchdown { speed_m_s, .. } => {
                     let [east_m, north_m] = world.from_pad(e.body);
                     places.push(Place { body: e.body, east_m, north_m, speed_m_s });
                 }

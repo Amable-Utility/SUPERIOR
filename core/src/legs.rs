@@ -194,6 +194,7 @@ impl Legs {
             area: self.tube_m * a,
             contacts: vec![contact],
             barrel: None,
+            hull: None,
         };
         let axial = self.holds_n * a / self.brace_m;
         let joint = Joint {

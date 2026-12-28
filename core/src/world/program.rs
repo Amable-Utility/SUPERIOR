@@ -15,6 +15,10 @@ pub struct Program {
     /// The rocket does not drop its stages, or open its parachutes, by itself.
     pub stages_by_rule: bool,
     pub parachutes_by_rule: bool,
+    /// Stages that are dropped with propellant left come down on their engines.
+    pub stages_return: bool,
+    /// Side boosters that can come back stop with this share of their propellant left.
+    pub sides_keep: f64,
 }
 
 /// Another beginning than on the pad.
@@ -51,12 +55,19 @@ pub(super) struct Orders {
     /// Spin wanted, rad/s, and how long each set of thrusters has pushed.
     spin: Option<f64>,
     pushed_s: Vec<f64>,
+    /// How far the air brakes should be open, and the height to turn round at.
+    pub(super) brakes: f64,
+    pub(super) top_at_m: Option<f64>,
     pub(super) ended: bool,
 }
 
 impl World {
     pub fn program(&mut self, p: &Program) -> Result<(), String> {
         self.orders.rules = Rules::new(p.rules.clone())?;
+        self.returns = p.stages_return;
+        for s in self.rocket.sides.iter_mut().filter(|s| p.stages_return && s.can_return()) {
+            s.keeps = if p.sides_keep.is_finite() { p.sides_keep.clamp(0.0, 0.9) } else { 0.0 };
+        }
         if p.stages_by_rule {
             self.autopilot.staging = false;
         }
@@ -145,6 +156,8 @@ impl World {
                 Act::Spin { deg_s } => self.orders.spin = Some(deg_s.to_radians()),
                 Act::Land => self.obey(Command::Land),
                 Act::Legs => self.obey(Command::Legs),
+                Act::Brakes { level } => self.obey(Command::Brakes { level }),
+                Act::TopAt { m } => self.orders.top_at_m = Some(m),
                 Act::End => self.orders.ended = true,
             }
         }

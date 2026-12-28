@@ -10,6 +10,7 @@ export const watches: Record<Watch, { name: string; unit: string; times: number;
 type Kind = Act['type'];
 export const acts: Record<Kind, { name: string; unit?: string; times?: number; min?: number; max?: number; value?: number; key?: string }> = {
   throttle: { name: 'throttle to', unit: '%', times: 100, min: 0, max: 100, value: 0.6, key: 'level' }, hold_speed: { name: 'keep the speed at', unit: 'm/s', times: 1, min: 0, max: 12_000, value: 200, key: 'm_s' }, shutdown: { name: 'stop the engine' }, ignite: { name: 'light the engine' }, stage: { name: 'drop the stage' },
+  brakes: { name: 'open the air brakes to', unit: '%', times: 100, min: 0, max: 100, value: 1, key: 'level' }, top_at: { name: 'with air brakes, turn round at', unit: 'm', times: 1, min: 10, max: 100_000, value: 2000, key: 'm' },
   deploy_parachute: { name: 'open the next parachute' }, land: { name: 'land on the engine' }, legs: { name: 'swing the legs out' }, spin: { name: 'spin it at', unit: '° a second', times: 1, min: -720, max: 720, value: 0, key: 'deg_s' }, end: { name: 'end the flight' },
 };
 export const amount = (a: Act): number | null => { const k = acts[a.type].key; return k ? (a as unknown as Record<string, number>)[k]! : null; };
@@ -22,6 +23,8 @@ export const examples: { name: string; hint: string; program: Partial<Program> }
   { name: 'Coast before the next stage', hint: 'Drop the empty stage 5 seconds late', program: { stages_by_rule: true, rules: [{ when: [{ what: 'since_burnout_s', above: true, value: 5 }], act: { type: 'stage' } }] } },
   { name: 'Steady climb', hint: 'Keep 200 m/s with the throttle', program: { rules: [{ when: [{ what: 'speed_m_s', above: true, value: 200 }], act: { type: 'hold_speed', m_s: 200 } }] } },
   { name: 'Hop and land', hint: 'Needs an engine that swivels and can push with less than the rocket weighs', program: { rules: [{ when: [{ what: 'height_m', above: true, value: 500 }], act: { type: 'land' } }] } },
+  { name: 'Bring the first stage back', hint: 'Drops it with a third of its propellant left, for the way down', program: { stages_by_rule: true, stages_return: true, rules: [{ when: [{ what: 'propellant', above: false, value: 0.35 }], act: { type: 'stage' } }] } },
+  { name: 'Turn round at 2,000 m', hint: 'Needs air brakes, and a rocket that would go higher without them', program: { rules: [{ when: [{ what: 'since_burnout_s', above: true, value: 0 }], act: { type: 'top_at', m: 2000 } }] } },
   { name: 'Stop the spin', hint: 'Needs a part with thrusters', program: { rules: [{ when: [{ what: 'since_burnout_s', above: true, value: 1 }], act: { type: 'spin', deg_s: 0 } }] } },
 ];
 
@@ -41,6 +44,6 @@ export function cleanProgram(raw: unknown): Program | undefined {
   const rules = (Array.isArray(p.rules) ? p.rules : []).filter((r: Rule) => Array.isArray(r?.when) && r.when.length > 0 && r.when.length <= 4 && r.when.every(good) && r.act?.type in acts && (amount(r.act) === null || Number.isFinite(amount(r.act))))
     .slice(0, 24).map(r => ({ when: r.when.map(w => ({ what: w.what, above: w.above !== false, value: w.value })), act: makeAct(r.act.type, amount(r.act) ?? undefined) }));
   const start = cleanStart(p.start);
-  const out: Program = { rules, start, stages_by_rule: p.stages_by_rule === true, parachutes_by_rule: p.parachutes_by_rule === true };
-  return rules.length || start || out.stages_by_rule || out.parachutes_by_rule ? out : undefined;
+  const out: Program = { rules, start, stages_by_rule: p.stages_by_rule === true, parachutes_by_rule: p.parachutes_by_rule === true, ...(p.stages_return === true && { stages_return: true }), ...(Number.isFinite(p.sides_keep) && p.sides_keep! > 0 && { sides_keep: within(p.sides_keep!, 0.01, 0.9) }) };
+  return rules.length || start || out.stages_by_rule || out.parachutes_by_rule || out.stages_return ? out : undefined;
 }

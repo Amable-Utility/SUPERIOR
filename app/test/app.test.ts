@@ -253,7 +253,7 @@ test('a design with a part that cannot be is opened without it', async () => {
 
 test('every first shape of a part is one the core accepts, small and large', async () => {
   const { fresh } = await vite.ssrLoadModule('/src/screens/make.ts') as typeof import('../src/screens/make.ts');
-  for (const wide of [0.1, 0.3048, 1, 3.7, 10.06]) for (const k of ['nose', 'tube', 'tank', 'engine', 'recovery', 'fins', 'wings', 'legs', 'capsule', 'escape', 'avionics', 'payload', 'rcs'] as const) await core.sketch(fresh(k, wide, 'own_x')).catch(e => assert.fail(`${k} ${wide}: ${e.message}`));
+  for (const wide of [0.1, 0.3048, 1, 3.7, 10.06]) for (const k of ['nose', 'tube', 'tank', 'engine', 'recovery', 'fins', 'wings', 'legs', 'brakes', 'capsule', 'escape', 'avionics', 'payload', 'rcs'] as const) await core.sketch(fresh(k, wide, 'own_x')).catch(e => assert.fail(`${k} ${wide}: ${e.message}`));
 });
 
 test('values the player sets survive the list of parts, and change the rocket', async () => {
@@ -491,15 +491,19 @@ test('control rules: kept in a design, cleaned from files, and obeyed in flight'
 
 test('a streamer falls faster than a parachute, and survives OpenRocket files', async () => {
   const s = new shop.Store(core, shop.fromPreset('first_flight')); await s.refresh();
-  const bay = (chutes: object[]) => ({ ...own('own_ribbon', 'Ribbon', 'recovery', { outline_m: [[0, 0.1524], [0.5, 0.1524]], chute_m: 1, chutes }) });
-  const land = async (chutes: object[]) => {
-    await s.keep(bay(chutes) as never); await s.restack('test', x => { x.find(i => ['recovery_bay', 'own_ribbon'].includes(i.part))!.part = 'own_ribbon'; });
+  const bay = (chutes: object[], long = 0.5) => ({ ...own('own_ribbon', 'Ribbon', 'recovery', { outline_m: [[0, 0.1524], [long, 0.1524]], chute_m: 1, chutes }) });
+  const land = async (chutes: object[], long?: number) => {
+    await s.keep(bay(chutes, long) as never); await s.restack('test', x => { x.find(i => ['recovery_bay', 'own_ribbon'].includes(i.part))!.part = 'own_ribbon'; });
     assert.deepEqual(s.facts.problems, []); return (await flight.flyTest({ store: s, core } as never, () => true))!.landed!.speed_m_s;
   };
   const strip = await land([{ diameter_m: 1, cd: 0.3, strip_m: [6, 0.6] }]), kg = s.facts.report!.firing_order[0]!.burnout_mass_kg;
   const steady = Math.sqrt(2 * kg * 9.79 / (1.06 * 0.3 * 3.6));
   assert.ok(Math.abs(strip / steady - 1) < 0.12, `${strip} m/s, by hand ${steady}`);
   assert.ok(await land([{ diameter_m: 3, cd: 0.8 }]) < strip / 2);
+  // A rotor: four blades 1 m long. By hand from momentum theory, on the circle it sweeps.
+  const spins = await land([{ diameter_m: 1, cd: 1, rotor_m: [4, 1, 0.09] }], 1.05), heavy = s.facts.report!.firing_order[0]!.burnout_mass_kg, full = 4 * 0.09 / Math.PI, cd = 4 / (1.75 + 0.75 * 0.05 * Math.sqrt(12 / (full * 0.6))) ** 2;
+  const by = Math.sqrt(2 * heavy * 9.79 / (1.06 * cd * Math.PI));
+  assert.ok(Math.abs(spins / by - 1) < 0.12, `${spins} m/s, by hand ${by}`);
 });
 
 test('from an orbit round the Moon to its ground, by itself', async () => {
@@ -532,9 +536,26 @@ test('missions: the suggested rockets can do them, and not by standing still', a
     return outcome(s.design, s.facts.layout.parts.reduce((n, p) => n + (p.part.crew ?? 0), 0), looks, events, Math.abs(flight.place(l)[0]));
   };
   const lean = (deg: number, azimuth: number) => (d: import('../src/contract.ts').Design) => ({ ...d, rail_elevation_deg: deg, azimuth_deg: azimuth });
-  for (const [id, change] of [['up_down', null], ['air', null], ['space', null], ['crew', null], ['orbit', null], ['home', lean(85, 240)], ['hop', null]] as const) {
+  for (const [id, change] of [['up_down', null], ['air', null], ['space', null], ['crew', null], ['orbit', null], ['home', lean(85, 240)], ['hop', null], ['exact', null], ['both', null], ['trio', null], ['glide', null], ['splash', null]] as const) {
     const m = missions.find(x => x.id === id)!, o = await fly((change ?? (d => d))(m.design()));
     assert.ok(m.done(o), `${id} ${JSON.stringify(o)}`);
   }
-  assert.equal(missions.filter(m => m.done({ start: 'pad', crew: 1, top_m: 0, felt_g: 1, orbit: null, landed: null, round_moon: false, moon_m_s: null })).length, 0);
+  assert.equal(missions.filter(m => m.done({ start: 'pad', crew: 1, top_m: 0, felt_g: 1, orbit: null, landed: null, back: { count: 0, speed_m_s: 0 }, round_moon: false, moon_m_s: null })).length, 0);
+});
+
+test('the cliff coast: the sea lies where the picture has it', async () => {
+  const { coastAt, SEA } = await import('../src/view/coastline.ts'), at: [number, number][] = [];
+  for (let z = -6000; z <= 6000; z += 97) at.push([coastAt(z) - 0.5, z], [coastAt(z) + 0.5, z]);
+  const high = await core.land({ latitude_deg: 39.6, longitude_deg: 142, altitude_m: 35, wind: 'calm', surface: 'cliffs' }, at);
+  high.forEach((h, i) => assert.ok(Math.abs(h - (i % 2 ? -SEA : 0)) < 0.01, `${at[i]}: ${h}`));
+});
+
+test('fast air heats the skin, and cork is weighed', async () => {
+  const s = new shop.Store(core, shop.fromPreset('space_shot')); await s.refresh();
+  const end = (await flight.flyTest({ store: s, core } as never, () => true))!.end;
+  // Nearly six times the speed of sound at 30 km: glued fibres do not stand that bare.
+  assert.ok(end.skin!.hottest_k > 500 && end.skin!.hottest_k < 900 && end.skin!.stands_k === 400, JSON.stringify(end.skin));
+  const tube = own('own_corked', 'Corked', 'tube', { outline_m: [[0, 0.5], [2, 0.5]] }), [bare, corked] = await core.ownParts([tube, { ...tube, id: 'own_corked2', cork_m: 0.01 }]);
+  const kg = (m: typeof bare) => 'part' in m! ? m.facts.weight_kg : NaN;
+  assert.ok(Math.abs(kg(corked) - kg(bare) - 2 * Math.PI * 0.4985 * 2 * 0.01 * 480) < 0.3, `${kg(bare)} ${kg(corked)}`);
 });

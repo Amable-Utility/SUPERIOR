@@ -55,6 +55,14 @@ pub enum Act {
     Land,
     /// Swing the landing legs out.
     Legs,
+    /// Open the air brakes this far, 0 to 1.
+    Brakes {
+        level: f64,
+    },
+    /// Open them as far as it takes to turn round at this height above the pad.
+    TopAt {
+        m: f64,
+    },
     /// The flight is over, wherever it is.
     End,
 }
@@ -121,6 +129,8 @@ impl Rules {
                 Act::Throttle { level } => level,
                 Act::HoldSpeed { m_s } => m_s,
                 Act::Spin { deg_s } => deg_s,
+                Act::Brakes { level } => level,
+                Act::TopAt { m } => m,
                 _ => 0.0,
             };
             if !number.is_finite() || r.when.iter().any(|w| !w.value.is_finite()) {
