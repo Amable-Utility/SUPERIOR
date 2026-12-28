@@ -134,10 +134,16 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
       here = 1.0 - smoothstep(-58.0, -48.0, inland_(p.xz));
       c = mix(vec3(.030, .060, .018), vec3(.11, .13, .04), big * .7 + mid * .3);
       shoal_ = near * exp(-max(out_, 0.0) / 38.0);
-      // Surf: a ragged band against the rocks, and streaks of it drifting out and back.
+      // Surf: a broken wash against the rocks, and fine lace drifting out, thinner the further from them.
       if (out_ > -4.0 && out_ < 140.0) {
-        float swell_ = sin(uTime * .8 + noise(vec3(p.xz / 40.0, 3.0)) * 6.0), lace = noise(vec3(p.xz / 7.0, uTime * .22)) * .6 + noise(vec3(p.xz / 1.9, uTime * .5)) * .4;
-        foam_ = near * smoothstep(.34, .72, lace + .55 * exp(-max(out_, 0.0) / (19.0 + 8.0 * swell_)) - .26 + .12 * smoothstep(.55, .8, noise(vec3(p.xz / 31.0, uTime * .05)))) * smoothstep(120.0, 10.0, out_);
+        float swell_ = sin(uTime * .8 + noise(vec3(p.xz / 40.0, 3.0)) * 6.0);
+        vec2 q_ = p.xz + (vec2(noise(vec3(p.xz / 9.0, uTime * .12)), noise(vec3(p.xz / 9.0 + 31.0, uTime * .12))) - .5) * 5.0 + (vec2(noise(vec3(p.xz / 1.7, 5.0)), noise(vec3(p.xz / 1.7, 11.0))) - .5) * 1.3;
+        // The lines are where noise crosses its middle, drawn out along the shore. Too small to see, they are an even haze.
+        float a_ = 1.0 - abs(noise(vec3(q_.x / 2.6, q_.y / 4.4, uTime * .2)) * 2.0 - 1.0), b_ = 1.0 - abs(noise(vec3(q_.x / .9 + 7.0, q_.y / 1.4, uTime * .35)) * 2.0 - 1.0);
+        // Torn into flecks, so that no line runs on for long.
+        float lace = mix(max(smoothstep(.80, .99, a_), smoothstep(.83, .99, b_) * .7) * smoothstep(.25, .72, noise(vec3(p.xz / .55, uTime * .5)) * .5 + noise(vec3(p.xz / 2.3, uTime * .25)) * .5) * 1.25, .16, smoothstep(.3, 1.4, foot));
+        float wash = (1.0 - smoothstep(.5, 7.0, out_ - 2.5 * swell_)) * smoothstep(.3, .8, noise(vec3(q_ / 1.7, uTime * .6)) * .55 + a_ * .45);
+        foam_ = near * max(lace * (.08 + .92 * smoothstep(.38, .72, noise(vec3(q_ / 17.0, uTime * .07)))) * exp(-max(out_, 0.0) / (20.0 + 8.0 * swell_)), wash * .8) * smoothstep(120.0, 10.0, out_);
       }
     } else { here = 0.0; c = vec3(.3); }
     if (uDetail > 0.0 && foot < .35 && uLand < 3) {

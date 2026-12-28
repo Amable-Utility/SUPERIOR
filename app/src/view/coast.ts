@@ -180,7 +180,7 @@ void main() {
   // Less of the sky reaches into the corner where the pad meets the ground.
   col *= 1.0 - .45 * exp(-max(out_, 0.0) / 2.2) * step(${SEA - 1}.0, above);
   // Spray along the foot of the cliffs.
-  if (above < 4.0) col = mix(col, (sunny * max(mu, 0.0) + blue) * .2, (1.0 - smoothstep(.0, 1.7, above * .9 - 1.3 * sin(uTime * .7 + at.z * .11 + at.x * .07))) * smoothstep(.35, .7, noise(vec3(at.xz / 3.0, uTime * .4)) * .6 + noise(at / 1.3) * .4) * step(above, 4.0));
+  if (above < 4.0) col = mix(col, (sunny * max(mu, 0.0) + blue) * .2, (1.0 - smoothstep(.0, 1.7, above * .9 - 1.3 * sin(uTime * .7 + at.z * .11 + at.x * .07))) * smoothstep(.35, .7, noise(vec3(at.xz / 3.0, uTime * .4)) * .6 + noise(at / 1.3) * .4) * smoothstep(.25, .8, noise(vec3(at.xz / .6, uTime * .9))) * .8 * step(above, 4.0));
   gl_FragColor = vec4(haze_(col, way), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
