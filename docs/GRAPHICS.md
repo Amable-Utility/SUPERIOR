@@ -182,3 +182,17 @@ Triangles (65,500) and draws (60) unchanged, no new downloads of data, the progr
 **Still weak:** near the edge of the Earth the clouds turn into flat strokes and have no height; cyclones are not recognisable from
 152 km; land is hard to tell from sea under haze; straight down, clouds are soft lumps without distinct cumulus cells or cirrus; the
 rocket is black on the night side (no moonlight); a dark oval shows low on the left in one dusk view, cause not found.
+
+## Full crowns (2026-12-28)
+
+Trees were crossed pictures: from above they showed stars and trunks. Now crowns are closed, lumpy bodies made in `view/canopy.ts`: broad
+trees from lobes (two shapes), firs from skirts of branches, bushes as low heaps. A leaf picture painted in code covers them; its gaps are
+seen through only at the edge of a crown, so the edge is ragged and the middle closed. Palms keep fronds, more and wider. The woods painted
+on the far ground are round crowns of different sizes, frayed by bunches of leaves. On the cliff coast a picture of where the trees stand
+gives the ground their shade and a dimmer floor between them.
+
+At the cliff coast, quality 2: at most 249,000 triangles (the view from the ground, 224,000 before) and 193 draws; scene code under 0.1 ms.
+At lower steps plainer shapes come closer, far trees and bushes are thinned.
+
+**Still weak:** real trees are sparse over the painted woods, so a closed forest is only seen from a distance; near the pad they stand apart
+on meadow; close up the crowns show their facets; firs look a little like stars from straight above; the palm is a smooth round from above.

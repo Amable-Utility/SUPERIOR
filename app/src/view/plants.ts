@@ -1,41 +1,33 @@
 // Trees, bushes, rocks and grass, all grown from numbers: a few shapes of each, three levels of detail, and wind.
+// The crowns of leaves are in canopy.ts.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Site } from '../contract.ts';
 import { TREES, dice, spotsAt, type Spot, type Tree } from '../field.ts';
 import { chart, meadow, type Floor } from './grass.ts';
 import { undergrowth } from './herbs.ts';
+import { canopy, lobed, round, spire } from './canopy.ts';
 import { STILL } from './shade.ts';
-import { Coat, dress } from './surface.ts';
+import { Coat, dress, skin } from './surface.ts';
 
-type Picture = 'needles' | 'leaf' | 'frond' | 'bush';
+type Picture = 'leaf' | 'frond';
 /** Leaves or grass painted on a small picture with holes. The strip on the left is bark. */
 function paint(kind: Picture, dry: boolean): THREE.Texture {
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!, rnd = dice(11);
   const tint = (l: number) => dry ? `hsl(${36 + rnd() * 16} ${22 + rnd() * 10}% ${l * 0.9 + 10}%)` : `hsl(${72 + rnd() * 26} ${34 + rnd() * 16}% ${l * 1.35 + 3}%)`;
   const leaf = (px: number, py: number, a: number, b: number, l: number) => { x.fillStyle = tint(l); x.save(); x.translate(px, py); x.rotate(rnd() * 7); x.beginPath(); x.ellipse(0, 0, a, b, 0, 0, 7); x.fill(); x.restore(); };
   const line = (l: number, w: number, ...p: [number, number][]) => { x.strokeStyle = tint(l); x.lineWidth = w; x.beginPath(); x.moveTo(...p[0]!); if (p.length > 2) x.quadraticCurveTo(...p[1]!, ...p[2]!); else x.lineTo(...p[1]!); x.stroke(); };
-  if (kind === 'bush') {
-    x.strokeStyle = '#3d3324'; for (let i = 0; i < 16; i++) { x.lineWidth = 2 + rnd() * 4; x.beginPath(); x.moveTo(128, 256); x.quadraticCurveTo(128 + (rnd() - 0.5) * 80, 190, 128 + (rnd() - 0.5) * 190, 70 + rnd() * 110); x.stroke(); }
-    // Lighter towards the top, where the sun is.
-    for (let i = 0; i < 1500; i++) { const a = Math.PI * (1 + rnd()), r = Math.sqrt(rnd()) * (96 + 26 * Math.sin(a * 7)), px = 128 + Math.cos(a) * r, py = 214 + Math.sin(a) * r * 1.35 + rnd() * 40; leaf(px, py, 3 + rnd() * 6, 2 + rnd() * 2.4, 10 + (1 - py / 256) * 22 + rnd() * 9); }
-  } else {
-    if (kind === 'needles') for (let s = 0; s < 34; s++) {
-      // Tufts of long needles at the ends of twigs.
-      const a = rnd() * 7, d = Math.sqrt(rnd()) * 78, px = 146 + Math.cos(a) * d, py = 128 + Math.sin(a) * d; line(14, 3, [146, 128], [px, py]);
-      for (let i = 0; i < 34; i++) { const b = rnd() * 7, r = 16 + rnd() * 20; line(17 + rnd() * 13, 1.6, [px, py], [px + Math.cos(b) * r, py + Math.sin(b) * r]); }
-    } else if (kind === 'leaf') for (let i = 0; i < 900; i++) { const a = rnd() * 7, r = Math.sqrt(rnd()) * (86 + 18 * Math.sin(a * 5)); leaf(146 + Math.cos(a) * r, 128 + Math.sin(a) * r, 4 + rnd() * 6, 2.5 + rnd() * 2.5, 13 + rnd() * 16); }
-    else { line(30, 5, [146, 256], [146, 0]); for (let i = 0; i < 150; i++) { const y = 246 - i / 150 * 236, w = 98 * Math.sin(Math.PI * Math.min(1, 0.22 + i / 150 * 0.72)); for (const s of [-1, 1]) line(18 + rnd() * 14, 2.6, [146, y], [146 + s * w * 0.6, y - 16], [146 + s * w, y + 4 + rnd() * 14]); } }
-    x.fillStyle = '#5a4a3a'; x.fillRect(0, 0, 28, 256); for (let i = 0; i < 260; i++) { x.fillStyle = `hsl(28 ${12 + rnd() * 12}% ${14 + rnd() * 26}%)`; x.fillRect(rnd() * 26, rnd() * 256, 1 + rnd() * 3, 6 + rnd() * 26); }
-    x.fillStyle = '#5a4a3a'; x.clearRect(28, 0, 8, 256);
-  }
+  if (kind === 'leaf') for (let i = 0; i < 900; i++) { const a = rnd() * 7, r = Math.sqrt(rnd()) * (86 + 18 * Math.sin(a * 5)); leaf(146 + Math.cos(a) * r, 128 + Math.sin(a) * r, 4 + rnd() * 6, 2.5 + rnd() * 2.5, 13 + rnd() * 16); }
+  else { line(30, 5, [146, 256], [146, 0]); for (let i = 0; i < 150; i++) { const y = 246 - i / 150 * 236, w = 98 * Math.sin(Math.PI * Math.min(1, 0.22 + i / 150 * 0.72)); for (const s of [-1, 1]) line(18 + rnd() * 14, 3.4, [146, y], [146 + s * w * 0.6, y - 16], [146 + s * w, y + 4 + rnd() * 14]); } }
+  x.fillStyle = '#5a4a3a'; x.fillRect(0, 0, 28, 256); for (let i = 0; i < 260; i++) { x.fillStyle = `hsl(28 ${12 + rnd() * 12}% ${14 + rnd() * 26}%)`; x.fillRect(rnd() * 26, rnd() * 256, 1 + rnd() * 3, 6 + rnd() * 26); }
+  x.fillStyle = '#5a4a3a'; x.clearRect(28, 0, 8, 256);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
 const kept = new Map<string, THREE.MeshStandardMaterial>();
 function material(kind: Picture, dry: boolean, extra: { sway?: number }) {
   const key = kind + dry; let m = kept.get(key);
-  if (!m) { m = new THREE.MeshStandardMaterial({ map: paint(kind, dry), alphaTest: kind === 'bush' ? 0.45 : 0.4, roughness: 0.95, side: kind === 'bush' ? THREE.FrontSide : THREE.DoubleSide }); dress(m, extra); kept.set(key, m); }
+  if (!m) { m = new THREE.MeshStandardMaterial({ map: paint(kind, dry), alphaTest: 0.4, roughness: 0.95, side: THREE.DoubleSide }); dress(m, extra); kept.set(key, m); }
   return m;
 }
 
@@ -59,30 +51,31 @@ class Cards {
 const p3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 /** One tree of size 1. `level` 0 is for close up, 2 for far away. It stays inside the shape that the drone can hit. */
-function tree(kind: Tree, level: number): THREE.BufferGeometry {
-  const c = new Cards(), rnd = dice(41 + kind.length * 7), [low, high, wide, narrow] = TREES[kind].crown, r = TREES[kind].trunk[2], sides = [7, 5, 3][level]!;
+function tree(kind: Tree, level: number, shape = 0): THREE.BufferGeometry {
+  const c = new Cards(), rnd = dice(41 + kind.length * 7), [low, high, wide] = TREES[kind].crown, r = TREES[kind].trunk[2], sides = [7, 5, 3][level]!;
   if (kind === 'palm') {
     const bend = [0, 0.05, 0.16, 0.2]; c.trunk(bend.map((b, i) => p3(b, i / 3 * 3.95, 0)), [r * 1.15, r * 0.85, r * 0.8, r], sides);
-    const n = [17, 12, 8][level]!, parts = [4, 2, 2][level]!, top = p3(0.2, 3.95, 0);
+    const n = [26, 17, 11][level]!, parts = [4, 2, 2][level]!, top = p3(0.2, 3.95, 0);
     for (let i = 0; i < n; i++) {
-      const a = i * 2.39996, lift = 1.15 - i / n * 1.7, long = wide * (0.9 + rnd() * 0.25), out = p3(Math.cos(a), 0, Math.sin(a)), side = p3(-Math.sin(a), 0, Math.cos(a)), half = 0.26 + 0.1 * level;
+      const a = i * 2.39996, lift = 1.25 - i / n * 1.8, long = wide * (0.85 + rnd() * 0.25), out = p3(Math.cos(a), 0, Math.sin(a)), side = p3(-Math.sin(a), 0, Math.cos(a)), half = 0.42 + 0.1 * level;
       const at = (t: number) => top.clone().addScaledVector(out, long * t * (1 - 0.12 * t)).add(p3(0, long * (lift * t - 1.05 * t * t), 0));
       for (let s = 0; s < parts; s++) { const t0 = s / parts, t1 = (s + 1) / parts, e = [at(t0), at(t0), at(t1), at(t1)].map((p, j) => p.addScaledVector(side, (j === 0 || j === 3 ? -1 : 1) * half)); c.quad(e, e.map(p => p.clone().sub(top).add(p3(0, 0.9, 0)).normalize()), [[0.15, t0], [1, t0], [1, t1], [0.15, t1]]); }
     }
     return c.done();
   }
-  const middle = p3(0, (low + high) / 2 - 0.4, 0);
-  if (kind === 'pine') {
-    c.trunk([p3(0, 0, 0), p3(0.04, 2, 0.03), p3(0, high * 0.94, 0)], [r * 1.2, r * 0.8, 0.03], sides);
-    const n = [60, 24, 9][level]!, size = [0.95, 1.45, 2.1][level]!;
-    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, y = low + 0.3 + (high - low - 0.35) * t, w = (wide + (narrow - wide) * t) * (0.45 + 0.4 * rnd()), a = i * 2.39996; c.leaf(p3(Math.cos(a) * w, y, Math.sin(a) * w), size * (1 - 0.45 * t), middle, rnd); }
-  } else {
-    c.trunk([p3(0, 0, 0), p3(0.08, 1, 0.05), p3(0.05, 2, 0)], [r * 1.3, r, r * 0.8], sides);
-    if (level < 2) for (let i = 0; i < 4; i++) { const a = i * 1.7 + 0.4; c.trunk([p3(0.06, 1.4 + i * 0.12, 0), p3(Math.cos(a) * 0.9, 2.5 + i * 0.1, Math.sin(a) * 0.9)], [r * 0.5, 0.03], 3 + (level ? 0 : 1)); }
-    const n = [74, 28, 10][level]!, size = [1.0, 1.55, 2.3][level]!;
-    for (let i = 0; i < n; i++) { const y = 1 - (i + 0.5) / n * 1.75, w = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996, k = 0.72 + rnd() * 0.16; c.leaf(p3(Math.cos(a) * w * wide * k, (low + high) / 2 + y * (high - low) / 2 * k, Math.sin(a) * w * wide * k), size, middle, rnd); }
+  // Only the trunk: the crown is its own mesh.
+  if (kind === 'pine') c.trunk([p3(0, 0, 0), p3(0.04, low, 0.03), p3(0, high * 0.6, 0)], [r * 1.2, r * 0.8, r * 0.4], sides);
+  else {
+    if (level === 2) c.trunk([p3(0, 0, 0), p3(0.05, 2.1, 0)], [r * 1.3, r * 0.8], sides); else c.trunk([p3(0, 0, 0), p3(0.08, 1, 0.05), p3(0.05, 2.1, 0)], [r * 1.3, r, r * 0.8], sides);
+    if (level === 0) for (let i = 0; i < 4; i++) { const a = i * 1.7 + 0.4 + shape; c.trunk([p3(0.06, 1.4 + i * 0.12, 0), p3(Math.cos(a) * 0.9, 2.5 + i * 0.1, Math.sin(a) * 0.9)], [r * 0.5, 0.03], 4); }
   }
   return c.done();
+}
+/** The leaves of a broad tree or a fir of size 1: two shapes of each broad one. */
+function crown(kind: Tree, level: number, shape: number): THREE.BufferGeometry {
+  const [low, high, wide] = TREES[kind].crown;
+  if (kind === 'pine') return spire(low, high, wide, [6, 4, 3][level]!, [16, 12, 8][level]!, 0.8, 5);
+  return round(low + (shape ? 0 : 0.15), high - (shape ? 0 : 0.3), wide * (shape ? 0.86 : 1), [6, 5, 3][level]!, level ? 0 : 1, 0.8, 3 + shape * 4, level === 2);
 }
 
 /** A weathered boulder of size 1, about 1.7 m wide and 0.9 m high. */
@@ -103,7 +96,7 @@ const lump = new THREE.MeshBasicMaterial();
 function shadow(kind: string): THREE.BufferGeometry {
   if (!(kind in TREES)) return new THREE.IcosahedronGeometry(1, 1).scale(0.85, 0.6, 0.8).translate(0, 0.2, 0);
   const { crown: [low, high, wide, narrow], trunk } = TREES[kind as Tree], plain = (g: THREE.BufferGeometry) => { const x = g.index ? g.toNonIndexed() : g; x.deleteAttribute('uv'); return x; };
-  const leaves = kind === 'pine' ? new THREE.CylinderGeometry(narrow * 0.7, wide * 0.85, high - low, 9).translate(0, (low + high) / 2, 0) : new THREE.IcosahedronGeometry(1, 1).scale(wide * 0.85, (high - low) / 2, wide * 0.85).translate(0, (low + high) / 2, 0);
+  const leaves = kind === 'pine' ? new THREE.CylinderGeometry(narrow * 0.7, wide * 0.85, high - low, 9).translate(0, (low + high) / 2, 0) : new THREE.IcosahedronGeometry(1, 0).scale(wide * 0.95, (high - low) / 2, wide * 0.85).translate(0, (low + high) / 2, 0);
   return mergeGeometries([plain(leaves), plain(new THREE.CylinderGeometry(trunk[2], trunk[2], high * 0.7, 5).translate(0, high * 0.35, 0))]);
 }
 
@@ -111,13 +104,14 @@ function shadow(kind: string): THREE.BufferGeometry {
 class Crowd {
   readonly levels: THREE.InstancedMesh[]; private at: THREE.Matrix4[]; private tint: THREE.Color[];
   private spots: Spot[]; private edges: [number, number];
-  constructor(g: THREE.Group, kind: string, shapes: THREE.BufferGeometry[], m: THREE.Material, spots: Spot[], low: number, edges: [number, number]) {
+  constructor(g: THREE.Group, kind: string | null, shapes: THREE.BufferGeometry[], m: THREE.Material, spots: Spot[], low: number, edges: [number, number]) {
     const rnd = dice(5 + spots.length); this.spots = spots; this.edges = edges;
     this.at = spots.map(p => new THREE.Matrix4().compose(p3(p.x, low, p.z), new THREE.Quaternion().setFromAxisAngle(p3(0, 1, 0), p.turn), p3(p.size, p.size, p.size)));
-    this.tint = spots.map(() => { const l = 0.75 + rnd() * 0.45; return new THREE.Color(l * (0.95 + rnd() * 0.2), l, l * (0.85 + rnd() * 0.2)); });
+    // Some young and yellow, some old and dark.
+    this.tint = spots.map(() => { const l = 0.7 + rnd() * 0.55, warm = rnd(); return new THREE.Color(l * (0.8 + warm * 0.55), l, l * (1.15 - warm * 0.5)); });
     this.levels = shapes.map(s => { const x = new THREE.InstancedMesh(s, m, spots.length); x.frustumCulled = false; x.receiveShadow = true; x.count = 0; x.setColorAt(0, this.tint[0]!); return x; });
-    const dark = new THREE.InstancedMesh(shadow(kind), lump, spots.length); this.at.forEach((q, i) => dark.setMatrixAt(i, q)); dark.frustumCulled = false; dark.layers.set(STILL);
-    g.add(...this.levels, dark);
+    g.add(...this.levels);
+    if (kind !== null) { const dark = new THREE.InstancedMesh(shadow(kind), lump, spots.length); this.at.forEach((q, i) => dark.setMatrixAt(i, q)); dark.frustumCulled = false; dark.layers.set(STILL); g.add(dark); }
   }
   sort(x: number, y: number, z: number, zoom: number) {
     const n = this.levels.map(() => 0);
@@ -129,7 +123,7 @@ class Crowd {
 /** Everything that grows or lies around a site. */
 export class Grove {
   readonly group = new THREE.Group();
-  private crowds: Crowd[] = []; private last = p3(1e9, 0, 0); private lastZoom = 0; private low: number;
+  private crowds: Crowd[] = []; private thinned: [THREE.InstancedMesh, number][] = []; private last = p3(1e9, 0, 0); private lastZoom = 0; private low: number;
   /** The grass around the camera, and where the camera may be for it to lie on the ground. */
   private turf: THREE.Object3D[] = []; private herbs: THREE.Object3D[] = []; private floor: Floor | null; aloft = false; private keep: ((x: number, z: number) => boolean) | null;
   constructor(site: Pick<Site, 'id' | 'surface'>, low: number, from: number, reach: number, more: number, grass: boolean, keep: ((x: number, z: number) => boolean) | null = null, woods: Spot[] = [], floor: Floor | null = null) {
@@ -137,28 +131,37 @@ export class Grove {
     // A temperate coast has no palms, and it has woods of its own.
     if (keep) for (const x of spots) if (x.name === 'tree') x.spots = [...x.spots.map(p => p.kind === 'palm' ? { ...p, kind: 'oak' as const } : p), ...woods];
     for (const { name, spots: all } of spots) {
-      if (name === 'tree') for (const kind of Object.keys(TREES) as Tree[]) { const mine = all.filter(p => p.kind === kind); if (mine.length) this.crowds.push(new Crowd(g, kind, [0, 1, 2].map(k => tree(kind, k)), material(kind === 'pine' ? 'needles' : kind === 'oak' ? 'leaf' : 'frond', dry, { sway: 0.012 }), mine, low, this.keep ? [22, 70] : [40, 130])); }
+      if (name === 'tree') for (const kind of Object.keys(TREES) as Tree[]) { const mine = all.filter(p => p.kind === kind); if (!mine.length) continue;
+        const edges: [number, number] = this.keep ? [22, 70] : [32, 100], wood = material(kind === 'palm' ? 'frond' : 'leaf', dry, { sway: 0.012 });
+        // Trunks or fronds, which also cast the shadow; then the crowns, in as many shapes as there are.
+        for (let shape = 0; shape < (kind === 'oak' ? 2 : 1); shape++) {
+          const some = kind === 'oak' ? mine.filter((_, i) => i % 2 === shape) : mine; if (!some.length) continue;
+          this.crowds.push(new Crowd(g, kind, [0, 1, 2].map(k => tree(kind, k, shape)), wood, some, low, edges));
+          if (kind !== 'palm') this.crowds.push(new Crowd(g, null, [0, 1, 2].map(k => crown(kind, k, shape)), canopy(dry, 0.012), some, low, edges));
+        } }
       if (name === 'rock') for (let s = 0; s < 3; s++) this.crowds.push(new Crowd(g, 'rock', [0, 1, 2].map(k => rock(s, k)), stone, all.filter((_, i) => i % 3 === s), low, [14, 60]));
-      if (name === 'shrub') g.add(...bushes(dry, all, low, !!keep));
+      if (name === 'shrub') for (const m of bushes(dry, all, low)) { g.add(m); this.thinned.push([m as THREE.InstancedMesh, all.length]); }
     }
     if (grass && site.surface !== 'dry_lakebed') { const map = chart(floor); this.turf = meadow(dry, low, floor, 1, map); g.add(...this.turf); if (floor) { this.herbs = undergrowth(low, map); g.add(...this.herbs); } }
   }
+  private detail = -1;
   /** `x, y, z`: the camera, in metres from the pad. `zoom`: how much closer things look than to the eye. */
   update(x: number, y: number, z: number, zoom: number) {
     // From high up neither can be told from the ground.
     const high = y - this.low - (this.floor?.(x, z) ?? 0); for (const t of this.turf) t.visible = high < 40; for (const t of this.herbs) t.visible = high < 90;
-    if (Math.hypot(this.last.x - x, this.last.y - y, this.last.z - z) < 6 + Math.abs(y) * 0.04 && Math.abs(zoom / this.lastZoom - 1) < 0.2) return;
-    this.last.set(x, y, z); this.lastZoom = zoom; for (const c of this.crowds) c.sort(x, y - this.low, z, this.aloft ? zoom * 2.5 : zoom);
+    const q = skin.uDetail.value;
+    if (q === this.detail && Math.hypot(this.last.x - x, this.last.y - y, this.last.z - z) < 6 + Math.abs(y) * 0.04 && Math.abs(zoom / this.lastZoom - 1) < 0.2) return;
+    this.detail = q; this.last.set(x, y, z); this.lastZoom = zoom;
+    // At the lower quality steps the plainer shapes come closer, and there are fewer bushes.
+    // A long lens does not bring all of the woods up to their finest shapes.
+    zoom = Math.max(zoom, 0.6) * ([2.6, 1.6, 1][q] ?? 1); for (const [m, all] of this.thinned) m.count = Math.ceil(all * ([0.5, 0.75, 1][q] ?? 1)); for (const c of this.crowds) c.sort(x, y - this.low, z, this.aloft ? zoom * 2.5 : zoom);
   }
 }
-/** Bunches of crossed pictures, a few faces each. */
-function bushes(dry: boolean, spots: Spot[], low: number, few = false): THREE.Object3D[] {
-  const sheets = few ? 2 : 4, wide = 1.5, tall = 1.15, rnd = dice(23);
-  const g = mergeGeometries(Array.from({ length: sheets * 2 }, (_, i) => new THREE.PlaneGeometry(wide, tall).translate(0, tall / 2 - tall * 0.07, 0).rotateY(i * Math.PI / sheets)));
-  // Each sheet has two faces, and all are lit from above like the ground, not like upright boards.
-  const n = g.attributes.normal!; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
-  const m = new THREE.InstancedMesh(g, material('bush', dry, { sway: 0.05 }), spots.length); m.frustumCulled = false; m.receiveShadow = true;
-  spots.forEach((p, i) => m.setMatrixAt(i, new THREE.Matrix4().compose(p3(p.x, low, p.z), new THREE.Quaternion().setFromAxisAngle(p3(0, 1, 0), p.turn), p3(p.size, p.size * (0.75 + rnd() * 0.5), p.size))));
+/** Bushes: a low heap of leaves. */
+function bushes(dry: boolean, spots: Spot[], low: number): THREE.Object3D[] {
+  const rnd = dice(23), g = lobed([[0, 0.38, 0, 0.62, 0.5], [0.42, 0.28, 0.2, 0.4, 0.36], [-0.3, 0.26, -0.33, 0.42, 0.34]], 1.1, 9, true);
+  const m = new THREE.InstancedMesh(g, canopy(dry, 0.03), spots.length); m.frustumCulled = false; m.receiveShadow = true;
+  spots.forEach((p, i) => { m.setMatrixAt(i, new THREE.Matrix4().compose(p3(p.x, low, p.z), new THREE.Quaternion().setFromAxisAngle(p3(0, 1, 0), p.turn), p3(p.size, p.size * (0.75 + rnd() * 0.5), p.size))); const l = 0.8 + rnd() * 0.6, warm = rnd(); m.setColorAt(i, new THREE.Color(l * (0.85 + warm * 0.5), l, l * (1.1 - warm * 0.4))); });
   const dark = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0).scale(0.6, 0.45, 0.6).translate(0, 0.35, 0), lump, spots.length); dark.instanceMatrix = m.instanceMatrix; dark.frustumCulled = false; dark.layers.set(STILL);
   return [m, dark];
 }
