@@ -14,20 +14,22 @@ const common = /* glsl */`
 #include <logdepthbuf_pars_vertex>
 float fleck_(float n) { return fract(sin(n * 91.3458) * 47453.5453); }`;
 const spray = common + /* glsl */`
-uniform vec3 uAt[${HITS}], uUp[${HITS}]; uniform vec4 uShape[${HITS}];  // half width, height of the column, age 0..1, turn of its pattern
+uniform vec3 uAt[${HITS}], uUp[${HITS}]; uniform vec4 uShape[${HITS}];  // half width, height of the column (under zero: a slow hit), age 0..1, turn of its pattern
 attribute float aFleck; varying vec2 vAt; varying float vShow, vOwn;
 void main() {
   int k = int(aFleck) / ${FLECKS}; float i = mod(aFleck, ${FLECKS}.0), n = aFleck + uShape[k].w;
-  float a = fleck_(n) * 6.2832, b = fleck_(n + 7.1), c = fleck_(n + 13.7), wide = uShape[k].x, tall = uShape[k].y, age = uShape[k].z;
-  bool column = i < ${FLECKS}.0 * .4;
+  float a = fleck_(n) * 6.2832, b = fleck_(n + 7.1), c = fleck_(n + 13.7), wide = uShape[k].x, tall = abs(uShape[k].y), age = uShape[k].z;
+  // A slow hit only throws a low ring and a few drops.
+  bool slow = uShape[k].y < 0.0, column = !slow && i < ${FLECKS}.0 * .35;
   // The crown leaps at once and spreads; the column follows from the hollow, climbs higher and falls back into it.
   float t = column ? clamp((age - .14 - .12 * b) / (.62 + .2 * c), 0.0, 1.0) : clamp(age / (.45 + .3 * c), 0.0, 1.0);
-  float out_ = column ? wide * .5 * sqrt(b) * (.4 + t) : wide * (.85 + .2 * b + (1.0 + 1.6 * b) * pow(t, .7));
-  float high = 4.0 * t * (1.0 - t) * tall * (column ? .25 + .75 * c * (1.0 - .5 * b) : (.16 + .55 * c * c) * (1.0 - .4 * b));
+  float out_ = column ? wide * .16 * sqrt(b) * (.5 + t) : wide * (.92 + .1 * b + (slow ? .9 : 1.1 + .7 * b) * pow(t, .7));
+  float high = 4.0 * t * (1.0 - t) * tall * (column ? .25 + .75 * c * (1.0 - .5 * b) : (.3 + .3 * c * c) * (1.0 - .2 * b));
   vec3 up = uUp[k], east = normalize(cross(up, vec3(0.0, 0.0, 1.0))), north = cross(east, up);
   vec3 p = uAt[k] + (east * cos(a) + north * sin(a)) * out_ + up * high;
-  vShow = t <= 0.0 || t >= 1.0 || age >= 1.0 ? 0.0 : smoothstep(0.0, .06, t) * (1.0 - smoothstep(.55, 1.0, t)) * (column ? .8 : .7);
-  float size = wide * (column ? .55 : .42) * (.35 + .9 * fleck_(n + 29.0)) * (.55 + 1.3 * t) * step(.001, vShow);
+  vShow = t <= 0.0 || t >= 1.0 || age >= 1.0 ? 0.0 : smoothstep(0.0, .06, t) * (1.0 - smoothstep(.55, 1.0, t)) * (column ? .55 : .5) * (slow && mod(i, 5.0) > 0.0 ? 0.0 : 1.0);
+  // Drops: small, so that one sees through the sheet of them.
+  float size = wide * (column ? .17 : .11) * (.35 + .9 * fleck_(n + 29.0)) * (.7 + .8 * t) * step(.001, vShow);
   vec4 mv = viewMatrix * vec4(p, 1.0);
   // Drawn out along its way up or down.
   vec2 along = (viewMatrix * vec4(up, 0.0)).xy; float steep = length(along); along = steep > .01 ? along / steep : vec2(0.0, 1.0);
@@ -46,7 +48,7 @@ void main() {
   #include <logdepthbuf_fragment>
   float soft = 1.0 - dot(vAt, vAt); if (soft <= 0.0) discard;
   // Torn into drops, not a round blot.
-  float a = soft * vShow * smoothstep(.2, .66, speck(vAt * 3.5 + vOwn) * .65 + speck(vAt * 9.0 - vOwn) * .35 + soft * .18);
+  float a = soft * vShow * smoothstep(.2, .66, speck(vAt * 2.5 + vOwn) * .65 + speck(vAt * 7.0 - vOwn) * .35 + soft * .35);
   if (a < .01) discard;
   gl_FragColor = vec4(uLight * (.9 + .1 * vAt.y), a);
   #include <tonemapping_fragment>
@@ -55,10 +57,11 @@ void main() {
 
 const rings = common + /* glsl */`
 uniform vec3 uAt[${HITS + RESTS}], uUp[${HITS + RESTS}]; uniform vec4 uShape[${HITS + RESTS}];  // half length, half width, turn, age (splash) or -1 (floating)
-attribute float aRing; varying vec2 vAt; varying vec3 vHalf; varying float vOwn;
+attribute float aRing; varying vec2 vAt; varying vec3 vHalf; varying float vOwn, vSlow;
 void main() {
   int k = int(aRing); vec4 s = uShape[k];
   float reach = s.w < 0.0 ? s.x + max(s.y * 3.0, 3.0) : s.x * 6.0;
+  vSlow = s.w < 0.0 ? 0.0 : s.z;
   vec3 up = uUp[k], east = normalize(cross(up, vec3(0.0, 0.0, 1.0))), north = cross(east, up);
   vec3 ahead = east * cos(s.z) - north * sin(s.z), side = east * sin(s.z) + north * cos(s.z);
   float on = step(.001, s.x);
@@ -67,7 +70,7 @@ void main() {
   #include <logdepthbuf_vertex>
 }`;
 const water = /* glsl */`
-uniform vec3 uLight; uniform float uTime; varying vec2 vAt; varying vec3 vHalf; varying float vOwn;
+uniform vec3 uLight; uniform float uTime; varying vec2 vAt; varying vec3 vHalf; varying float vOwn, vSlow;
 #include <logdepthbuf_pars_fragment>
 float speck(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + 1.0, vec2(127.1, 311.7)))) * 43758.5453);
@@ -84,10 +87,12 @@ void main() {
     a = (foam * .85 + ripple) * (1.0 - smoothstep(far * 2.0, max(wide * 3.0, 3.0), d));
   } else {
     // A churned patch where it struck, and a ring running out from it.
-    float r = length(vAt), front = len * (1.2 + 4.4 * sqrt(age));
+    // Never a true circle.
+    float r = length(vAt), front = len * (1.2 + 4.4 * sqrt(age)) * (.88 + .24 * speck(vAt / max(r, .001) * 4.0 + vOwn * 3.0));
     float patch_ = (1.0 - smoothstep(len * .7, len * (1.6 + 1.6 * age), r)) * smoothstep(.3, .8, lace * .5 + torn * .7);
     float ring = exp(-pow((r - front) / (len * (.18 + .3 * age)), 2.0)) * smoothstep(.2, .8, lace * .4 + torn * .6 + .2);
-    a = max(patch_, ring * .8) * smoothstep(0.0, .06, age) * (1.0 - smoothstep(.45, 1.0, age));
+    // A slow hit leaves hardly any churned water, only its ring.
+    a = max(patch_ * (1.0 - .85 * vSlow), ring * (.8 - .3 * vSlow)) * smoothstep(0.0, .06, age) * (1.0 - smoothstep(.45, 1.0, age));
   }
   if (a < .01) discard;
   gl_FragColor = vec4(uLight * .92, min(a, .92));
@@ -102,7 +107,7 @@ function quads(count: number, name: string): THREE.InstancedBufferGeometry {
   return g;
 }
 
-interface Hit { at: V3; wide: number; tall: number; age: number; lasts: number; seed: number }
+interface Hit { at: V3; wide: number; tall: number; age: number; lasts: number; seed: number; slow: boolean }
 interface Rest { at: V3; length: number; width: number; turn: number }
 
 export class Splash {
@@ -138,8 +143,8 @@ export class Splash {
   /** Something strikes the water at `at`: how big it is, m, and how fast it came, m/s. */
   hit(at: V3, size_m: number, speed_m_s: number) {
     const size = Math.max(size_m, .3), speed = Math.max(speed_m_s, 0);
-    const tall = Math.min(size * (.4 + speed / 18) + speed * speed / 90, 140), wide = Math.min(size * (.55 + speed / 220), 40);
-    this.hits[this.nextHit] = { at: { ...at }, wide, tall, age: 0, lasts: Math.min(Math.max(2 * Math.sqrt(2 * tall / G), 1.8), 3.2), seed: this.rnd() * 100 };
+    const slow = speed < 10, tall = slow ? size * (.1 + speed * .03) : Math.min(size * (.4 + speed / 18) + speed * speed / 90, 140), wide = Math.min(size * (.55 + speed / 220), 40);
+    this.hits[this.nextHit] = { at: { ...at }, wide, tall, slow, age: 0, lasts: Math.min(Math.max(2 * Math.sqrt(2 * tall / G), 1), slow || tall < 10 ? 2 : 3.2), seed: this.rnd() * 100 };
     this.nextHit = (this.nextHit + 1) % HITS;
   }
   /** Something floats there: its length and width on the water, m, and the way it points, radians from +x towards +z.
@@ -158,7 +163,7 @@ export class Splash {
     let flying = false, lying = false;
     this.hits.forEach((h, k) => {
       if (h) { h.age += dt / h.lasts; if (h.age >= 1.35) this.hits[k] = h = null; }
-      this.drops.uShape.value[k]!.set(h?.wide ?? 0, h?.tall ?? 0, h ? h.age : 1, h?.seed ?? 0); this.flat.uShape.value[k]!.set(h?.wide ?? 0, h?.wide ?? 0, 0, h ? Math.min(h.age / 1.35, 1) : 0);
+      this.drops.uShape.value[k]!.set(h?.wide ?? 0, h ? h.slow ? -h.tall : h.tall : 0, h ? h.age : 1, h?.seed ?? 0); this.flat.uShape.value[k]!.set(h?.wide ?? 0, h?.wide ?? 0, h?.slow ? 1 : 0, h ? Math.min(h.age / 1.35, 1) : 0);
       if (!h) return; flying ||= h.age < 1; lying = true; place(this.drops, k, h.at); place(this.flat, k, h.at);
     });
     this.rests.forEach((r, k) => {

@@ -326,3 +326,12 @@ measured ground takes none.
   row of trees against the wind, many faint tracks. Fallen blocks of red rock at the cliffs' feet, little dry scrub.
 - **Air**: at these two the haze over the measured square is halved, with a warm tint of dust in the red valley; towards
   the square's edge it is the sky's air again, so that no edge shows from high up.
+
+## Light shafts, sheen and splashes (2026-12-28)
+
+- At quality 2 faint shafts stream from where the Sun stands in the picture, cut by whatever is before the sky. A
+  quarter-size pass, only when the Sun is in or near the picture and there is air (`post.ts`).
+- Cloth, leaves and grass catch a little more light where they are seen at a slant (`fuzz` in `dress`). Nothing on metal.
+  The parachute models and the windsock get it by their cloth materials; a cloth made in code takes `dress(m, { fuzz: .9 })`.
+- A splash is a thin ring of small drops, see-through, then a narrow column. Under 10 m/s only a low ring and a few drops,
+  gone within 2 s.
