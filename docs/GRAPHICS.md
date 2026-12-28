@@ -363,10 +363,10 @@ The amounts in each water are chosen as typical values, not measured at the plac
 | Florida shelf | 0.8 | 0.05 | 0.004 |
 | Ponds | 20 | 1.5 | 0.03 |
 
-Clear ocean comes out dark navy when looked into. What makes the far sea pale is the sky in it, and from high up the air.
+Off the cliffs the water goes over into mostly ocean water as it deepens. Clear ocean comes out dark navy when looked into. What makes the far sea pale is the sky in it, and from high up the air.
 
 **Depth.** There is no measured sea floor. **The depth is invented** from the distance to the shore (off Kauai a shallow
-flat of about 150 m with channels, then steeply down; steeper under the cliffs, gentle in Florida). The distance to the
+flat of about 150 m with channels, then steeply down; a 60 m shelf under the invented cliffs and round the stacks, gentle in Florida). The distance to the
 shore comes from the measured heights. Sand and reef on the bed are made up too, with brightness rounded from
 Hochberg et al. 2003. Light goes down and up along the bent ray (Snell, index 1.34) and fades by Beer and Lambert,
 R = R_deep + (bed - R_deep) x exp(-(a + bb) x path), as in Maritorena, Morel and Gentili 1994.

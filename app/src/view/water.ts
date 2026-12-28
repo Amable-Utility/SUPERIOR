@@ -88,7 +88,6 @@ vec2 waves_(vec2 p, vec2 view, float dy, float foot, float mss, vec2 wind, vec2 
     // Deep water: the square of the turning rate is g times the wave number.
     float ph = k * dot(way, p) - sqrt(9.81 * k) * uTime + (bend - .5) * (i == 0 ? 5.0 : 9.0);
     slope += way * steep * keep * cos(ph);
-    wh_ += steep * keep / k * sin(ph);
     rough_ -= steep * steep * .5 * keep * keep;
   }
   for (int i = 0; i < 10; i++) {
@@ -149,7 +148,9 @@ vec3 sea_(vec3 p, vec3 up, vec3 d, float t, int kind, float depth, float tone, f
 
   // Under the surface. Light bends at it (Snell, index 1.34), so both ways through the water are fairly steep.
   float cs_ = sqrt(1.0 - (1.0 - muS * muS) / 1.7956), cv_ = sqrt(1.0 - (1.0 - cv * cv) / 1.7956);
-  vec3 a = WA[kind], bb = WB[kind], deep = .33 * bb / a * 3.1416 / 3.6;
+  // Off the cliffs the rich water by the shore gives way to the clearer, bluer water of the open sea.
+  float out_ = kind == 1 ? .8 * smoothstep(6.0, 45.0, depth) : 0.0;
+  vec3 a = mix(WA[kind], WA[0], out_), bb = mix(WB[kind], WB[0], out_), deep = .33 * bb / a * 3.1416 / 3.6;
   vec3 body = deep;
   if (depth < 60.0) {
     // The bed lies where the bent ray meets it: it shifts against the surface as the eye moves.
@@ -170,7 +171,7 @@ vec3 sea_(vec3 p, vec3 up, vec3 d, float t, int kind, float depth, float tone, f
   // Sunlight through the thin tops of waves, strongest looking towards a low Sun. An approximation of our own.
   if (uOct > 3 && wh_ > 0.0) {
     float toward = max(dot(view, normalize(uSun.xz + vec2(1e-5))), 0.0); toward *= toward * toward;
-    col += sunny * exp(-a * 4.0) * bb / (a + bb) * smoothstep(.05, .75, wh_) * (.04 + .5 * toward * (1.0 - .7 * max(muS, 0.0))) * (1.0 - F) * smoothstep(-.02, .1, muS);
+    col += sunny * exp(-a * 4.0) * bb / (a + bb) * smoothstep(.15, .9, wh_) * clamp(dot(slope, view) * 5.0, 0.0, 1.0) * (.03 + .3 * toward * (1.0 - .7 * max(muS, 0.0))) * (1.0 - F) * smoothstep(-.02, .1, muS);
   }
   col += mirror * F + glint * (1.0 - .6 * high_);
 
