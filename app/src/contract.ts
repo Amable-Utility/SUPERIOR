@@ -76,6 +76,8 @@ export interface Site {
   altitude_m: number;
   rail_length_m: number;
   surface: string;
+  /** Scenery of its own, drawn in place of the plain ground of its kind. */
+  scenery?: 'cliffs';
 }
 
 export interface Path {

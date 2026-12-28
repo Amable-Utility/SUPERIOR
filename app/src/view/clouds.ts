@@ -13,6 +13,8 @@ export const puffs = {
   uDrift: { value: new THREE.Vector2() },
   /** How thick the mist is on the ground, 1/m. */
   uMist: { value: 0 },
+  /** Sea haze lying over a coast, 1/m. */
+  uMurk: { value: 0 },
   /** The camera, from the ground at the pad. */
   uAirAt: { value: new THREE.Vector3() }, uAirBlue: { value: new THREE.Vector3() },
 };
@@ -38,7 +40,7 @@ void main() {
 }
 
 export const cloudGlsl = /* glsl */`
-uniform highp sampler3D uPuff; uniform float uVol, uMist; uniform vec2 uDrift; uniform vec3 uAirAt, uAirBlue;
+uniform highp sampler3D uPuff; uniform float uVol, uMist, uMurk; uniform vec2 uDrift; uniform vec3 uAirAt, uAirBlue;
 const float LOW_ = ${CLOUDS[0]}.0, HIGH_ = ${CLOUDS[1]}.0, THICK_ = .022;
 /** How thick the cloud is here, 0 to 1. p: metres from the pad, y above the ground. */
 float cloud_(vec3 p, bool fine) {
@@ -63,8 +65,12 @@ vec3 veil_(vec3 col, vec3 way, vec3 sun, vec3 glow) {
     if (much > .002 && uMist < .0004) thick += much; else if (much > .002) { vec3 q = uAirAt + way * min(1.0, 160.0 / t); q.xz -= uDrift; thick += much * (.35 + 1.3 * textureLod(uPuff, q / vec3(420.0, 160.0, 420.0), 0.0).b); }
   }
   if (uVol > .5 && a > LOW_ - 400.0 && a < HIGH_ + 400.0) thick += THICK_ * .5 * min(t, 900.0) * (cloud_(uAirAt + way * min(.2, 60.0 / t), false) + cloud_(uAirAt + way * min(.7, 300.0 / t), false));
-  if (thick <= 0.0) return col;
-  float T = exp(-thick);
-  return col * T + (1.0 - T) * (glow * (.03 + .045 / pow(1.36 - 1.2 * cs, 1.5)) + uAirBlue * .30);
+  if (thick > 0.0) { float T = exp(-thick); col = col * T + (1.0 - T) * (glow * (.03 + .045 / pow(1.36 - 1.2 * cs, 1.5)) + uAirBlue * .30); }
+  // Haze off the sea: nothing close by, then every row of hills paler and bluer than the one before.
+  if (uMurk > 0.0) {
+    const float H = 420.0; float T = exp(-uMurk * max(min(t, 30000.0) - 500.0, 0.0) * (abs(b - a) < 1.0 ? exp(-a / H) : H * (exp(-a / H) - exp(-b / H)) / (b - a)));
+    col = col * T + (1.0 - T) * (glow * (.02 + .028 / pow(1.36 - 1.2 * cs, 1.5)) + uAirBlue * vec3(.36, .46, .62));
+  }
+  return col;
 }
 `;

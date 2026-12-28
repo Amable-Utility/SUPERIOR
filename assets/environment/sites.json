@@ -42,6 +42,17 @@
    "provenance": "published: PSAS LV4 trajectory start point; altitude from the PSAS LV3.1 simulation"
   },
   {
+   "id": "cliff_coast",
+   "name": "Cliff coast (invented)",
+   "latitude_deg": 39.6,
+   "longitude_deg": 142.0,
+   "altitude_m": 35,
+   "rail_length_m": 9.8,
+   "surface": "coast",
+   "provenance": "estimated: not a real launch site; a mid-latitude east-facing coast with invented scenery",
+   "scenery": "cliffs"
+  },
+  {
    "id": "sea_level_test",
    "name": "Sea-level reference pad",
    "latitude_deg": 0.0,

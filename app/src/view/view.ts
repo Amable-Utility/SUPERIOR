@@ -77,7 +77,7 @@ export class View {
     const r = this.renderer; this.pictures = new Pictures(r, this.scene);
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = this.light.exposure; drawSkins(r);
     r.shadowMap.enabled = true; r.localClippingEnabled = true;
-    this.sky = new Sky(() => this.redraw()); this.hills = new Hills(this.sky); this.hills.onReady = () => this.redraw(); this.space = new Space(this.sky);
+    this.sky = new Sky(() => this.redraw()); this.place.setSky(this.sky); this.hills = new Hills(this.sky); this.hills.onReady = () => this.redraw(); this.space = new Space(this.sky);
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048);
     // The map is made again only when what it shows has changed.
     this.sun.shadow.autoUpdate = false; this.sun.shadow.camera.layers.set(SHADOW);
@@ -113,10 +113,19 @@ export class View {
     this.redraw();
   }
 
+  /** Which way the camera looks on arrival. On the cliff coast: along it, with the sea to the left. */
+  private facing = 'plain';
+  private face(site: Site) {
+    const kind = site.scenery ?? 'plain'; if (kind === this.facing) return; this.facing = kind;
+    this.yaw = kind === 'cliffs' ? 3.55 : 0.6; this.pitch = kind === 'cliffs' ? 0.17 : 0.08;
+  }
+  /** How far the drawn ground lies above the level ground that the flight core knows. */
+  private drawn(x: number, z: number) { return this.facing === 'cliffs' && !this.flyer ? this.place.floor(x, z) : this.hills.at(x, z); }
   /** Where on Earth this is, for the sun and the ground. */
   private stand(site: Site) {
+    this.face(site);
     this.axes = padAxes(site.latitude_deg, site.longitude_deg); this.latitude = site.latitude_deg; this.surface = site.surface;
-    this.sky.setSurface(site.surface); skin.uDust.value.set(...(DUST[site.surface] ?? DUST.concrete!)); this.lit = ''; this.turnSun(); void this.hills.set(site);
+    this.sky.setSurface(site.scenery ?? site.surface); skin.uDust.value.set(...(DUST[site.surface] ?? DUST.concrete!)); this.lit = ''; this.turnSun(); void this.hills.set(site);
   }
   setTime(t: TimeOfDay) { this.time = t; saveTime(t); this.turnSun(); this.redraw(); }
   private turnSun() { this.sunDir = sunAt(this.latitude, this.time); this.place.shade.stale(); this.field.shade.stale(); this.lit = this.shaded = ''; }
@@ -132,7 +141,7 @@ export class View {
     if (on) { await this.field.set(site); this.redraw(); }
   }
   /** After the field: the pad's own ground and light again. */
-  backToPad(site: Site) { void this.setField(null, null); this.stand(site); this.mode = 'orbit'; this.yaw = 0.6; this.pitch = 0.08; this.frame(true); }
+  backToPad(site: Site) { void this.setField(null, null); this.stand(site); this.mode = 'orbit'; this.facing = ''; this.face(site); this.frame(true); }
 
   /** Show the whole rocket on the pad. */
   frame(jump = false) {
@@ -252,7 +261,8 @@ export class View {
   /** The pad stands above the ground around it. A body coming down needs that height back before it lands. */
   private sunk(b: BodyPose, groundY: number): number {
     const k = b.landing || b.down ? 1 : b.velocity.y < 0 && !b.engine_on ? 1 - smooth(20, 400, b.position.y) : 0;
-    return -groundY * k * (1 - smooth(1500, 6000, len(b.position)));
+    // On the cliff coast the drawn ground also differs from the core's: the sea below it, the hills above.
+    return (-groundY * (1 - smooth(1500, 6000, len(b.position))) - (this.facing === 'cliffs' ? this.place.floor(b.position.x, b.position.z) : 0)) * k;
   }
   private settle(b: BodyPose, groundY: number): BodyPose {
     const low = (p: V3) => v(p.x, p.y - by, p.z), by = this.sunk(b, groundY);
@@ -293,7 +303,7 @@ export class View {
         }
         if (this.swing) { const k = calm.matches ? 1 : 1 - Math.exp(-this.step * 4); this.yaw += (this.swing.yaw - this.yaw) * k; this.pitch += (this.swing.pitch - this.pitch) * k; }
         this.ruin = this.ruin && len(sub(mid, this.ruin)) < 1e3 ? mix(this.ruin, mid, 0.15) : mid; target = this.ruin;
-        centre = add(b.landing.ground, up, -EARTH_R - this.hills.at(b.landing.ground.x, b.landing.ground.z));
+        centre = add(b.landing.ground, up, -EARTH_R - this.drawn(b.landing.ground.x, b.landing.ground.z));
       } else { this.ruin = this.swing = null; centre = add(centre, up, this.sunk(b, groundY)); }
       if (this.mode === 'orbit') target = v(0, this.look, 0);
     } else this.mid = this.canopy = 0;
@@ -326,6 +336,7 @@ export class View {
 
     if (this.place.arm) this.place.arm.rotation.y += ((m ? 1.9 : 0) - this.place.arm.rotation.y) * (calm.matches ? 1 : 0.03);
     this.rocket.pose(m?.bodies ?? null, o);
+    if (this.place.vapour) this.place.vapour.visible = !m || m.time_s < 0.5;
     const under = b?.landing?.ground; this.shadowed.visible = !!under;
     if (under) { this.shadowed.position.set(under.x - o.x, under.y - o.y, under.z - o.z); this.shadowed.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(up.x, up.y, up.z)); this.shadowed.scale.setScalar((l?.length_m || 20) * 12); }
     this.place.group.position.set(-o.x, -o.y, -o.z);
@@ -355,7 +366,7 @@ export class View {
   /** Point the camera, never from under the ground, and tell the sky about it. Gives the camera's place from the target and its height. */
   private shoot(eye: V3, target: V3, camUp: V3, up: V3, centre: V3, lowest: number, fov: number, near: number, groundY: number, time: number): [V3, number] {
     const high = len(sub(eye, centre)) - EARTH_R, cam = this.camera;
-    const floor = lowest + this.hills.at(eye.x, eye.z); if (high < floor) eye = add(eye, up, floor - high);
+    const floor = lowest + this.drawn(eye.x, eye.z); if (high < floor) eye = add(eye, up, floor - high);
     const above = sub(eye, centre), H = Math.max(len(above) - EARTH_R, 0.2), r = unit(above), e = sub(eye, target);
     this.origin = target;
     cam.fov = fov; cam.near = near; cam.far = Math.max(3e4, this.dist * 60) + (this.mode === 'ground' ? len(e) * 1.5 : 0);
@@ -383,7 +394,7 @@ export class View {
     u.uBlue.value.set(...l.sky); air.uAirBlue.value.set(...l.sky);
     for (const s of [this.place.shade, this.field.shade]) { s.light(l.share); s.glow.value.set(...l.sun).multiplyScalar(Math.max(dot(up, this.sunDir), 0)).add(u.uBlue.value).multiplyScalar(1 / Math.PI); }
     this.shadowed.material.opacity = veil(l.share);
-    this.fire.lit(l.white); this.drone.lit(l.white);
+    this.fire.lit(l.white); this.drone.lit(l.white); this.place.lit(l.white);
     if (jump) this.renderer.toneMappingExposure = l.exposure;
     this.capture = jump ? 'now' : 'steps';
   }

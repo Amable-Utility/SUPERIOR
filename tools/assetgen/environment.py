@@ -221,9 +221,10 @@ def surfaces():
 
 
 def sites():
-    def s(i, name, lat, lon, alt, rail, ground, prov):
+    def s(i, name, lat, lon, alt, rail, ground, prov, scenery=None):
         return {"id": i, "name": name, "latitude_deg": lat, "longitude_deg": lon,
-                "altitude_m": alt, "rail_length_m": rail, "surface": ground, "provenance": prov}
+                "altitude_m": alt, "rail_length_m": rail, "surface": ground, "provenance": prov,
+                **({"scenery": scenery} if scenery else {})}
     return {"schema": "superior/sites@1", "sites": [
         s("lc_39a", "Launch Complex 39A, Florida", 28.6082, -80.6041, 3, 1.0, "coast",
           "commonly quoted coordinates, not checked against a source this time"),
@@ -234,6 +235,8 @@ def sites():
         s("spaceport_america", "Spaceport America area, New Mexico", 32.940664, -106.921705,
           1401, 9.8, "desert_soil",
           "published: PSAS LV4 trajectory start point; altitude from the PSAS LV3.1 simulation"),
+        s("cliff_coast", "Cliff coast (invented)", 39.6, 142.0, 35, 9.8, "coast",
+          "estimated: not a real launch site; a mid-latitude east-facing coast with invented scenery", "cliffs"),
         s("sea_level_test", "Sea-level reference pad", 0.0, 0.0, 0, 9.8, "concrete",
           "estimated: synthetic site for regression tests")]}
 

@@ -60,7 +60,7 @@ vec3 haze_(vec3 col, vec3 way) {
   vec3 br = vec3(5.8e-6, 13.5e-6, 33.1e-6) * much.x, all = br + 5.0e-6 * much.y, T = exp(-all);
   vec3 S = uAirSun * (br * .0597 * (1.0 + cs * cs) + 5.0e-6 * much.y * .0597 * .3759 * (1.0 + cs * cs) / pow(1.6241 - 1.58 * cs, 1.5) / .5) + br * uAirDim;
   col = col * T + S * (1.0 - T) / max(all, vec3(1e-7));
-  return uVol > .5 || uMist > 0.0 ? veil_(col, way, uAirTo, uAirSun) : col;
+  return uVol > .5 || uMist > 0.0 || uMurk > 0.0 ? veil_(col, way, uAirTo, uAirSun) : col;
 }
 `;
 

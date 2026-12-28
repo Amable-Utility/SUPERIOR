@@ -129,17 +129,20 @@ class Crowd {
 export class Grove {
   readonly group = new THREE.Group();
   private crowds: Crowd[] = []; private last = p3(1e9, 0, 0); private lastZoom = 0; private low: number;
-  constructor(site: Pick<Site, 'id' | 'surface'>, low: number, from: number, reach: number, more: number, grass: boolean) {
-    this.low = low; const dry = site.surface !== 'coast', g = this.group, spots = spotsAt(site, from, reach, more).map(x => ({ ...x, spots: x.spots.filter(p => !(p.x < 0 && Math.abs(p.z) < 34 && from > 40)) }));
+  /** The grass around the camera, and where the camera may be for it to lie on the ground. */
+  private turf: THREE.Object3D[] = []; private keep: ((x: number, z: number) => boolean) | null;
+  constructor(site: Pick<Site, 'id' | 'surface'>, low: number, from: number, reach: number, more: number, grass: boolean, keep: ((x: number, z: number) => boolean) | null = null) {
+    this.low = low; this.keep = keep; const dry = site.surface !== 'coast', g = this.group, spots = spotsAt(site, from, reach, more).map(x => ({ ...x, spots: x.spots.filter(p => keep ? keep(p.x, p.z) : !(p.x < 0 && Math.abs(p.z) < 34 && from > 40)) }));
     for (const { name, spots: all } of spots) {
       if (name === 'tree') for (const kind of Object.keys(TREES) as Tree[]) { const mine = all.filter(p => p.kind === kind); if (mine.length) this.crowds.push(new Crowd(g, kind, [0, 1, 2].map(k => tree(kind, k)), material(kind === 'pine' ? 'needles' : kind === 'oak' ? 'leaf' : 'frond', dry, { sway: 0.012 }), mine, low, [40, 130])); }
       if (name === 'rock') for (let s = 0; s < 3; s++) this.crowds.push(new Crowd(g, 'rock', [0, 1, 2].map(k => rock(s, k)), stone, all.filter((_, i) => i % 3 === s), low, [14, 60]));
       if (name === 'shrub') g.add(...bunches('bush', dry, all, low));
     }
-    if (grass && site.surface !== 'dry_lakebed') { const rnd = dice(23), n = dry ? 900 : 5200; g.add(...bunches('grass', dry, Array.from({ length: n }, () => ({ x: (rnd() - 0.5) * AROUND, z: (rnd() - 0.5) * AROUND, turn: rnd() * 6, size: 0.6 + rnd() * 0.8 })), low)); }
+    if (grass && site.surface !== 'dry_lakebed') { const rnd = dice(23), n = dry ? 900 : keep ? 2600 : 5200; this.turf = bunches('grass', dry, Array.from({ length: n }, () => ({ x: (rnd() - 0.5) * AROUND, z: (rnd() - 0.5) * AROUND, turn: rnd() * 6, size: 0.6 + rnd() * 0.8 })), low); g.add(...this.turf); }
   }
   /** `x, y, z`: the camera, in metres from the pad. `zoom`: how much closer things look than to the eye. */
   update(x: number, y: number, z: number, zoom: number) {
+    if (this.keep) for (const t of this.turf) t.visible = this.keep(x, z);
     if (Math.hypot(this.last.x - x, this.last.y - y, this.last.z - z) < 6 && Math.abs(zoom / this.lastZoom - 1) < 0.2) return;
     this.last.set(x, y, z); this.lastZoom = zoom; for (const c of this.crowds) c.sort(x, y - this.low, z, zoom);
   }

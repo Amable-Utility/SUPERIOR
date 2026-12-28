@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { assetUrl } from '../kit.ts';
 import { drawPuffs } from './clouds.ts';
+import { SEA, coastGlsl } from './coastline.ts';
 import { air, hazeGlsl } from './light.ts';
 import { skin } from './surface.ts';
 
@@ -29,6 +30,7 @@ uniform bool uAll;               // seen as light for other things: without the 
 uniform sampler2D uDay, uMore;
 uniform mat3 uGal;                // pad axes to those of the Milky Way
 uniform float uEye;              // how far the camera's eye opens
+uniform float uSea;              // how far the sea lies below the ground at the pad
 uniform highp sampler2DArray uSkin; uniform float uDetail;
 uniform int uLand, uSteps, uOct, uWalk;
 uniform sampler2D uClouds, uShafts; uniform vec4 uPix2;
@@ -44,6 +46,7 @@ float noise(vec3 p) {
 }
 float fbm(vec3 p, int n) { float a = .5, s = 0.0; for (int i = 0; i < 6; i++) { if (i >= n) break; s += a * noise(p); p = p * 2.03 + 17.1; a *= .5; } return s / (1.0 - 2.0 * a * .5); }
 
+${coastGlsl}
 // Distance along the ray to a shell h above the ground. Written so that small heights keep their precision.
 float shell(float b, float h, bool far) {
   float c = (uH - h) / R * (2.0 + (uH + h) / R), d = b * b - c;
@@ -115,6 +118,17 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
     } else if (uLand == 2) {   // desert
       c = mix(vec3(.27, .185, .112), vec3(.38, .28, .18), big * .6 + mid * .4);
       c = mix(c, vec3(.12, .125, .06), smoothstep(.60, .74, mid) * .6);
+    } else if (uLand == 4) {   // the cliff coast: its land is drawn as a mesh, this is what lies beyond and beneath
+      float out_ = offshore_(p.xz);
+      // Only well inland: nearer the edge the mesh has cliffs, and sea below them.
+      here = 1.0 - smoothstep(-20.0, -14.0, inland_(p.xz));
+      c = mix(vec3(.030, .060, .018), vec3(.11, .13, .04), big * .7 + mid * .3);
+      shoal_ = near * exp(-max(out_, 0.0) / 38.0);
+      // Surf: a ragged band against the rocks, and streaks of it drifting out and back.
+      if (out_ > -4.0 && out_ < 140.0) {
+        float swell_ = sin(uTime * .8 + noise(vec3(p.xz / 40.0, 3.0)) * 6.0), lace = noise(vec3(p.xz / 7.0, uTime * .22)) * .6 + noise(vec3(p.xz / 1.9, uTime * .5)) * .4;
+        foam_ = near * smoothstep(.34, .72, lace + .55 * exp(-max(out_, 0.0) / (19.0 + 8.0 * swell_)) - .26 + .12 * smoothstep(.55, .8, noise(vec3(p.xz / 31.0, uTime * .05)))) * smoothstep(120.0, 10.0, out_);
+      }
     } else { here = 0.0; c = vec3(.3); }
     if (uDetail > 0.0 && foot < .35 && uLand < 3) {
       // Close by, real soil, sand, cracked mud or turf.
@@ -131,9 +145,13 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   }
   water = 1.0 - land;
   float mu = dot(up, uSun); vec3 sunny = sunlight(0.0, mu) * SUN * (uVol > .5 && uH < 30000.0 && !uAll ? mix(1.0, gaps_(p, uSun), smoothstep(500.0, 1800.0, away) * smoothstep(60000.0, 30000.0, away)) : 1.0), blue = uBlue * smoothstep(-.12, .1, mu);
-  vec3 sea = mix(mix(mix(vec3(.004, .018, .036), vec3(.007, .030, .046), rough), vec3(.05, .13, .12), shoal_), vec3(.62, .64, .64), foam_) * (sunny * max(mu, 0.0) + blue) / 3.1416;
+  vec3 deep_ = mix(vec3(.004, .018, .036), vec3(.007, .030, .046), rough), shallow = vec3(.05, .13, .12);
+  if (uLand == 4) { deep_ = mix(vec3(.005, .034, .048), vec3(.010, .058, .066), noise(vec3(p.xz / 260.0, 1.0)) * .7 + rough * .3); shallow = vec3(.030, .175, .150); }
+  vec3 sea = mix(mix(deep_, shallow, shoal_), vec3(.62, .64, .64), foam_) * (sunny * max(mu, 0.0) + blue) / 3.1416;
   // Small waves near by, a broad shine from afar.
   vec3 wave = vec3(noise(vec3(p.xz / 5.0, uTime * .6)) - .5, 0.0, noise(vec3(p.zx / 5.0, uTime * .5 + 9.0)) - .5) * .35 / (1.0 + foot * .5);
+  // A long swell from the open sea.
+  if (uLand == 4 && foot < 12.0) { float k = 1.0 - smoothstep(2.0, 12.0, foot); vec2 q = vec2(p.x * .9 + p.z * .44, p.z * .9 - p.x * .44) / vec2(13.0, 34.0); float a = noise(vec3(q.x + uTime * .22, q.y, 2.0)); wave += vec3(a - noise(vec3(q.x + uTime * .22 + .35, q.y, 2.0)), 0.0, a - noise(vec3(q.x + uTime * .22, q.y + .35, 2.0))) * .55 * k; }
   vec3 nn = normalize(up + wave);
   float graze = pow(1.0 - max(dot(-d, nn), 0.0), 5.0);
   vec3 shine = blue / 3.1416 * (1.0 + 1.4 * graze) * (.02 + .98 * graze) + sunny * .55 * (.02 + .98 * graze) * pow(max(dot(reflect(d, nn), uSun), 0.0), 90.0);
@@ -152,7 +170,7 @@ const fragment = groundGlsl + /* glsl */`
 void main() {
   vec3 d = normalize(vRay);
   float b = dot(d, uUp) * (1.0 + uH / R), muS = dot(uUp, uSun), cs = dot(d, uSun);
-  float tg = uH > .0 && b < 0.0 ? shell(b, 0.0, false) : -1.0;
+  float tg = uH > -uSea && b < 0.0 ? shell(b, -uSea, false) : -1.0;
   bool hit = tg > 0.0;
   float t1 = hit ? tg : shell(b, TOP, true), t0 = uH > TOP ? max(shell(b, TOP, false), 0.0) : 0.0;
   bool air = t1 > 0.0 && (uH < TOP || hit || shell(b, TOP, false) > 0.0);
@@ -239,7 +257,7 @@ void main() {
     vec4 c = texture2D(uClouds, gl_FragCoord.xy * uPix2.xy - .5 * uPix2.zw);
     col = col * (1.0 - c.a) + c.rgb;
   }
-  if (uMist > 0.0 || uVol > .5) col = veil_(col, d * (hit ? t1 : 9000.0), uSun, uAirSun);
+  if (uMist > 0.0 || uVol > .5 || uMurk > 0.0) col = veil_(col, d * (hit ? t1 : 9000.0), uSun, uAirSun);
   gl_FragColor = vec4(min(col, vec3(300.0)), 1.0);
 }`;
 
@@ -286,7 +304,7 @@ void main() {
   gl_FragColor = vec4((S / sum * Ta + Sa * (1.0 - Ta) / max(all, vec3(1e-7))) * a, a);
 }`;
 
-const lands: Record<string, number> = { coast: 0, dry_lakebed: 1, desert_soil: 2 };
+const lands: Record<string, number> = { coast: 0, dry_lakebed: 1, desert_soil: 2, cliffs: 4 };
 
 /** Drawn at its own, coarser size first, because it covers every pixel. Then laid behind everything else. */
 export class Sky {
@@ -305,7 +323,7 @@ export class Sky {
     uUp: { value: new THREE.Vector3(0, 1, 0) }, uSun: { value: new THREE.Vector3() }, uPad: { value: new THREE.Vector3() },
     uH: { value: 10 }, uPix: { value: 0.001 }, uTime: { value: 0 }, uFlat: { value: 0 }, uPlanet: { value: new THREE.Matrix3() },
     uBlue: { value: new THREE.Vector3() }, uAll: { value: false },
-    uDay: { value: null as THREE.Texture | null }, uMore: { value: null as THREE.Texture | null }, uGal: { value: new THREE.Matrix3() }, uEye: { value: 1 }, uLand: { value: 0 }, uSteps: { value: 14 }, uOct: { value: 5 }, uWalk: { value: 24 }, uClouds: { value: this.clouds.texture as THREE.Texture }, uShafts: { value: this.shafts.texture as THREE.Texture }, uPix2: { value: new THREE.Vector4() }, uSkin: skin.uSkin, uDetail: skin.uDetail, ...air,
+    uDay: { value: null as THREE.Texture | null }, uMore: { value: null as THREE.Texture | null }, uGal: { value: new THREE.Matrix3() }, uEye: { value: 1 }, uSea: { value: 0 }, uLand: { value: 0 }, uSteps: { value: 14 }, uOct: { value: 5 }, uWalk: { value: 24 }, uClouds: { value: this.clouds.texture as THREE.Texture }, uShafts: { value: this.shafts.texture as THREE.Texture }, uPix2: { value: new THREE.Vector4() }, uSkin: skin.uSkin, uDetail: skin.uDetail, ...air,
   };
   constructor(redraw: () => void) {
     const g = new THREE.BufferGeometry();
@@ -327,7 +345,8 @@ export class Sky {
   }
   /** The picture of the sky as it was drawn last. Stars look at it to see whether they can be seen. */
   get picture() { return this.target.texture; }
-  setSurface(surface: string) { this.u.uLand.value = lands[surface] ?? 3; }
+  /** `surface`: what the flight core lands on, or the kind of scenery where a site has its own. */
+  setSurface(surface: string) { const cliffs = surface === 'cliffs'; this.u.uLand.value = lands[surface] ?? 3; this.u.uSea.value = cliffs ? SEA : 0; air.uMurk.value = cliffs ? 9e-5 : 0; }
   quality(q: number) { this.u.uSteps.value = [8, 12, 16][q]!; this.u.uOct.value = [3, 4, 5][q]!; this.grain = [0.38, 0.7, 1][q]!; this.u.uWalk.value = [0, 14, 26][q]!; air.uVol.value = q ? 1 : 0; this.sun = q > 1; }
   /** Draw something small, and wipe out its grain. */
   private small(r: THREE.WebGLRenderer, camera: THREE.Camera, what: THREE.Scene, rough: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget) {
