@@ -35,7 +35,7 @@ export function glow(shader: { fragmentShader: string }) {
 export function canopy(dry = false, sway = 0): THREE.MeshStandardMaterial {
   const key = `${dry}${sway}`; let m = kept.get(key);
   if (m) return m;
-  m = new THREE.MeshStandardMaterial({ map: leaves(dry), roughness: 1, vertexColors: true }); dress(m, { sway, clean: true });
+  m = new THREE.MeshStandardMaterial({ map: leaves(dry), roughness: 1, vertexColors: true }); dress(m, { sway, clean: true, fuzz: 0.5 });
   const inner = m.onBeforeCompile, name = m.customProgramCacheKey();
   m.onBeforeCompile = (s, r) => {
     inner.call(m, s, r); glow(s);

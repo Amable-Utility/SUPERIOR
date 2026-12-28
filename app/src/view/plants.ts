@@ -94,7 +94,7 @@ let sprigLeaves: THREE.MeshStandardMaterial[] = [];
 export function sprigMaterial(dry: boolean): THREE.MeshStandardMaterial {
   let m = sprigLeaves[+dry];
   if (!m) {
-    m = sprigLeaves[+dry] = new THREE.MeshStandardMaterial({ map: paint('leaf', dry), alphaTest: 0.4, roughness: 1, side: THREE.DoubleSide, color: 0x929e8a }); dress(m, { sway: 0.012 });
+    m = sprigLeaves[+dry] = new THREE.MeshStandardMaterial({ map: paint('leaf', dry), alphaTest: 0.4, roughness: 1, side: THREE.DoubleSide, color: 0x929e8a }); dress(m, { sway: 0.012, fuzz: 0.4 });
     const inner = m.onBeforeCompile, name = m.customProgramCacheKey(), mine = m;
     m.onBeforeCompile = (s, r) => { inner.call(mine, s, r); glow(s); }; m.customProgramCacheKey = () => name + ' sprig';
   }

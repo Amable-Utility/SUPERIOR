@@ -87,7 +87,7 @@ float cell_(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.3
 float patch_(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3.0 - 2.0 * f); return mix(mix(cell_(i), cell_(i + vec2(1, 0)), f.x), mix(cell_(i + vec2(0, 1)), cell_(i + 1.0), f.x), f.y); }
 `;
 function material(dry: boolean, kind: Kind, around: number, map: THREE.Texture, drawn = false, land: THREE.Texture | null = null): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide, ...(drawn && { map: picture(), alphaTest: 0.3 }) }); dress(m, { sway: kind.sway, around_m: around, clean: true });
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide, ...(drawn && { map: picture(), alphaTest: 0.3 }) }); dress(m, { sway: kind.sway, around_m: around, clean: true, fuzz: 0.2 });
   const first = m.onBeforeCompile.bind(m), glsl = (c: number[]) => `vec3(${c.map(x => x.toFixed(3)).join()})`;
   // Foot, blade, and the dry tips that some patches have.
   const [foot, blade, tip, ground] = dry ? [[0.085, 0.066, 0.034], [0.3, 0.235, 0.115], [0.42, 0.34, 0.18], [0.32, 0.23, 0.145]] : [[0.036, 0.060, 0.015], [0.082, 0.128, 0.028], [0.17, 0.178, 0.066], [0.09, 0.11, 0.042]];
