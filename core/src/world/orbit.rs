@@ -72,6 +72,22 @@ impl World {
         Some(moon.ahead(&self.environment.planet, s.position, s.velocity, self.time(), longest_s))
     }
 
+    /// The Sun and the planets from the rocket. Axes as at the pad at lift-off: x east, y up, z south.
+    pub fn sky(&self) -> Option<Vec<crate::planets::Seen>> {
+        let mut all = self.environment.moon.as_ref()?.sky(self.bodies[0].state.position, self.time());
+        let c = &self.pad_compass;
+        let pad = |to: Vec3| crate::math::vec3(to.dot(c.east), to.dot(c.up), -to.dot(c.north));
+        for b in &mut all {
+            (b.to_m, b.pole, b.lit_from_sun) = (pad(b.to_m), pad(b.pole), pad(b.lit_from_sun));
+        }
+        Some(all)
+    }
+
+    /// Where the rocket is on the map of the planets, in Sun distances from the Sun.
+    pub fn on_map(&self) -> Option<Vec3> {
+        Some(self.environment.moon.as_ref()?.on_map(self.bodies[0].state.position, self.time()))
+    }
+
     /// What the lowest stage's engine would do now, in empty space.
     fn push(&self) -> Push {
         let b = &self.bodies[0];

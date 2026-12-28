@@ -1,4 +1,4 @@
-// Goals to fly for, from a first soft landing to the Moon. Any rocket may be used: only what the flight did counts.
+// Achievements, from a first soft landing to the Moon and beyond. Any rocket may earn them: only what the flight did counts.
 import type { Design, FlightEvent, Look, Program } from './contract.ts';
 import { fromPreset } from './store.ts';
 import { fresh } from './screens/make.ts';
@@ -16,6 +16,8 @@ export interface Outcome {
   /** Dropped stages that stand on the ground in one piece, and the speed of the fastest of them at touchdown. */
   back: { count: number; speed_m_s: number };
   round_moon: boolean;
+  /** Farthest from the ground so far. */
+  far_m: number;
   moon_m_s: number | null;
 }
 export interface Mission { id: string; name: string; text: string; help: string; design: () => Design; done: (o: Outcome) => boolean }
@@ -42,6 +44,12 @@ const hopper = (): Design => ({
   build: { loose: true, stages: [{ stack: ['capsule_lantern', 'tank_storable', 'engine_jasper'], surface: [{ part: 'own_hopperlegs', on: 1, offset_y_m: 0.05 }] }] },
   program: program({ rules: [{ when: [{ what: 'height_m', above: true, value: 500 }], act: { type: 'land' } }] }),
 });
+/** The large rocket with a lander for one in place of its crew ship. */
+export const farther = (): Design => {
+  const d = fromPreset('meridian'), rest = structuredClone(d.build.stages.slice(1)); rest[0]!.stack = ['adapter_320_700', ...rest[0]!.stack.slice(1)];
+  return { ...d, name: 'Meridian with a lander', own: [{ ...fresh('legs', 3.2, 'own_moonlegs'), name: 'Lander legs' }],
+    build: { ...d.build, stages: [{ stack: ['capsule_lantern', 'adapter_200_320', 'tank_storable', 'tank_storable', 'engine_topaz'], surface: [{ part: 'own_moonlegs', on: 3, offset_y_m: 0.05 }] }, ...rest] } };
+};
 /** A small rocket on a first stage that comes back. */
 const pair = (): Design => {
   const d = hopper(), top = fromPreset('first_flight').build.stages[0]!;
@@ -70,7 +78,8 @@ export const missions: Mission[] = [
   { id: 'orbit', name: 'Into orbit', text: 'Reach an orbit that stays above 150 km.', help: 'Tandem gets two people there.', design: () => fromPreset('tandem'), done: o => pad(o) && !!o.orbit && o.orbit.low_m >= 150_000 },
   { id: 'lander', name: 'Moon landing', text: 'From an orbit round the Moon, touch down at 4 m/s or slower.', help: 'Press Land here, or try it by hand.', design: lander, done: o => o.moon_m_s !== null && o.moon_m_s <= 4 },
   { id: 'round_moon', name: 'Round the Moon', text: 'Leave from Earth and enter an orbit round the Moon.', help: 'With Meridian: set the heading to the Moon on the Path screen. In orbit, choose Fly on, then To the Moon. When close, Stay at the Moon.', design: () => fromPreset('meridian'), done: o => pad(o) && o.round_moon },
-  { id: 'all_the_way', name: 'All the way', text: 'Leave from Earth and touch down on the Moon at 4 m/s or slower.', help: 'You need a rocket with a lander on top that still has propellant at the Moon.', design: () => fromPreset('meridian'), done: o => pad(o) && o.moon_m_s !== null && o.moon_m_s <= 4 },
+  { id: 'all_the_way', name: 'All the way', text: 'Leave from Earth and touch down on the Moon at 4 m/s or slower.', help: 'Meridian with a lander: heading to the Moon on the Path screen, then in orbit Fly on and To the Moon. Near it, Stay at the Moon. Drop the big stage, then Land here.', design: farther, done: o => pad(o) && o.moon_m_s !== null && o.moon_m_s <= 4 },
+  { id: 'leave', name: 'Leaving home', text: 'Get 1.5 million km away from the Earth, where the Sun takes over.', help: 'From an orbit, one long burn forward: about 3,300 m/s.', design: () => fromPreset('meridian'), done: o => o.start !== 'moon_orbit' && o.far_m > 1.5e9 },
 ];
 
 const upright = (q: Look['bodies'][0]['attitude_scene']) => 1 - 2 * (q.x * q.x + q.z * q.z) > 0.95;
@@ -87,6 +96,7 @@ export function outcome(d: Design, crew: number, looks: Look[], events: FlightEv
     landed: down?.type === 'touchdown' ? { speed_m_s: down.speed_m_s, away_m, whole: !events.some(e => e.type === 'broke' && !e.body) && !last.bodies[0]!.landing?.joints.some(j => j.broke), floats: down.water ? last.bodies[0]!.landing?.water !== 'sunk' : null, stands: !down.water && last.bodies[0]!.parachute === null && upright(last.bodies[0]!.attitude_scene) } : null,
     back: standing(last, events),
     round_moon: looks.some(l => { const o = l.bodies[0]!.telemetry?.moon?.orbit_m; return !!o && o[0] > 0 && o[1] > 0; }),
+    far_m: Math.max(0, ...looks.map(l => l.bodies[0]!.telemetry?.height_m ?? 0)),
     moon_m_s: moon?.type === 'moon_landing' ? moon.speed_m_s : null,
   };
 }

@@ -525,7 +525,38 @@ test('from an orbit round the Moon to its ground, by itself', async () => {
   assert.fail('it never came down');
 });
 
-test('missions: the suggested rockets can do them, and not by standing still', async () => {
+/** Up to an orbit with the heading to the Moon, then on by hand. */
+async function moonship() {
+  const { missions, outcome } = await vite.ssrLoadModule('/src/missions.ts') as typeof import('../src/missions.ts');
+  const s = new shop.Store(core, missions.find(m => m.id === 'all_the_way')!.design()); await s.refresh(); assert.deepEqual(s.facts.problems, []); assert.ok(!s.design.build.loose);
+  const app = { core, store: s } as unknown as import('../src/main.ts').App, azimuth = (await core.moonHeading(flight.request(app).site))!; await s.edit('heading', d => { d.azimuth_deg = azimuth; });
+  const q = flight.request(app); await s.setPath('test', (await core.estimate({ build: q.build, site: q.site, limit_g: s.design.limit_g, azimuth_deg: azimuth, goal: s.design.goal })).path);
+  let l = await core.launch('live', flight.request(app)); const looks = [l], events = [...l.events];
+  const go = async (seconds: number, step = 60) => { for (let t = 0; t < seconds && !l.bodies[0]!.down; t += step) { l = await core.run('live', Math.min(step, seconds - t)); looks.push(l); events.push(...l.events); } return l; };
+  await core.command('live', { type: 'ignite' }); for (let i = 0; i < 700 && !l.in_orbit; i++) await go(2, 2);
+  assert.ok(l.in_orbit); await core.command('live', { type: 'fly_on' }); await go(5, 5);
+  return { go, done: () => { const o = outcome(s.design, 1, looks, events, 0); return missions.filter(m => m.done(o)).map(m => m.id); } };
+}
+
+test('from the pad to the ground of the Moon', async () => {
+  const { go, done } = await moonship(), trip = (await core.moonTrip('live'))!;
+  await core.command('live', { type: 'point', to: 'forward' }); await go(trip.wait_s); await core.command('live', { type: 'boost', by_m_s: trip.by_m_s });
+  let l = await go(900); for (let i = 0; i < 1500 && !l.bodies[0]!.telemetry!.moon!.orbit_m; i++) l = await go(300, 300);
+  const stay = (await core.moonStay('live'))!; await core.command('live', { type: 'point', to: 'backward' }); await go(stay.wait_s); await core.command('live', { type: 'boost', by_m_s: stay.by_m_s }); await go(600);
+  assert.ok(done().includes('round_moon'));
+  await core.command('live', { type: 'stage' }); await go(20, 1); await core.command('live', { type: 'land' }); l = await go(20_000, 10);
+  assert.ok(l.bodies[0]!.propellant_kg > 500); assert.ok(done().includes('all_the_way'), done().join());
+});
+
+test('away from the Earth, and the Sun and planets on the way', async () => {
+  const { go, done } = await moonship(); await core.command('live', { type: 'point', to: 'forward' }); await go(60); await core.command('live', { type: 'boost', by_m_s: 3300 }); await go(900);
+  const sky = (await core.sky('live'))!; assert.equal(sky.map(b => b.name).join(), 'Sun,Mercury,Venus,Mars,Jupiter,Saturn,Uranus,Neptune');
+  const { len } = await vite.ssrLoadModule('/src/view/math.ts') as typeof import('../src/view/math.ts'); assert.ok(Math.abs(len(sky[0]!.to_m) / 1.49e11 - 1) < 0.01);
+  await go(30 * 86400, 300); assert.ok(done().includes('leave'), done().join());
+  const at = (await core.onMap('live'))!, earth = (await core.solarSystem(30))[2]!.at_au; assert.ok(Math.hypot(at.x - earth.x, at.y - earth.y) > 0.01 && Math.abs(Math.hypot(at.x, at.y) - 1) < 0.05);
+});
+
+test('achievements: the suggested rockets can do them, and not by standing still', async () => {
   const { missions, outcome } = await vite.ssrLoadModule('/src/missions.ts') as typeof import('../src/missions.ts');
   const fly = async (d: import('../src/contract.ts').Design) => {
     const s = new shop.Store(core, d); await s.refresh(); const app = { core, store: s } as unknown as import('../src/main.ts').App, q = flight.request(app);
@@ -540,7 +571,7 @@ test('missions: the suggested rockets can do them, and not by standing still', a
     const m = missions.find(x => x.id === id)!, o = await fly((change ?? (d => d))(m.design()));
     assert.ok(m.done(o), `${id} ${JSON.stringify(o)}`);
   }
-  assert.equal(missions.filter(m => m.done({ start: 'pad', crew: 1, top_m: 0, felt_g: 1, orbit: null, landed: null, back: { count: 0, speed_m_s: 0 }, round_moon: false, moon_m_s: null })).length, 0);
+  assert.equal(missions.filter(m => m.done({ start: 'pad', crew: 1, top_m: 0, felt_g: 1, orbit: null, landed: null, back: { count: 0, speed_m_s: 0 }, round_moon: false, far_m: 0, moon_m_s: null })).length, 0);
 });
 
 test('the cliff coast: the sea lies where the picture has it', async () => {

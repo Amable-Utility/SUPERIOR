@@ -17,7 +17,8 @@ players need, never for code.
 ## Air on the rocket
 | What | Method | Source |
 |---|---|---|
-| The Moon's place and pull | Two-body ellipse from its state on the day; its pull less the pull on the Earth itself (third body) | Vallado, *Fundamentals of Astrodynamics*, ch. 8; mean radius and GM from the IAU and the DE440 ephemeris |
+| The Moon's place and pull | Its state on the day, carried on under the pull of Earth and Sun in steps of two hours (Runge-Kutta 4); its pull less the pull on the Earth itself (third body) | Vallado, *Fundamentals of Astrodynamics*, ch. 8; start from [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/); mean radius and GM from the IAU and the DE440 ephemeris |
+| The Sun and the planets | A slowly changing ellipse for each, with Kepler's equation; size, tilt, turning and gravity measured. Beyond 20,000 km from the Earth the Sun pulls too, beyond a million km the planets as well | [Approximate positions of the planets](https://ssd.jpl.nasa.gov/planets/approx_pos.html), Standish and Williams, table 1; [NASA planetary fact sheets](https://nssdc.gsfc.nasa.gov/planetary/factsheet/) |
 | Going to the Moon | Launch plane through the Moon's place on arrival; the burn is found by flying trial paths | our own search |
 | How bright the Moon is | Lommel-Seeliger law, scaled to the measured brightness by phase, albedo 0.12 | Allen, *Astrophysical Quantities*; Lane and Irvine 1973 |
 | Keeping a speed by throttle | The push that brings the speed back within about a second, plus weight and drag along the way | our own |

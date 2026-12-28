@@ -21,6 +21,7 @@ Packed by `tools/sky.py` into `assets/sky/`.
 | [PIA14011](https://images.nasa.gov/details/PIA14011), Lunar Reconnaissance Orbiter | Face of the Moon | NASA picture, free to use, no endorsement | Yes, made smaller |
 | [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720), NASA's Scientific Visualization Studio | Colour and height of the whole Moon (`moon_colour.webp`, `moon_height.webp`) | NASA picture, free to use, no endorsement | Yes, made smaller |
 | [astropy](https://www.astropy.org) | Places of the Moon and five planets on 20 March 2025 | BSD 3-Clause | No, only the results |
+| [JPL Solar System Dynamics](https://ssd.jpl.nasa.gov) and [NASA planetary fact sheets](https://nssdc.gsfc.nasa.gov/planetary/factsheet/) | Paths of the planets, the Moon's start, sizes, tilts, turning, gravity | Facts from NASA, free to use, no endorsement | Numbers only |
 
 Satellites: heights and tilts are those of real orbits. Where each one is along its orbit is made up. The Milky Way, aurora and glowing air are drawn by our own code.
 

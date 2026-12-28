@@ -1,13 +1,14 @@
 //! The Moon: where it is, how it pulls, and how high something is above it.
 //!
-//! It goes round the Earth on an exact ellipse that starts from where the real one was, and how fast it moved, on
-//! 20 March 2025 at 9:01 UTC. That is the day the game's sky shows. The Sun's pull on it is left out: after
-//! a week the place is some thousands of kilometres off, about a hundredth of the way to it.
+//! It starts from where the real one was, and how fast it moved, on 20 March 2025 at 9:01 UTC (JPL Horizons). That is
+//! the day the game's sky shows. From there the Earth and the Sun pull it along, worked out once in steps of two hours.
 
 use crate::earth::Planet;
 use crate::math::{Vec3, vec3};
+use crate::planets;
 use libm::{cos, sin, sqrt};
 use serde::Serialize;
+use std::sync::OnceLock;
 
 /// Gravity times mass, m3/s2 (DE440).
 pub const MU: f64 = 4.902_800_118e12;
@@ -16,19 +17,52 @@ pub const RADIUS: f64 = 1_737_400.0;
 /// Within this distance its pull shapes a path more than the Earth's does (Laplace's sphere of influence).
 pub const REACH: f64 = 66.1e6;
 /// Earth's equator and spring point: x towards the Sun on that day, z north.
-const START: Vec3 = vec3(-162_943_547.0, -322_020_301.0, -177_340_155.0);
-const SPEED: Vec3 = vec3(902.374, -321.8473, -171.462);
+const START: Vec3 = vec3(-162_958_418.0, -322_050_094.6, -177_354_491.5);
+const SPEED: Vec3 = vec3(902.4524, -321.9133, -171.4850);
+/// Gravity times mass of the Earth.
+const EARTH_MU: f64 = 3.986_004_418e14;
+/// The Moon's places, and its velocities there, this far apart for this many days.
+const STEP: f64 = 7200.0;
+const DAYS_KNOWN: usize = 800;
+/// Nearer the Earth than this, the pull of the Sun and the planets is less than a millionth of a millionth of ours.
+const FAR: f64 = 2.0e7;
+/// Beyond this from the Earth the planets count as well as the Sun.
+const VERY_FAR: f64 = 1.0e9;
+
+fn track() -> &'static [(Vec3, Vec3)] {
+    static TRACK: OnceLock<Vec<(Vec3, Vec3)>> = OnceLock::new();
+    TRACK.get_or_init(|| {
+        let mu = EARTH_MU + MU;
+        let pull = |r: Vec3, sun: Vec3| {
+            let d = r.norm();
+            r * (-mu / (d * d * d)) + planets::tide(planets::SUN_MU, sun, r, 1.0)
+        };
+        let (mut r, mut v, h) = (START, SPEED, STEP);
+        (0..=DAYS_KNOWN * 12)
+            .map(|k| {
+                let here = (r, v);
+                let t = k as f64 * h;
+                let suns = [0.0, 0.5, 1.0].map(|x| planets::sun_from_earth(t + x * h));
+                let a1 = pull(r, suns[0]);
+                let v2 = v + a1 * (h / 2.0);
+                let a2 = pull(r + v * (h / 2.0), suns[1]);
+                let v3 = v + a2 * (h / 2.0);
+                let a3 = pull(r + v2 * (h / 2.0), suns[1]);
+                let v4 = v + a3 * h;
+                let a4 = pull(r + v3 * h, suns[2]);
+                r += (v + (v2 + v3) * 2.0 + v4) * (h / 6.0);
+                v += (a1 + (a2 + a3) * 2.0 + a4) * (h / 6.0);
+                here
+            })
+            .collect()
+    })
+}
 
 #[derive(Clone, Debug)]
 pub struct Moon {
-    position: Vec3,
-    velocity: Vec3,
-    /// Size and shape of the ellipse, how fast it goes round, and where on it time zero is.
-    axis: f64,
-    rate: f64,
-    e_sin: f64,
-    e_cos: f64,
-    /// Towards the Sun. It moves by a degree a day, which is left out.
+    /// How the sky is turned against the Earth: cosine and sine.
+    turn: [f64; 2],
+    /// Towards the Sun at time zero.
     pub sun: Vec3,
 }
 
@@ -46,42 +80,74 @@ pub struct NearMoon {
 
 impl Moon {
     /// `sun_longitude_deg` is where on Earth the Sun stands highest at time zero. It decides how the sky is turned.
-    pub fn new(planet: &Planet, sun_longitude_deg: f64) -> Self {
+    pub fn new(sun_longitude_deg: f64) -> Self {
         let a = sun_longitude_deg.to_radians();
-        let turn = |r: Vec3| vec3(r.x * cos(a) - r.y * sin(a), r.x * sin(a) + r.y * cos(a), r.z);
-        let (position, velocity) = (turn(START), turn(SPEED));
-        let mu = planet.mu() + MU;
-        let r = position.norm();
-        let axis = 1.0 / (2.0 / r - velocity.dot(velocity) / mu);
-        let e_sin = position.dot(velocity) / sqrt(mu * axis);
-        Self {
-            position,
-            velocity,
-            axis,
-            rate: sqrt(mu / (axis * axis * axis)),
-            e_sin,
-            e_cos: 1.0 - r / axis,
-            sun: turn(vec3(1.0, 0.0, 0.0)),
-        }
+        Self { turn: [cos(a), sin(a)], sun: vec3(cos(a), sin(a), 0.0) }
     }
 
-    /// Place and velocity from the middle of the Earth, in the non-rotating frame. Kepler's equation for the
-    /// change of angle since time zero, then Lagrange's f and g.
+    /// From the sky's own axes to those of the Earth at time zero.
+    pub fn turned(&self, r: Vec3) -> Vec3 {
+        let [c, s] = self.turn;
+        vec3(r.x * c - r.y * s, r.x * s + r.y * c, r.z)
+    }
+
+    fn turned_back(&self, r: Vec3) -> Vec3 {
+        let [c, s] = self.turn;
+        vec3(r.x * c + r.y * s, r.y * c - r.x * s, r.z)
+    }
+
+    /// Place and velocity from the middle of the Earth, in the non-rotating frame. Between two known places, the
+    /// curve of third degree that fits both and their velocities. Flights of more than two
+    /// years see its last year again.
     pub fn at(&self, time_s: f64) -> (Vec3, Vec3) {
-        let m = self.rate * time_s;
-        let mut x = m;
-        for _ in 0..6 {
-            let miss = x - self.e_cos * sin(x) + self.e_sin * (1.0 - cos(x)) - m;
-            x -= miss / (1.0 - self.e_cos * cos(x) + self.e_sin * sin(x));
+        let all = track();
+        let end = (all.len() - 1) as f64 * STEP;
+        let t = if time_s < end { time_s } else { end - 365.25 * 86_400.0 + (time_s - end) % (365.25 * 86_400.0) };
+        let k = ((t / STEP) as usize).min(all.len() - 2);
+        let ((r0, v0), (r1, v1)) = (all[k], all[k + 1]);
+        let x = t / STEP - k as f64;
+        let (x2, x3) = (x * x, x * x * x);
+        let r = r0 * (2.0 * x3 - 3.0 * x2 + 1.0)
+            + v0 * (STEP * (x3 - 2.0 * x2 + x))
+            + r1 * (3.0 * x2 - 2.0 * x3)
+            + v1 * (STEP * (x3 - x2));
+        let v = (r1 - r0) * (6.0 * (x - x2) / STEP) + v0 * (3.0 * x2 - 4.0 * x + 1.0) + v1 * (3.0 * x2 - 2.0 * x);
+        (self.turned(r), self.turned(v))
+    }
+
+    /// Everything that pulls: the Earth, the Moon, and far out the Sun and the planets.
+    pub fn gravity(&self, planet: &Planet, position: Vec3, time_s: f64) -> Vec3 {
+        planet.gravity(position) + self.pull(position, time_s) + self.others(position, time_s)
+    }
+
+    /// What the Sun and the planets add, seen from the Earth, which falls along.
+    pub fn others(&self, position: Vec3, time_s: f64) -> Vec3 {
+        let far = position.norm();
+        if far < FAR {
+            return Vec3::ZERO;
         }
-        let (s, c) = (sin(x), cos(x));
-        let r0 = self.position.norm();
-        let r = self.axis * (1.0 - self.e_cos * c + self.e_sin * s);
-        let f = 1.0 - self.axis / r0 * (1.0 - c);
-        let g = time_s - (x - s) / self.rate;
-        let df = -self.axis * self.axis * self.rate / (r * r0) * s;
-        let dg = 1.0 - self.axis / r * (1.0 - c);
-        (self.position * f + self.velocity * g, self.position * df + self.velocity * dg)
+        let place = self.turned_back(position);
+        let mut a = planets::tide(planets::SUN_MU, planets::sun_from_earth(time_s), place, planets::SUN_RADIUS);
+        if far > VERY_FAR {
+            for (i, b) in planets::PLANETS.iter().enumerate().filter(|(i, _)| *i != planets::EARTH) {
+                a += planets::tide(b.mu, planets::from_earth(i, time_s), place, b.radius[1]);
+            }
+        }
+        self.turned(a)
+    }
+
+    /// On the map of the planets, in Sun distances from the Sun.
+    pub fn on_map(&self, position: Vec3, time_s: f64) -> Vec3 {
+        planets::on_map(self.turned_back(position), time_s)
+    }
+
+    /// The Sun and the planets from a place given from the Earth's middle.
+    pub fn sky(&self, position: Vec3, time_s: f64) -> Vec<planets::Seen> {
+        let mut all = planets::seen(self.turned_back(position), time_s);
+        for b in &mut all {
+            (b.to_m, b.pole, b.lit_from_sun) = (self.turned(b.to_m), self.turned(b.pole), self.turned(b.lit_from_sun));
+        }
+        all
     }
 
     /// What its pull adds, seen from the Earth, which falls towards the Moon as well.
@@ -206,7 +272,7 @@ impl Moon {
             }
             let g = |p: Vec3, w: Vec3, s: f64| {
                 let own = push.m_s2 / (1.0 - push.burn_share * (burned + s * h)).max(0.02);
-                let e = planet.gravity(p) + self.pull(p, start + t + s * h);
+                let e = self.gravity(planet, p, start + t + s * h);
                 if burning { e + w.unit() * own } else { e }
             };
             let a1 = g(r, v, 0.0);
@@ -231,7 +297,7 @@ impl Moon {
 
     /// One long step without an engine.
     fn drift(&self, planet: &Planet, r: Vec3, v: Vec3, time_s: f64, h: f64) -> (Vec3, Vec3) {
-        let g = |p: Vec3, t: f64| planet.gravity(p) + self.pull(p, t);
+        let g = |p: Vec3, t: f64| self.gravity(planet, p, t);
         let a1 = g(r, time_s);
         let (r2, v2) = (r + v * (h / 2.0), v + a1 * (h / 2.0));
         let a2 = g(r2, time_s + h / 2.0);

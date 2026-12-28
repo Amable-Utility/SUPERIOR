@@ -1,5 +1,5 @@
 // The flight core. It runs in its own thread so that a long flight never holds up drawing.
-import type { Ahead, Trip,
+import type { Ahead, MapPlanet, SkyBody, Trip,
   Build, Command, Effect, DroneLook, DroneOrder, DroneReport, Estimate, FlyMode, Goal, LaunchRequest, Loading, Look, Made, Outcome, Path, Report, Sketch, Slot, Solid, Spread, Sticks, Weights,
 } from './contract.ts';
 import wasmUrl from '@core-wasm?url';
@@ -74,6 +74,11 @@ export class Core {
   moonHeading = (site: LaunchRequest['site']) => this.ask<number | null>({ ask: 'moon_heading', site });
   moonTrip = (slot: Slot) => this.ask<Trip | null>({ ask: 'moon_trip', slot });
   moonStay = (slot: Slot) => this.ask<Trip | null>({ ask: 'moon_stay', slot });
+  /** The Sun and the planets from the rocket. */
+  sky = (slot: Slot) => this.ask<SkyBody[] | null>({ ask: 'sky', slot });
+  /** The planets so many days after 20 March 2025. */
+  solarSystem = (days: number) => this.ask<MapPlanet[]>({ ask: 'solar_system', days });
+  onMap = (slot: Slot) => this.ask<{ x: number; y: number; z: number } | null>({ ask: 'on_map', slot });
   ahead = (slot: Slot, longest_s: number) => this.ask<Ahead | null>({ ask: 'ahead', slot, longest_s });
   droneReport = (loading: Loading, site: LaunchRequest['site']) => this.ask<DroneReport>({ ask: 'drone_report', loading, site });
   /** A drone on the ground with a full battery. */

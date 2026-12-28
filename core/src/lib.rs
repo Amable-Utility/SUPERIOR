@@ -31,6 +31,7 @@ pub mod maker;
 pub mod math;
 pub mod moon;
 pub mod path;
+pub mod planets;
 pub mod propulsion;
 pub mod rocket;
 pub mod rules;
