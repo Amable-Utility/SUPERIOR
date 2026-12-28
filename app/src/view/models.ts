@@ -2,13 +2,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { assetUrl } from '../kit.ts';
+import { assetUrl, ownShapes } from '../kit.ts';
+import { insideOf, shapeOf } from './own.ts';
 import { dress } from './surface.ts';
 
 const loader = new GLTFLoader();
 /** In a built app the models are JSON files, because some hosts serve only common web formats. See vite.config.ts. */
 async function load(url: string) {
-  if (!import.meta.env.PROD) return loader.loadAsync(url);
+  if (!import.meta.env.PROD || import.meta.env.MODE === 'one') return loader.loadAsync(url);
   const r = await fetch(url + '.json');
   if (!r.ok) throw new Error(`${r.status} for ${url}`);
   const { data } = await r.json() as { data: string }, text = atob(data), b = new Uint8Array(text.length);
@@ -30,7 +31,7 @@ function glass(m: THREE.MeshPhysicalMaterial) {
   m.transmission = 0; m.thickness = 0; m.transparent = true; m.opacity = 0.55; m.depthWrite = false;
 }
 
-function join(root: THREE.Object3D): THREE.Group {
+export function join(root: THREE.Object3D): THREE.Group {
   root.updateMatrixWorld(true);
   root.traverse(o => { if (o instanceof THREE.Mesh) glass(o.material as THREE.MeshPhysicalMaterial); });
   const sets = new Map<string, { m: THREE.Material; g: THREE.BufferGeometry[] }>();
@@ -56,11 +57,24 @@ function join(root: THREE.Object3D): THREE.Group {
   return out;
 }
 
+/** Things that move by themselves are not joined. */
+export function standing(root: THREE.Group): THREE.Group {
+  root.traverse(o => { if (o instanceof THREE.Mesh) { glass(o.material as THREE.MeshPhysicalMaterial); dress(o.material as THREE.Material); o.castShadow = o.receiveShadow = true; } }); return root;
+}
+/** As `join`, but a piece named `arm` stays apart and can still turn about its own middle. */
+function joinRound(root: THREE.Object3D): THREE.Group {
+  const arm = root.getObjectByName('arm'); if (!arm) return join(root);
+  root.updateMatrixWorld(true); const at = new THREE.Vector3().setFromMatrixPosition(arm.matrixWorld);
+  arm.removeFromParent(); arm.position.set(0, 0, 0); const loose = join(arm), out = join(root); loose.name = 'arm'; loose.position.copy(at); out.add(loose); return out;
+}
+
 /** A fresh copy that shares its shapes and materials. `whole` keeps the named pieces apart. */
 export async function model(path: string, whole = false): Promise<THREE.Group> {
   let p = kept.get(path);
+  const own = ownShapes.get(path);
+  if (!p && own) kept.set(path, p = Promise.resolve(whole ? insideOf(own.sketch, own.part) : own.sketch.legs || own.sketch.brakes ? standing(shapeOf(own.sketch, own.part)) : join(shapeOf(own.sketch, own.part))));
   if (!p) {
-    p = load(assetUrl(path)).then(g => { if (whole) g.scene.traverse(o => { if (o instanceof THREE.Mesh) glass(o.material as THREE.MeshPhysicalMaterial); }); return whole ? g.scene : join(g.scene); });
+    p = load(assetUrl(path)).then(g => { if (whole) g.scene.traverse(o => { if (o instanceof THREE.Mesh) glass(o.material as THREE.MeshPhysicalMaterial); }); return whole ? g.scene : joinRound(g.scene); });
     p.catch(() => kept.delete(path));
     kept.set(path, p);
   }

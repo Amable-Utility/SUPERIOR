@@ -1,0 +1,104 @@
+{
+ "schema": "superior/build@1",
+ "id": "lantern",
+ "name": "Lantern",
+ "description": "One crew member, one short trip to the edge of space.",
+ "author": "SUPERIOR",
+ "based_on": null,
+ "stages": [
+  {
+   "stack": [
+    "escape_lantern",
+    "capsule_lantern"
+   ]
+  },
+  {
+   "stack": [
+    "lantern_instruments",
+    "lantern_tank_fuel",
+    "lantern_tank_oxidizer",
+    "engine_flint"
+   ],
+   "surface": [
+    {
+     "part": "fins_lantern",
+     "on": 3,
+     "offset_y_m": 0.03
+    }
+   ]
+  }
+ ],
+ "flight": {
+  "site": "kauai",
+  "aim": "height",
+  "height_m": 180000,
+  "stop_speed_m_s": 1950,
+  "azimuth_deg": 100,
+  "limit_g": null
+ },
+ "expected": {
+  "provenance": "derived: tools/assetgen/assembly.py",
+  "length_m": 22.95,
+  "ideal_delta_v_m_s": 4712.1,
+  "firing_order": [
+   {
+    "stage": 1,
+    "ignition_mass_kg": 31479.23,
+    "burnout_mass_kg": 4464.11,
+    "twr": 1.3,
+    "cg_from_nose_m": 14.671,
+    "cp_from_nose_m": 15.285,
+    "static_margin_cal": 0.31,
+    "static_margin_cal_burnout": 1.97,
+    "inertia_transverse_kg_m2": 476493.8,
+    "burnout_g": 10.39
+   }
+  ],
+  "volume": {
+   "outside_m3": 52.777,
+   "hardware_m3": 2.5382,
+   "propellant_m3": 27.223,
+   "empty_m3": 23.057,
+   "dry_kg": 4328.36,
+   "propellant_kg": 27150.88,
+   "total_kg": 31479.23
+  },
+  "placements": [
+   {
+    "part": "escape_lantern",
+    "stage": 0,
+    "base_y_m": 18.05
+   },
+   {
+    "part": "capsule_lantern",
+    "stage": 0,
+    "base_y_m": 15.55
+   },
+   {
+    "part": "lantern_instruments",
+    "stage": 1,
+    "base_y_m": 12.45
+   },
+   {
+    "part": "lantern_tank_fuel",
+    "stage": 1,
+    "base_y_m": 7.95
+   },
+   {
+    "part": "lantern_tank_oxidizer",
+    "stage": 1,
+    "base_y_m": 3.65
+   },
+   {
+    "part": "engine_flint",
+    "stage": 1,
+    "base_y_m": -0.0
+   },
+   {
+    "part": "fins_lantern",
+    "stage": 1,
+    "base_y_m": 0.03
+   }
+  ]
+ }
+}

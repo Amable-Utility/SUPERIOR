@@ -57,18 +57,18 @@ export function drawSkins(r: THREE.WebGLRenderer) {
 type Look = [number, number, number, boolean?];
 const looks: [RegExp, Look][] = [
   [/^(tank_white|stringer_white|painted_white|fiberglass_panel|suit_white)$/, [Coat.paint, 1.1, 0.35, true]],
-  [/^(tank_black|stringer_black|tile_black|tank_red|box_black|dark_trim|box_grey)$/, [Coat.black, 0.9, 0.35, true]],
-  [/^(foam_orange|insulation|heat_shield|solid_propellant)$/, [Coat.concrete, 1.4, 1.1]],
-  [/^(carbon_nomex_panel|nozzle_carbon|graphite)$/, [Coat.carbon, 0.25, 0.5]],
-  [/^(ripstop|kevlar|rubber|cloth)/, [Coat.cloth, 0.22, 0.6]],
+  [/^(tank_black|tank_slate|stringer_slate|launcher_steel|tile_black|tank_red|box_black|dark_trim|box_grey)$/, [Coat.black, 0.9, 0.35, true]],
+  [/^(foam_orange|foam_pale|launcher_grey|insulation|heat_shield|solid_propellant)$/, [Coat.concrete, 1.4, 1.1]],
+  [/^(carbon_sandwich|nozzle_carbon|graphite)$/, [Coat.carbon, 0.25, 0.5]],
+  [/^(ripstop|aramid|rubber|cloth)/, [Coat.cloth, 0.22, 0.6]],
   [/^(steel_painted|painted_orange|warning_red|sheet_metal|mobilelauncher_mat)$/, [Coat.steel, 2.6, 0.5]],
-  [/^(aluminum|bare_metal|stainless|titanium|engine_metal|nickel|copper|nozzle_|base_shield|tank_inside|primer_green|end_cap|gold_foil|cabin_wall)/, [Coat.metal, 0.7, 0.35]],
+  [/^(aluminum|bare_metal|stainless|titanium|engine_metal|nickel|copper|nozzle_|base_shield|tank_inside|primer_green|end_cap|gold_foil|cabin_wall|radiator)/, [Coat.metal, 0.7, 0.35]],
   [/^concrete$/, [Coat.concrete, 4, 0.8]], [/^bark$/, [Coat.bark, 0.8, 1.2]], [/^rock$/, [Coat.soil, 1.6, 1]], [/^(foliage|scrub)$/, [Coat.grass, 1.3, 1.4]],
 ];
 
 export interface Dress { look?: Look; /** A tank of liquid oxygen, white with frost. */ cold?: boolean; /** Near the engines, darkened by their smoke up to this height, m. */ hot_m?: number;
   /** Takes no dust or soot from the ground. */ clean?: boolean;
-  /** Bends in the wind by this much, for each metre of its height squared. */ sway?: number; /** Follows the camera inside a square this wide, m. */ around_m?: number }
+  /** Bends in the wind by this much, for each metre of its height squared. */ sway?: number; /** Follows the camera inside a square this wide, m. */ around_m?: number; /** How strong the light on its fine hairs is. */ fuzz?: number }
 const dressed = new WeakSet<THREE.Material>();
 
 /** Give a material its surface. Dark corners from corners.ts are applied here too. Points without a value stay as they are. */
@@ -76,14 +76,22 @@ export function dress(m: THREE.Material, d: Dress = {}) {
   if (dressed.has(m) || !(m instanceof THREE.MeshStandardMaterial)) return;
   dressed.add(m);
   const look = d.look ?? looks.find(([name]) => name.test(m.name))?.[1], own = { uCoat: { value: new THREE.Vector3(look?.[0] ?? 0, look?.[1] ?? 1, look?.[2] ?? 0) }, uHot: { value: d.hot_m ?? 0 }, uSway: { value: d.sway ?? 0 } };
-  const flags = [look && 'COAT', look?.[3] && 'SEAMS', look?.[0] === Coat.steel && 'RUST', d.cold && 'COLD', d.clean && 'CLEAN', d.hot_m && 'HOT', d.sway && 'SWAY', d.around_m && `AROUND ${d.around_m.toFixed(1)}`].filter(Boolean);
+  // Cloth is fuzzy of itself; leaves and grass say so.
+  const fuzz = d.fuzz ?? (look?.[0] === Coat.cloth ? 0.9 : 0);
+  const flags = [look && 'COAT', look?.[3] && 'SEAMS', look?.[0] === Coat.steel && 'RUST', d.cold && 'COLD', d.clean && 'CLEAN', d.hot_m && 'HOT', d.sway && 'SWAY', d.around_m && `AROUND ${d.around_m.toFixed(1)}`, fuzz && `FUZZ ${fuzz.toFixed(2)}`].filter(Boolean);
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, skin, own, air);
     const head = flags.map(f => `#define ${f}\n`).join('');
     s.vertexShader = head + s.vertexShader.replace('void main() {', 'attribute float aShut; varying float vShut; varying vec3 vOn, vOut;\nvoid main() { vShut = aShut; vOn = position * length(modelMatrix[1].xyz); vOut = normal;')
       .replace('#include <common>', '#include <common>\nvarying vec3 vAway;\n' + bend).replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef SWAY\n\ttransformed = bend_(transformed);\n#endif')
       .replace('#include <project_vertex>', '#include <project_vertex>\n\tvAway = mat3(modelMatrix) * (\n#ifdef USE_INSTANCING\n\tinstanceMatrix *\n#endif\n\tvec4(transformed, 1.0)).xyz + modelMatrix[3].xyz - cameraPosition;');
-    s.fragmentShader = head + s.fragmentShader.replace('void main() {', hazeGlsl + 'varying vec3 vAway;\n' + surface + '\nvoid main() {').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n\tgl_FragColor.rgb = haze_(gl_FragColor.rgb, vAway);')
+    s.fragmentShader = head + s.fragmentShader.replace('void main() {', hazeGlsl + 'varying vec3 vAway;\n' + surface + '\nvoid main() {').replace('#include <opaque_fragment>', `
+#ifdef FUZZ
+	// What is fibrous catches light on its fine hairs where it is seen at a slant (after the sheen of Charlie).
+	outgoingLight += (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) * float(FUZZ) * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
+#endif
+#include <opaque_fragment>
+	gl_FragColor.rgb = haze_(gl_FragColor.rgb, vAway);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 #ifdef COAT
 	if (uDetail > 0.0) coat_(diffuseColor.rgb, roughnessFactor, metalnessFactor, normal);

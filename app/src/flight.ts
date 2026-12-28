@@ -1,15 +1,19 @@
 // Asking the core to fly: requests, quick test flights, and turning its answers into something to draw.
 import type { BodyPose, BodyView, FlightEvent, How, JointLoad, LaunchRequest, Look, Moment, Summary } from './contract.ts';
+import { padOf } from './ground.ts';
 import type { App } from './main.ts';
 import { h, num, short } from './ui.ts';
+import { sunLongitude } from './view/light.ts';
 import { blend, mix, scale, sub } from './view/math.ts';
 
-export function request(app: App): LaunchRequest {
-  const { design: d, site, facts } = app.store, steers = facts.steers;
+/** `space`: allow a start in orbit, which only a flight by hand can use. */
+export function request(app: App, space = false): LaunchRequest {
+  const { design: d, site, facts } = app.store, steers = facts.steers, s = d.program?.start, orbit = space && !!s && s.at !== 'air', start = orbit || !steers && s?.at === 'air' ? s! : null;
   return {
-    build: d.build, site: { latitude_deg: site.latitude_deg, longitude_deg: site.longitude_deg, altitude_m: site.altitude_m, wind: d.wind, surface: site.surface },
-    path: steers ? d.path : null, limit_g: d.limit_g, rail_length_m: steers ? 1 : Math.max(site.rail_length_m, facts.layout.length_m * 0.9),
-    elevation_deg: steers ? 90 : d.rail_elevation_deg, azimuth_deg: steers ? 0 : d.azimuth_deg,
+    build: d.build, site: { latitude_deg: site.latitude_deg, longitude_deg: site.longitude_deg, ...padOf(site, facts.layout), wind: d.wind, surface: site.scenery ?? site.surface, gusts: d.gusts, gust_seed: d.gust_seed, weather: d.weather, sun_longitude_deg: sunLongitude(site.longitude_deg, app.view?.time ?? 'morning', site.scenery === 'cliffs') },
+    path: steers && !orbit ? d.path : null, limit_g: d.limit_g, rail_length_m: steers ? 1 : Math.max(site.rail_length_m, facts.layout.length_m * 0.9),
+    elevation_deg: steers ? 90 : d.rail_elevation_deg, azimuth_deg: steers && !orbit ? 0 : d.azimuth_deg,
+    ...(d.program && { program: { ...d.program, start } }),
   };
 }
 
@@ -45,7 +49,7 @@ export async function flyTest(app: App, wanted: () => boolean): Promise<TestFlig
   const curve = q.path ? await core.curve(q.path) : [];
   let l = await core.launch('test', q);
   await core.command('test', { type: 'ignite' });
-  const out: TestFlight = { track: [[0, 0, 0]], marks: [], end: l.summary, time_s: 0, lifted: false, off_m: 0, orbit: null, landed: null };
+  const out: TestFlight = { track: [q.program?.start ? [...place(l), 0] : [0, 0, 0]], marks: [], end: l.summary, time_s: 0, lifted: !!q.program?.start, off_m: 0, orbit: null, landed: null };
   for (let i = 0; i < 1500; i++) {
     l = await core.run('test', l.time_s < 30 ? 0.5 : l.time_s < 900 ? 2 : 10);
     if (!wanted()) return null;
@@ -56,7 +60,7 @@ export async function flyTest(app: App, wanted: () => boolean): Promise<TestFlig
       if (e.type === 'liftoff') out.lifted = true;
       if (e.type === 'no_liftoff') done = true;
       if (e.type === 'orbit') out.orbit = e;
-      if (e.type === 'separation' && e.body === 0) out.marks.push({ at, name: 'separation' });
+      if ((e.type === 'separation' || e.type === 'sides_away') && e.body === 0) out.marks.push({ at, name: 'separation' });
       if (e.type === 'touchdown' && e.body === 0) { out.landed = { range_m: at[0], speed_m_s: e.speed_m_s }; done = true; }
     }
     if (done || l.time_s > 5400) break;
@@ -70,7 +74,7 @@ export async function flyTest(app: App, wanted: () => boolean): Promise<TestFlig
 function landing(a: BodyView, b: BodyView | undefined, k: number): BodyPose['landing'] {
   if (!a.landing) return null;
   const to = b?.landing?.pieces;
-  return { ground: a.landing.ground, pieces: to ? a.landing.pieces.map((p, i) => { const q = to[i]!; return { ...p, position: mix(p.position, q.position, k), attitude: blend(p.attitude, q.attitude, k), crushed_m: q.crushed_m }; }) : a.landing.pieces };
+  return { ground: a.landing.ground, pieces: to ? a.landing.pieces.map((p, i) => { const q = to[i]!; return { ...p, position: mix(p.position, q.position, k), attitude: blend(p.attitude, q.attitude, k), crushed_m: q.crushed_m }; }) : a.landing.pieces, water: a.landing.water };
 }
 
 /** The picture between two looks, k from 0 to 1. */
@@ -80,12 +84,12 @@ export function between(a: Look, b: Look, k: number): Moment {
     const y = b.bodies[i], same = y && !x.down;
     return {
       stages: x.stages, position: same ? mix(x.position_scene_m, y.position_scene_m, k) : x.position_scene_m, attitude: same ? blend(x.attitude_scene, y.attitude_scene, k) : x.attitude_scene,
-      engine_on: x.engine_on, engines: x.engines, throttle: x.throttle, swivel: x.swivel, parachute: x.parachute, escape_tower: x.escape_tower, down: x.down,
-      velocity: y ? scale(sub(y.position_scene_m, x.position_scene_m), 1 / dt) : { x: 0, y: 0, z: 0 }, landing: landing(x, y, k),
+      engine_on: x.engine_on, engines: x.engines, throttle: x.throttle, swivel: x.swivel, parachute: x.parachute, legs_out: x.legs_out, brakes: x.brakes, bank: x.bank, escape_tower: x.escape_tower, down: x.down,
+      velocity: y ? scale(sub(y.position_scene_m, x.position_scene_m), 1 / dt) : { x: 0, y: 0, z: 0 }, sides: x.sides, landing: landing(x, y, k),
     };
   });
   return { time_s: m(a.time_s, b.time_s), bodies, latitude_deg: m(t.latitude_deg, u.latitude_deg), longitude_deg: Math.abs(u.longitude_deg - t.longitude_deg) > 180 ? t.longitude_deg : m(t.longitude_deg, u.longitude_deg),
-    height_m: m(t.height_m, u.height_m), altitude_m: m(t.altitude_m, u.altitude_m), mach: t.mach, dynamic_pressure_pa: t.dynamic_pressure_pa };
+    height_m: m(t.height_m, u.height_m), altitude_m: m(t.altitude_m, u.altitude_m), mach: t.mach, dynamic_pressure_pa: t.dynamic_pressure_pa, moon_m: t.moon ? mix(t.moon.to_m, u.moon?.to_m ?? t.moon.to_m, k) : null };
 }
 
 export function headline(e: FlightEvent): string | null {
@@ -93,14 +97,24 @@ export function headline(e: FlightEvent): string | null {
     case 'liftoff': return 'Liftoff';
     case 'no_liftoff': return 'It did not leave the pad';
     case 'burnout': return e.body ? null : 'Engine out of propellant';
+    case 'side_burnout': return 'Side boosters empty';
+    case 'sides_away': return e.body ? null : 'Side boosters away';
     case 'engine_stop': return 'Engine stopped';
     case 'engine_out': return 'Middle engine stopped, to go easy on the crew';
     case 'separation': return e.body ? null : 'Stage separation';
     case 'escape_tower_away': return 'Escape tower away';
+    case 'legs_out': return e.body ? 'Dropped stage: landing legs out' : 'Landing legs out';
+    case 'no_landing': return e.body ? 'The dropped stage cannot land: its engine cannot set it down' : 'This engine cannot set it down here';
     case 'orbit': return 'In orbit';
+    case 'boost_end': return 'Burn complete';
+    case 'entry': return 'Back into the air';
+    case 'too_hot': return e.body ? null : 'Its skin is hotter than it can take';
+    case 'flutter': return e.body ? null : 'The fins may begin to shake';
     case 'apogee': return e.body ? null : 'Highest point';
     case 'parachute': return e.body ? null : e.index ? 'Main parachutes open' : 'First parachute open';
-    case 'touchdown': return e.body ? 'A dropped stage hit the ground' : 'Touchdown';
+    case 'touchdown': return e.water ? e.body ? 'A dropped part fell into the sea' : 'Splashdown' : e.body ? e.speed_m_s < 3 ? 'Dropped stage has landed' : 'A dropped part hit the ground' : 'Touchdown';
+    case 'hit_body': return `${e.body ? 'A dropped part hit' : 'It hit'} ${e.name === 'Sun' ? 'the Sun' : e.name}`;
+    case 'moon_landing': return e.body ? 'A dropped part hit the Moon' : 'On the Moon';
     case 'broke': return e.body ? null : 'It is breaking apart';
     default: return null;
   }
@@ -112,10 +126,13 @@ export const force = (x: number, how: How = 'pull') => how === 'bend' || how ===
 export const howWords: Record<How, string> = { pull: 'pulled apart', push: 'squeezed', side: 'pushed sideways', bend: 'bent', twist: 'twisted' };
 
 /** What gave way in a crash, in the order it happened, and how close the rest came. */
-export function damage(joints: JointLoad[]): HTMLElement {
+export function damage(joints: JointLoad[], folds = 0): HTMLElement {
   if (!joints.length) return h('p', { class: 'hint' }, 'It came down as one part, so there was no joint to break.');
   const broken = joints.filter(j => j.broke), held = joints.filter(j => !j.broke), worst = held[0];
   const list = h('ol', { class: 'broken' }, broken.map(j => h('li', {}, h('b', {}, j.name), h('span', {}, `${howWords[j.how]} with ${force(j.load, j.how)}, holds ${force(j.limit, j.how)}`))));
+  const more = [
+    folds > 0 && h('p', { class: 'hint' }, `The walls folded in at ${folds} ${folds === 1 ? 'place' : 'places'}. Where they fold is an estimate from how the force of the blow spreads.`),
+    worst && worst.load > 0 && h('p', { class: 'hint' }, `${broken.length ? 'Closest of those that held' : 'Closest to breaking'}: ${worst.name}, ${worst.load / worst.limit < 0.005 ? 'under 1' : num(worst.load / worst.limit * 100)}% of what it can take.`)];
   return h('section', { class: 'damage' }, h('h3', {}, broken.length ? `${broken.length} of ${joints.length} joints broke` : 'Every joint held'), broken.length > 0 && list,
-    worst && worst.load > 0 && h('p', { class: 'hint' }, `${broken.length ? 'Closest of those that held' : 'Closest to breaking'}: ${worst.name}, ${worst.load / worst.limit < 0.005 ? 'under 1' : num(worst.load / worst.limit * 100)}% of what it can take.`));
+    broken.length ? more : more.some(Boolean) && h('details', {}, h('summary', {}, 'How close it came'), more));
 }

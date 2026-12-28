@@ -2,44 +2,48 @@
  "schema": "superior/sites@1",
  "sites": [
   {
-   "id": "lc_39a",
-   "name": "Launch Complex 39A, Florida",
-   "latitude_deg": 28.6082,
-   "longitude_deg": -80.6041,
-   "altitude_m": 3,
-   "rail_length_m": 1.0,
+   "id": "kauai",
+   "name": "Kaua\u02bbi, Hawaii: under the N\u0101 Pali cliffs",
+   "latitude_deg": 22.078,
+   "longitude_deg": -159.762,
+   "altitude_m": 2,
+   "rail_length_m": 9.8,
    "surface": "coast",
-   "provenance": "commonly quoted coordinates, not checked against a source this time"
+   "provenance": "Copernicus DEM GLO-30 and Sentinel-2, tools/terrain.py; not a real pad",
+   "terrain": "kauai"
   },
   {
-   "id": "lc_5",
-   "name": "Launch Complex 5, Florida",
-   "latitude_deg": 28.4394,
-   "longitude_deg": -80.5733,
-   "altitude_m": 3,
-   "rail_length_m": 1.0,
-   "surface": "coast",
-   "provenance": "commonly quoted coordinates, not checked against a source this time"
-  },
-  {
-   "id": "alkali_lake",
-   "name": "Alkali Lake, Oregon",
-   "latitude_deg": 42.977692,
-   "longitude_deg": -120.028189,
-   "altitude_m": 1299,
+   "id": "alvord",
+   "name": "Alvord Desert, Oregon: dry lake under Steens Mountain",
+   "latitude_deg": 42.55,
+   "longitude_deg": -118.47,
+   "altitude_m": 1220,
    "rail_length_m": 9.8,
    "surface": "dry_lakebed",
-   "provenance": "published: PSAS liquid-engine-analysis, System_Definition"
+   "provenance": "Copernicus DEM GLO-30 and Sentinel-2, tools/terrain.py; not a real pad",
+   "terrain": "alvord"
   },
   {
-   "id": "spaceport_america",
-   "name": "Spaceport America area, New Mexico",
-   "latitude_deg": 32.940664,
-   "longitude_deg": -106.921705,
-   "altitude_m": 1401,
+   "id": "wadi_rum",
+   "name": "Wadi Rum, Jordan: red valley between cliffs",
+   "latitude_deg": 29.55,
+   "longitude_deg": 35.42,
+   "altitude_m": 958,
    "rail_length_m": 9.8,
    "surface": "desert_soil",
-   "provenance": "published: PSAS LV4 trajectory start point; altitude from the PSAS LV3.1 simulation"
+   "provenance": "Copernicus DEM GLO-30 and Sentinel-2, tools/terrain.py; not a real pad",
+   "terrain": "wadi_rum"
+  },
+  {
+   "id": "cliff_coast",
+   "name": "Cliff coast (invented)",
+   "latitude_deg": 39.6,
+   "longitude_deg": 142.0,
+   "altitude_m": 35,
+   "rail_length_m": 9.8,
+   "surface": "coast",
+   "provenance": "estimated: not a real launch site; a mid-latitude east-facing coast with invented scenery",
+   "scenery": "cliffs"
   },
   {
    "id": "sea_level_test",

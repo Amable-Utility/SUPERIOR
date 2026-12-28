@@ -8,9 +8,8 @@ Measured 27 Dec 2026, one frame at 1280 x 800, highest quality.
 
 | Scene | Draw calls | Triangles | Processor time to place everything |
 |---|---|---|---|
-| Saturn V on the pad | 135 | 180,000 | 0.05 ms |
+| moon rocket on the pad | 135 | 180,000 | 0.05 ms |
 | Small rocket on the pad | 55 | 53,000 | 0.03 ms |
-| Drone field | 75 | 86,000 | 0.03 ms |
 
 What holds the picture back:
 - **No model has texture coordinates or textures.** Every surface is one flat colour.
@@ -49,6 +48,10 @@ surfaces and land. Volumetrics cost the most, so they get what is left of the bu
 - Time of day: early morning, morning, midday or evening. The sun's place follows from the launch site's latitude, on a day when
   day and night are equally long. It does not change how anything flies. There is no night yet.
 - Shadows of trees, rocks and buildings are drawn once from above (`shade.ts`).
+- At a real launch place the things that stand still are in those pictures too. Over the level yard the flat sheet lays their
+  shadows; from 300 m out the ground itself reads the wide picture along the Sun's rays (`terra.ts`), which also says how high
+  the thing reaches, so that hills above it stay lit. The tall things near the mound are one extra shape in the Sun's shadow
+  map, for the mound's top and sides. Under a landed rocket the sheet takes the shape of the ground.
 - Dark corners are worked out once after something is built, from 48 directions (`corners.ts`).
 
 ## How step 2 works
@@ -61,20 +64,20 @@ surfaces and land. Volumetrics cost the most, so they get what is left of the bu
 
 ## How step 3 works
 - **Hills touch the physics.** One function in the Rust core, `core/src/land.rs`, gives the height of the land. Rockets, wrecks
-  and the drone come down on it, and the picture asks it for the same heights (`app/src/view/hills.ts`).
-- The desert is level within 1.5 km of the start, then up to about 170 m high. The dry lake is level for 3.3 km, with
+  come down on it, and the picture asks it for the same heights (`app/src/view/hills.ts`).
+- (Before the real launch sites replaced these maps.) The desert is level within 1.5 km of the start, then up to about 170 m high. The dry lake is level for 3.3 km, with
   mountains up to about 380 m around it. Beyond 14 to 15 km it is level again. Florida has no hills, so it stays level.
 - The height the game shows is still counted from the launch site, not from the hill below.
 - A wreck breaks up on level ground at the height of the place it hits. It does not slide down the slope.
 - Trees (pine, oak, palm), bushes, boulders and grass are grown by `app/src/view/plants.ts` from one number for each place. Trees and
-  boulders have three levels of detail. Plants bend in the same wind as the windsock. The grass is a 44 m square that
-  follows the camera.
-- What the drone can hit comes from the same list (`app/src/field.ts`), in the size of each kind of tree.
-- Triangles went down: Saturn V 150,000, drone field 75,000.
+  boulders have three levels of detail. Plants bend in the same wind as the windsock. The grass has its own files, see "The cliff coast"; it
+  follows the camera too.
+- Where plants and rocks stand comes from one list (`app/src/spots.ts`).
+- Triangles went down: moon rocket 150,000.
 
 ## How step 4 works
 - Trees, towers, rockets and hills get the same haze as the sky, worked out in one step for each point (`haze_` in `light.ts`).
-- Dust of the local ground lies on slabs and climbs the lowest metre of what stands there. Never on the drone.
+- Dust of the local ground lies on slabs and climbs the lowest metre of what stands there.
 - Concrete and steel below the engines are scorched, more so after a launch.
 - The ground is worn bare around slabs, buildings and trees. It uses the pictures of still things from step 1.
 - The coast has a beach with wet sand, foam that moves with the waves, and shallow water. Lagoons now have a real edge.
@@ -107,8 +110,7 @@ ratios mean something. Repeated runs differ by up to a third. It has not been me
 
 | Scene | Lowest | Middle | Highest | Triangles | Draw calls | Processor |
 |---|---|---|---|---|---|---|
-| Saturn V | 174, now 144 to 194 | 302, now 591 | 395, now 1077 | 150,442 | 140 | under 0.04 ms |
-| Drone field | 212, now 199 | 364, now 511 | 539, now 979 | 78,914 | 82 | under 0.03 ms |
+| moon rocket | 174, now 144 to 194 | 302, now 591 | 395, now 1077 | 150,442 | 140 | under 0.04 ms |
 | Two Step | 106, now 108 | 248, now 575 | 340, now 907 | 59,538 | 69 | under 0.03 ms |
 
 - The lowest level costs about the same as before. The game steps down by itself when pictures take longer than 45 ms.
@@ -117,5 +119,274 @@ ratios mean something. Repeated runs differ by up to a third. It has not been me
 - Triangles, draw calls and processor time are inside the limits above.
 
 ## Also in this round
-- The rivets that float beside the Mercury capsule: removed, along with doubled ones (`tools/nasa/tidy.mjs`).
+- The rivets that float beside the small capsule: removed, along with doubled ones.
 - Real speed can only be judged on a real graphics card. Checks here run without one, so frame rates need the owner's machine.
+
+## The cliff coast (2026-12-28)
+
+A second kind of place beside the three flat ones: an invented launch site on a cliff coast, chosen in the site list ("Cliff coast (invented)").
+It is not a real place. The flight core knows only level ground there, so the land is level for 500 m round the pad and everything else is only drawn.
+
+- Code: `coast.ts` (land, cliffs, stacks, far woods), `coastline.ts` (the shape, shared with the sea), `scenery.ts` (pad, buildings, roads, signs,
+  far things, birds, falls, mist), `paving.ts` (pictures painted in code: concrete, asphalt, leaves). Nothing was added to download but code.
+- Light: the site's "Morning" is 7:30 instead of 9:00, a low sun over the sea. The other times are as elsewhere. Sea haze thickens with distance.
+- Woods: one formula says where they stand, both for the trees near by and for the painted crowns further off.
+- To keep within the limits: real trees only near the pad, crossed pictures beyond; fine details are left out beyond 390 m and after liftoff;
+  the land is cut into tiles so that what is out of view is not drawn.
+- Changed for all sites and checked: nothing to be seen at the Florida pad (99 draws and 125,374 triangles before and after, pictures the same).
+
+Measured on a software renderer at quality 2, 1280 x 800, without the new grass and undergrowth that replace the bunches later.
+Frame rates were not measured. Worst of build view, launch, ground camera and climb:
+
+| Pad (rocket) | Triangles | Draw calls | Scene code per frame |
+| --- | --- | --- | --- |
+| Small (First Flight) | 96,661 | 90 | 0.05 ms |
+| Middle (one crew) | 139,633 | 94 | 0.07 ms |
+| Large (moon rocket) | 187,840 | 182 | 0.09 ms |
+
+Download: the script grew from 1,160 to about 1,217 kB (329 to 350 kB packed). No new files.
+Cost per pixel, counted from the code and not timed: a ground pixel works out about 50 noise values (more on rock), a sea pixel 10 to 20 more than
+before. On an ordinary graphics card this is the part to watch. Since then rock is only worked out where there is rock, fine detail only where a
+pixel is small enough to show it, and lower quality steps leave out layers. The effect on frame rate has not been timed on a real card.
+
+Grass and undergrowth (`grass.ts`, `herbs.ts`), at the coast: squares of plants that follow the camera and wrap around, so
+nothing is made or moved by the processor. Real blades close by, painted tufts further out, both fading into the colour of the ground. At the coast a
+map with one point every 2 m gives the height of the land and where nothing grows: roads, pad, buildings, steep rock. Ten kinds of herbs and shrubs
+grow in patches, with small stones between them. The wind bends them; a rocket's engines press them flat (looks only, the flight
+is not affected). About 78,000 triangles and 5 draw calls at the coast. With them the large pad seen from low down draws 238,135 triangles in 121 calls.
+
+Known weak points: rock and concrete look coarse from a few metres; painted woods can look blotchy from above; the sea by the cliffs is smooth
+with soft foam; the waterfall is thin. Landing: see `app/src/view/view.ts` (`sunk`). A rocket that comes down off the cliffs is drawn on the sea or
+the hill below or above the flight core's level ground, but the core treats it as solid ground, so one that lands "safely" in the sea floats.
+Rock stacks, buildings and trees cannot be hit.
+
+## The view from space (2026-12-28)
+
+Everything here fades in with height (12 to 90 km), so the views from the ground are pixel for pixel as before.
+
+- **A bug first:** above 60 km the Earth was black at quality 1 and 2, because the unused cloud picture was cleared solid.
+- **Weather** is made in code, on the planet's own axes: cyclones (the air turned round six middles, opposite ways in the two
+  hemispheres), a slow cover with rain belts and long fronts, fields of heaps and streaks of ice. Brightness follows thickness; a second
+  look towards the sun gives lit and shaded sides, a third gives shadows on sea and land, long at a low sun. It is weather that
+  looks right, not measured weather.
+- **Air:** ozone takes green and red out of long paths (coefficients from Bruneton, *Precomputed Atmospheric Scattering*, 2017, at 0.6
+  of their value for three colours); less exposure and less of the fill light high up.
+- **Sea glint:** slopes of the waves spread with wind, Cox and Munk (1954), with a Beckmann distribution and Schlick's Fresnel term.
+- **Stars and Milky Way** stay in their real places; stars are fewer to the eye in glare, brighter and more coloured in the dark;
+  satellites are fainter. Above the air the Milky Way is broad grey-brown cloud with dark lanes.
+- **The rocket:** sun 28% weaker and slightly cooler above 90 km, light from the surroundings (mostly the Earth) 40% stronger.
+
+Cost, counted as noise evaluations for a pixel of the Earth seen from above at quality 2: about 42 before, about 39 now. Between 25 and
+90 km both the old and the new clouds are worked out while one fades into the other (about 65): that part of a climb is dearer.
+Triangles (65,500) and draws (60) unchanged, no new downloads of data, the program 2 kB larger packed.
+
+**Still weak:** near the edge of the Earth the clouds turn into flat strokes and have no height; cyclones are not recognisable from
+152 km; land is hard to tell from sea under haze; straight down, clouds are soft lumps without distinct cumulus cells or cirrus; the
+rocket is black on the night side (no moonlight); a dark oval shows low on the left in one dusk view, cause not found.
+
+## Full crowns (2026-12-28)
+
+Trees were crossed pictures: from above they showed stars and trunks. Now crowns are closed, lumpy bodies made in `view/canopy.ts`: broad
+trees from lobes (two shapes), firs from skirts of branches, bushes as low heaps. A leaf picture painted in code covers them; its gaps are
+seen through only at the edge of a crown, so the edge is ragged and the middle closed. Palms keep fronds, more and wider. The woods painted
+on the far ground are round crowns of different sizes, frayed by bunches of leaves. On the cliff coast a picture of where the trees stand
+gives the ground their shade and a dimmer floor between them.
+
+At the cliff coast, quality 2: at most 249,000 triangles (the view from the ground, 224,000 before) and 193 draws; scene code under 0.1 ms.
+At lower steps plainer shapes come closer, far trees and bushes are thinned.
+
+**Still weak:** real trees are sparse over the painted woods, so a closed forest is only seen from a distance; near the pad they stand apart
+on meadow; close up the crowns show their facets; firs look a little like stars from straight above; the palm is a smooth round from above.
+
+## The Moon's ground, and more weather (2026-12-28)
+
+- **Moon ground** (`view/regolith.ts`): below 2.5 km a disc of ground follows the camera, as round as the Moon drawn further off and
+  lit by the same law: craters of five sizes down to half a metre, grain down to a few centimetres, loose stones that keep their places,
+  and the shadows of the lander and stones. Craters and stones are made up. Lit ground gives light back to the rocket from below, by how
+  high the Sun stands there and less as it climbs; none on the night side. 31 draws and 29,000 triangles on the surface.
+- **Earth:** cyclones have spiral arms and an eye, broken cloud stands in separate heaps, ice streaks show more, thick cloud stands up
+  when seen aslant, land is stronger against sea, and a disc on the night side (the low mist, drawn from orbit) is gone. The rocket gets
+  a very faint light on the night side. Above the air the Milky Way is a third weaker when the Sun is in view.
+  Cost: straight down about 45 noise evaluations a pixel (39 before), near the edge about 55, at quality 2.
+
+**Still weak:** the Moon's night side does not hide the Sun from the rocket, which gets thin bright rims there (the sun light is set in
+`view.ts`); the Moon's ground has no hills, its craters look alike and stones cast only simple shadows; from the ground of the Moon at a
+low sun it is very dark. On Earth, heaps seen straight down still look blotchy, clouds near the edge stay flat, and a cyclone is seen only
+when one happens to be below.
+
+## Headroom, leaves, softer clouds (2026-12-28)
+
+- The worst view of the cliff coast went from 249,200 to about 217,500 triangles: fewer, wider far tufts of grass, plainer
+  stones and far crowns (ten faces), rocks turn plain sooner. About 450 more trees stand where the ground is painted as wood.
+- Crowns are lit as one round body, let sunlight through, and have loose bunches of leaves standing out of them close by.
+  Palms have narrow fronds and are stars from above.
+- Clouds from orbit have soft edges, grey thin parts, veils between them and lighter shadows.
+- Whitecaps were value noise on a square grid; they are turned, warped and stretched now.
+- The Moon close by has low hills beyond 150 m, worn and fresh craters, and young ones with bright rays.
+
+## The Moon, measured (2026-12-28)
+
+- One picture source for the Moon in the sky and the ground close by: the measured colour and height maps (`tools/moon.py`).
+  The photo of the near-side disc is gone; the far side is the real far side.
+- The ground from 120 km down is squares within squares round the camera (13 rings, under 90,000 triangles with stones
+  and shadow), pushed up on the graphics card. Heights: the measured map (3.8 km to a point, real size), then maps made
+  from numbers for craters from 3.5 km down and clods and pebbles below 5 m.
+- It casts its own shadows by walking towards the Sun (long ones once for each corner of the mesh: 8 steps at full quality, 6 at medium; short ones per point close by at full quality, none at low). The land is
+  shifted to lie at the smooth ball's height under the craft and flattened within 42 m of the spot in the last 100 m.
+  Coming into reach (120 km) the hills grow out of the smooth ball; the mesh ends a little past the horizon.
+- Not measured: everything under about 4 km. The colour map is calmed beyond 65 degrees north and south.
+
+## Sun and planets (2026-12-28)
+
+- `view.moment.sky` (from the core, checked against JPL Horizons) places them. Points like stars, by the V(1,0)
+  magnitudes, distance and phase (one draw call); the widest one in the picture becomes a globe once it is more than
+  1.5 pixels wide (`planets.ts`, one more call), turning, lit from the Sun, flattened, Saturn with rings and shadows.
+  All surfaces are made up.
+- The Sun is in `sky.ts`: true size by its distance, darker rim, grains and spots when large, glare as from a lens.
+- `view.gazeAt = 'Sun' | a planet | 'Moon' | 'Earth' | null` turns the camera to a long lens at that body.
+
+## Cost of the Moon ground (2026-12-28)
+
+Software renderer, 1280x800, one frame of a ground view (the sky alone with the craft is about 0.3 s):
+
+| quality | before | now |
+|---|---|---|
+| full | 3.0 to 4.9 s | 0.65 to 1.2 s |
+| medium | 2.5 to 4.3 s | 0.5 to 1.1 s |
+| low | 1.4 to 2.2 s | 0.25 to 0.55 s |
+
+What did it: the level of each height map is worked out in the shader (handing the card the slopes was dearest); the
+round Moon behind is not drawn when the ground covers it; long shadows per corner; nothing is worked out in full
+shadow; one plane for each map except in narrow bands; the craft is drawn first.
+
+## Leaves and grass at their real brightness (2026-12-28)
+
+Real leaves give back only 5 to 10% of visible light. The crowns did not: their picture's mean was (.07, .17, .02) and
+a second reading of it, meant to make bunches lighter and darker, lifted that by another 1.6 times, to about .23. The
+second reading now has a mean of one, and the colour is set so that a crown gives back about (.04, .065, .02). Grass,
+herbs, painted woods and turf went down with them (grass blades about .10). The exposure was not changed: it sets 18%
+grey rather bright, but lowering it would dim the rocket, the pad and the sky as well. Trunks are a quarter thinner,
+trees differ in height , and a few boughs hang under broad crowns.
+
+## Shade in corners (2026-12-28)
+
+At quality 2 the scene is drawn into a picture of its own, with four samples a pixel and its depth (`post.ts`). The
+programs are the ones used for the screen, so the colours do not change. A half-size pass looks eight times around each
+point and darkens joints, the feet of the pad tower, stones and trees; it is smoothed only across points that lie about
+equally far off, fades out from 150 to 320 m, takes less from what the sun lights brightly, and casts no edge on the
+sky. It works on the finished picture, so smoke in front of a corner darkens a little too. Ground that the sky layer
+draws has no depth and gets no shade. Cost in the software renderer: within the noise of the measurement (about 5%).
+
+## The real places (2026-12-28)
+
+`terra.ts` draws Kauai, the Alvord Desert and Wadi Rum from the measured maps. The heights are those of the flight
+core, worked out the same way on the graphics card and, for the camera and splashes, in the app (a test compares 900
+points with the core; they agree within 0.1 m). Between its points the mesh is flat: under the camera the points are
+5 to 11 m apart, so on a steep face it can lie up to about 1 m off the core's curved ground.
+
+- One patch of 24 x 24 squares, drawn many times in one call. A square of the map is split in four while the camera is
+  near it; tiles out of view are left out, and the splitting stops at 58 tiles (44 at quality 0). Hems hide the joins.
+- Colour from the map's picture (times 0.5). Which way the ground leans, how much sky it sees and how far the shore is
+  are worked out when the map loads. Mountain shadows are swept across the map when the sun has moved by a degree
+  (about 80 ms in the software test browser).
+- Close by, where the picture's 10 m dots are too coarse: patches and clumps of its own colour, grain and bumps,
+  cracked plates on the dry lake, ripples on the red sand, layers, joints and gullies on steep faces.
+- Kauai's sea: the shore from the heights, wobbled a little; the reef's colour from the picture going over to deep
+  blue; foam and crests; wet sand. Beyond 900 m offshore the sky layer draws the water, and beyond the map's square it
+  goes on with the map's picture mirrored, so that no edge shows.
+- The old flat field, roads, invented hills and plants are gone from these sites. Pad, tower and hall stay.
+- Drawing costs about 0.02 ms of processor time a frame and one draw call.
+
+### Plants on Kauai (`flora.ts`)
+
+Palms, ironwood, broad trees and scrub stand in groups chosen by the measured map: how flat it is, how green, how far
+from the beach. Tall grass moves in the wind about the camera and takes the colour of the picture under it. The plain
+near the pad is painted green with red earth in patches and tracks. Grass tells the corner shading to leave it alone
+(it writes an alpha under 1 for that pass), or it would sit in black crosses. These plants cast no shadows: the
+measured ground takes none.
+
+### Kauai laid out as a launch place (`base.ts`)
+
+- **On the land**, painted once into two pictures (640 m at 0.6 m a dot, 6.4 km at 3 m): ring road and apron of pale
+  crushed stone, mown turf with drains, haul road to the hall, roads to the tank yards, compound and beach, a road
+  behind the dune, dirt tracks for kilometres, soot at the trench's ends, two ponds. No extra triangles.
+- **Standing on it**: four lattice masts, a water tower, two tank yards behind turfed banks with pipes on trestles to the
+  mound, a service compound, a control post behind its bank, light masts and a fence on the sea side. A small rocket gets
+  two lamps, a trailer and a tent instead.
+- Plants start outside the ring and keep off the roads. These are own designs, after how real launch places look from
+  above; nothing is copied from them.
+- To fit the budget the ground's tiles went from 32 to 24 squares a side.
+
+### The two deserts
+
+- **Alvord**: a graded square, tyre tracks fanning out over the bed, one straight track north to south, a gravel road
+  west, soot under the engines. Guyed masts, containers, trailers, a water truck, a row of tanks, a control post behind
+  its bank, a wind sock and posts with a rope. Little on purpose.
+- **Wadi Rum**: spoil and soot at both ends of the trench, rails on a bank running 1.5 km to a hall (the way is chosen
+  from the heights: the flattest, towards the highest wall), four masts, a tank yard behind banks, a compound with a
+  row of trees against the wind, many faint tracks. Fallen blocks of red rock at the cliffs' feet, little dry scrub.
+- **Air**: at these two the haze over the measured square is halved, with a warm tint of dust in the red valley; towards
+  the square's edge it is the sky's air again, so that no edge shows from high up.
+
+## Light shafts, sheen and splashes (2026-12-28)
+
+- At quality 2 faint shafts stream from where the Sun stands in the picture, cut by whatever is before the sky. A
+  quarter-size pass, only when the Sun is in or near the picture and there is air (`post.ts`).
+- Cloth, leaves and grass catch a little more light where they are seen at a slant (`fuzz` in `dress`). Nothing on metal.
+  The parachute models and the windsock get it by their cloth materials; a cloth made in code takes `dress(m, { fuzz: .9 })`.
+- A splash is a thin ring of small drops, see-through, then a narrow column. Under 10 m/s only a low ring and a few drops,
+  gone within 2 s.
+
+## Water (2026-12-28)
+
+`view/water.ts` holds one shader for all water: the sea drawn by the sky layer (every site, also from orbit), the sea near
+the real island drawn by the land, and the ponds. It only changes the picture. The flight core knows no waves, so nothing
+floats or lands differently.
+
+**Colour.** No blue is chosen. For red, green and blue (610, 550 and 465 nm) the code adds up what the water absorbs and
+what it scatters back, and takes the light coming up from deep water as R = 0.33 x backscatter / absorption
+(Gordon; Morel and Prieur 1977).
+
+| Part | Source |
+|---|---|
+| Absorption of pure water | Pope and Fry 1997 |
+| Scattering of pure sea water, half of it backwards | Morel 1974 |
+| Absorption by plankton (chlorophyll) | rounded from Bricaud et al. 1995 |
+| Yellow dissolved matter, falling towards red | Bricaud, Morel and Prieur 1981 |
+| Backscatter by particles, as 1/wavelength | a common simple choice |
+
+The amounts in each water are chosen as typical values, not measured at the places:
+
+| Water | Chlorophyll mg/m3 | Yellow matter at 440 nm, 1/m | Particle backscatter at 550 nm, 1/m |
+|---|---|---|---|
+| Ocean off Kauai (and elsewhere) | 0.08 | 0.006 | 0.0005 |
+| Cliff coast | 1.5 | 0.08 | 0.006 |
+| Florida shelf | 0.8 | 0.05 | 0.004 |
+| Ponds | 20 | 1.5 | 0.03 |
+
+Off the cliffs the water goes over into mostly ocean water as it deepens. Clear ocean comes out dark navy when looked into. What makes the far sea pale is the sky in it, and from high up the air.
+
+**Depth.** There is no measured sea floor. **The depth is invented** from the distance to the shore (off Kauai a shallow
+flat of about 150 m with channels, then steeply down; a 60 m shelf under the invented cliffs and round the stacks, gentle in Florida). The distance to the
+shore comes from the measured heights. Sand and reef on the bed are made up too, with brightness rounded from
+Hochberg et al. 2003. Light goes down and up along the bent ray (Snell, index 1.34) and fades by Beer and Lambert,
+R = R_deep + (bed - R_deep) x exp(-(a + bb) x path), as in Maritorena, Morel and Gentili 1994.
+
+**Surface.**
+- Waves: two long swells as sine waves and up to ten layers of noise from 37 m to 0.5 m, each moving at the deep water
+  speed (omega^2 = g k). A wave fades out when it gets close to the size of a dot of the picture, counting the stretch of
+  a slanted view. Its slopes are then counted as roughness, so near and far agree.
+- Spread of the slopes by wind: Cox and Munk 1954, 0.003 + 0.00512 x wind speed. Wind is set per place (5 to 8 m/s),
+  with gusts in long patches. It is not the wind of the flight.
+- Mirror: Fresnel (Schlick's form for index 1.34), averaged over the unseen slopes as in Bruneton, Neyret and
+  Holzschuch 2010. It mirrors our clear sky, worked out in one step in the way of the mirrored ray. At a graze it
+  looks higher into the sky (our own estimate of which facets are seen), so the far sea is darker than the sky above it.
+- Sun glitter: Gaussian slopes (Cox and Munk) in the form of Torrance and Sparrow.
+- Light through the tops of waves: an estimate of our own, not a published formula.
+- Whitecaps: share of the sea 3.84e-6 x wind^3.41 (Monahan and O'Muircheartaigh 1980). From far off they are an even
+  share of white with about 0.4 of the weight of fresh foam (after Koepke 1984).
+- Quality 0 draws fewer layers, no groups of waves, no light through crests and no single whitecaps.
+
+**Still weak:** clouds, hills and the rocket are not mirrored in the water; the depth is invented; no caustics on the bed;
+waves do not turn towards the beach and the surf is painted lines; the ponds have a ragged outline from their map; no
+water at the desert sites was looked at.

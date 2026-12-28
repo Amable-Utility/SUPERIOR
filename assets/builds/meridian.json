@@ -1,0 +1,213 @@
+{
+ "schema": "superior/build@1",
+ "id": "meridian",
+ "name": "Meridian",
+ "description": "Our moon rocket: three stages to orbit, with a lander aboard.",
+ "author": "SUPERIOR",
+ "based_on": null,
+ "stages": [
+  {
+   "stack": [
+    "escape_meridian",
+    "capsule_meridian",
+    "service_meridian"
+   ]
+  },
+  {
+   "stack": [
+    "adapter_meridian_lander",
+    "meridian_instruments",
+    "meridian3_tank_fuel",
+    "meridian3_tank_oxidizer",
+    "engine_cobalt"
+   ]
+  },
+  {
+   "stack": [
+    "interstage_meridian3",
+    "meridian2_tank_fuel",
+    "meridian2_tank_oxidizer",
+    "engine_cobalt_cluster"
+   ]
+  },
+  {
+   "stack": [
+    "interstage_meridian2",
+    "meridian1_tank_oxidizer",
+    "meridian1_intertank",
+    "meridian1_tank_fuel",
+    "engine_basalt_cluster"
+   ],
+   "surface": [
+    {
+     "part": "fins_meridian",
+     "on": 4,
+     "offset_y_m": 3.2
+    }
+   ]
+  }
+ ],
+ "flight": {
+  "site": "kauai",
+  "aim": "orbit",
+  "height_m": 190000,
+  "azimuth_deg": 75,
+  "limit_g": 4
+ },
+ "expected": {
+  "provenance": "derived: tools/assetgen/assembly.py",
+  "length_m": 105.27,
+  "ideal_delta_v_m_s": 17049.9,
+  "firing_order": [
+   {
+    "stage": 3,
+    "ignition_mass_kg": 3099117.68,
+    "burnout_mass_kg": 807656.63,
+    "twr": 1.25,
+    "cg_from_nose_m": 72.845,
+    "cp_from_nose_m": 46.544,
+    "static_margin_cal": -2.44,
+    "static_margin_cal_burnout": -0.85,
+    "inertia_transverse_kg_m2": 827919114.58,
+    "burnout_g": 5.48
+   },
+   {
+    "stage": 2,
+    "ignition_mass_kg": 670170.64,
+    "burnout_mass_kg": 204971.4,
+    "twr": 0.79,
+    "cg_from_nose_m": 49.009,
+    "cp_from_nose_m": 30.014,
+    "static_margin_cal": -1.76,
+    "static_margin_cal_burnout": -0.27,
+    "inertia_transverse_kg_m2": 118326427.49,
+    "burnout_g": 2.57
+   },
+   {
+    "stage": 1,
+    "ignition_mass_kg": 171159.2,
+    "burnout_mass_kg": 54584.64,
+    "twr": 0.77,
+    "cg_from_nose_m": 28.623,
+    "cp_from_nose_m": 16.506,
+    "static_margin_cal": -1.12,
+    "static_margin_cal_burnout": -0.23,
+    "inertia_transverse_kg_m2": 11878276.48,
+    "burnout_g": 2.41
+   },
+   {
+    "stage": 0,
+    "ignition_mass_kg": 29255.33,
+    "burnout_mass_kg": 10100.87,
+    "twr": 0.34,
+    "cg_from_nose_m": 13.052,
+    "cp_from_nose_m": 9.547,
+    "static_margin_cal": -0.32,
+    "static_margin_cal_burnout": -0.2,
+    "inertia_transverse_kg_m2": 119739.95,
+    "burnout_g": 0.99
+   }
+  ],
+  "volume": {
+   "outside_m3": 6894.124,
+   "hardware_m3": 87.112,
+   "propellant_m3": 4074.032,
+   "empty_m3": 2733.145,
+   "dry_kg": 192193.75,
+   "propellant_kg": 2906923.93,
+   "total_kg": 3099117.68
+  },
+  "placements": [
+   {
+    "part": "escape_meridian",
+    "stage": 0,
+    "base_y_m": 97.07
+   },
+   {
+    "part": "capsule_meridian",
+    "stage": 0,
+    "base_y_m": 94.07
+   },
+   {
+    "part": "service_meridian",
+    "stage": 0,
+    "base_y_m": 89.47
+   },
+   {
+    "part": "adapter_meridian_lander",
+    "stage": 1,
+    "base_y_m": 80.94
+   },
+   {
+    "part": "meridian_instruments",
+    "stage": 1,
+    "base_y_m": 80.03
+   },
+   {
+    "part": "meridian3_tank_fuel",
+    "stage": 1,
+    "base_y_m": 71.03
+   },
+   {
+    "part": "meridian3_tank_oxidizer",
+    "stage": 1,
+    "base_y_m": 69.43
+   },
+   {
+    "part": "engine_cobalt",
+    "stage": 1,
+    "base_y_m": 68.47
+   },
+   {
+    "part": "interstage_meridian3",
+    "stage": 2,
+    "base_y_m": 62.87
+   },
+   {
+    "part": "meridian2_tank_fuel",
+    "stage": 2,
+    "base_y_m": 47.67
+   },
+   {
+    "part": "meridian2_tank_oxidizer",
+    "stage": 2,
+    "base_y_m": 46.07
+   },
+   {
+    "part": "engine_cobalt_cluster",
+    "stage": 2,
+    "base_y_m": 44.77
+   },
+   {
+    "part": "interstage_meridian2",
+    "stage": 3,
+    "base_y_m": 39.47
+   },
+   {
+    "part": "meridian1_tank_oxidizer",
+    "stage": 3,
+    "base_y_m": 25.4
+   },
+   {
+    "part": "meridian1_intertank",
+    "stage": 3,
+    "base_y_m": 18.5
+   },
+   {
+    "part": "meridian1_tank_fuel",
+    "stage": 3,
+    "base_y_m": 13.2
+   },
+   {
+    "part": "engine_basalt_cluster",
+    "stage": 3,
+    "base_y_m": -0.0
+   },
+   {
+    "part": "fins_meridian",
+    "stage": 3,
+    "base_y_m": 3.2
+   }
+  ]
+ }
+}

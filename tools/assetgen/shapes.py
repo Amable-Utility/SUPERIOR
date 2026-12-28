@@ -108,7 +108,7 @@ def bell(m, r_throat, r_exit, y_throat, length, mat, inner="graphite"):
 
 def liquid_engine(length, r, throat_r, exit_r):
     """Engine bay with thrust structure, chamber, feed lines and an exposed nozzle."""
-    m = bay(length, r, "carbon_nomex_panel")
+    m = bay(length, r, "carbon_sandwich")
     tube(m, "aluminum_6061_t6", r - 0.009, exit_r + 0.02, 0.0, 0.008, 48)
     lathe(m, "copper", [(throat_r + 0.004, 0.02), (throat_r * 1.7, 0.10), (throat_r * 1.7, 0.30),
                         (throat_r * 1.2, 0.33), (0, 0.33)], 40)
@@ -187,7 +187,7 @@ def parachute(diameter, lines, line_len):
     for i in range(lines):
         a = 2 * math.pi * i / lines
         rr = prof[-1][0] * 0.94
-        strut(m, "kevlar_cord", (0, 0, 0), (rr * math.cos(a), prof[-1][1], rr * math.sin(a)),
+        strut(m, "aramid_cord", (0, 0, 0), (rr * math.cos(a), prof[-1][1], rr * math.sin(a)),
               0.004, 5)
     return m
 

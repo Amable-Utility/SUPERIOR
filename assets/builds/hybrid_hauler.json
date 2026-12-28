@@ -11,12 +11,12 @@
     "nose_von_karman",
     "payload_bay",
     "avionics_bay",
-    "recovery_bay",
+    "recovery_bay_wide",
     "engine_hybrid"
    ],
    "surface": [
     {
-     "part": "fins_large",
+     "part": "fins_large_stiff",
      "on": 4,
      "offset_y_m": 0.03
     }
@@ -24,31 +24,31 @@
   }
  ],
  "expected": {
-  "provenance": "derived: tools/assetgen/assembly.py; vertical, windless, sea-level launch on a non-rotating Earth with the hyak1 drag table",
+  "provenance": "derived: tools/assetgen/assembly.py; vertical, windless, sea-level launch on a non-rotating Earth with the reference drag table. A check of the sums, not the flight in the game, which works its drag out from the shape",
   "length_m": 4.2657,
-  "ideal_delta_v_m_s": 992.3,
+  "ideal_delta_v_m_s": 811.1,
   "firing_order": [
    {
     "stage": 0,
-    "ignition_mass_kg": 91.67,
-    "burnout_mass_kg": 60.32,
-    "twr": 4.73,
-    "cg_from_nose_m": 3.032,
+    "ignition_mass_kg": 108.19,
+    "burnout_mass_kg": 76.84,
+    "twr": 4.01,
+    "cg_from_nose_m": 3.048,
     "cp_from_nose_m": 3.409,
-    "static_margin_cal": 1.24,
-    "static_margin_cal_burnout": 2.15,
-    "inertia_transverse_kg_m2": 91.23,
-    "burnout_g": 8.82
+    "static_margin_cal": 1.19,
+    "static_margin_cal_burnout": 1.88,
+    "inertia_transverse_kg_m2": 101.72,
+    "burnout_g": 6.92
    }
   ],
   "volume": {
    "outside_m3": 0.27,
-   "hardware_m3": 0.0499,
+   "hardware_m3": 0.0601,
    "propellant_m3": 0.019,
-   "empty_m3": 0.204,
-   "dry_kg": 58.67,
+   "empty_m3": 0.197,
+   "dry_kg": 75.19,
    "propellant_kg": 33.0,
-   "total_kg": 91.67
+   "total_kg": 108.19
   },
   "placements": [
    {
@@ -67,7 +67,7 @@
     "base_y_m": 2.22542
    },
    {
-    "part": "recovery_bay",
+    "part": "recovery_bay_wide",
     "stage": 0,
     "base_y_m": 1.4
    },
@@ -77,17 +77,17 @@
     "base_y_m": -0.0
    },
    {
-    "part": "fins_large",
+    "part": "fins_large_stiff",
     "stage": 0,
     "base_y_m": 0.03
    }
   ],
   "vertical_flight": {
-   "apogee_agl_m": 7102.62,
-   "time_to_apogee_s": 38.89,
-   "max_speed_m_s": 414.79,
-   "max_mach": 1.27,
-   "max_dynamic_pressure_pa": 74836.83
+   "apogee_agl_m": 6554.92,
+   "time_to_apogee_s": 39.19,
+   "max_speed_m_s": 372.64,
+   "max_mach": 1.13,
+   "max_dynamic_pressure_pa": 63525.89
   }
  }
 }

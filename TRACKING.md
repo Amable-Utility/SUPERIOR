@@ -4,12 +4,12 @@ Update this file whenever something is finished, decided or found broken.
 Status: `done`, `next`, `todo`, `blocked`.
 
 ## Now
-**Online as a private page** (`app/`): a main menu with ROCKET TEST (Build, Path and Fly screens) and DRONE TEST.
-The graphics round and the new interface are done. Next, once the owner says start: the part maker and crashes by force
-direction, planned in `docs/PART_MAKER.md` (it includes drag from each rocket's own shape). After that, only if the
-owner agrees: flying on after reaching orbit, and gusts.
-Rule for this phase (owner): prove the world physics alone, then compare rockets with their sources and
-trace every mismatch. Never tune to match.
+The main menu offers a first flight with a ready rocket, or the rocket test (Build, Path, Fly). Rockets start on an empty base, from own or
+ready-made parts. The three large rockets, their parts, the launch tower and the hall are our own designs.
+After reaching orbit a flight can go on: round the Moon, down to its ground, or away round the Sun. All planets are there.
+Rule (owner): world physics first. When a rocket disagrees with a known answer, trace the cause. Never tune to match.
+Next: see "To do" at the end. Notes on comparisons with other programs and measured rockets are kept apart in `dev/`,
+which is not part of the game and need not be made public.
 
 ## Assets
 | Item | Status | Where |
@@ -21,16 +21,16 @@ trace every mismatch. Never tune to match.
 | Wind profiles and turbulence | done | `assets/environment/wind.json` |
 | Ground surfaces, launch sites, terrain, land mask | done | `assets/environment/` |
 | Launch pad, hangar, ground station, props | done | `assets/models/scenery/` |
-| 4 reference rockets | done | `assets/vehicles/`, `assets/models/vehicles/` |
 | 16-part builder kit | done | `assets/parts/catalogue.json`, `assets/models/parts/` |
 | 4 engine presets, propellant cards | done | `assets/propulsion/` |
 | Drag tables, materials, parachutes | done | `assets/aero/`, `assets/materials/`, `assets/models/recovery/` |
 | Build file format, snap rules, 4 starter rockets | done | `assets/builds/`, `tools/assetgen/assembly.py` |
-| Real rocket parts: 69 parts for Mercury-Redstone, Saturn V, Shuttle, Gemini, Agena, Centaur | done | `tools/assetgen/realparts.py` |
+| Own large rockets: Lantern (one crew), Tandem (two crew), Meridian (Moon), Boreas core stage and boosters | done | `tools/assetgen/bigparts.py`, `ownshapes.py` |
+| Own launch tower and assembly hall | done | `tools/assetgen/ownshapes.py` |
 | Weight of every part from volume x density | done, still too light | `tools/assetgen/weights.py`, `assets/materials/densities.json` |
-| Insides of 55 parts, basic and life size | done | `tools/assetgen/interiors.py`, `cabins.py`, `docs/ROCKET_INTERIOR.txt` |
-| Lunar module cabin, ribs in fins and wings | todo, low priority | |
-| Sounds, exhaust plumes, UI art | todo | |
+| Insides of 55 parts, basic and life size | done | `tools/assetgen/interiors.py`, `cabins.py` |
+| Lander cabin, ribs in fins and wings | todo, low priority | |
+| Sounds, exhaust plumes | done | `app/src/sound.ts`, `app/src/view/fire.ts` |
 
 ## Flight core (phase 2)
 | Step | Status |
@@ -43,62 +43,28 @@ trace every mismatch. Never tune to match.
 | Engines | done, `core/src/propulsion.rs` |
 | Air forces at any angle, spin damping, parachutes | done, `core/src/aero.rs` |
 | `World`: commands, fixed step, rail, staging, events, snapshot | done, `core/src/world.rs` |
-| Comparison with the sources | done, `cargo run --release --example compare` |
 | Volume and weight of a finished rocket, added up once | done, `Volume` in `core/src/rocket.rs` |
 | Path planning, hand-edited curves and steering | done, `path.rs`, `guidance.rs` |
 | Calls from the app to the core | done, `bridge/` |
 | Joints that break, and hitting the ground | done, `core/src/breakup.rs`, `joints.rs`. Our own code, not Rapier |
 | Stages bumping into each other or the tower | todo |
-| Seeded Dryden turbulence | todo |
+| Seeded Dryden turbulence | done, `core/src/wind.rs`. Strength and likeness over distance checked against the model |
 | Free-molecular drag for thin air (`Air::flow_regime` already says when) | todo |
-| Drag worked out from the actual parts | todo |
-| WASM build running in a Web Worker | todo. The core already gives identical results in WASM |
+| Drag worked out from the actual parts | done, `core/src/drag.rs`. Up to 35% high near the speed of sound for one rocket, see the log |
+| WASM build running in a Web Worker | done, same results as native, bit for bit |
+| Moon: moves under Earth and Sun, 60 km off the real one after 300 days, pulls, can be reached, orbited and hit | done, `core/src/moon.rs` |
 
 Speed: about 3 microseconds per step natively, so a 5-minute flight takes 0.2 s.
-
-## Drone test
-| Step | Status |
-|---|---|
-| "Kestrel", our own four-fan drone: sizes, weights, motors, 3 batteries, cargo | done, `assets/drone/kestrel.json` |
-| Fans: thrust and power from blade and air-flow theory, climb, sinking, wind, ground effect | done, `core/src/drone.rs` |
-| Motors and battery: voltage drops under load, slow drain, warning at 20%, lands itself at 6% | done, `core/src/drone.rs` |
-| Weight anywhere on the drone: balance point and turning inertia from battery and cargo position | done |
-| Flight controller and mixer: sticks -> wanted lean and climb -> each fan. It is not told where the weight is | done |
-| PS4 controller (mode 2, like most drone transmitters), keyboard, on-screen sticks | done, `app/src/gamepad.ts`, `app/src/screens/drone.ts` |
-| Hitting trees, rocks and buildings, breaking apart | done, `core/src/drone/rig.rs`, `app/src/field.ts` |
-| Gusts, uneven ground | todo |
-
-`cargo test --test drone`. Numbers in still air with no cargo:
-
-| Battery | Weight | Hover power | Hover time |
-|---|---|---|---|
-| Small | 1.43 kg | - | 42 min |
-| Long flight | 1.88 kg | 175 W | 59 min |
-| Extra long | 2.32 kg | 233 W | 67 min |
-
-In flight each fan settles within 0.6% of the speed worked out on paper, also with lopsided loads.
 
 ## Joints that break
 Each part is stiff. Joints between parts have a strength for pulling, squeezing, pushing sideways, bending and
 twisting. At every step the core cuts each joint on paper, works out the load that goes through it, and breaks it
 when the loads together pass its strength. `cargo test --test breakup`, `cargo run --release --example drop`,
-`--example bump` (drone), `--example crash -- first_flight packed`.
+`--example crash -- first_flight packed`.
 
 - **Rocket joints** get their strength from the weaker wall next to them: diameter, thickness and metal, less 30%
   for the rivets. Fins break at their root. In the game: Build, tab "Joints".
-- **Drone joints** come from screw sizes, tape and blade roots in `assets/drone/kestrel.json`. In the game: "How much force breaks it".
-- **Known values**: M3 screws of class 8.8 (ISO 898-1, 4,020 N), 3M tape SJ3533N (15.2 N/cm2 sliding), handbook metals.
-- **Estimates**: carbon, panels, glass fibre, blade nylon, rubber, how springy each part is, firm clay soil (it gives way at 1.03 MPa).
-
-| Drone joint, 0.3 kg cargo | Push at the far end that breaks it |
-|---|---|
-| Propeller blade | 20 N |
-| Battery strap | 87 N |
-| Camera mount | 93 N |
-| Cargo strap | 117 N |
-| Leg | 157 N |
-| Arm | 488 N |
-| Motor | 2,897 N |
+- **Estimates**: carbon, panels, glass fibre, rubber, how springy each part is, firm clay soil (it gives way at 1.03 MPa).
 
 | Rocket | Way down | Hits at | Joints broken |
 |---|---|---|---|
@@ -106,9 +72,13 @@ when the loads together pass its strength. `cargo test --test breakup`, `cargo r
 | Two Step | parachute | 6.5 m/s | 0 |
 | Hybrid Hauler | parachute | 8.2 m/s | 5 |
 | Space Shot | parachute | 11.2 m/s | 7 |
-| First Flight | parachutes packed | 25.6 m/s | 5 |
-| Hybrid Hauler | parachutes packed | 27.2 m/s | 6 |
-| Space Shot | parachutes packed | 29.3 m/s | 8 |
+| First Flight | parachutes packed | 155 m/s, nose first | 3 |
+| Two Step | parachutes packed | 167 m/s, nose first | 5 |
+| Hybrid Hauler | parachutes packed | 24.7 m/s, lying flat | 6 |
+| Space Shot | parachutes packed | 25.1 m/s, lying flat | 7 |
+
+The first two used to fall flat at 26 m/s. That was a fault in our air: fins square to the wind had no drag at all. The other two have
+small fins on long bodies and still fall flat, as some real ones do. We hold no measured flight to check that against.
 
 A rocket standing under its own weight, or dropped at 0.5 m/s, breaks nothing. No strength was changed to get these results.
 
@@ -127,133 +97,150 @@ A rocket standing under its own weight, or dropped at 0.5 m/s, breaks nothing. N
 | Air density at 110-500 km, average Sun | - | Vallado's table, within 30% |
 | Browser and native, whole flights | - | bit-identical |
 
-## Rocket checks against their sources
-Full 6-DOF flights with each team's own launch inputs. The sources are simulations too, not measured
-flights.
+## Large rockets
+`cargo test --test path our_rockets`. First results of our own designs, nothing tuned to reach them.
 
-| Rocket | Value | Ours | Source | Difference |
+| Rocket | Height | Weight | Push over weight at launch | Speed in the tanks |
 |---|---|---|---|---|
-| LV3.1 | apogee | 4747 m | 4727 m | +0.4% |
-| | maximum speed | 374.8 m/s | 373.8 m/s | +0.3% |
-| | time to apogee | 29.93 s | 29.84 s | +0.3% |
-| | landing speed, no wind | - | 5.12 m/s | within 2% |
-| | transverse inertia, loaded | 37.0 kg m2 | 48.7 kg m2 | **-24%, open** |
-| Matterhorn | apogee | 3550 m | 3482, 3486, 3853 m | in range |
-| | maximum speed | 313 m/s | 263-284 m/s | **+10%, open** |
-| LV4 | apogee | 107.9 km | 100.3 km | **+7.6%, open** (was +28%) |
-| | maximum dynamic pressure | 124.7 kPa | 126.2 kPa | -1.2% |
-| | thrust at burnout | 16.57 kN | 16.56 kN | +0.1% |
-| Hyak-1 | apogee | 10.35 km | 9.26 km | **+12%, open** |
-| | maximum speed | 649 m/s | 618 m/s | **+5%, open** |
-| | stability, loaded / burnout | 2.15 / 4.65 cal | 2.3 / 4.85 cal | close |
+| Lantern | 22.95 m | 31.5 t | 1.30 | 4,712 m/s |
+| Tandem | 56.88 m | 594 t | 1.66 | 11,930 m/s |
+| Meridian | 105.27 m | 3,099 t | 1.25 | 17,050 m/s |
 
-### Real rockets
-Weights are ours, paths are planned by the core and flown in calm air.
+## Moon
+`cargo test --test moon`.
 
-| Rocket | Asked for | Flown |
+| Check | Ours | Expected |
 |---|---|---|
-| Saturn V | 185 km orbit | 182.7 x 187.4 km, inclination 33.1 deg |
-| Mercury-Redstone | 187 km high | 189.0 km, lands at 10.2 m/s |
-| Gemini booster | 185 km orbit | 173.7 x 196.4 km |
+| Place after 7, 30, 300 days | 1, 8, 60 km off | JPL Horizons |
+| Gravity on its surface | 1.62 m/s2 | 1.62 m/s2 |
+| Meridian, one burn of 3,162 m/s from a 190 km orbit | passes 1,875 km above the Moon after 2.99 days | 1,500 km planned |
+| Braking burn of 835 m/s at the lowest point | 1,853 by 1,898 km | circle at 1,875 km |
+| Meridian with a lander, from the pad | touches the Moon at 2.98 m/s with 1,202 kg of propellant left | at most 4 m/s |
 
-### What caused each mismatch
-| Found | Where the fault was | Fixed |
+The 375 km between plan and flight come from the plan: it flies the rocket as a point that burns exactly forward.
+
+## Sun and planets
+`cargo test --test planets`, `core/src/planets.rs`, window "Solar system".
+
+| Check | Ours | Expected |
 |---|---|---|
-| Wobble faded by itself at high spin | world physics (step too long) | yes, long steps are split |
-| LV4 drag 30-45% too low: we had copied PSAS's demo table, not the model they flew | source input | yes, `make_lv4_drag.py` |
-| LV4 engine: "vacuum" thrust was really thrust at burnout; film-coolant loss was missing | source input | yes |
-| LV3.1 landed 5% too fast: the main parachute replaced the drogue instead of joining it | rocket system | yes |
-| Leftover liquid spread along the whole tank at burnout | rocket system (`assembly.py`) | yes |
-| Matterhorn: EPFL entered 1011 mbar at a 1,401 m site, which is sea-level air | source input | flown with their input; real air gives 3750 m |
-| LV4 rail exit 22.8 against 31.0 m/s: their result needs an 18.3 m rail, their code says 9.8 m | source disagrees with itself | no, kept 9.8 m |
+| Earth closest to and farthest from the Sun | 147.100 and 152.097 million km, at 30.29 and 29.29 km/s | 147.095 and 152.100, at 30.29 and 29.29 |
+| Earth's year, tilt, off a circle by | 365.256 days, 23.44 degrees, 0.0167 | the same |
+| Places of all planets over 300 days | at most 0.075 degrees off (Saturn), Earth 0.006 | JPL Horizons |
+
+The paths of Uranus and Neptune follow the centre of mass of the system, not the Sun: 1 million km, under a minute of arc from here.
 
 ## Known issues
-1. **Hyak-1 flies 12% too high, cause not found.** Launch tilt explains only about 1%. From the report's
-   own burnout speed and height, our drag gives 9.3-9.5 km against its 9.26 km, so the gap opens during
-   the burn. Sea-level air, as in Matterhorn's case, would bring apogee, time and Mach within about 1%,
-   but the report says the real site altitude was used, so this is a suspicion only. Our thrust curve was
-   read from a plot by eye.
-2. **LV4 is still 7.6% high.** Not yet modelled: PSAS's wind, thruster firings and extra drag at an angle.
-3. **Matterhorn's thrust curve shape is estimated** (its impulse, burn time and masses are not). That may
-   explain the high maximum speed; a 5.4 s burn, as in an older listing, lowers it to about 300 m/s.
-4. **LV3.1 inertia disagrees with OpenRocket.** Cause not confirmed. It does not affect the values above.
-5. **Player builds all borrow the Hyak-1 drag table** (real data to Mach 3, held constant above).
-   LV3.1 drag above Mach 1.13 is that same table, scaled.
-6. **The atmosphere is an average.** Below 86 km there is no weather, season or latitude. Above it, solar
-   activity is modelled, but day and night, season and latitude are averaged out. Matters for orbits,
-   not for suborbital flights.
-7. **Rocket weights are too light, and stay so** (owner, 2026-12-27: they fly well, so leave them): S-IVB dry -33%, service module -34%, Redstone and S-II about -24%.
-   Propellant is within 2%. See `docs/ROCKET_INTERIOR.txt`. With the published weights set by hand, the
-   Saturn V reaches the same orbit (183 x 187 km) with 3,467 m/s to spare instead of 4,303, and the
-   Redstone the same height (189 km). Most engines include a "fittings" piece that fills the gap to the
-   published engine weight, so those weights are published ones, not worked out from shapes.
-8. **The Mercury capsule comes back at 14.9 g.** Shepard's flight was about 11 g (not checked against a source).
-9. **High orbits come out lopsided for the Saturn V**: asked for 800 km it gets 514 x 1,117 km, because the
-   engines stop at orbital speed while it is still climbing. Up to 400 km it is within about 15 km.
-10. (Solved: rivets floating beside the Mercury capsule.)
-11. Not tested in the game yet: sound, replays, dragging single path points, speed on a real graphics card.
-12. **The PS4 controller was only tested with a simulated one**, not a real one. The web page is allowed to use controllers in
-    Chrome-like browsers. Firefox and Safari are not checked.
-13. **Several drone values are estimates**: how much power the propellers waste, motor losses and body drag. They are
-    marked in `assets/drone/kestrel.json`.
-14. **The hills are made up**, not the real ones of each place, and wrecks do not slide down them. See `docs/GRAPHICS.md`.
-15. **Crashes are simplified.** Parts do not bend or dent before they break, only ends crumple. Loose parts pass through each
-    other. All ground is firm clay, also where the picture shows sea. There is no fire or explosion. Joints break only on
-    hitting something, not from air pressure in flight.
-16. **Hybrid Hauler and Space Shot break some joints under their parachutes.** They come down at 8.2 and 11.2 m/s. Their
-    parachutes are too small for their weight, or the strength of their joints is too low. Cause not checked.
+1. **Weights of the large rockets are on the light side**, and stay so (owner): they fly well.
+2. **High orbits come out lopsided** for engines that can only be lit once or twice, because the climb uses one long burn.
+3. **Drag** agrees with measured rockets within about 15% away from the speed of sound and is up to 35% too high close to it.
+4. Rockets do not collide with cliffs, buildings, trees or their own dropped stages.
+5. **The one-file game** was only tried in Chromium on Linux: not in Firefox or Edge, and not on a real Windows computer.
+6. **Frame rate on a real graphics card** was never measured. The limits per frame are 250,000 triangles, 200 draws and 0.3 ms of processor time.
+7. **Heating** only warns: hot parts keep their strength. By our formulas Space Shot (411 C on fibre that stands 127 C) and Tandem (344 C on aluminium that
+   stands 177 C) get too hot on the way up. Not tuned away; a cork cover on own parts helps.
+8. The Moon is a smooth ball for landings, and small craters are made up.
+9. The Sun and the other planets are solid balls without air: a rocket that touches one is lost, it cannot land there. There is no planner for trips to them.
+10. The sunlight stands up to 0.35 degrees from the Sun's place among the stars. Which side a planet shows is not the real one.
+
+## To do
+Folded legs moving the balance point, choice of time step, better search for steered rockets, thrust by height for imported motors, folding in the air, collisions with buildings and cliffs.
 
 ## Log
-- **2026-12-27** Read the handoff and idea files. Studied PSAS and OpenRocket sources. Chose the
-  stack and confirmed that Rapier f64 with cross-platform determinism type-checks for WASM. Goal
-  changed to hyper-realistic, then to a build-a-rocket simulator. Built the assets, build format,
-  tests and previews. Read the Hyak-1 and Matterhorn competition reports and replaced an estimated
-  rocket with both.
-- **2026-12-27** Added the atmosphere layer as the first part of the Rust core: US76 below 86 km and
-  NRLMSISE-00 above, plus steady wind. Replaced the old upper-air table, which gave zero pressure and
-  a constant speed of sound above 86 km. Reference flights did not change noticeably.
-- **2026-12-27** Built and proved the world physics on its own, then the rocket system on top of it:
-  assembler, engines, air forces, parachutes, staging and `World`. Compared all four reference rockets
-  with their sources and traced the mismatches. LV4's error fell from 28% to 8%, all from wrong source
-  data. An earlier guess, that tilted launches explain the high altitudes, was wrong.
-- **2026-12-27** Added real rocket parts weighed from material densities, path planning, steering and the
-  bridge to the app. Studied the insides of the rockets, which showed tanks overlapping and pieces that
-  were never weighed; fixed both. The finished rocket's volume is now added up once and gives its weight.
-  NASA's Apollo capsule model turned out to have the wrong shape, so we make our own.
-- **2026-12-27** First playable app. Shadows come from plain outlines and are redrawn only when something
-  changes: the Saturn V on the pad went from 503,000 to 152,000 triangles.
-- **2026-12-27** Players can type in the empty weight of any part, one by one. It replaces volume times
-  density for that part; its volume and balance point stay. Fixed the planner: it stopped at the first path
-  that reached the orbit's height, for Gemini at 200 km a detour up to 583 km. Its end was also only checked
-  every quarter second, which threw the search off. "In orbit" now also needs a low point above 100 km. An
-  undo right after a change could leave the old density in the core; fixed.
-- **2026-12-27** Added a drone to fly and a main menu. The drone uses the same air, gravity and motion code as
-  the rockets; rocket flights stayed bit-identical. The sticks go to a flight controller, which decides the
-  speed of each fan. Moving the battery or cargo makes the nearest fans work harder. The rocket's models are now
-  only loaded when someone picks ROCKET TEST.
-- **2026-12-27** Every part now has joints that break in a hard crash, for rockets and the drone. The first version broke
-  rockets that landed safely under a parachute. Cause: the ground was as hard as rock. Soil now gives way at a textbook strength.
-  The game shows what force each joint takes, and after a crash which ones broke and with how much load. Added a crash test
-  that keeps the parachutes packed. The browser still gives bit-identical results. Planned the graphics round.
-- **2026-12-27** Graphics step 1, light. Everything is lit by the same sun and sky, reflections come from our own sky, the
-  player picks a time of day, and trees and buildings throw real shadows. How it works is in `docs/GRAPHICS.md`.
-- **2026-12-27** Graphics step 2, textures: metal, paint, carbon, concrete, soil, grass and more, all drawn by our own code. Seams,
-  rivets, frost and soot on the rockets. Removed the Mercury capsule's floating rivets.
-- **2026-12-27** Graphics step 3, land and plants. Hills around the desert sites, and what flies into one hits it: new tests land a
-  rocket and the drone on a slope. Three kinds of trees, boulders, and grass that bends in the wind.
-- **2026-12-27** Graphics step 4, blending: haze on everything, dust, scorch marks below the engines, worn ground around the pads, and
-  a beach with waves.
-- **2026-12-27** Graphics step 5, volumetrics: clouds to fly through with shadows and sun shafts, morning mist, and smoke that the
-  flame lights up. Off at the lowest quality.
-- **2026-12-27** Graphics step 6, sound: wind, sea, birds, crickets, and a roar that arrives late and echoes. All worked out by our
-  own code. The sound button now also silences the surroundings at once.
-- **2026-12-27** Performance check after all graphics steps: lowest level about as fast as before, highest two to three times
-  heavier, all limits kept. Numbers in `docs/GRAPHICS.md`. Not measured on a real graphics card.
-- **2026-12-27** The whole interface was reworked after a picture the owner gave for the placement. Title and status chip top left,
-  steps top right, everything else in one panel at the bottom that can be hidden. Slate glass, one typeface, two weights, no bright
-  colours. Build has four tabs: Parts (cards with pictures and an Add or Replace button), Rocket, Materials, Joints. "Replace" is offered
-  for parts of the same kind that fit in the place of the picked one. It checks widths, not what a tank holds, so the status chip can ask for a fix.
-  Pictures of parts are drawn by the game itself, once, when a card comes into view (`app/src/view/pictures.ts`).
-- **2026-12-27** Next big step written down, not started: an in-game part maker with an empty base, then sliding wrecks and crashes by force
-  direction. The full plan, checks and open questions are in `docs/PART_MAKER.md`. Read it first.
-  Also: credits moved to an About window on the main menu, and the result buttons no longer cover the damage list.
+- **2026-12-27** Assets, atmosphere, flight core, part kit, path planning, interiors, weights, playable app, joints that break,
+  graphics steps, new UI, part maker.
+- **2026-12-28** More part kinds, exact widths with an optional switch, own drag from shape, many flights at once, search for a better
+  design, opening and saving other programs' files, flutter, flying on in orbit, side boosters, command line, cliff coast, space view.
+- **2026-12-28** The borrowed models of real spacecraft are gone. New families Lantern, Tandem, Meridian and Boreas with engines named after
+  minerals; own capsules, lander, booster, tower and hall. Old saved designs open with the new parts.
+- **2026-12-28** The Moon: gravity, movement, true size and brightness, "To the Moon" on the Path and Fly screens, "Stay at the Moon", a map of
+  the path to come, and a camera far away that shows the Moon behind the rocket at its true size.
+- **2026-12-28** Control rules (Path screen): "when the speed is at least 100 m/s, stop the engine". Eleven things to watch, eight things to do, each
+  rule acts once. With them: keeping a speed by throttle, roll thrusters, ending a flight at a set moment, staging and parachutes by hand.
+  Rockets without steering can start from an aircraft in the air. Streamers beside parachutes, also in OpenRocket files.
+- **2026-12-28** Landing on the Moon by itself ("Land here"), about 3 m/s and upright, with throttled and unthrottled engines. Flights can begin in
+  an orbit round the Earth or the Moon. Near the Moon the camera takes the Moon's ground as below. Ten missions, checked after every flight and kept
+  in the browser; `app/test` shows that the suggested rockets can do seven of them.
+- **2026-12-28** Crashes by force direction: walls fold where the force vectors of the blows meet. Fixes to the world on the way: fins square to
+  the wind have drag, soil pushes back harder the faster it is hit, rolling parts slow down, loose parts hit each other. Buried parts leave
+  a pit. Calisto still reaches 3,308.6 m, as before.
+- **2026-12-28** **Trees look full from above**: closed leafy crowns made in code in place of crossed pictures, rounder painted woods,
+  tree shade on the ground. **The Moon's ground** close by has craters, grain, stones and shadows, and lights the rocket from below.
+  **Weather** from orbit has cyclones and separate heaps; a disc on the night side is gone. Weak points in `docs/GRAPHICS.md`.
+- **2026-12-28** Graphics: the cliff coast's worst view down to about 217,500 triangles with more trees; lit, leafier crowns and real palm stars;
+  softer clouds from orbit; no square whitecaps; hills and rayed craters on the Moon.
+- **2026-12-28** Landing on the engine on Earth, and landing legs as a part kind to make. The engine burns all the way down: it has to swivel and to
+  push with less than the rocket weighs. New engine Jasper for it. The mission "Hop" is proven in `app/test`; ten landings between 60 m and
+  3 km up, with and without legs and wind, touch down at 1.8 m/s and upright (`core/tests/home.rs`). First tries as they came: 5.4 m/s, because the
+  plan for braking left out the push that braking itself takes; then legs that broke because they were too weak for the rocket, as the
+  part maker's own number had said.
+- **2026-12-28** Air brakes as a part kind, with the rule "turn round at". The mission "On the mark" uses them and is proven: 2,000 m in the app.
+- **2026-12-28** Dropped first stages land on their engines ("Two ways home", proven). First tries as they came: the stack tumbled because an engine that
+  swivels does not steer without a path; then because a wide body without tail fins cannot be held past 70 m/s in a wind, so it now climbs at 45 m/s;
+  then the open legs turned the stage over, because the safe speed only counted fins. **Fault found in the crash physics**: the friction that slows
+  a rolling wreck was missing from the loads on the joints, and appeared as a bend at the topmost joint that nothing caused. Put right.
+- **2026-12-28** Rotors that spin the rocket down in place of a parachute. The time step stays fixed at 1/240 s.
+  Measured with half of it: the flight times of First Flight, Two Step, Space Shot and Lantern change by 0.15% at most.
+- **2026-12-28** The sea is water now (`core/src/water.rs`, `sea.rs`): rockets float, sink or break in it. New mission "Splashdown". Seen in the app:
+  First Flight and the capsule of Lantern float, off Florida and off the cliff coast. Still to draw: a splash, and foam round what floats.
+- **2026-12-28** Heat from fast air (`core/src/heat.rs`): skin temperature of every part, a warning, a curve in the graphs, heat shields that char, and a cork cover
+  as a choice in the part maker.
+- **2026-12-28** Side boosters come back: they stop with a chosen share of their propellant left, drop off, and land on their engines. Mission "Three ways home".
+  Boosters of one set swing their legs out together, at the moment the first of them needs to.
+- **2026-12-28** Gliding wing (`core/src/world/glide.rs`): a cloth wing that steers back to the pad and lands against the wind. Mission "Glide home".
+- **2026-12-28** The Moon is drawn from its measured colour and height maps, with a mesh from 120 km down to touchdown, self shadows and stones.
+- **2026-12-28** The solar system (`core/src/planets.rs`): Sun and eight planets on their real ellipses, checked against JPL Horizons and NASA's fact
+  sheets, pulling on whatever flies far out; the Moon now feels the Sun. Window "Solar system" with a map to scale. Missions are achievements now, earned by
+  any flight. "Meridian with a lander" goes from the pad to the Moon's ground. On the way there a fault came out: the landing's rule for
+  the last metres took over 40 km up and throttled down, so landings from high orbits hit the ground at 1,400 m/s.
+- **2026-12-28** The Sun and planets are drawn where the core says they are, points far off and globes through a long lens (`view.gazeAt`); the sunlight turns with the Sun in long flights.
+- **2026-12-28** The Sun and the planets are solid: running into one ends the flight and says how fast (Mars from 1,000 km up at 4 km/s: 4,672 m/s, by energy 4,662;
+  the rest is the 5 s step). "Look at" in the flight bar points the long lens at the Sun, the Moon, the Earth or a planet once the rocket is above 9 km.
+- **2026-12-28** Splashes are drawn: `view.splashAt(body, speed)` for spray and a column of water, rings and foam round what floats.
+- **2026-12-28** A hit in the sea now throws up water where and when it happens, live and in the replay, and foam lies round what floats (`view.splashAt`, `landing.water`).
+- **2026-12-28** **Real launch sites in place of the flat maps**: the west coast of Kauaʻi (main site, was Florida), the Alvord Desert under Steens Mountain
+  (was the dry lake) and Wadi Rum (was the high desert). Measured heights, shores and colours, `tools/terrain.py`; the core flies over them and
+  rockets hit the mountains. Saved designs move to the new places. The cliff coast stays invented. First tries as they came: Jabal Ram 1,645 m, because
+  the test looked 800 m beside the summit; "Splashdown" fell on land, because the pad stood 1.6 km from the beach, so it now stands 540 m from it; and
+  "Three ways home" broke a joint on sloping ground in a light wind, so that achievement's suggested rocket now flies in calm air.
+  **To do:** drawing them. The view still shows its old ground there.
+- **2026-12-28** The real places are drawn (`view/terra.ts`): measured heights with finer tiles near the camera, the colour seen from above with detail close by, mountain shadows, and on Kauaʻi the shore, reef and surf. Plants, air and clouds per site still to come.
+- **2026-12-28** **The pad of a real site stands on a mound in the flight core too** (8, 4 or 3 m high by the width of the rocket, shape in `app/src/ground.ts`):
+  its top is the level heights are measured from, and bodies land on its top, its sides or the yard. The yard is level to 260 m, the land as measured from 560 m.
+  **To do:** laying the three sites out as launch places (roads, tank yards, masts, trench), from satellite pictures of real ones.
+- **2026-12-28** Kauaʻi is laid out as a launch place (`view/base.ts`): roads, cleared ground, soot and ponds marked on the land; masts, water tower, tank yards, compound and fence on it; the pad as a raised mound down to the yard.
+- **2026-12-28** Alvord and Wadi Rum are laid out as launch places too, with their own plants, rocks and air.
+- **2026-12-28** **UI reworked** after a mission-control picture, taking only its quiet parts: a line of the flight with its phases, height and speed under it
+  (dashed = the same launch flown ahead in the core), readings at the left, a map at the right, and a ring on the ground under a rocket landing on its engine
+  (`screens/timeline.ts`, `view/landing.ts`). "Air and balance" no longer fails on rockets with landing legs.
+- **2026-12-28** **The three real sites are laid out as launch places** (`view/base.ts`, `terra.ts`, `flora.ts`), with darker trees, dark corners, faint sun shafts, sheen and a
+  new splash (`view/post.ts`, docs/GRAPHICS.md). **Known faults:** kit casts no shadow on the measured ground, the apron is plain at eye level, boulders are smooth
+  close up, tower legs stand partly in the big mound, and the cliff coast needs 216 draws from the ground (limit 200).
+- **2026-12-28** Textures are filtered 4x along the way they lean from the camera by default (`view/sharp.ts`); less where a graphics card cannot.
+- **2026-12-28** **Fault mended:** the g the crew feels was only engine and air, so it read 0 on the pad. It now holds every push but gravity: the pad, the rail, parachutes, side boosters and the ground after a landing. `core/tests/felt.rs` checks it against the motion itself, in all three directions: the largest gap over two whole flights is 0.04 g, for the moment a parachute fills, and comes from comparing neighbouring steps.
+- **2026-12-28** The timeline measured height from the balance point and the readings from the pad, 30 m apart on Meridian. Both now start at zero (`FlightLog.above`).
+- **2026-12-28** Playable by anyone: `npm run release` packs the whole game into one page that opens with a double click, without a network, with a
+  guide. New players start with First Flight ready on the pad. Own rockets are kept on a shelf and can be saved to a file. The picture starts by the
+  kind of graphics card and follows how fast it runs, and can be set by hand. After a flight the next achievement is offered.
+- **2026-12-28** The four-fan craft and everything for it is gone (owner). Its code is in the history before this entry.
+- **2026-12-28** A review before handing the game out found twelve faults; eleven are mended. Air could throw a very light loose piece so hard that the
+  flight lost its numbers (`breakup.rs`: air never takes away more speed than there is, `a_part_of_one_gram_survives_a_crash_as_numbers`). The typeface now
+  comes with the game, so nothing waits for another server. The page says so when it cannot start, when the land does not load and when the core stops.
+  A hard landing is called "Crashed" in the line of the flight. The twelfth, a hard edge under a rocket landed on a slope, is with the graphics.
+- **2026-12-28** **Shadows of the launch places fixed**: kit and hall cast them from the real Sun on the yard, the mound and the measured ground; the tower
+  stands on footings on the big pad instead of in it (over the cliff coast its legs straddle the trench); the sheet under a landed rocket follows the slope
+  and no longer cuts holes in the ground. Still: a rocket's long shadow ends about 500 m from the pad, and a frame that redraws the Sun's map at Kauai takes
+  200 draws (199 before).
+- **2026-12-28** **Closing gaps to other programs** (checked against a review the owner sent; only what held up in our own code was done):
+  engines take their start time to reach full push; running engines take away part of the suction behind them; solid motors with a known nozzle push harder in thin
+  air; air tables may have a drag column for running engines, and tables with a row for each angle can be read; players can write own code for a flight; motors can be
+  looked up by name or made up from it. **First tries as they came**, calm air, before and after start time and suction: First Flight 2,569 and 2,594 m, Two Step
+  4,082 and 4,126 m, Hybrid Hauler 6,819 and 6,881 m, Space Shot 160.0 and 168.3 km, Lantern 181.2 and 180.5 km, Tandem 227 and 225 km orbit, Meridian unchanged.
+- **2026-12-28** **Hybrid Hauler and Space Shot flew faster than their fins could stand** (2.3 and 3.5 times the speed where flutter may begin) and came down hard. They now have
+  thicker fins (6.35 and 9.53 mm) and a 6.4 m main parachute against that. In calm air they now reach 6,131 m and 109.6 km, at 0.74 and 0.63 of the flutter speed,
+  and land at 4.3 and 5.8 m/s (first tried with fins of 12.7 mm: 97 km). Space Shot may still crack a joint when its seven metres of empty tanks fall over after the landing.
+- **2026-12-28** **Fault mended: landing on the engine.** The speed to come down at was planned as if the engine pushed with the whole weight. In fast air most of it is carried by
+  the air, the engine runs low and cannot hold the rocket against the wind; "Two ways home" turned over when its legs opened. The plan now counts with the real push, and the
+  rocket may lean out of the wind only as far as the engine can hold.
+- **2026-12-28** The motor search was tried against the real ThrustCurve.org (`npm run motors`): 1,157 motors, asked one at a time and only when the player presses the button. Six motors from A to O
+  come back with curves whose push is within 6 % of their certificates. It works from the downloaded game file; the page on claude.ai may not ask other sites and says so.

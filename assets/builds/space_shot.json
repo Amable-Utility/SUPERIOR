@@ -2,7 +2,7 @@
  "schema": "superior/build@1",
  "id": "space_shot",
  "name": "Space Shot",
- "description": "Liquid rocket in the class of the PSAS LV4.",
+ "description": "A liquid rocket that touches space.",
  "author": "SUPERIOR",
  "based_on": null,
  "stages": [
@@ -10,7 +10,7 @@
    "stack": [
     "nose_von_karman",
     "body_short",
-    "recovery_bay",
+    "recovery_bay_wide",
     "rcs_module",
     "body_long",
     "avionics_bay",
@@ -20,7 +20,7 @@
    ],
    "surface": [
     {
-     "part": "fins_large",
+     "part": "fins_large_heavy",
      "on": 8,
      "offset_y_m": 0.0916
     }
@@ -28,31 +28,31 @@
   }
  ],
  "expected": {
-  "provenance": "derived: tools/assetgen/assembly.py; vertical, windless, sea-level launch on a non-rotating Earth with the hyak1 drag table",
+  "provenance": "derived: tools/assetgen/assembly.py; vertical, windless, sea-level launch on a non-rotating Earth with the reference drag table. A check of the sums, not the flight in the game, which works its drag out from the shape",
   "length_m": 8.6464,
-  "ideal_delta_v_m_s": 2672.1,
+  "ideal_delta_v_m_s": 2376.2,
   "firing_order": [
    {
     "stage": 0,
-    "ignition_mass_kg": 352.83,
-    "burnout_mass_kg": 115.4,
-    "twr": 3.96,
-    "cg_from_nose_m": 5.564,
+    "ignition_mass_kg": 376.97,
+    "burnout_mass_kg": 139.54,
+    "twr": 3.71,
+    "cg_from_nose_m": 5.585,
     "cp_from_nose_m": 7.248,
-    "static_margin_cal": 5.52,
-    "static_margin_cal_burnout": 6.38,
-    "inertia_transverse_kg_m2": 1087.6,
-    "burnout_g": 14.79
+    "static_margin_cal": 5.46,
+    "static_margin_cal_burnout": 6.05,
+    "inertia_transverse_kg_m2": 1322.19,
+    "burnout_g": 12.23
    }
   ],
   "volume": {
    "outside_m3": 0.589,
-   "hardware_m3": 0.0695,
+   "hardware_m3": 0.0825,
    "propellant_m3": 0.239,
-   "empty_m3": 0.285,
-   "dry_kg": 110.74,
+   "empty_m3": 0.277,
+   "dry_kg": 134.87,
    "propellant_kg": 242.1,
-   "total_kg": 352.83
+   "total_kg": 376.97
   },
   "placements": [
    {
@@ -66,7 +66,7 @@
     "base_y_m": 7.20612
    },
    {
-    "part": "recovery_bay",
+    "part": "recovery_bay_wide",
     "stage": 0,
     "base_y_m": 6.3807
    },
@@ -101,17 +101,17 @@
     "base_y_m": -0.0
    },
    {
-    "part": "fins_large",
+    "part": "fins_large_heavy",
     "stage": 0,
     "base_y_m": 0.0916
    }
   ],
   "vertical_flight": {
-   "apogee_agl_m": 158048.22,
-   "time_to_apogee_s": 203.88,
-   "max_speed_m_s": 1676.8,
-   "max_mach": 5.66,
-   "max_dynamic_pressure_pa": 170134.28
+   "apogee_agl_m": 121355.77,
+   "time_to_apogee_s": 180.02,
+   "max_speed_m_s": 1461.29,
+   "max_mach": 4.95,
+   "max_dynamic_pressure_pa": 156991.19
   }
  }
 }

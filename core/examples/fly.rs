@@ -1,5 +1,5 @@
 //! Estimate a path for a build, fly it, and print how close the flight came.
-//! `cargo run --release --example fly -- saturn_v 72.058 orbit 185000 4.0`
+//! `cargo run --release --example fly -- meridian 75 orbit 190000 4.0`
 
 use superior_core::environment::Environment;
 use superior_core::path::{Goal, estimate};
@@ -12,7 +12,7 @@ fn main() {
     let file = format!("{}/../assets/builds/{}.json", env!("CARGO_MANIFEST_DIR"), a[0]);
     let build = Build::from_json(&std::fs::read_to_string(file).unwrap()).unwrap();
     let rocket = Catalog::bundled().assemble(&build).unwrap();
-    // Launch Complex 39A.
+    // The north pad in Florida.
     let pad = LaunchPad {
         latitude_deg: 28.6082,
         longitude_deg: -80.6041,

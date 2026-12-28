@@ -20,9 +20,8 @@ python3 tools/assetgen/build.py
 - `clear_m` is the free height inside, below and above the contents. Negative means a dome or nozzle
   reaches into the neighbour. Parts whose insides would meet cannot be stacked.
 - `interior` is a model of what is inside, one named piece per thing, for cutaway views. It has no weight
-  of its own. See `docs/ROCKET_INTERIOR.txt`.
-- `nasa/` holds models made from NASA's free 3D files by `tools/nasa/import.mjs`. NASA does not endorse
-  this project.
+  of its own.
+- Every model is our own, made by `tools/assetgen`.
 
 ## Build files
 `builds/*.json` is the format players will save and share.

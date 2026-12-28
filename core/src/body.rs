@@ -44,7 +44,7 @@ impl Mass for Inertia {
     }
 }
 
-/// A body of any shape, such as a drone with its battery off to one side.
+/// A body of any shape, such as a rocket with a part broken off.
 #[derive(Clone, Copy, Debug)]
 pub struct Tensor {
     mass: f64,

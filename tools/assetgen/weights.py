@@ -30,16 +30,23 @@ NICKEL_ALLOY = 8190.0
 COPPER = 8960.0
 NIOBIUM = 8850.0
 GRAPHITE = 1800.0
-CARBON_NOMEX_PANEL = 321.78
+CARBON_SANDWICH = 321.78
 FIBERGLASS = 1850.0
 CARBON_PHENOLIC = 1450.0
 HEAT_SHIELD_ABLATOR = 510.0
 CORK = 480.0
 FOAM = 38.0
 NYLON = 1140.0
-KEVLAR = 1440.0
+ARAMID = 1440.0
 GLASS = 2500.0
 RUBBER = 1100.0
+CARBON_FIBRE = 1600.0          # woven laminate. Estimated: they run from about 1500 to 1780
+# Woods with 12% moisture: 1000 x specific gravity x 1.12. Wood Handbook (US Forest Products Laboratory, 2010).
+BALSA = 179.0
+BASSWOOD = 414.0
+BIRCH = 694.0
+CARDBOARD = 680.0              # wound paper tubes. Estimated: typical
+ABS_PLASTIC = 1050.0
 WIRING = 4500.0                # copper with its insulation
 ELECTRONICS = 800.0            # boxes, batteries and life support, as packed
 PEOPLE = 985.0
@@ -61,10 +68,11 @@ DENSITY = {
     "aluminum_2014": ALUMINUM_2014, "aluminum_2219": ALUMINUM_2219, "aluminum_5052": ALUMINUM_5052,
     "aluminum_6061_t6": ALUMINUM_6061, "aluminum_7075": ALUMINUM_7075, "aluminum_lithium": ALUMINUM_LITHIUM,
     "magnesium": MAGNESIUM, "titanium": TITANIUM, "beryllium": BERYLLIUM, "nickel_alloy": NICKEL_ALLOY,
-    "copper": COPPER, "niobium": NIOBIUM, "graphite": GRAPHITE, "carbon_nomex_panel": CARBON_NOMEX_PANEL,
+    "copper": COPPER, "niobium": NIOBIUM, "graphite": GRAPHITE, "carbon_sandwich": CARBON_SANDWICH,
     "fiberglass_panel": FIBERGLASS, "carbon_phenolic": CARBON_PHENOLIC, "ablator": HEAT_SHIELD_ABLATOR,
-    "cork": CORK, "foam": FOAM, "ripstop_nylon": NYLON, "kevlar_cord": KEVLAR, "glass": GLASS,
-    "rubber": RUBBER, "wiring": WIRING, "electronics": ELECTRONICS, "people": PEOPLE,
+    "cork": CORK, "foam": FOAM, "ripstop_nylon": NYLON, "aramid_cord": ARAMID, "glass": GLASS,
+    "rubber": RUBBER, "carbon_fibre": CARBON_FIBRE, "balsa": BALSA, "basswood": BASSWOOD,
+    "birch": BIRCH, "cardboard": CARDBOARD, "abs_plastic": ABS_PLASTIC, "wiring": WIRING, "electronics": ELECTRONICS, "people": PEOPLE,
     "liquid_oxygen": LIQUID_OXYGEN, "liquid_hydrogen": LIQUID_HYDROGEN, "kerosene": KEROSENE,
     "alcohol": ALCOHOL, "hydrazine_fuel": HYDRAZINE_FUEL, "udmh": UDMH,
     "nitrogen_tetroxide": NITROGEN_TETROXIDE, "nitric_acid": NITRIC_ACID,
@@ -78,13 +86,14 @@ STRENGTH = {"aluminum_2014": 483e6, "aluminum_2219": 455e6, "aluminum_5052": 262
             "aluminum_6061_t6": 310e6, "aluminum_7075": 572e6, "aluminum_lithium": 570e6,
             "titanium": 950e6, "stainless_304": 1100e6, "case_steel": 1340e6, "nickel_alloy": 1100e6,
             "carbon_steel": 1200e6, "copper": 220e6, "niobium": 380e6, "magnesium": 260e6}
-# Used only for joints and crumpling, never for sizing walls. The first five are estimates or typical values:
+# Used only for joints and crumpling, never for sizing walls. The first four are estimates or typical values:
 # woven carbon laminates are sold from about 200 to 600 MPa; the panel counts only its two carbon faces, which
-# are 18% of its thickness by weight; the blade is nylon with some glass in it.
-STRENGTH_OF_JOINED = {"carbon_fibre": 400e6, "carbon_nomex_panel": 70e6, "fiberglass_panel": 260e6,
-                      "nylon_blade": 120e6, "rubber": 15e6, "beryllium": 370e6,
-                      "steel_screw": 800e6,           # class 8.8 in ISO 898-1: 4,020 N for an M3
-                      "hook_and_loop": 0.152e6}       # sliding, 3M data sheet SJ3533N: 15.2 N per cm2
+# are 18% of its thickness by weight.
+STRENGTH_OF_JOINED = {"carbon_fibre": 400e6, "carbon_sandwich": 70e6, "fiberglass_panel": 260e6,
+                      "rubber": 15e6, "beryllium": 370e6,
+                      # Woods along the grain, when bent: Wood Handbook, tables 5-3a and 5-5a. The next two are
+                      # estimates.
+                      "balsa": 21.6e6, "basswood": 60e6, "birch": 114e6, "cardboard": 30e6, "abs_plastic": 40e6}
 RIVETED = 0.7          # a riveted seam keeps this much of the plate's strength: tests give 0.56 to 0.85
 SHEAR = 0.577          # sideways strength of a metal, as a share of its pulling strength (von Mises)
 SAFETY = 1.4           # crewed rockets are built to carry 1.4 times the worst load

@@ -1,0 +1,322 @@
+{
+ "schema": "superior/vehicle@1",
+ "id": "ref_liquid",
+ "display": "the liquid rocket-class liquid space shot",
+ "provenance": "reference value",
+ "notes": "reference value",
+ "model": "models/vehicles/ref_liquid.glb",
+ "frame": "Origin at centre of the airframe base, +Y to the nose. Stations are from the nose tip.",
+ "length_m": 8.6464,
+ "diameter_m": 0.3048,
+ "reference_area_m2": 0.0729659,
+ "engine": "liquid_lfe_14kn",
+ "aero_table": "liquid",
+ "components": [
+  {
+   "id": "nose",
+   "name": "Von Karman nose cone",
+   "kind": "nose",
+   "node": "nose",
+   "material": "carbon_sandwich",
+   "station_front_m": 0.0,
+   "length_m": 1.13548,
+   "base_y_m": 7.51092,
+   "mass_kg": 11.0,
+   "cg_from_front_m": 0.62,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cone",
+    "radius_m": 0.1524,
+    "height_m": 1.13548
+   }
+  },
+  {
+   "id": "nose_sep",
+   "name": "Nose separation ring",
+   "kind": "separation",
+   "node": "nose_sep",
+   "material": "carbon_sandwich",
+   "station_front_m": 1.13548,
+   "length_m": 0.3048,
+   "base_y_m": 7.20612,
+   "mass_kg": 3.5,
+   "cg_from_front_m": 0.1524,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.1524,
+    "height_m": 0.3048
+   }
+  },
+  {
+   "id": "recovery",
+   "name": "Recovery module",
+   "kind": "recovery",
+   "node": "recovery",
+   "material": "aluminum_6061_t6",
+   "station_front_m": 1.44028,
+   "length_m": 0.82542,
+   "base_y_m": 6.3807,
+   "mass_kg": 16.0,
+   "cg_from_front_m": 0.41271,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.1524,
+    "height_m": 0.82542
+   }
+  },
+  {
+   "id": "rcs",
+   "name": "Cold-gas roll and attitude module",
+   "kind": "rcs",
+   "node": "rcs",
+   "material": "aluminum_6061_t6",
+   "station_front_m": 2.2657,
+   "length_m": 0.1524,
+   "base_y_m": 6.2283,
+   "mass_kg": 7.0,
+   "cg_from_front_m": 0.0762,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.1524,
+    "height_m": 0.1524
+   }
+  },
+  {
+   "id": "pressurant",
+   "name": "Nitrogen module",
+   "kind": "pressurant",
+   "node": "pressurant",
+   "material": "carbon_sandwich",
+   "station_front_m": 2.4181,
+   "length_m": 0.762,
+   "base_y_m": 5.4663,
+   "mass_kg": 14.0,
+   "cg_from_front_m": 0.381,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.1524,
+    "height_m": 0.762
+   }
+  },
+  {
+   "id": "avionics",
+   "name": "Avionics and camera module",
+   "kind": "avionics",
+   "node": "avionics",
+   "material": "fiberglass_panel",
+   "station_front_m": 3.1801,
+   "length_m": 0.3048,
+   "base_y_m": 5.1615,
+   "mass_kg": 5.0,
+   "cg_from_front_m": 0.1524,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.1524,
+    "height_m": 0.3048
+   }
+  },
+  {
+   "id": "fuel_tank",
+   "name": "Fuel tank",
+   "kind": "tank",
+   "node": "fuel_tank",
+   "material": "aluminum_6061_t6",
+   "station_front_m": 3.4849,
+   "length_m": 1.92712,
+   "base_y_m": 3.23438,
+   "mass_kg": 24.0,
+   "cg_from_front_m": 0.96356,
+   "mass_source": "published",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.1524,
+    "height_m": 1.92712
+   }
+  },
+  {
+   "id": "lox_tank",
+   "name": "LOX tank",
+   "kind": "tank",
+   "node": "lox_tank",
+   "material": "aluminum_6061_t6",
+   "station_front_m": 5.41202,
+   "length_m": 2.15428,
+   "base_y_m": 1.0801,
+   "mass_kg": 27.0,
+   "cg_from_front_m": 1.07714,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.1524,
+    "height_m": 2.15428
+   }
+  },
+  {
+   "id": "engine_bay",
+   "name": "Engine bay with engine",
+   "kind": "engine",
+   "node": "engine_bay",
+   "material": "carbon_sandwich",
+   "station_front_m": 7.5663,
+   "length_m": 1.0801,
+   "base_y_m": -0.0,
+   "mass_kg": 30.382,
+   "cg_from_front_m": 0.72,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.1524,
+    "height_m": 1.0801
+   }
+  }
+ ],
+ "fins": {
+  "count": 4,
+  "root_chord_m": 0.762,
+  "tip_chord_m": 0.3302,
+  "span_m": 0.4064,
+  "sweep_length_m": 0.34101,
+  "thickness_m": 0.003175,
+  "trailing_edge_y_m": 0.091567,
+  "mass_kg": 14.0,
+  "material": "carbon_sandwich",
+  "provenance": "reference value",
+  "leading_edge_from_nose_m": 7.79283,
+  "collider": {
+   "shape": "convex_hull",
+   "instances": 4,
+   "first_azimuth_deg": 45,
+   "note": "reference value",
+   "points_m": [
+    [
+     0.1524,
+     0.09157,
+     -0.0015875
+    ],
+    [
+     0.1524,
+     0.85357,
+     -0.0015875
+    ],
+    [
+     0.5588,
+     0.51256,
+     -0.0015875
+    ],
+    [
+     0.5588,
+     0.18236,
+     -0.0015875
+    ],
+    [
+     0.1524,
+     0.09157,
+     0.0015875
+    ],
+    [
+     0.1524,
+     0.85357,
+     0.0015875
+    ],
+    [
+     0.5588,
+     0.51256,
+     0.0015875
+    ],
+    [
+     0.5588,
+     0.18236,
+     0.0015875
+    ]
+   ]
+  }
+ },
+ "propellant_loads": [
+  {
+   "id": "fuel",
+   "mass_kg": 92.44,
+   "cg_full_from_nose_m": 4.492,
+   "length_full_m": 1.8,
+   "radius_m": 0.14605,
+   "drains": "from_top"
+  },
+  {
+   "id": "oxidizer",
+   "mass_kg": 149.656,
+   "cg_full_from_nose_m": 6.5363,
+   "length_full_m": 2.02,
+   "radius_m": 0.14605,
+   "drains": "from_top"
+  }
+ ],
+ "recovery": [
+  {
+   "id": "drogue",
+   "model": "models/recovery/parachute_drogue.glb",
+   "diameter_m": 1.524,
+   "cd": 0.7854,
+   "lines": 8,
+   "line_length_m": 0.6096,
+   "deploy": {
+    "event": "apogee"
+   }
+  },
+  {
+   "id": "main",
+   "model": "models/recovery/parachute_main.glb",
+   "diameter_m": 3.048,
+   "cd": 2.2,
+   "lines": 12,
+   "line_length_m": 1.8288,
+   "deploy": {
+    "event": "descent_below_agl",
+    "altitude_m": 2000.0
+   }
+  }
+ ],
+ "derived": {
+  "method": "component sums; Barrowman subsonic centre of pressure",
+  "loaded": {
+   "mass_kg": 393.978,
+   "cg_from_nose_m": 5.4721,
+   "cg_y_m": 3.1743,
+   "inertia_transverse_kg_m2": 1485.152,
+   "inertia_axial_kg_m2": 7.2458
+  },
+  "burnout": {
+   "mass_kg": 151.882,
+   "cg_from_nose_m": 5.02,
+   "cg_y_m": 3.6264,
+   "inertia_transverse_kg_m2": 1118.685,
+   "inertia_axial_kg_m2": 4.6638
+  },
+  "normal_force_slope_per_rad": 17.966,
+  "cp_from_nose_m": 7.2477,
+  "static_margin_cal_loaded": 5.83,
+  "static_margin_cal_burnout": 7.31
+ },
+ "reference_flight": {
+  "source": "reference value",
+  "launch_altitude_m": 1384.4,
+  "rail_m": 9.8,
+  "apogee_agl_m": 100288.0,
+  "time_to_apogee_s": 164.4,
+  "burnout_s": 33.925,
+  "liftoff_mass_kg": 393.978,
+  "dry_mass_kg": 151.882,
+  "burnout_mass_kg": 156.543,
+  "liftoff_net_acceleration_g": 2.6558,
+  "max_dynamic_pressure_pa": 126220.0,
+  "max_acceleration_m_s2": 79.2,
+  "rail_exit_speed_m_s": 31.01,
+  "launch_elevation_deg": 89.3,
+  "input_note": "31.0 m/s at rail exit needs an 18.3 m rail; its makers's current code says 9.8 m",
+  "length_m": 8.6464,
+  "liftoff_thrust_N": 14134.3
+ }
+}

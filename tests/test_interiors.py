@@ -10,7 +10,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools/assetgen"))
 import interiors  # noqa: E402
-import realparts as rp  # noqa: E402
+import bigparts as rp  # noqa: E402
 
 PARTS = {p["id"]: p for p in json.loads((ROOT / "assets/parts/catalogue.json").read_text())["parts"]}
 INSIDES = {i: interiors.inside(p) for i, p in PARTS.items() if "interior" in p}
@@ -43,7 +43,7 @@ def test_inside_is_labelled_and_light(pid):
     assert sum(m.triangle_count() for _, m in INSIDES[pid]) < 16000
 
 
-@pytest.mark.parametrize("key", ["sic_ox", "sic_fuel", "et_ox", "et_fuel", "redstone_ox", "redstone_fuel"])
+@pytest.mark.parametrize("key", ["m1_ox", "m1_fuel", "boreas_ox", "boreas_fuel", "lantern_ox", "lantern_fuel"])
 def test_drawn_tank_holds_what_the_weight_says(key):
     """Volume enclosed by the drawn tank, against the one the propellant weight is taken from."""
     walls = dict(interiors.liquid_tank(key))["tank wall"]

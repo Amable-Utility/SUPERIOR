@@ -1,5 +1,7 @@
 //! The rocket side: assembler and flight, against the asset files and the published sources.
 
+mod real;
+
 use serde_json::Value;
 use superior_core::environment::Environment;
 use superior_core::rocket::{Build, Catalog};
@@ -9,23 +11,19 @@ fn close(what: &str, got: f64, want: f64, rel: f64) {
     assert!((got - want).abs() <= rel * want.abs(), "{what}: got {got}, want {want}");
 }
 
-fn read(path: &str) -> String {
-    std::fs::read_to_string(format!("{}/../assets/{path}", env!("CARGO_MANIFEST_DIR"))).unwrap()
-}
-
 fn json(text: &str) -> Value {
     serde_json::from_str(text).unwrap()
 }
 
 const BUILDS: [&str; 4] = ["first_flight", "hybrid_hauler", "two_step", "space_shot"];
-const FULL_SIZE: [&str; 3] = ["mercury_redstone", "saturn_v", "gemini_booster"];
-const VEHICLES: [&str; 4] = ["sounding_lv31", "solid_hyak1", "solid_matterhorn", "liquid_lv4"];
+const FULL_SIZE: [&str; 6] = ["ref_suborbital", "ref_moon", "ref_two_crew", "lantern", "meridian", "tandem"];
+const VEHICLES: [&str; 4] = ["ref_sounding", "ref_solid_b", "ref_solid_a", "ref_liquid"];
 
 #[test]
 fn builds_match_the_reference_assembler() {
-    let catalog = Catalog::bundled();
+    let catalog = real::catalog();
     for id in BUILDS.into_iter().chain(FULL_SIZE) {
-        let text = read(&format!("builds/{id}.json"));
+        let text = real::build(id);
         let want = json(&text)["expected"].clone();
         let rocket = catalog.assemble(&Build::from_json(&text).unwrap()).unwrap();
         let got = serde_json::to_value(rocket.report()).unwrap();
@@ -56,9 +54,9 @@ fn builds_match_the_reference_assembler() {
 /// The volumes are added up once, and every weight the flight uses comes from that sum.
 #[test]
 fn volumes_give_the_weight_that_flies() {
-    let catalog = Catalog::bundled();
+    let catalog = real::catalog();
     for id in BUILDS.into_iter().chain(FULL_SIZE) {
-        let build = Build::from_json(&read(&format!("builds/{id}.json"))).unwrap();
+        let build = Build::from_json(&real::build(id)).unwrap();
         let rocket = catalog.assemble(&build).unwrap();
         let v = rocket.volume.clone().unwrap();
         let flown = rocket.mass(0..rocket.stages.len(), &rocket.full_tanks()).mass;
@@ -70,9 +68,9 @@ fn volumes_give_the_weight_that_flies() {
 
 #[test]
 fn vehicles_match_their_files() {
-    let catalog = Catalog::bundled();
+    let catalog = real::catalog();
     for id in VEHICLES {
-        let text = read(&format!("vehicles/{id}.json"));
+        let text = real::data(&format!("vehicles/{id}.json"));
         let d = json(&text)["derived"].clone();
         let r = catalog.vehicle(&text).unwrap();
         for (state, left) in [("loaded", r.full_tanks()), ("burnout", vec![0.0])] {
@@ -104,11 +102,14 @@ fn to_ground(mut w: World) -> (Summary, Vec<EventKind>, World) {
 /// Straight up in still air, the full simulation must agree with the simple point-mass estimate.
 #[test]
 fn vertical_flights_match_the_point_mass_estimate() {
-    let catalog = Catalog::bundled();
+    let catalog = real::catalog();
     for id in BUILDS {
-        let text = read(&format!("builds/{id}.json"));
+        let text = real::build(id);
         let want = json(&text)["expected"]["vertical_flight"].clone();
-        let rocket = catalog.assemble(&Build::from_json(&text).unwrap()).unwrap();
+        let mut rocket = catalog.assemble(&Build::from_json(&text).unwrap()).unwrap();
+        // The estimate was made with this table. The flight itself is what is checked here, not the drag.
+        rocket.shape_drag.clear();
+        rocket.drag = catalog.drag("solid_b").unwrap();
         let mut w = World::new(rocket, Environment::earth("calm", 0.0).unwrap(), pad(9.8, 90.0));
         w.autopilot.staging_delay_s = 0.0;
         let (s, events, _) = to_ground(w);
@@ -123,18 +124,18 @@ fn vertical_flights_match_the_point_mass_estimate() {
 // Nothing in the simulation is adjusted to pass these. Where a limit is wide, TRACKING.md says why.
 
 fn reference(id: &str, elevation: f64, wind: &str) -> (Value, Summary) {
-    let text = read(&format!("vehicles/{id}.json"));
+    let text = real::data(&format!("vehicles/{id}.json"));
     let r = json(&text)["reference_flight"].clone();
     let ground = r["air_altitude_m"].as_f64().or(r["launch_altitude_m"].as_f64()).unwrap();
-    let rocket = Catalog::bundled().vehicle(&text).unwrap();
+    let rocket = real::catalog().vehicle(&text).unwrap();
     let env = Environment::earth(wind, ground).unwrap();
     let (s, _, _) = to_ground(World::new(rocket, env, pad(r["rail_m"].as_f64().unwrap(), elevation)));
     (r, s)
 }
 
 #[test]
-fn lv31_flies_as_published() {
-    let (r, s) = reference("sounding_lv31", 90.0, "calm");
+fn sounding_rocket_flies_as_published() {
+    let (r, s) = reference("ref_sounding", 90.0, "calm");
     close("apogee", s.apogee_m, r["apogee_agl_m"].as_f64().unwrap(), 0.01);
     close("time", s.apogee_time_s, r["time_to_apogee_s"].as_f64().unwrap(), 0.01);
     close("speed", s.max_speed_m_s, r["max_speed_m_s"].as_f64().unwrap(), 0.01);
@@ -143,26 +144,31 @@ fn lv31_flies_as_published() {
 }
 
 #[test]
-fn matterhorn_lands_inside_the_teams_own_spread() {
-    let (r, s) = reference("solid_matterhorn", 84.0, "light");
+fn solid_a_lands_inside_the_teams_own_spread() {
+    let (r, s) = reference("ref_solid_a", 84.0, "light");
     let range = r["apogee_agl_range_m"].as_array().unwrap();
     assert!(s.apogee_m > range[0].as_f64().unwrap() && s.apogee_m < range[1].as_f64().unwrap());
 }
 
 #[test]
-fn hyak1_and_lv4_are_no_further_off_than_recorded() {
-    let (r, s) = reference("solid_hyak1", 84.0, "calm");
-    close("Hyak-1 apogee", s.apogee_m, r["apogee_agl_m"].as_f64().unwrap(), 0.13);
-    let (r, s) = reference("liquid_lv4", 89.3, "calm");
-    close("LV4 apogee", s.apogee_m, r["apogee_agl_m"].as_f64().unwrap(), 0.09);
-    close("LV4 max q", s.max_dynamic_pressure_pa, r["max_dynamic_pressure_pa"].as_f64().unwrap(), 0.02);
+fn solid_b_and_liquid_are_no_further_off_than_recorded() {
+    let (r, s) = reference("ref_solid_b", 84.0, "calm");
+    close("the second solid rocket apogee", s.apogee_m, r["apogee_agl_m"].as_f64().unwrap(), 0.13);
+    let (r, s) = reference("ref_liquid", 89.3, "calm");
+    close("the liquid rocket apogee", s.apogee_m, r["apogee_agl_m"].as_f64().unwrap(), 0.09);
+    close(
+        "the liquid rocket max q",
+        s.max_dynamic_pressure_pa,
+        r["max_dynamic_pressure_pa"].as_f64().unwrap(),
+        0.02,
+    );
 }
 
 // ---- behaviour ----
 
 fn world(id: &str, wind: &str, elevation: f64) -> World {
-    let build = Build::from_json(&read(&format!("builds/{id}.json"))).unwrap();
-    let rocket = Catalog::bundled().assemble(&build).unwrap();
+    let build = Build::from_json(&real::build(id)).unwrap();
+    let rocket = real::catalog().assemble(&build).unwrap();
     World::new(rocket, Environment::earth(wind, 0.0).unwrap(), pad(9.8, elevation))
 }
 
@@ -241,7 +247,7 @@ fn staging_neither_makes_nor_loses_motion() {
 
 #[test]
 fn bad_builds_are_explained() {
-    let c = Catalog::bundled();
+    let c = real::catalog();
     let check = |t: &str| c.check(&Build::from_json(t).unwrap());
     assert_eq!(check(r#"{"stages":[{"stack":["warp_core"]}]}"#), ["unknown part: warp_core"]);
     let no_engine = check(r#"{"stages":[{"stack":["nose_von_karman","body_long"]}]}"#);
@@ -253,8 +259,8 @@ fn bad_builds_are_explained() {
 
 #[test]
 fn a_weight_set_by_hand_replaces_volume_times_density() {
-    let mut catalog = Catalog::bundled();
-    let mut build = json(&read("builds/saturn_v.json"));
+    let mut catalog = real::catalog();
+    let mut build = json(&real::build("ref_moon"));
     let made = |c: &Catalog, b: &Value| c.assemble(&serde_json::from_value(b.clone()).unwrap());
     let before = made(&catalog, &build).unwrap().volume.unwrap();
     // The second part of the lowest stage, and its fins.
@@ -281,4 +287,32 @@ fn a_weight_set_by_hand_replaces_volume_times_density() {
         build["stages"][low]["set_weights"] = serde_json::json!([{ "on": on, "dry_kg": kg }]);
         assert!(made(&catalog, &build).unwrap_err().join("; ").contains(words));
     }
+}
+
+/// Square to the wind, fins are flat plates. Along the wind that drag is gone.
+#[test]
+fn fins_drag_like_plates_when_it_flies_sideways() {
+    use superior_core::aero::air_load;
+    use superior_core::math::{Vec3, vec3};
+    let r = real::catalog().assemble(&Build::from_json(&real::build("first_flight")).unwrap()).unwrap();
+    let mut bare = r.clone();
+    bare.stages.iter_mut().for_each(|s| s.fins.clear());
+    let env = Environment::earth("calm", 0.0).unwrap();
+    let air = env.at(vec3(6_378_137.0, 0.0, 0.0)).air;
+    let extra = |v: Vec3| {
+        let of = |r| air_load(r, 0..1, 1.6, &air, v, Vec3::ZERO).force;
+        of(&r) - of(&bare)
+    };
+    let f = &r.stages[0].fins[0];
+    // Four fins at 45 degrees: each feels cos 45 of the wind, squared, and pushes cos 45 of that straight back.
+    assert_eq!(f.count, 4);
+    let area = (f.root + f.tip) / 2.0 * f.span * 4.0 * 0.5_f64.powf(1.5);
+    let want = 0.5 * air.density_kg_m3 * 30.0 * 30.0 * 1.17 * area;
+    let got = -extra(vec3(30.0, 0.0, 0.0)).x;
+    assert!((got / want - 1.0).abs() < 1e-9, "{got} {want}");
+    // Two degrees off straight flight, it is under 2% of what the fins lift.
+    let a = 2.0_f64.to_radians();
+    let lift = -extra(vec3(100.0 * a.sin(), 100.0 * a.cos(), 0.0)).x;
+    let plate = 0.5 * air.density_kg_m3 * (100.0 * a.sin()).powi(2) * 1.17 * area;
+    assert!(plate < 0.02 * lift, "{plate} of {lift}");
 }

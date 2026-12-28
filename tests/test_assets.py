@@ -21,9 +21,10 @@ def load(rel):
 
 MANIFEST = load("manifest.json")["files"]
 ENGINES = {e["id"]: e for e in load("propulsion/engines.json")["engines"]}
-DRAG = {t["id"]: t["cd_vs_mach"] for t in load("aero/drag.json")["tables"]}
+STUDIED = A.parent / "core/tests/data"  # rockets others have flown: test data only
+DRAG = {t["id"]: t["cd_vs_mach"] for f in (A / "aero/drag.json", STUDIED / "drag.json") for t in json.loads(f.read_text())["tables"]}
 PARTS = {p["id"]: p for p in load("parts/catalogue.json")["parts"]}
-VEHICLES = [load(p.relative_to(A)) for p in sorted((A / "vehicles").glob("*.json"))]
+VEHICLES = [json.loads(p.read_text()) for p in sorted((STUDIED / "vehicles").glob("*.json"))]
 BUILDS = [load(p.relative_to(A)) for p in sorted((A / "builds").glob("*.json"))]
 
 
@@ -149,8 +150,6 @@ def test_no_formulations():
 
 @pytest.mark.parametrize("v", VEHICLES, ids=lambda v: v["id"])
 def test_vehicle_consistency(v):
-    nodes = {n["name"] for n in glb_json(v["model"])["nodes"]}
-    assert {c["node"] for c in v["components"]} | {"fins"} <= nodes
     assert sum(c["length_m"] for c in v["components"]) == pytest.approx(v["length_m"], abs=1e-4)
     x = 0
     for c in v["components"]:
@@ -163,28 +162,28 @@ def test_vehicle_consistency(v):
     assert v["engine"] in ENGINES and v["aero_table"] in DRAG
 
 
-def test_lv31_against_openrocket():
-    v = load("vehicles/sounding_lv31.json")
+def test_sounding_rocket_as_published():
+    v = json.loads((STUDIED / "vehicles/ref_sounding.json").read_text())
     r, d = v["reference_flight"], v["derived"]
     assert d["loaded"]["mass_kg"] == pytest.approx(r["liftoff_mass_kg"], abs=0.01)
     assert d["cp_from_nose_m"] == pytest.approx(r["cp_mach_0p5_from_nose_m"], abs=0.02)
     for a, b in (("loaded", "cg_loaded_from_nose_m"), ("burnout", "cg_burnout_from_nose_m")):
         assert abs(d[a]["cg_from_nose_m"] - r[b]) < 0.03 * v["length_m"]
     f = assembly.ascend([(ENGINES[v["engine"]], 8.699, 34.168)], v["reference_area_m2"],
-                        DRAG["lv31"], r["launch_altitude_m"])
+                        DRAG["sounding"], r["launch_altitude_m"])
     assert f["apogee_agl_m"] == pytest.approx(r["apogee_agl_m"], rel=0.02)
     assert f["max_mach"] == pytest.approx(r["max_mach"], rel=0.02)
     assert f["time_to_apogee_s"] == pytest.approx(r["time_to_apogee_s"], rel=0.02)
 
 
-def test_lv4_against_psas():
-    v = load("vehicles/liquid_lv4.json")
+def test_liquid_rocket_as_published():
+    v = json.loads((STUDIED / "vehicles/ref_liquid.json").read_text())
     r, d, e = v["reference_flight"], v["derived"], ENGINES["liquid_lfe_14kn"]
     assert v["length_m"] == pytest.approx(r["length_m"], abs=1e-3)
     assert d["loaded"]["mass_kg"] == pytest.approx(r["liftoff_mass_kg"], abs=0.01)
     usable = 242.096 * (1 - e["residual_fraction"])
     assert r["liftoff_mass_kg"] - usable == pytest.approx(r["burnout_mass_kg"], rel=0.005)
-    f = assembly.ascend([(e, usable, 393.978)], v["reference_area_m2"], DRAG["lv4"], 1384.4)
+    f = assembly.ascend([(e, usable, 393.978)], v["reference_area_m2"], DRAG["liquid"], 1384.4)
     assert usable / e["mass_flow_kg_s"] == pytest.approx(r["burnout_s"], rel=0.001)
     assert f["max_dynamic_pressure_pa"] == pytest.approx(r["max_dynamic_pressure_pa"], rel=0.02)
     # A vertical point mass must overshoot PSAS's 6-DOF result a little.
@@ -198,8 +197,8 @@ def solid_flight(v):
                            v["reference_flight"]["launch_altitude_m"])
 
 
-def test_hyak1_against_uvic():
-    v = load("vehicles/solid_hyak1.json")
+def test_second_solid_rocket_as_published():
+    v = json.loads((STUDIED / "vehicles/ref_solid_b.json").read_text())
     r, d, f = v["reference_flight"], v["derived"], solid_flight(v)
     assert d["loaded"]["mass_kg"] == pytest.approx(r["liftoff_mass_kg"], abs=0.01)
     assert abs(d["loaded"]["cg_from_nose_m"] - r["cg_loaded_from_nose_m"]) < 0.03 * v["length_m"]
@@ -209,8 +208,8 @@ def test_hyak1_against_uvic():
     assert 1.0 < f["apogee_agl_m"] / r["apogee_agl_m"] < 1.15
 
 
-def test_matterhorn_against_epfl():
-    v = load("vehicles/solid_matterhorn.json")
+def test_first_solid_rocket_as_published():
+    v = json.loads((STUDIED / "vehicles/ref_solid_a.json").read_text())
     r, d, f = v["reference_flight"], v["derived"], solid_flight(v)
     assert d["loaded"]["mass_kg"] == pytest.approx(r["liftoff_mass_kg"], abs=0.01)
     assert abs(d["loaded"]["cg_from_nose_m"] - r["cg_loaded_from_nose_m"]) < 0.03 * v["length_m"]
@@ -225,8 +224,7 @@ def test_part(p):
     assert {p["model"], *p.get("extra_models", ())} <= {f["path"] for f in MANIFEST}
     top = max([extent(p["model"])[1][1] * p.get("model_scale", 1) + p.get("model_base_m", 0)]
               + [extent(m)[1][1] for m in extra])
-    near = 0.005 if p["model"].startswith("nasa/") else 0.001
-    assert top == pytest.approx(p["length_m"], abs=near)
+    assert top == pytest.approx(p["length_m"], abs=0.001)
     assert assembly.weigh(p)[0] > 0 and p["attach_nodes"]
     assert "engine" not in p or p["engine"] in ENGINES
 
@@ -235,7 +233,7 @@ def test_part(p):
 def test_starter_build_flies(b):
     assert assembly.check(b, PARTS) == []
     steered = "flight" in b
-    e = assembly.summarise(b, PARTS, ENGINES, None if steered else DRAG["hyak1"])
+    e = assembly.summarise(b, PARTS, ENGINES, None if steered else DRAG["reference"])
     assert e == {k: v for k, v in b["expected"].items() if k != "provenance"}
     if not steered:
         for s in e["firing_order"]:
@@ -268,11 +266,11 @@ def test_bad_builds_are_explained(stack, expect):
 
 
 @pytest.mark.parametrize("stack,upper,lower", [
-    (["redstone_tank_fuel", "redstone_tank_oxidizer"], None, None),
-    (["et_tank_oxidizer", "et_tank_fuel"], "et_tank_oxidizer", "et_tank_fuel"),
-    (["et_tank_oxidizer", "et_intertank", "et_tank_fuel"], None, None),
-    (["sic_tank_oxidizer", "sic_tank_fuel", "engine_f1_cluster"], "sic_tank_oxidizer", "sic_tank_fuel"),
-    (["sivb_tank_oxidizer", "sivb_tank_fuel"], "sivb_tank_oxidizer", "sivb_tank_fuel")])
+    (["lantern_tank_fuel", "lantern_tank_oxidizer"], None, None),
+    (["boreas_tank_oxidizer", "boreas_tank_fuel"], "boreas_tank_oxidizer", "boreas_tank_fuel"),
+    (["boreas_tank_oxidizer", "boreas_intertank", "boreas_tank_fuel"], None, None),
+    (["meridian1_tank_oxidizer", "meridian1_tank_fuel", "engine_basalt_cluster"], "meridian1_tank_oxidizer", "meridian1_tank_fuel"),
+    (["meridian3_tank_oxidizer", "meridian3_tank_fuel"], "meridian3_tank_oxidizer", "meridian3_tank_fuel")])
 def test_insides_never_overlap(stack, upper, lower):
     clash = [e for e in assembly.check({"stages": [{"stack": stack}]}, PARTS) if "inside" in e]
     assert clash == ([f"{upper} and {lower} run into each other inside; put a longer hollow part between them"] if upper else [])

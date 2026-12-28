@@ -41,11 +41,12 @@ def ring(m, r, y, h, mat="bare_metal", out=1.004):
 def closed(m, r0, r1, length, mat="end_cap"):
     """Domes just inside both ends, so an open stage never looks like a hollow tube. Hide this material
     when the real inside is on show."""
-    up = [(r1 * 0.985 * math.sin(t), length - r1 * 0.3 * (1 - math.cos(t))) for t in np.linspace(0, math.pi / 2, 7)]
+    d0, d1 = min(r0 * 0.3, length * 0.9), min(r1 * 0.3, length * 0.9)
+    up = [(r1 * 0.985 * math.sin(t), length - d1 * (1 - math.cos(t))) for t in np.linspace(0, math.pi / 2, 7)]
     lathe(m, mat, up[::-1], 48)
-    lathe(m, mat, [(r1 * 0.985, length), (r1 * 0.985, length - r1 * 0.3)], 48)
-    lathe(m, mat, [(r0 * 0.985, r0 * 0.3), (r0 * 0.985, 0)], 48)
-    down = [(r0 * 0.985 * math.sin(t), r0 * 0.3 * (1 - math.cos(t))) for t in np.linspace(0, math.pi / 2, 7)]
+    lathe(m, mat, [(r1 * 0.985, length), (r1 * 0.985, length - d1)], 48)
+    lathe(m, mat, [(r0 * 0.985, d0), (r0 * 0.985, 0)], 48)
+    down = [(r0 * 0.985 * math.sin(t), d0 * (1 - math.cos(t))) for t in np.linspace(0, math.pi / 2, 7)]
     return lathe(m, mat, down, 48)
 
 
@@ -121,10 +122,9 @@ def end_plate(m, r, y, mat="engine_metal"):
     return lathe(m, mat, [(0, y), (r * 0.985, y)], SEG)
 
 
-def escape_tower(length, foot_r, rocket_r, rocket_l, cover=None, red=False):
-    """Solid escape rocket on a truss. cover: (radius at the base, height) of a cone that hangs down over the capsule."""
+def escape_tower(length, foot_r, rocket_r, rocket_l, cover=None, body="tank_white", truss="tank_white", legs=4):
+    """Solid escape rocket on a truss. cover: (radius, height) points of the shell that hangs down over the capsule."""
     m = Mesh()
-    body = "tank_red" if red else "tank_white"
     top = length
     lathe(m, body, [(rocket_r, top - rocket_l), (rocket_r, top - 4 * rocket_r), (rocket_r * 0.55, top - 1.6 * rocket_r),
                     (rocket_r * 0.12, top), (0, top)], 40)
@@ -133,14 +133,12 @@ def escape_tower(length, foot_r, rocket_r, rocket_l, cover=None, red=False):
                               (rocket_r, top - rocket_l + 0.5)], 40)
     foot = 0.0
     if cover:
-        r, h = cover
-        lathe(m, "tank_white", [(r * 1.01, -h), (r * 1.01, -h + 0.04), (foot_r * 1.05, 0)], SEG)
-    n = 3 if red else 4
+        lathe(m, "tank_white", cover, SEG)
+    n = legs
     legs = [(math.cos(2 * math.pi * i / n + 0.4), math.sin(2 * math.pi * i / n + 0.4)) for i in range(n)]
     hi, steps = top - rocket_l, 4
     at = [(foot + (hi - foot) * k / steps, foot_r + (rocket_r * 0.95 - foot_r) * k / steps) for k in range(steps + 1)]
     pipe = 0.045 * (foot_r + rocket_r)
-    truss = "tank_red" if red else "tank_white"
     for i, (c, s) in enumerate(legs):
         c2, s2 = legs[(i + 1) % n]
         for (y0, r0), (y1, r1) in zip(at, at[1:]):
@@ -158,28 +156,6 @@ def heat_shield(r, depth):
     """Blunt end of a capsule, hanging below y = 0."""
     pts = [(r * math.sin(t), -depth * math.cos(t)) for t in np.linspace(0, math.pi / 2, 9)]
     return lathe(Mesh(), "heat_shield", pts, SEG)
-
-
-def command_module():
-    """Apollo command module: 3.91 m wide, 33 degree cone, rounded edge and heat shield. Heads point to -x."""
-    side = lambda y: 1.925 - (y - 0.265) * 0.637
-    m = docking_probe(3.0, heat_shield(1.955, 0.4))
-    lathe(m, "bare_metal", [(1.955, 0), (1.955, 0.16), (1.925, 0.265), (side(2.2), 2.2), (0.55, 2.36), (0.42, 2.42), (0.42, 2.6)], SEG)
-    for a, y0, y1, half in ((-1.15, 0.95, 1.3, 0.17), (1.15, 0.95, 1.3, 0.17), (-0.36, 1.45, 1.75, 0.12), (0.36, 1.45, 1.75, 0.12), (0, 1.0, 1.24, 0.12)):
-        a += math.pi  # two side windows, two docking windows, one in the hatch
-        corner = lambda y, s: ((side(y) + 0.012) * math.cos(a + s * half / side(y)), y, (side(y) + 0.012) * math.sin(a + s * half / side(y)))
-        quads(m, "camera_glass", [[corner(y0, 1), corner(y0, -1), corner(y1, -1), corner(y1, 1)]])
-    return m
-
-
-def docking_probe(top, m):
-    """Ring at the end of the Apollo tunnel and the probe that caught the lunar module."""
-    lathe(m, "bare_metal", [(0.36, top - 0.72), (0.42, top - 0.72), (0.42, top - 0.5), (0.36, top - 0.5)], 40)
-    lathe(m, "engine_metal", [(0.05, top - 0.62), (0.05, top - 0.12), (0.075, top - 0.08), (0.05, top), (0, top)], 20)
-    for i in range(3):
-        a = 2 * math.pi * i / 3
-        strut(m, "engine_metal", (0.38 * math.cos(a), top - 0.52, 0.38 * math.sin(a)), (0.05, top - 0.3, 0), 0.02, 8)
-    return m
 
 
 def tank_with_dome(length, r, dome, mat, both=True):

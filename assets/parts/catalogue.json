@@ -20,7 +20,7 @@
     },
     {
      "what": "shell",
-     "material": "carbon_nomex_panel",
+     "material": "carbon_sandwich",
      "volume_m3": 0.0061034,
      "at_m": 0.42
     },
@@ -46,7 +46,7 @@
      "size_m": 0.3048
     }
    ],
-   "provenance": "dimensions published: PSAS liquid-engine-analysis, LV4_canonical",
+   "provenance": "estimated",
    "pointed": true,
    "outline_m": [
     [0.0, 0.0],
@@ -64,7 +64,7 @@
    "made_of": [
     {
      "what": "tube",
-     "material": "carbon_nomex_panel",
+     "material": "carbon_sandwich",
      "volume_m3": 0.0046143,
      "at_m": 0.3
     },
@@ -151,7 +151,7 @@
      "size_m": 0.3048
     }
    ],
-   "provenance": "dimensions published: PSAS liquid-engine-analysis, LV4_canonical",
+   "provenance": "estimated",
    "outline_m": [
     [0.0, 0.1524],
     [0.3048, 0.1524]
@@ -186,7 +186,7 @@
     },
     {
      "what": "lines",
-     "material": "kevlar_cord",
+     "material": "aramid_cord",
      "volume_m3": 0.001,
      "at_m": 0.413
     },
@@ -212,7 +212,7 @@
      "size_m": 0.3048
     }
    ],
-   "provenance": "dimensions published: PSAS liquid-engine-analysis, LV4_canonical",
+   "provenance": "estimated",
    "recovery": [
     {
      "id": "drogue",
@@ -239,6 +239,86 @@
    "interior": "models/interior/recovery_bay.glb"
   },
   {
+   "id": "recovery_bay_wide",
+   "display": "Recovery bay, wide parachute",
+   "family": "Small rockets",
+   "category": "recovery",
+   "length_m": 0.82542,
+   "diameter_m": 0.3048,
+   "made_of": [
+    {
+     "what": "tube",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 0.0025027,
+     "at_m": 0.413
+    },
+    {
+     "what": "coupling rings",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 0.00028047,
+     "at_m": 0.413
+    },
+    {
+     "what": "parachutes",
+     "material": "ripstop_nylon",
+     "volume_m3": 0.0079,
+     "at_m": 0.413
+    },
+    {
+     "what": "lines",
+     "material": "aramid_cord",
+     "volume_m3": 0.0026,
+     "at_m": 0.413
+    },
+    {
+     "what": "bulkheads",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 0.00083023,
+     "at_m": 0.413
+    }
+   ],
+   "model": "models/parts/recovery_bay_wide.glb",
+   "attach_nodes": [
+    {
+     "id": "top",
+     "position_m": [0, 0.82542, 0],
+     "direction": [0, 1, 0],
+     "size_m": 0.3048
+    },
+    {
+     "id": "bottom",
+     "position_m": [0, 0, 0],
+     "direction": [0, -1, 0],
+     "size_m": 0.3048
+    }
+   ],
+   "provenance": "estimated",
+   "recovery": [
+    {
+     "id": "drogue",
+     "diameter_m": 1.524,
+     "cd": 0.7854,
+     "deploy": {
+      "event": "apogee"
+     }
+    },
+    {
+     "id": "main",
+     "diameter_m": 6.4,
+     "cd": 2.2,
+     "deploy": {
+      "event": "descent_below_agl",
+      "altitude_m": 500.0
+     }
+    }
+   ],
+   "outline_m": [
+    [0.0, 0.1524],
+    [0.82542, 0.1524]
+   ],
+   "interior": "models/interior/recovery_bay_wide.glb"
+  },
+  {
    "id": "rcs_module",
    "display": "Cold-gas RCS",
    "family": "Small rockets",
@@ -248,7 +328,7 @@
    "made_of": [
     {
      "what": "tube",
-     "material": "carbon_nomex_panel",
+     "material": "carbon_sandwich",
      "volume_m3": 0.001172,
      "at_m": 0.076
     },
@@ -286,7 +366,7 @@
      "size_m": 0.3048
     }
    ],
-   "provenance": "dimensions published: PSAS liquid-engine-analysis, LV4_canonical",
+   "provenance": "estimated",
    "thrusters": {
     "count": 8,
     "thrust_N": 3.085,
@@ -308,7 +388,7 @@
    "made_of": [
     {
      "what": "tube",
-     "material": "carbon_nomex_panel",
+     "material": "carbon_sandwich",
      "volume_m3": 0.0023441,
      "at_m": 0.152
     },
@@ -350,7 +430,7 @@
    "made_of": [
     {
      "what": "tube",
-     "material": "carbon_nomex_panel",
+     "material": "carbon_sandwich",
      "volume_m3": 0.0058602,
      "at_m": 0.381
     },
@@ -515,12 +595,8 @@
      "size_m": 0.3048
     }
    ],
-   "provenance": "dimensions published: PSAS liquid-engine-analysis, LV4_canonical",
+   "provenance": "estimated",
    "max_pressure_pa": 1966743,
-   "published": {
-    "mass_kg": 24.0,
-    "source": "PSAS liquid-engine-analysis, LV4_canonical"
-   },
    "tanks": [
     {
      "holds": "fuel",
@@ -621,12 +697,8 @@
      "size_m": 0.3048
     }
    ],
-   "provenance": "dimensions published: PSAS liquid-engine-analysis, LV4_canonical",
+   "provenance": "estimated",
    "max_pressure_pa": 1966743,
-   "published": {
-    "mass_kg": 27.0,
-    "source": "estimated"
-   },
    "tanks": [
     {
      "holds": "oxidizer",
@@ -653,7 +725,7 @@
    "made_of": [
     {
      "what": "tube",
-     "material": "carbon_nomex_panel",
+     "material": "carbon_sandwich",
      "volume_m3": 0.0083066,
      "at_m": 0.54
     },
@@ -697,12 +769,8 @@
      "size_m": 0.3048
     }
    ],
-   "provenance": "dimensions published: PSAS liquid-engine-analysis, LV4_canonical",
+   "provenance": "estimated",
    "engine": "liquid_lfe_14kn",
-   "published": {
-    "mass_kg": 30.382,
-    "source": "PSAS liquid-engine-analysis, LV4_canonical"
-   },
    "outline_m": [
     [0.0, 0.1524],
     [1.0801, 0.1524]
@@ -719,7 +787,7 @@
    "made_of": [
     {
      "what": "tube",
-     "material": "carbon_nomex_panel",
+     "material": "carbon_sandwich",
      "volume_m3": 0.0080751,
      "at_m": 0.525
     },
@@ -773,7 +841,7 @@
    "made_of": [
     {
      "what": "tube",
-     "material": "carbon_nomex_panel",
+     "material": "carbon_sandwich",
      "volume_m3": 0.010767,
      "at_m": 0.7
     },
@@ -859,7 +927,7 @@
      "size_m": 0.3048
     }
    ],
-   "provenance": "thruster published (SPT-100 class); mount estimated",
+   "provenance": "estimated",
    "engine": "electric_hall_1350w",
    "outline_m": [
     [0.0, 0.1524],
@@ -897,7 +965,7 @@
      "size_m": 0
     }
    ],
-   "provenance": "dimensions published: PSAS liquid-engine-analysis, LV4_canonical",
+   "provenance": "estimated",
    "fins": {
     "count": 4,
     "root_chord_m": 0.762,
@@ -905,6 +973,86 @@
     "span_m": 0.4064,
     "sweep_length_m": 0.34101,
     "thickness_m": 0.003175
+   }
+  },
+  {
+   "id": "fins_large_stiff",
+   "display": "Fin set, large and stiff (4)",
+   "family": "Small rockets",
+   "category": "fins",
+   "length_m": 0.762,
+   "diameter_m": 0.3048,
+   "made_of": [
+    {
+     "what": "aluminium plates",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 0.0056372,
+     "at_m": 0.305
+    },
+    {
+     "what": "root fittings",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 0.00052669,
+     "at_m": 0.366
+    }
+   ],
+   "model": "models/parts/fins_large_stiff.glb",
+   "attach_nodes": [
+    {
+     "id": "surface",
+     "position_m": [0.1524, 0, 0],
+     "direction": [-1, 0, 0],
+     "size_m": 0
+    }
+   ],
+   "provenance": "estimated",
+   "fins": {
+    "count": 4,
+    "root_chord_m": 0.762,
+    "tip_chord_m": 0.3302,
+    "span_m": 0.4064,
+    "sweep_length_m": 0.34101,
+    "thickness_m": 0.00635
+   }
+  },
+  {
+   "id": "fins_large_heavy",
+   "display": "Fin set, large and very stiff (4)",
+   "family": "Small rockets",
+   "category": "fins",
+   "length_m": 0.762,
+   "diameter_m": 0.3048,
+   "made_of": [
+    {
+     "what": "aluminium plates",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 0.0084557,
+     "at_m": 0.305
+    },
+    {
+     "what": "root fittings",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 0.00052669,
+     "at_m": 0.366
+    }
+   ],
+   "model": "models/parts/fins_large_heavy.glb",
+   "attach_nodes": [
+    {
+     "id": "surface",
+     "position_m": [0.1524, 0, 0],
+     "direction": [-1, 0, 0],
+     "size_m": 0
+    }
+   ],
+   "provenance": "estimated",
+   "fins": {
+    "count": 4,
+    "root_chord_m": 0.762,
+    "tip_chord_m": 0.3302,
+    "span_m": 0.4064,
+    "sweep_length_m": 0.34101,
+    "thickness_m": 0.009525
    }
   },
   {
@@ -948,45 +1096,45 @@
    }
   },
   {
-   "id": "escape_mercury",
-   "display": "Mercury escape tower",
-   "family": "Mercury-Redstone",
+   "id": "escape_lantern",
+   "display": "Lantern escape tower",
+   "family": "Lantern, one crew",
    "category": "escape",
-   "length_m": 5.18,
-   "diameter_m": 0.38,
+   "length_m": 4.9,
+   "diameter_m": 0.4,
    "made_of": [
     {
      "what": "rocket case",
      "material": "case_steel",
-     "volume_m3": 0.0068763,
-     "at_m": 4.1
+     "volume_m3": 0.0068361,
+     "at_m": 3.9
     },
     {
      "what": "escape propellant",
      "material": "solid_propellant",
-     "volume_m3": 0.11333,
-     "at_m": 4.1
+     "volume_m3": 0.1185,
+     "at_m": 3.9
     },
     {
      "what": "truss",
      "material": "carbon_steel",
-     "volume_m3": 0.012045,
-     "at_m": 1.6
+     "volume_m3": 0.012742,
+     "at_m": 1.5
     },
     {
      "what": "nozzles",
      "material": "carbon_steel",
-     "volume_m3": 0.0051982,
-     "at_m": 3.1
+     "volume_m3": 0.0057757,
+     "at_m": 3.0
     },
     {
      "what": "nose weight",
      "material": "carbon_steel",
      "volume_m3": 0.0035,
-     "at_m": 4.95
+     "at_m": 4.7
     }
    ],
-   "model": "models/parts/escape_mercury.glb",
+   "model": "models/parts/escape_lantern.glb",
    "attach_nodes": [
     {
      "id": "bottom",
@@ -995,73 +1143,73 @@
      "size_m": 0.66
     }
    ],
-   "provenance": "length from the 25.41 m vehicle: engine data sheet or encyclopedia figures, read through search summaries; tower diameter estimated",
+   "provenance": "SUPERIOR's own design",
    "outline_m": [
     [0.0, 0.02],
-    [0.6, 0.19],
-    [5.18, 0.19]
+    [0.6, 0.2],
+    [4.9, 0.2]
    ]
   },
   {
-   "id": "capsule_mercury",
-   "display": "Mercury capsule",
-   "family": "Mercury-Redstone",
+   "id": "capsule_lantern",
+   "display": "Lantern capsule",
+   "family": "Lantern, one crew",
    "category": "capsule",
-   "length_m": 2.49,
-   "diameter_m": 1.89,
+   "length_m": 2.5,
+   "diameter_m": 2.0,
    "made_of": [
     {
      "what": "pressure shell",
      "material": "titanium",
-     "volume_m3": 0.014921,
-     "at_m": 0.996
+     "volume_m3": 0.015784,
+     "at_m": 1.0
     },
     {
      "what": "outer skin",
      "material": "nickel_alloy",
-     "volume_m3": 0.0093739,
-     "at_m": 0.996
+     "volume_m3": 0.0099233,
+     "at_m": 1.0
     },
     {
      "what": "heat shield",
-     "material": "beryllium",
-     "volume_m3": 0.077929,
+     "material": "ablator",
+     "volume_m3": 0.12025,
      "at_m": 0.0
     },
     {
      "what": "heat shield backing",
      "material": "stainless_304",
-     "volume_m3": 0.0030681,
+     "volume_m3": 0.0034356,
      "at_m": 0.0
     },
     {
      "what": "instruments and life support",
      "material": "electronics",
-     "volume_m3": 0.99,
-     "at_m": 0.697
+     "volume_m3": 1.08,
+     "at_m": 0.7
     },
     {
      "what": "crew in suits",
      "material": "people",
      "volume_m3": 0.1,
-     "at_m": 0.747
+     "at_m": 0.75
     },
     {
      "what": "windows",
      "material": "glass",
      "volume_m3": 0.008,
-     "at_m": 1.245
+     "at_m": 1.25
     },
     {
      "what": "parachute cloth",
      "material": "ripstop_nylon",
-     "volume_m3": 0.046904,
+     "volume_m3": 0.050894,
      "at_m": 2.0
     },
     {
      "what": "parachute lines",
      "material": "ripstop_nylon",
-     "volume_m3": 0.037601,
+     "volume_m3": 0.039168,
      "at_m": 2.0
     },
     {
@@ -1077,11 +1225,11 @@
      "at_m": -0.25
     }
    ],
-   "model": "nasa/capsule_mercury.glb",
+   "model": "models/parts/capsule_lantern.glb",
    "attach_nodes": [
     {
      "id": "top",
-     "position_m": [0, 2.49, 0],
+     "position_m": [0, 2.5, 0],
      "direction": [0, 1, 0],
      "size_m": 0.66
     },
@@ -1089,19 +1237,13 @@
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 1.78
+     "size_m": 2.0
     }
    ],
-   "provenance": "diameter 1.89 m and parachute 63 ft published: engine data sheet or encyclopedia figures, read through search summaries; shape measured from NASA's 3D model",
-   "model_base_m": -0.45,
+   "provenance": "SUPERIOR's own design",
    "overhang_m": 0.45,
    "crew": 1,
    "crew_limit_g": 11.0,
-   "published": {
-    "mass_kg": 1935,
-    "note": "with its escape tower",
-    "source": "engine data sheet or encyclopedia figures, read through search summaries"
-   },
    "recovery": [
     {
      "id": "drogue",
@@ -1116,36 +1258,39 @@
     {
      "id": "main",
      "count": 1,
-     "diameter_m": 19.2,
+     "diameter_m": 20.0,
      "cd": 0.75,
      "deploy": {
       "event": "descent_below_agl",
-      "altitude_m": 3048.0
+      "altitude_m": 3000.0
      }
     }
    ],
    "clear_m": [-0.45, 0.0],
    "outline_m": [
-    [0.0, 0.25],
-    [0.5, 0.41],
-    [1.0, 0.41],
-    [2.49, 0.945]
+    [0.0, 0.33],
+    [0.2, 0.43],
+    [0.94, 0.43],
+    [1.04, 0.47],
+    [2.26, 0.96],
+    [2.4, 1.0],
+    [2.5, 1.0]
    ],
-   "interior": "models/interior/capsule_mercury.glb"
+   "interior": "models/interior/capsule_lantern.glb"
   },
   {
-   "id": "redstone_instruments",
-   "display": "Redstone instrument section",
-   "family": "Mercury-Redstone",
+   "id": "lantern_instruments",
+   "display": "Lantern instrument section",
+   "family": "Lantern, one crew",
    "category": "avionics",
-   "length_m": 3.24,
-   "diameter_m": 1.78,
+   "length_m": 3.1,
+   "diameter_m": 2.0,
    "made_of": [
     {
      "what": "skin",
      "material": "aluminum_5052",
-     "volume_m3": 0.018843,
-     "at_m": 1.62
+     "volume_m3": 0.020257,
+     "at_m": 1.55
     },
     {
      "what": "guidance boxes and batteries",
@@ -1168,196 +1313,196 @@
     {
      "what": "shelves",
      "material": "aluminum_6061_t6",
-     "volume_m3": 0.014339,
+     "volume_m3": 0.018103,
      "at_m": 1.7
     }
    ],
-   "model": "models/parts/redstone_instruments.glb",
+   "model": "models/parts/lantern_instruments.glb",
    "attach_nodes": [
     {
      "id": "top",
-     "position_m": [0, 3.24, 0],
+     "position_m": [0, 3.1, 0],
      "direction": [0, 1, 0],
-     "size_m": 1.78
+     "size_m": 2.0
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 1.78
+     "size_m": 2.0
     }
    ],
-   "provenance": "diameter published: engine data sheet or encyclopedia figures, read through search summaries; length estimated from the 25.41 m vehicle",
+   "provenance": "SUPERIOR's own design",
    "separates": true,
    "outline_m": [
-    [0.0, 0.89],
-    [3.24, 0.89]
+    [0.0, 1.0],
+    [3.1, 1.0]
    ],
-   "interior": "models/interior/redstone_instruments.glb"
+   "interior": "models/interior/lantern_instruments.glb"
   },
   {
-   "id": "redstone_tank_fuel",
-   "display": "Redstone alcohol tank",
-   "family": "Mercury-Redstone",
+   "id": "lantern_tank_fuel",
+   "display": "Lantern alcohol tank",
+   "family": "Lantern, one crew",
    "category": "tank",
-   "length_m": 5.3,
-   "diameter_m": 1.78,
+   "length_m": 4.5,
+   "diameter_m": 2.0,
    "made_of": [
     {
      "what": "tank wall",
      "material": "aluminum_5052",
-     "volume_m3": 0.062128,
-     "at_m": 2.855
+     "volume_m3": 0.05101,
+     "at_m": 2.48
     },
     {
      "what": "tank dome",
      "material": "aluminum_5052",
-     "volume_m3": 0.0049084,
-     "at_m": 5.23
+     "volume_m3": 0.0064994,
+     "at_m": 4.43
     },
     {
      "what": "tank dome",
      "material": "aluminum_5052",
-     "volume_m3": 0.0049084,
-     "at_m": 0.48
+     "volume_m3": 0.0064994,
+     "at_m": 0.53
     },
     {
      "what": "skirts",
      "material": "aluminum_5052",
-     "volume_m3": 0.0071937,
-     "at_m": 2.65
+     "volume_m3": 0.0078477,
+     "at_m": 2.25
     },
     {
      "what": "slosh baffles",
      "material": "aluminum_5052",
-     "volume_m3": 0.010625,
-     "at_m": 2.65
+     "volume_m3": 0.0098018,
+     "at_m": 2.25
     },
     {
      "what": "feed line",
      "material": "aluminum_6061_t6",
-     "volume_m3": 0.0083252,
-     "at_m": 2.65
+     "volume_m3": 0.0070686,
+     "at_m": 2.25
     }
    ],
-   "model": "models/parts/redstone_tank_fuel.glb",
+   "model": "models/parts/lantern_tank_fuel.glb",
    "attach_nodes": [
     {
      "id": "top",
-     "position_m": [0, 5.3, 0],
+     "position_m": [0, 4.5, 0],
      "direction": [0, 1, 0],
-     "size_m": 1.78
+     "size_m": 2.0
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 1.78
+     "size_m": 2.0
     }
    ],
-   "provenance": "diameter published: engine data sheet or encyclopedia figures, read through search summaries; length shared out from the 25.41 m vehicle, estimated",
+   "provenance": "SUPERIOR's own design",
    "tanks": [
     {
      "holds": "fuel",
      "material": "alcohol",
-     "volume_m3": 12.9138,
-     "base_m": 0.18,
-     "length_m": 5.35,
-     "radius_m": 0.89
+     "volume_m3": 13.9162,
+     "base_m": 0.197,
+     "length_m": 4.567,
+     "radius_m": 1.0
     }
    ],
-   "clear_m": [0.03, -0.38],
+   "clear_m": [0.03, -0.43],
    "outline_m": [
-    [0.0, 0.89],
-    [5.3, 0.89]
+    [0.0, 1.0],
+    [4.5, 1.0]
    ],
-   "interior": "models/interior/redstone_tank_fuel.glb"
+   "interior": "models/interior/lantern_tank_fuel.glb"
   },
   {
-   "id": "redstone_tank_oxidizer",
-   "display": "Redstone oxygen tank",
-   "family": "Mercury-Redstone",
+   "id": "lantern_tank_oxidizer",
+   "display": "Lantern oxygen tank",
+   "family": "Lantern, one crew",
    "category": "tank",
-   "length_m": 5.1,
-   "diameter_m": 1.78,
+   "length_m": 4.3,
+   "diameter_m": 2.0,
    "made_of": [
     {
      "what": "tank wall",
      "material": "aluminum_5052",
-     "volume_m3": 0.059512,
-     "at_m": 2.355
+     "volume_m3": 0.048394,
+     "at_m": 1.93
     },
     {
      "what": "tank dome",
      "material": "aluminum_5052",
-     "volume_m3": 0.0053713,
-     "at_m": 4.63
+     "volume_m3": 0.007012,
+     "at_m": 3.78
     },
     {
      "what": "tank dome",
      "material": "aluminum_5052",
-     "volume_m3": 0.0053713,
+     "volume_m3": 0.007012,
      "at_m": 0.08
     },
     {
      "what": "skirts",
      "material": "aluminum_5052",
-     "volume_m3": 0.0071937,
-     "at_m": 2.55
+     "volume_m3": 0.0078477,
+     "at_m": 2.15
     },
     {
      "what": "slosh baffles",
      "material": "aluminum_5052",
-     "volume_m3": 0.010178,
-     "at_m": 2.55
+     "volume_m3": 0.0092991,
+     "at_m": 2.15
     },
     {
      "what": "feed line",
      "material": "aluminum_6061_t6",
-     "volume_m3": 0.0080111,
-     "at_m": 2.55
+     "volume_m3": 0.0067544,
+     "at_m": 2.15
     }
    ],
-   "model": "models/parts/redstone_tank_oxidizer.glb",
+   "model": "models/parts/lantern_tank_oxidizer.glb",
    "attach_nodes": [
     {
      "id": "top",
-     "position_m": [0, 5.1, 0],
+     "position_m": [0, 4.3, 0],
      "direction": [0, 1, 0],
-     "size_m": 1.78
+     "size_m": 2.0
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 1.78
+     "size_m": 2.0
     }
    ],
-   "provenance": "diameter published: engine data sheet or encyclopedia figures, read through search summaries; length shared out from the 25.41 m vehicle, estimated",
+   "provenance": "SUPERIOR's own design",
    "tanks": [
     {
      "holds": "oxidizer",
      "material": "liquid_oxygen",
-     "volume_m3": 12.4311,
-     "base_m": -0.22,
-     "length_m": 5.15,
-     "radius_m": 0.89
+     "volume_m3": 13.3067,
+     "base_m": -0.253,
+     "length_m": 4.367,
+     "radius_m": 1.0
     }
    ],
-   "clear_m": [-0.37, 0.02],
+   "clear_m": [-0.42, 0.02],
    "outline_m": [
-    [0.0, 0.89],
-    [5.1, 0.89]
+    [0.0, 1.0],
+    [4.3, 1.0]
    ],
-   "interior": "models/interior/redstone_tank_oxidizer.glb"
+   "interior": "models/interior/lantern_tank_oxidizer.glb"
   },
   {
-   "id": "engine_a7",
-   "display": "Rocketdyne A-7 and tail",
-   "family": "Mercury-Redstone",
+   "id": "engine_flint",
+   "display": "Flint engine and tail",
+   "family": "Lantern, one crew",
    "category": "engine",
    "length_m": 3.65,
-   "diameter_m": 1.78,
+   "diameter_m": 2.0,
    "made_of": [
     {
      "what": "tail skirt",
@@ -1368,7 +1513,7 @@
     {
      "what": "thrust frame",
      "material": "carbon_steel",
-     "volume_m3": 0.0024609,
+     "volume_m3": 0.002765,
      "at_m": 2.6
     },
     {
@@ -1392,158 +1537,158 @@
     {
      "what": "engine chamber",
      "material": "carbon_steel",
-     "volume_m3": 0.0016246,
+     "volume_m3": 0.0016059,
      "at_m": 1.6
     },
     {
      "what": "engine nozzle",
      "material": "carbon_steel",
-     "volume_m3": 0.0044503,
-     "at_m": 1.05
+     "volume_m3": 0.005174,
+     "at_m": 1.0
     },
     {
      "what": "engine injector",
      "material": "carbon_steel",
-     "volume_m3": 0.0021537,
-     "at_m": 1.915
+     "volume_m3": 0.0020832,
+     "at_m": 1.903
     },
     {
      "what": "engine injector dome",
      "material": "carbon_steel",
-     "volume_m3": 0.00052042,
-     "at_m": 1.915
+     "volume_m3": 0.00050806,
+     "at_m": 1.903
     },
     {
      "what": "engine gimbal and thrust mount",
      "material": "carbon_steel",
-     "volume_m3": 0.00092092,
-     "at_m": 2.23
+     "volume_m3": 0.0010086,
+     "at_m": 2.206
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.00099974,
+     "volume_m3": 0.0012134,
      "at_m": 1.6
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 0.0015185,
+     "volume_m3": 0.0018309,
      "at_m": 1.6
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.0010225,
+     "volume_m3": 0.0012473,
      "at_m": 1.6
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 0.0016078,
+     "volume_m3": 0.0019581,
      "at_m": 1.6
     },
     {
      "what": "engine turbopump",
      "material": "nickel_alloy",
-     "volume_m3": 0.0037035,
+     "volume_m3": 0.005358,
      "at_m": 1.6
     },
     {
      "what": "engine wiring and sensors",
      "material": "wiring",
-     "volume_m3": 0.000648,
+     "volume_m3": 0.00068,
      "at_m": 1.6
     },
     {
      "what": "engine fittings: frame, manifolds, actuators",
      "material": "nickel_alloy",
-     "volume_m3": 0.063966,
+     "volume_m3": 0.07097,
      "at_m": 1.6
     }
    ],
-   "model": "models/parts/engine_a7.glb",
+   "model": "models/parts/engine_flint.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 3.65, 0],
      "direction": [0, 1, 0],
-     "size_m": 1.78
+     "size_m": 2.0
     }
    ],
-   "provenance": "engine published: engine data sheet or encyclopedia figures, read through search summaries; tail length estimated",
-   "engine": "a7",
+   "provenance": "SUPERIOR's own design",
+   "engine": "flint",
    "engine_check": {
-    "mass_kg": 658,
-    "shapes_alone_kg": 134.1,
-    "source": "engine data sheet or encyclopedia figures, read through search summaries"
+    "mass_kg": 740,
+    "shapes_alone_kg": 158.8,
+    "source": "SUPERIOR's own design"
    },
    "clear_m": [0.0, 0.9],
    "outline_m": [
-    [0.0, 0.89],
-    [3.65, 0.89]
+    [0.0, 1.0],
+    [3.65, 1.0]
    ],
-   "interior": "models/interior/engine_a7.glb"
+   "interior": "models/interior/engine_flint.glb"
   },
   {
-   "id": "fins_redstone",
-   "display": "Redstone fins (4)",
-   "family": "Mercury-Redstone",
+   "id": "fins_lantern",
+   "display": "Lantern fins (3)",
+   "family": "Lantern, one crew",
    "category": "fins",
-   "length_m": 1.9,
-   "diameter_m": 1.78,
+   "length_m": 2.3,
+   "diameter_m": 2.0,
    "made_of": [
     {
      "what": "skins",
      "material": "aluminum_5052",
-     "volume_m3": 0.024219,
+     "volume_m3": 0.02604,
      "at_m": 0.7
     },
     {
      "what": "rudders and motors",
      "material": "aluminum_6061_t6",
-     "volume_m3": 0.016,
+     "volume_m3": 0.015,
      "at_m": 0.2
     }
    ],
-   "model": "models/parts/fins_redstone.glb",
+   "model": "models/parts/fins_lantern.glb",
    "attach_nodes": [
     {
      "id": "surface",
-     "position_m": [0.89, 0, 0],
+     "position_m": [1.0, 0, 0],
      "direction": [-1, 0, 0],
      "size_m": 0
     }
    ],
-   "provenance": "estimated from photographs",
+   "provenance": "SUPERIOR's own design",
    "fins": {
-    "count": 4,
-    "root_chord_m": 1.9,
-    "tip_chord_m": 0.75,
-    "span_m": 1.02,
-    "sweep_length_m": 1.15,
+    "count": 3,
+    "root_chord_m": 2.3,
+    "tip_chord_m": 0.8,
+    "span_m": 1.25,
+    "sweep_length_m": 1.35,
     "thickness_m": 0.12
    }
   },
   {
-   "id": "escape_apollo",
-   "display": "Apollo escape tower",
-   "family": "Saturn V and Apollo",
+   "id": "escape_meridian",
+   "display": "Meridian escape tower",
+   "family": "Meridian, moon rocket",
    "category": "escape",
-   "length_m": 8.8,
-   "diameter_m": 0.66,
+   "length_m": 8.2,
+   "diameter_m": 0.72,
    "made_of": [
     {
      "what": "rocket case",
      "material": "case_steel",
-     "volume_m3": 0.050758,
-     "at_m": 6.0
+     "volume_m3": 0.046687,
+     "at_m": 5.7
     },
     {
      "what": "escape propellant",
      "material": "solid_propellant",
-     "volume_m3": 0.87603,
-     "at_m": 6.0
+     "volume_m3": 0.9407,
+     "at_m": 5.7
     },
     {
      "what": "truss",
@@ -1560,23 +1705,23 @@
     {
      "what": "cover over the capsule",
      "material": "fiberglass_panel",
-     "volume_m3": 0.088504,
+     "volume_m3": 0.10166,
      "at_m": -1.9
     },
     {
      "what": "cork on the cover",
      "material": "cork",
-     "volume_m3": 0.26551,
+     "volume_m3": 0.30497,
      "at_m": -1.9
     },
     {
      "what": "nose weight",
      "material": "carbon_steel",
      "volume_m3": 0.035,
-     "at_m": 8.4
+     "at_m": 7.8
     }
    ],
-   "model": "models/parts/escape_apollo.glb",
+   "model": "models/parts/escape_meridian.glb",
    "attach_nodes": [
     {
      "id": "bottom",
@@ -1585,54 +1730,50 @@
      "size_m": 0.8
     }
    ],
-   "provenance": "overall height 110.6 m published: NASA key figures and Apollo by the Numbers (SP-4029), read through search summaries; rest commonly quoted figure, not checked against a source this time",
-   "published": {
-    "mass_kg": 4042,
-    "source": "commonly quoted figure, not checked against a source this time"
-   },
+   "provenance": "SUPERIOR's own design",
    "outline_m": [
     [0.0, 0.02],
-    [0.9, 0.33],
-    [5.1, 0.33],
-    [8.8, 0.42]
+    [0.9, 0.36],
+    [4.4, 0.36],
+    [8.2, 0.42]
    ]
   },
   {
-   "id": "capsule_apollo",
-   "display": "Apollo command module",
-   "family": "Saturn V and Apollo",
+   "id": "capsule_meridian",
+   "display": "Meridian capsule",
+   "family": "Meridian, moon rocket",
    "category": "capsule",
    "length_m": 3.0,
-   "diameter_m": 3.91,
+   "diameter_m": 4.2,
    "made_of": [
     {
      "what": "pressure shell",
      "material": "aluminum_2014",
-     "volume_m3": 0.035268,
+     "volume_m3": 0.038087,
      "at_m": 1.2
     },
     {
      "what": "outer skin",
      "material": "nickel_alloy",
-     "volume_m3": 0.0225,
+     "volume_m3": 0.024374,
      "at_m": 1.2
     },
     {
      "what": "heat shield",
      "material": "ablator",
-     "volume_m3": 0.52524,
+     "volume_m3": 0.60604,
      "at_m": 0.0
     },
     {
      "what": "heat shield backing",
      "material": "stainless_304",
-     "volume_m3": 0.013131,
+     "volume_m3": 0.015151,
      "at_m": 0.0
     },
     {
      "what": "instruments and life support",
      "material": "electronics",
-     "volume_m3": 4.2,
+     "volume_m3": 5.1,
      "at_m": 0.84
     },
     {
@@ -1650,19 +1791,19 @@
     {
      "what": "ablator on the sides",
      "material": "ablator",
-     "volume_m3": 0.45,
+     "volume_m3": 0.48748,
      "at_m": 1.2
     },
     {
      "what": "parachute cloth",
      "material": "ripstop_nylon",
-     "volume_m3": 0.12362,
+     "volume_m3": 0.13913,
      "at_m": 2.3
     },
     {
      "what": "parachute lines",
      "material": "ripstop_nylon",
-     "volume_m3": 0.074762,
+     "volume_m3": 0.079315,
      "at_m": 2.3
     },
     {
@@ -1672,7 +1813,7 @@
      "at_m": 0.6
     }
    ],
-   "model": "models/parts/capsule_apollo.glb",
+   "model": "models/parts/capsule_meridian.glb",
    "attach_nodes": [
     {
      "id": "top",
@@ -1684,16 +1825,12 @@
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 3.91
+     "size_m": 4.2
     }
    ],
-   "provenance": "diameter 3.91 m published: engine data sheet or encyclopedia figures, read through search summaries; three 83.5 ft parachutes commonly quoted figure, not checked against a source this time",
+   "provenance": "SUPERIOR's own design",
    "crew": 3,
    "crew_limit_g": 6.0,
-   "published": {
-    "mass_kg": 5560,
-    "source": "commonly quoted figure, not checked against a source this time"
-   },
    "recovery": [
     {
      "id": "drogues",
@@ -1708,7 +1845,7 @@
     {
      "id": "mains",
      "count": 3,
-     "diameter_m": 25.45,
+     "diameter_m": 27.0,
      "cd": 0.75,
      "deploy": {
       "event": "descent_below_agl",
@@ -1717,105 +1854,111 @@
     }
    ],
    "outline_m": [
-    [0.0, 0.42],
-    [0.55, 0.42],
-    [0.8, 0.69],
-    [2.735, 1.925],
-    [3.0, 1.955]
+    [0.0, 0.44],
+    [0.22, 0.5],
+    [0.66, 0.5],
+    [0.76, 0.62],
+    [1.0, 0.94],
+    [1.34, 1.29],
+    [1.78, 1.62],
+    [2.22, 1.87],
+    [2.66, 2.05],
+    [2.84, 2.1],
+    [3.0, 2.1]
    ],
-   "interior": "models/interior/capsule_apollo.glb"
+   "interior": "models/interior/capsule_meridian.glb"
   },
   {
-   "id": "service_module",
-   "display": "Apollo service module",
-   "family": "Saturn V and Apollo",
+   "id": "service_meridian",
+   "display": "Meridian service module",
+   "family": "Meridian, moon rocket",
    "category": "engine",
    "length_m": 4.6,
-   "diameter_m": 3.91,
+   "diameter_m": 4.2,
    "made_of": [
     {
      "what": "outer panels",
      "material": "aluminum_7075",
-     "volume_m3": 0.058765,
+     "volume_m3": 0.063123,
      "at_m": 2.3
     },
     {
      "what": "honeycomb filling and inner walls",
      "material": "aluminum_5052",
-     "volume_m3": 0.086333,
+     "volume_m3": 0.092736,
      "at_m": 2.3
     },
     {
      "what": "oxidizer sump tank wall",
      "material": "titanium",
-     "volume_m3": 0.017156,
-     "at_m": 2.053
+     "volume_m3": 0.016929,
+     "at_m": 1.975
     },
     {
      "what": "oxidizer sump tank dome",
      "material": "titanium",
-     "volume_m3": 0.0042551,
-     "at_m": 3.359
+     "volume_m3": 0.0047033,
+     "at_m": 3.18
     },
     {
      "what": "oxidizer sump tank dome",
      "material": "titanium",
-     "volume_m3": 0.0042551,
-     "at_m": 0.748
+     "volume_m3": 0.0047033,
+     "at_m": 0.77
     },
     {
      "what": "oxidizer storage tank wall",
      "material": "titanium",
-     "volume_m3": 0.014214,
-     "at_m": 2.062
+     "volume_m3": 0.014534,
+     "at_m": 1.99
     },
     {
      "what": "oxidizer storage tank dome",
      "material": "titanium",
-     "volume_m3": 0.002919,
-     "at_m": 3.452
+     "volume_m3": 0.0033778,
+     "at_m": 3.28
     },
     {
      "what": "oxidizer storage tank dome",
      "material": "titanium",
-     "volume_m3": 0.002919,
-     "at_m": 0.671
+     "volume_m3": 0.0033778,
+     "at_m": 0.7
     },
     {
      "what": "fuel sump tank wall",
      "material": "titanium",
-     "volume_m3": 0.017156,
-     "at_m": 2.053
+     "volume_m3": 0.016929,
+     "at_m": 1.975
     },
     {
      "what": "fuel sump tank dome",
      "material": "titanium",
-     "volume_m3": 0.0042551,
-     "at_m": 3.359
+     "volume_m3": 0.0047033,
+     "at_m": 3.18
     },
     {
      "what": "fuel sump tank dome",
      "material": "titanium",
-     "volume_m3": 0.0042551,
-     "at_m": 0.748
+     "volume_m3": 0.0047033,
+     "at_m": 0.77
     },
     {
      "what": "fuel storage tank wall",
      "material": "titanium",
-     "volume_m3": 0.014214,
-     "at_m": 2.062
+     "volume_m3": 0.014534,
+     "at_m": 1.99
     },
     {
      "what": "fuel storage tank dome",
      "material": "titanium",
-     "volume_m3": 0.002919,
-     "at_m": 3.452
+     "volume_m3": 0.0033778,
+     "at_m": 3.28
     },
     {
      "what": "fuel storage tank dome",
      "material": "titanium",
-     "volume_m3": 0.002919,
-     "at_m": 0.671
+     "volume_m3": 0.0033778,
+     "at_m": 0.7
     },
     {
      "what": "helium bottles",
@@ -1826,7 +1969,7 @@
     {
      "what": "end bulkheads",
      "material": "aluminum_7075",
-     "volume_m3": 0.044088,
+     "volume_m3": 0.051477,
      "at_m": 2.1
     },
     {
@@ -1844,97 +1987,92 @@
     {
      "what": "engine chamber",
      "material": "titanium",
-     "volume_m3": 0.00076248,
+     "volume_m3": 0.00073364,
      "at_m": 0.2
     },
     {
      "what": "engine nozzle",
      "material": "niobium",
-     "volume_m3": 0.019083,
-     "at_m": -1.2
+     "volume_m3": 0.017125,
+     "at_m": -1.1
     },
     {
      "what": "engine injector",
      "material": "titanium",
-     "volume_m3": 0.00063556,
-     "at_m": 0.461
+     "volume_m3": 0.00061579,
+     "at_m": 0.455
     },
     {
      "what": "engine injector dome",
      "material": "titanium",
-     "volume_m3": 0.00022846,
-     "at_m": 0.461
+     "volume_m3": 0.00021773,
+     "at_m": 0.455
     },
     {
      "what": "engine gimbal and thrust mount",
      "material": "carbon_steel",
-     "volume_m3": 0.0001649,
-     "at_m": 0.722
+     "volume_m3": 0.0001715,
+     "at_m": 0.71
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.00070481,
+     "volume_m3": 0.00070233,
      "at_m": 0.2
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 9.2529e-05,
+     "volume_m3": 0.00010284,
      "at_m": 0.2
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.00070481,
+     "volume_m3": 0.00070233,
      "at_m": 0.2
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 9.2529e-05,
+     "volume_m3": 0.00010284,
      "at_m": 0.2
     },
     {
      "what": "engine wiring and sensors",
      "material": "wiring",
-     "volume_m3": 0.00116,
+     "volume_m3": 0.00112,
      "at_m": 0.2
     },
     {
      "what": "engine fittings: frame, manifolds, actuators",
      "material": "nickel_alloy",
-     "volume_m3": 0.012283,
+     "volume_m3": 0.015055,
      "at_m": 0.2
     }
    ],
-   "model": "nasa/apollo_service_module.glb",
+   "model": "models/parts/service_meridian.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 4.6, 0],
      "direction": [0, 1, 0],
-     "size_m": 3.91
+     "size_m": 4.2
     }
    ],
-   "provenance": "diameter, engine published: NASA key figures and Apollo by the Numbers (SP-4029), read through search summaries; tank sizes published: Apollo Operations Handbook, read through search summaries",
-   "engine": "sps",
+   "provenance": "SUPERIOR's own design",
+   "engine": "amber",
    "overhang_m": 2.32,
    "engine_check": {
-    "mass_kg": 295,
-    "shapes_alone_kg": 194.4,
-    "source": "NASA key figures and Apollo by the Numbers (SP-4029), read through search summaries"
-   },
-   "model_base_m": -2.32,
-   "published": {
-    "mass_kg": 6110,
-    "source": "commonly quoted figure, not checked against a source this time"
+    "mass_kg": 300,
+    "shapes_alone_kg": 176.7,
+    "source": "SUPERIOR's own design"
    },
    "tanks": [
     {
      "holds": "oxidizer",
      "material": "nitrogen_tetroxide",
-     "volume_m3": 7.9729,
+     "volume_m3": 8.2268,
      "base_m": 0.2,
      "length_m": 3.7,
      "radius_m": 1.4
@@ -1942,7 +2080,7 @@
     {
      "holds": "fuel",
      "material": "hydrazine_fuel",
-     "volume_m3": 7.9729,
+     "volume_m3": 8.2268,
      "base_m": 0.2,
      "length_m": 3.7,
      "radius_m": 1.4
@@ -1951,34 +2089,34 @@
    "thrusters": {
     "count": 16,
     "thrust_N": 490,
-    "kind": "R-4D",
-    "provenance": "commonly quoted figure, not checked against a source this time"
+    "kind": "490 N steering thruster",
+    "provenance": "SUPERIOR's own design"
    },
    "clear_m": [-2.32, 0.0],
    "outline_m": [
-    [0.0, 1.955],
-    [4.6, 1.955]
+    [0.0, 2.1],
+    [4.6, 2.1]
    ],
-   "interior": "models/interior/service_module.glb"
+   "interior": "models/interior/service_meridian.glb"
   },
   {
-   "id": "adapter_apollo_lander",
-   "display": "Adapter with lunar module",
-   "family": "Saturn V and Apollo",
+   "id": "adapter_meridian_lander",
+   "display": "Adapter with moon lander",
+   "family": "Meridian, moon rocket",
    "category": "structure",
    "length_m": 8.53,
-   "diameter_m": 6.6,
+   "diameter_m": 7.0,
    "made_of": [
     {
      "what": "panels",
      "material": "aluminum_7075",
-     "volume_m3": 0.19555,
+     "volume_m3": 0.1942,
      "at_m": 4.265
     },
     {
      "what": "cork",
      "material": "cork",
-     "volume_m3": 0.11405,
+     "volume_m3": 0.12166,
      "at_m": 4.265
     },
     {
@@ -1995,7 +2133,7 @@
     },
     {
      "what": "lander foil blankets",
-     "material": "kevlar_cord",
+     "material": "aramid_cord",
      "volume_m3": 0.114,
      "at_m": 3.2
     },
@@ -2026,67 +2164,67 @@
     {
      "what": "engine chamber",
      "material": "titanium",
-     "volume_m3": 0.00037704,
+     "volume_m3": 0.00039889,
      "at_m": 2.2
     },
     {
      "what": "engine nozzle",
      "material": "niobium",
-     "volume_m3": 0.0079999,
+     "volume_m3": 0.008362,
      "at_m": 1.25
     },
     {
      "what": "engine injector",
      "material": "titanium",
-     "volume_m3": 0.00019898,
-     "at_m": 2.401
+     "volume_m3": 0.00022254,
+     "at_m": 2.405
     },
     {
      "what": "engine injector dome",
      "material": "titanium",
-     "volume_m3": 9.9374e-05,
-     "at_m": 2.401
+     "volume_m3": 0.00010623,
+     "at_m": 2.405
     },
     {
      "what": "engine gimbal and thrust mount",
      "material": "carbon_steel",
-     "volume_m3": 5.7575e-05,
-     "at_m": 2.602
+     "volume_m3": 6.552e-05,
+     "at_m": 2.609
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.00031625,
+     "volume_m3": 0.00034768,
      "at_m": 2.2
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 3.4817e-05,
+     "volume_m3": 4.0913e-05,
      "at_m": 2.2
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.00031625,
+     "volume_m3": 0.00034768,
      "at_m": 2.2
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 3.4817e-05,
+     "volume_m3": 4.0913e-05,
      "at_m": 2.2
     },
     {
      "what": "engine wiring and sensors",
      "material": "wiring",
-     "volume_m3": 0.0008,
+     "volume_m3": 0.000824,
      "at_m": 2.2
     },
     {
      "what": "engine fittings: frame, manifolds, actuators",
      "material": "nickel_alloy",
-     "volume_m3": 0.01171,
+     "volume_m3": 0.012547,
      "at_m": 2.2
     },
     {
@@ -2102,87 +2240,83 @@
      "at_m": 2.7
     }
    ],
-   "model": "models/parts/adapter_apollo_lander.glb",
+   "model": "models/parts/adapter_meridian_lander.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 8.53, 0],
      "direction": [0, 1, 0],
-     "size_m": 3.91
+     "size_m": 4.2
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 6.6
+     "size_m": 7.0
     }
    ],
-   "provenance": "length and diameters: commonly quoted figure, not checked against a source this time",
+   "provenance": "SUPERIOR's own design",
    "separates": true,
    "extra_models": [
-    "nasa/lunar_module_folded.glb"
+    "models/parts/lander.glb"
    ],
-   "published": {
-    "mass_kg": 16940,
-    "source": "commonly quoted figure, not checked against a source this time"
-   },
    "outline_m": [
-    [0.0, 1.955],
-    [8.53, 3.3]
+    [0.0, 2.1],
+    [8.53, 3.5]
    ],
-   "interior": "models/interior/adapter_apollo_lander.glb"
+   "interior": "models/interior/adapter_meridian_lander.glb"
   },
   {
-   "id": "adapter_apollo",
-   "display": "Apollo adapter, empty",
-   "family": "Saturn V and Apollo",
+   "id": "adapter_meridian",
+   "display": "Meridian adapter, empty",
+   "family": "Meridian, moon rocket",
    "category": "structure",
    "length_m": 8.53,
-   "diameter_m": 6.6,
+   "diameter_m": 7.0,
    "made_of": [
     {
      "what": "panels",
      "material": "aluminum_7075",
-     "volume_m3": 0.19555,
+     "volume_m3": 0.1942,
      "at_m": 4.265
     },
     {
      "what": "cork",
      "material": "cork",
-     "volume_m3": 0.11405,
+     "volume_m3": 0.12166,
      "at_m": 4.265
     }
    ],
-   "model": "models/parts/adapter_apollo.glb",
+   "model": "models/parts/adapter_meridian.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 8.53, 0],
      "direction": [0, 1, 0],
-     "size_m": 3.91
+     "size_m": 4.2
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 6.6
+     "size_m": 7.0
     }
    ],
-   "provenance": "length and diameters: commonly quoted figure, not checked against a source this time",
+   "provenance": "SUPERIOR's own design",
    "separates": true,
    "outline_m": [
-    [0.0, 1.955],
-    [8.53, 3.3]
+    [0.0, 2.1],
+    [8.53, 3.5]
    ],
-   "interior": "models/interior/adapter_apollo.glb"
+   "interior": "models/interior/adapter_meridian.glb"
   },
   {
-   "id": "saturn_instrument_unit",
-   "display": "Saturn instrument unit",
-   "family": "Saturn V and Apollo",
+   "id": "meridian_instruments",
+   "display": "Meridian instrument ring",
+   "family": "Meridian, moon rocket",
    "category": "avionics",
    "length_m": 0.91,
-   "diameter_m": 6.6,
+   "diameter_m": 7.0,
    "made_of": [
     {
      "what": "ring",
@@ -2203,63 +2337,59 @@
      "at_m": 0.45
     }
    ],
-   "model": "models/parts/saturn_instrument_unit.glb",
+   "model": "models/parts/meridian_instruments.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 0.91, 0],
      "direction": [0, 1, 0],
-     "size_m": 6.6
+     "size_m": 7.0
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 6.6
+     "size_m": 7.0
     }
    ],
-   "provenance": "commonly quoted figure, not checked against a source this time",
-   "published": {
-    "mass_kg": 1950,
-    "source": "commonly quoted figure, not checked against a source this time"
-   },
+   "provenance": "SUPERIOR's own design",
    "outline_m": [
-    [0.0, 3.3],
-    [0.91, 3.3]
+    [0.0, 3.5],
+    [0.91, 3.5]
    ],
-   "interior": "models/interior/saturn_instrument_unit.glb"
+   "interior": "models/interior/meridian_instruments.glb"
   },
   {
-   "id": "sivb_tank_fuel",
-   "display": "S-IVB hydrogen tank",
-   "family": "Saturn V and Apollo",
+   "id": "meridian3_tank_fuel",
+   "display": "Third stage hydrogen tank",
+   "family": "Meridian, moon rocket",
    "category": "tank",
-   "length_m": 9.5,
-   "diameter_m": 6.6,
+   "length_m": 9.0,
+   "diameter_m": 7.0,
    "made_of": [
     {
      "what": "hydrogen tank wall",
      "material": "aluminum_2014",
-     "volume_m3": 0.52012,
-     "at_m": 4.35
+     "volume_m3": 0.54669,
+     "at_m": 4.1
     },
     {
      "what": "hydrogen tank dome",
      "material": "aluminum_2014",
-     "volume_m3": 0.14621,
-     "at_m": 8.5
+     "volume_m3": 0.17124,
+     "at_m": 8.0
     },
     {
      "what": "hydrogen insulation",
      "material": "foam",
-     "volume_m3": 4.2594,
-     "at_m": 4.75
+     "volume_m3": 4.2454,
+     "at_m": 4.5
     },
     {
      "what": "forward skirt",
      "material": "aluminum_7075",
      "volume_m3": 0.053919,
-     "at_m": 8.5
+     "at_m": 8.0
     },
     {
      "what": "helium bottles",
@@ -2271,72 +2401,72 @@
      "what": "wiring",
      "material": "wiring",
      "volume_m3": 0.05,
-     "at_m": 4.75
+     "at_m": 4.5
     },
     {
      "what": "slosh baffle",
      "material": "aluminum_2014",
-     "volume_m3": 0.010996,
-     "at_m": 5.2
+     "volume_m3": 0.011699,
+     "at_m": 4.8
     }
    ],
-   "model": "models/parts/sivb_tank_fuel.glb",
+   "model": "models/parts/meridian3_tank_fuel.glb",
    "attach_nodes": [
     {
      "id": "top",
-     "position_m": [0, 9.5, 0],
+     "position_m": [0, 9.0, 0],
      "direction": [0, 1, 0],
-     "size_m": 6.6
+     "size_m": 7.0
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 6.6
+     "size_m": 7.0
     }
    ],
-   "provenance": "diameter 6.6 m, stage 17.8 m: commonly quoted figure, not checked against a source this time",
+   "provenance": "SUPERIOR's own design",
    "tanks": [
     {
      "holds": "fuel",
      "material": "liquid_hydrogen",
-     "volume_m3": 275.4404,
-     "base_m": 1.367,
-     "length_m": 8.3,
-     "radius_m": 3.3
+     "volume_m3": 291.1738,
+     "base_m": 1.4,
+     "length_m": 7.8,
+     "radius_m": 3.5
     }
    ],
-   "clear_m": [1.95, -0.75],
+   "clear_m": [2.0, -0.8],
    "outline_m": [
-    [0.0, 3.3],
-    [9.5, 3.3]
+    [0.0, 3.5],
+    [9.0, 3.5]
    ],
-   "interior": "models/interior/sivb_tank_fuel.glb"
+   "interior": "models/interior/meridian3_tank_fuel.glb"
   },
   {
-   "id": "sivb_tank_oxidizer",
-   "display": "S-IVB oxygen tank",
-   "family": "Saturn V and Apollo",
+   "id": "meridian3_tank_oxidizer",
+   "display": "Third stage oxygen tank",
+   "family": "Meridian, moon rocket",
    "category": "tank",
    "length_m": 1.6,
-   "diameter_m": 6.6,
+   "diameter_m": 7.0,
    "made_of": [
     {
      "what": "oxygen tank dome",
      "material": "aluminum_2014",
-     "volume_m3": 0.25666,
+     "volume_m3": 0.29236,
      "at_m": 1.8
     },
     {
      "what": "oxygen tank dome",
      "material": "aluminum_2014",
-     "volume_m3": 0.25666,
+     "volume_m3": 0.29236,
      "at_m": 1.8
     },
     {
      "what": "shared bulkhead core",
      "material": "fiberglass_panel",
-     "volume_m3": 0.099526,
+     "volume_m3": 0.10556,
      "at_m": 2.7
     },
     {
@@ -2354,67 +2484,67 @@
     {
      "what": "slosh baffle",
      "material": "aluminum_2014",
-     "volume_m3": 0.010996,
+     "volume_m3": 0.011699,
      "at_m": 0.8
     },
     {
      "what": "slosh baffle",
      "material": "aluminum_2014",
-     "volume_m3": 0.010996,
+     "volume_m3": 0.011699,
      "at_m": 1.3
     },
     {
      "what": "slosh baffle",
      "material": "aluminum_2014",
-     "volume_m3": 0.010996,
+     "volume_m3": 0.011699,
      "at_m": 1.75
     }
    ],
-   "model": "models/parts/sivb_tank_oxidizer.glb",
+   "model": "models/parts/meridian3_tank_oxidizer.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 1.6, 0],
      "direction": [0, 1, 0],
-     "size_m": 6.6
+     "size_m": 7.0
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 6.6
+     "size_m": 7.0
     }
    ],
-   "provenance": "commonly quoted figure, not checked against a source this time",
+   "provenance": "SUPERIOR's own design",
    "tanks": [
     {
      "holds": "oxidizer",
      "material": "liquid_oxygen",
-     "volume_m3": 77.433,
-     "base_m": 0.633,
-     "length_m": 2.333,
-     "radius_m": 3.3
+     "volume_m3": 84.6146,
+     "base_m": 0.667,
+     "length_m": 2.267,
+     "radius_m": 3.5
     }
    ],
-   "clear_m": [0.05, -1.95],
+   "clear_m": [0.1, -1.9],
    "outline_m": [
-    [0.0, 3.3],
-    [1.6, 3.3]
+    [0.0, 3.5],
+    [1.6, 3.5]
    ],
-   "interior": "models/interior/sivb_tank_oxidizer.glb"
+   "interior": "models/interior/meridian3_tank_oxidizer.glb"
   },
   {
-   "id": "engine_j2",
-   "display": "J-2 engine",
-   "family": "Saturn V and Apollo",
+   "id": "engine_cobalt",
+   "display": "Cobalt engine",
+   "family": "Meridian, moon rocket",
    "category": "engine",
    "length_m": 0.96,
-   "diameter_m": 6.6,
+   "diameter_m": 7.0,
    "made_of": [
     {
      "what": "thrust cone",
      "material": "aluminum_7075",
-     "volume_m3": 0.068715,
+     "volume_m3": 0.088424,
      "at_m": 0.5
     },
     {
@@ -2426,73 +2556,73 @@
     {
      "what": "engine chamber",
      "material": "stainless_304",
-     "volume_m3": 0.0022923,
+     "volume_m3": 0.0028788,
      "at_m": -0.4
     },
     {
      "what": "engine nozzle",
      "material": "stainless_304",
-     "volume_m3": 0.018008,
-     "at_m": -1.6
+     "volume_m3": 0.021291,
+     "at_m": -1.65
     },
     {
      "what": "engine injector",
      "material": "stainless_304",
-     "volume_m3": 0.0028807,
-     "at_m": -0.101
+     "volume_m3": 0.0037149,
+     "at_m": -0.085
     },
     {
      "what": "engine injector dome",
      "material": "stainless_304",
-     "volume_m3": 0.00072235,
-     "at_m": -0.101
+     "volume_m3": 0.0009222,
+     "at_m": -0.085
     },
     {
      "what": "engine gimbal and thrust mount",
      "material": "carbon_steel",
-     "volume_m3": 0.0022539,
-     "at_m": 0.199
+     "volume_m3": 0.00301,
+     "at_m": 0.23
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.0041057,
+     "volume_m3": 0.0054602,
      "at_m": -0.4
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 0.0051414,
+     "volume_m3": 0.0069932,
      "at_m": -0.4
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.0096844,
+     "volume_m3": 0.013291,
      "at_m": -0.4
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 0.027977,
+     "volume_m3": 0.038233,
      "at_m": -0.4
     },
     {
      "what": "engine turbopump",
      "material": "nickel_alloy",
-     "volume_m3": 0.041157,
+     "volume_m3": 0.056272,
      "at_m": -0.4
     },
     {
      "what": "engine wiring and sensors",
      "material": "wiring",
-     "volume_m3": 0.001024,
+     "volume_m3": 0.001096,
      "at_m": -0.4
     },
     {
      "what": "engine fittings: frame, manifolds, actuators",
      "material": "nickel_alloy",
-     "volume_m3": 0.083518,
+     "volume_m3": 0.091944,
      "at_m": -0.4
     },
     {
@@ -2508,47 +2638,47 @@
      "at_m": -0.1
     }
    ],
-   "model": "models/parts/engine_j2.glb",
+   "model": "models/parts/engine_cobalt.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 0.96, 0],
      "direction": [0, 1, 0],
-     "size_m": 6.6
+     "size_m": 7.0
     }
    ],
-   "provenance": "engine published: engine data sheet or encyclopedia figures, read through search summaries; commonly quoted figure, not checked against a source this time",
-   "engine": "j2",
+   "provenance": "SUPERIOR's own design",
+   "engine": "cobalt",
    "count": 1,
    "overhang_m": 3.35,
    "engine_check": {
-    "mass_kg": 1438,
-    "shapes_alone_kg": 754.0,
-    "source": "engine data sheet or encyclopedia figures, read through search summaries"
+    "mass_kg": 1750,
+    "shapes_alone_kg": 997.0,
+    "source": "SUPERIOR's own design"
    },
    "nozzles_m": [
     [0, 0]
    ],
    "clear_m": [-3.35, 0.8],
    "outline_m": [
-    [0.0, 3.3],
-    [0.96, 3.3]
+    [0.0, 3.5],
+    [0.96, 3.5]
    ],
-   "interior": "models/interior/engine_j2.glb"
+   "interior": "models/interior/engine_cobalt.glb"
   },
   {
-   "id": "interstage_sivb",
-   "display": "S-IVB interstage",
-   "family": "Saturn V and Apollo",
+   "id": "interstage_meridian3",
+   "display": "Third stage joint",
+   "family": "Meridian, moon rocket",
    "category": "structure",
-   "length_m": 5.8,
-   "diameter_m": 10.06,
+   "length_m": 5.6,
+   "diameter_m": 10.8,
    "made_of": [
     {
      "what": "skin",
      "material": "aluminum_7075",
-     "volume_m3": 0.72938,
-     "at_m": 2.9
+     "volume_m3": 0.71789,
+     "at_m": 2.8
     },
     {
      "what": "retro rockets",
@@ -2563,177 +2693,173 @@
      "at_m": 2.0
     }
    ],
-   "model": "models/parts/interstage_sivb.glb",
+   "model": "models/parts/interstage_meridian3.glb",
    "attach_nodes": [
     {
      "id": "top",
-     "position_m": [0, 5.8, 0],
+     "position_m": [0, 5.6, 0],
      "direction": [0, 1, 0],
-     "size_m": 6.6
+     "size_m": 7.0
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 10.06
+     "size_m": 10.8
     }
    ],
-   "provenance": "weight and place published: NASA key figures and Apollo by the Numbers (SP-4029), read through search summaries; length commonly quoted figure, not checked against a source this time",
+   "provenance": "SUPERIOR's own design",
    "separates": true,
-   "published": {
-    "mass_kg": 3665,
-    "source": "NASA key figures and Apollo by the Numbers (SP-4029), read through search summaries"
-   },
    "outline_m": [
-    [0.0, 3.3],
-    [5.8, 5.03]
+    [0.0, 3.5],
+    [5.6, 5.4]
    ],
-   "interior": "models/interior/interstage_sivb.glb"
+   "interior": "models/interior/interstage_meridian3.glb"
   },
   {
-   "id": "sii_tank_fuel",
-   "display": "S-II hydrogen tank",
-   "family": "Saturn V and Apollo",
+   "id": "meridian2_tank_fuel",
+   "display": "Second stage hydrogen tank",
+   "family": "Meridian, moon rocket",
    "category": "tank",
-   "length_m": 16.5,
-   "diameter_m": 10.06,
+   "length_m": 15.2,
+   "diameter_m": 10.8,
    "made_of": [
     {
      "what": "hydrogen tank wall",
      "material": "aluminum_2014",
-     "volume_m3": 1.7988,
-     "at_m": 6.8
+     "volume_m3": 1.864,
+     "at_m": 6.2
     },
     {
      "what": "hydrogen tank dome",
      "material": "aluminum_2014",
-     "volume_m3": 0.53502,
-     "at_m": 13.4
+     "volume_m3": 0.60511,
+     "at_m": 12.2
     },
     {
      "what": "hydrogen insulation",
      "material": "foam",
-     "volume_m3": 13.35,
-     "at_m": 8.25
+     "volume_m3": 13.029,
+     "at_m": 7.6
     },
     {
      "what": "forward skirt",
      "material": "aluminum_7075",
-     "volume_m3": 0.28337,
-     "at_m": 14.8
+     "volume_m3": 0.27479,
+     "at_m": 13.6
     },
     {
      "what": "wiring",
      "material": "wiring",
      "volume_m3": 0.12,
-     "at_m": 8.25
+     "at_m": 7.6
     },
     {
      "what": "electronics",
      "material": "electronics",
      "volume_m3": 0.6,
-     "at_m": 14.5
+     "at_m": 13.3
     },
     {
      "what": "slosh baffle",
      "material": "aluminum_2014",
-     "volume_m3": 0.010881,
-     "at_m": 2.2
+     "volume_m3": 0.012739,
+     "at_m": 1.9
     },
     {
      "what": "slosh baffle",
      "material": "aluminum_2014",
-     "volume_m3": 0.010881,
-     "at_m": 4.1
+     "volume_m3": 0.012739,
+     "at_m": 3.7
     },
     {
      "what": "slosh baffle",
      "material": "aluminum_2014",
-     "volume_m3": 0.010881,
-     "at_m": 6.0
+     "volume_m3": 0.012739,
+     "at_m": 5.5
     },
     {
      "what": "slosh baffle",
      "material": "aluminum_2014",
-     "volume_m3": 0.010881,
-     "at_m": 7.9
+     "volume_m3": 0.012739,
+     "at_m": 7.3
     },
     {
      "what": "slosh baffle",
      "material": "aluminum_2014",
-     "volume_m3": 0.010881,
-     "at_m": 9.8
+     "volume_m3": 0.012739,
+     "at_m": 9.1
     },
     {
      "what": "slosh baffle",
      "material": "aluminum_2014",
-     "volume_m3": 0.010881,
-     "at_m": 11.7
+     "volume_m3": 0.012739,
+     "at_m": 10.9
     }
    ],
-   "model": "models/parts/sii_tank_fuel.glb",
+   "model": "models/parts/meridian2_tank_fuel.glb",
    "attach_nodes": [
     {
      "id": "top",
-     "position_m": [0, 16.5, 0],
+     "position_m": [0, 15.2, 0],
      "direction": [0, 1, 0],
-     "size_m": 10.06
+     "size_m": 10.8
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 10.06
+     "size_m": 10.8
     }
    ],
-   "provenance": "diameter 10.06 m, stage 24.87 m: commonly quoted figure, not checked against a source this time",
+   "provenance": "SUPERIOR's own design",
    "tanks": [
     {
      "holds": "fuel",
      "material": "liquid_hydrogen",
-     "volume_m3": 1017.7275,
-     "base_m": 2.4,
-     "length_m": 13.2,
-     "radius_m": 5.03
+     "volume_m3": 1066.3269,
+     "base_m": 2.2,
+     "length_m": 12.0,
+     "radius_m": 5.4
     }
    ],
-   "clear_m": [3.5, -0.2],
+   "clear_m": [3.2, 0.0],
    "outline_m": [
-    [0.0, 5.03],
-    [16.5, 5.03]
+    [0.0, 5.4],
+    [15.2, 5.4]
    ],
-   "interior": "models/interior/sii_tank_fuel.glb"
+   "interior": "models/interior/meridian2_tank_fuel.glb"
   },
   {
-   "id": "sii_tank_oxidizer",
-   "display": "S-II oxygen tank",
-   "family": "Saturn V and Apollo",
+   "id": "meridian2_tank_oxidizer",
+   "display": "Second stage oxygen tank",
+   "family": "Meridian, moon rocket",
    "category": "tank",
    "length_m": 1.6,
-   "diameter_m": 10.06,
+   "diameter_m": 10.8,
    "made_of": [
     {
      "what": "oxygen tank dome",
      "material": "aluminum_2014",
-     "volume_m3": 1.1228,
+     "volume_m3": 1.2315,
      "at_m": 1.8
     },
     {
      "what": "oxygen tank dome",
      "material": "aluminum_2014",
-     "volume_m3": 1.1228,
+     "volume_m3": 1.2315,
      "at_m": 1.8
     },
     {
      "what": "shared bulkhead core",
      "material": "fiberglass_panel",
-     "volume_m3": 0.36408,
+     "volume_m3": 0.39086,
      "at_m": 3.4
     },
     {
      "what": "slosh baffles",
      "material": "aluminum_7075",
-     "volume_m3": 0.1024,
+     "volume_m3": 0.10993,
      "at_m": 1.8
     },
     {
@@ -2743,51 +2869,51 @@
      "at_m": 0.8
     }
    ],
-   "model": "models/parts/sii_tank_oxidizer.glb",
+   "model": "models/parts/meridian2_tank_oxidizer.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 1.6, 0],
      "direction": [0, 1, 0],
-     "size_m": 10.06
+     "size_m": 10.8
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 10.06
+     "size_m": 10.8
     }
    ],
-   "provenance": "commonly quoted figure, not checked against a source this time",
+   "provenance": "SUPERIOR's own design",
    "tanks": [
     {
      "holds": "oxidizer",
      "material": "liquid_oxygen",
-     "volume_m3": 328.9624,
-     "base_m": -0.333,
-     "length_m": 4.267,
-     "radius_m": 5.03
+     "volume_m3": 343.5942,
+     "base_m": -0.133,
+     "length_m": 3.867,
+     "radius_m": 5.4
     }
    ],
-   "clear_m": [-1.4, -3.4],
+   "clear_m": [-1.1, -3.1],
    "outline_m": [
-    [0.0, 5.03],
-    [1.6, 5.03]
+    [0.0, 5.4],
+    [1.6, 5.4]
    ],
-   "interior": "models/interior/sii_tank_oxidizer.glb"
+   "interior": "models/interior/meridian2_tank_oxidizer.glb"
   },
   {
-   "id": "engine_j2_cluster",
-   "display": "Five J-2 engines",
-   "family": "Saturn V and Apollo",
+   "id": "engine_cobalt_cluster",
+   "display": "Four Cobalt engines",
+   "family": "Meridian, moon rocket",
    "category": "engine",
    "length_m": 1.3,
-   "diameter_m": 10.06,
+   "diameter_m": 10.8,
    "made_of": [
     {
      "what": "thrust cone",
      "material": "aluminum_7075",
-     "volume_m3": 0.442,
+     "volume_m3": 0.46439,
      "at_m": 0.5
     },
     {
@@ -2799,127 +2925,126 @@
     {
      "what": "engine chamber",
      "material": "stainless_304",
-     "volume_m3": 0.011462,
+     "volume_m3": 0.011515,
      "at_m": -0.4
     },
     {
      "what": "engine nozzle",
      "material": "stainless_304",
-     "volume_m3": 0.09004,
-     "at_m": -1.6
+     "volume_m3": 0.085164,
+     "at_m": -1.65
     },
     {
      "what": "engine injector",
      "material": "stainless_304",
-     "volume_m3": 0.014403,
-     "at_m": -0.101
+     "volume_m3": 0.01486,
+     "at_m": -0.085
     },
     {
      "what": "engine injector dome",
      "material": "stainless_304",
-     "volume_m3": 0.0036117,
-     "at_m": -0.101
+     "volume_m3": 0.0036888,
+     "at_m": -0.085
     },
     {
      "what": "engine gimbal and thrust mount",
      "material": "carbon_steel",
-     "volume_m3": 0.01127,
-     "at_m": 0.199
+     "volume_m3": 0.01204,
+     "at_m": 0.23
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.020529,
+     "volume_m3": 0.021841,
      "at_m": -0.4
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 0.025707,
+     "volume_m3": 0.027973,
      "at_m": -0.4
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.048422,
+     "volume_m3": 0.053164,
      "at_m": -0.4
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 0.13988,
+     "volume_m3": 0.15293,
      "at_m": -0.4
     },
     {
      "what": "engine turbopump",
      "material": "nickel_alloy",
-     "volume_m3": 0.20578,
+     "volume_m3": 0.22509,
      "at_m": -0.4
     },
     {
      "what": "engine wiring and sensors",
      "material": "wiring",
-     "volume_m3": 0.00512,
+     "volume_m3": 0.004384,
      "at_m": -0.4
     },
     {
      "what": "engine fittings: frame, manifolds, actuators",
      "material": "nickel_alloy",
-     "volume_m3": 0.41759,
+     "volume_m3": 0.36778,
      "at_m": -0.4
     },
     {
      "what": "feed lines",
      "material": "stainless_304",
-     "volume_m3": 0.040212,
+     "volume_m3": 0.03217,
      "at_m": 0.6
     }
    ],
-   "model": "models/parts/engine_j2_cluster.glb",
+   "model": "models/parts/engine_cobalt_cluster.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 1.3, 0],
      "direction": [0, 1, 0],
-     "size_m": 10.06
+     "size_m": 10.8
     }
    ],
-   "provenance": "engine published: engine data sheet or encyclopedia figures, read through search summaries; commonly quoted figure, not checked against a source this time",
-   "engine": "j2",
-   "count": 5,
+   "provenance": "SUPERIOR's own design",
+   "engine": "cobalt",
+   "count": 4,
    "overhang_m": 3.35,
    "engine_check": {
-    "mass_kg": 1438,
-    "shapes_alone_kg": 754.0,
-    "source": "engine data sheet or encyclopedia figures, read through search summaries"
+    "mass_kg": 1750,
+    "shapes_alone_kg": 997.0,
+    "source": "SUPERIOR's own design"
    },
    "nozzles_m": [
-    [0.0, 0.0],
-    [1.887975105768082, 1.8879751057680816],
-    [-1.8879751057680816, 1.887975105768082],
-    [-1.8879751057680823, -1.8879751057680816],
-    [1.8879751057680814, -1.8879751057680823]
+    [1.7677669529663689, 1.7677669529663687],
+    [-1.7677669529663687, 1.7677669529663689],
+    [-1.7677669529663693, -1.7677669529663687],
+    [1.7677669529663684, -1.7677669529663693]
    ],
    "clear_m": [-3.35, 1.4],
    "outline_m": [
-    [0.0, 5.03],
-    [1.3, 5.03]
+    [0.0, 5.4],
+    [1.3, 5.4]
    ],
-   "interior": "models/interior/engine_j2_cluster.glb"
+   "interior": "models/interior/engine_cobalt_cluster.glb"
   },
   {
-   "id": "interstage_sii",
-   "display": "S-II interstage",
-   "family": "Saturn V and Apollo",
+   "id": "interstage_meridian2",
+   "display": "Second stage joint",
+   "family": "Meridian, moon rocket",
    "category": "structure",
-   "length_m": 5.47,
-   "diameter_m": 10.06,
+   "length_m": 5.3,
+   "diameter_m": 10.8,
    "made_of": [
     {
      "what": "skin",
      "material": "aluminum_7075",
-     "volume_m3": 1.816,
-     "at_m": 2.735
+     "volume_m3": 1.7596,
+     "at_m": 2.65
     },
     {
      "what": "ullage rockets",
@@ -2934,70 +3059,66 @@
      "at_m": 2.0
     }
    ],
-   "model": "models/parts/interstage_sii.glb",
+   "model": "models/parts/interstage_meridian2.glb",
    "attach_nodes": [
     {
      "id": "top",
-     "position_m": [0, 5.47, 0],
+     "position_m": [0, 5.3, 0],
      "direction": [0, 1, 0],
-     "size_m": 10.06
+     "size_m": 10.8
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 10.06
+     "size_m": 10.8
     }
    ],
-   "provenance": "commonly quoted figure, not checked against a source this time",
+   "provenance": "SUPERIOR's own design",
    "separates": true,
-   "published": {
-    "mass_kg": 5200,
-    "source": "commonly quoted figure, not checked against a source this time"
-   },
    "outline_m": [
-    [0.0, 5.03],
-    [5.47, 5.03]
+    [0.0, 5.4],
+    [5.3, 5.4]
    ],
-   "interior": "models/interior/interstage_sii.glb"
+   "interior": "models/interior/interstage_meridian2.glb"
   },
   {
-   "id": "sic_tank_oxidizer",
-   "display": "S-IC oxygen tank",
-   "family": "Saturn V and Apollo",
+   "id": "meridian1_tank_oxidizer",
+   "display": "First stage oxygen tank",
+   "family": "Meridian, moon rocket",
    "category": "tank",
-   "length_m": 15.47,
-   "diameter_m": 10.06,
+   "length_m": 14.07,
+   "diameter_m": 10.8,
    "made_of": [
     {
      "what": "oxygen tank wall",
      "material": "aluminum_2219",
-     "volume_m3": 5.2589,
-     "at_m": 6.3
+     "volume_m3": 4.6746,
+     "at_m": 5.6
     },
     {
      "what": "oxygen tank dome",
      "material": "aluminum_2219",
-     "volume_m3": 0.91204,
-     "at_m": 12.6
+     "volume_m3": 1.0719,
+     "at_m": 11.2
     },
     {
      "what": "oxygen tank dome",
      "material": "aluminum_2219",
-     "volume_m3": 0.91204,
+     "volume_m3": 1.0719,
      "at_m": 0.0
     },
     {
      "what": "slosh baffles",
      "material": "aluminum_2219",
-     "volume_m3": 0.75661,
-     "at_m": 7.735
+     "volume_m3": 0.72201,
+     "at_m": 7.035
     },
     {
      "what": "forward skirt",
      "material": "aluminum_7075",
      "volume_m3": 0.95284,
-     "at_m": 14.0
+     "at_m": 12.6
     },
     {
      "what": "helium bottles",
@@ -3009,199 +3130,199 @@
      "what": "wiring",
      "material": "wiring",
      "volume_m3": 0.1,
-     "at_m": 7.735
+     "at_m": 7.035
     }
    ],
-   "model": "models/parts/sic_tank_oxidizer.glb",
+   "model": "models/parts/meridian1_tank_oxidizer.glb",
    "attach_nodes": [
     {
      "id": "top",
-     "position_m": [0, 15.47, 0],
+     "position_m": [0, 14.07, 0],
      "direction": [0, 1, 0],
-     "size_m": 10.06
+     "size_m": 10.8
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 10.06
+     "size_m": 10.8
     }
    ],
-   "provenance": "diameter 10.06 m, stage 42.06 m: commonly quoted figure, not checked against a source this time",
+   "provenance": "SUPERIOR's own design",
    "tanks": [
     {
      "holds": "oxidizer",
      "material": "liquid_oxygen",
-     "volume_m3": 1300.4296,
-     "base_m": -2.133,
-     "length_m": 16.867,
-     "radius_m": 5.03
+     "volume_m3": 1398.0731,
+     "base_m": -2.267,
+     "length_m": 15.733,
+     "radius_m": 5.4
     }
    ],
-   "clear_m": [-3.2, -0.33],
+   "clear_m": [-3.4, -0.53],
    "outline_m": [
-    [0.0, 5.03],
-    [15.47, 5.03]
+    [0.0, 5.4],
+    [14.07, 5.4]
    ],
-   "interior": "models/interior/sic_tank_oxidizer.glb"
+   "interior": "models/interior/meridian1_tank_oxidizer.glb"
   },
   {
-   "id": "sic_intertank",
-   "display": "S-IC intertank",
-   "family": "Saturn V and Apollo",
+   "id": "meridian1_intertank",
+   "display": "First stage middle",
+   "family": "Meridian, moon rocket",
    "category": "structure",
-   "length_m": 6.65,
-   "diameter_m": 10.06,
+   "length_m": 6.9,
+   "diameter_m": 10.8,
    "made_of": [
     {
      "what": "ribbed skin",
      "material": "aluminum_7075",
-     "volume_m3": 2.2078,
-     "at_m": 3.325
+     "volume_m3": 2.2908,
+     "at_m": 3.45
     },
     {
      "what": "oxygen lines to the engines",
      "material": "aluminum_2219",
-     "volume_m3": 0.13572,
-     "at_m": 3.325
+     "volume_m3": 0.16713,
+     "at_m": 3.45
     },
     {
      "what": "wiring",
      "material": "wiring",
      "volume_m3": 0.06,
-     "at_m": 3.325
+     "at_m": 3.45
     }
    ],
-   "model": "models/parts/sic_intertank.glb",
+   "model": "models/parts/meridian1_intertank.glb",
    "attach_nodes": [
     {
      "id": "top",
-     "position_m": [0, 6.65, 0],
+     "position_m": [0, 6.9, 0],
      "direction": [0, 1, 0],
-     "size_m": 10.06
+     "size_m": 10.8
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 10.06
+     "size_m": 10.8
     }
    ],
-   "provenance": "commonly quoted figure, not checked against a source this time",
+   "provenance": "SUPERIOR's own design",
    "outline_m": [
-    [0.0, 5.03],
-    [6.65, 5.03]
+    [0.0, 5.4],
+    [6.9, 5.4]
    ],
-   "interior": "models/interior/sic_intertank.glb"
+   "interior": "models/interior/meridian1_intertank.glb"
   },
   {
-   "id": "sic_tank_fuel",
-   "display": "S-IC kerosene tank",
-   "family": "Saturn V and Apollo",
+   "id": "meridian1_tank_fuel",
+   "display": "First stage kerosene tank",
+   "family": "Meridian, moon rocket",
    "category": "tank",
-   "length_m": 6.2,
-   "diameter_m": 10.06,
+   "length_m": 5.3,
+   "diameter_m": 10.8,
    "made_of": [
     {
      "what": "kerosene tank wall",
      "material": "aluminum_2219",
-     "volume_m3": 2.6753,
-     "at_m": 3.1
+     "volume_m3": 2.2869,
+     "at_m": 2.65
     },
     {
      "what": "kerosene tank dome",
      "material": "aluminum_2219",
-     "volume_m3": 0.59821,
-     "at_m": 6.2
+     "volume_m3": 0.71538,
+     "at_m": 5.3
     },
     {
      "what": "kerosene tank dome",
      "material": "aluminum_2219",
-     "volume_m3": 0.59821,
+     "volume_m3": 0.71538,
      "at_m": 0.0
     },
     {
      "what": "slosh baffles",
      "material": "aluminum_2219",
-     "volume_m3": 0.3723,
-     "at_m": 3.1
+     "volume_m3": 0.34167,
+     "at_m": 2.65
     },
     {
      "what": "tunnels for the oxygen lines",
      "material": "aluminum_2219",
-     "volume_m3": 0.51459,
-     "at_m": 3.1
+     "volume_m3": 0.58057,
+     "at_m": 2.65
     },
     {
      "what": "oxygen lines",
      "material": "aluminum_2219",
-     "volume_m3": 0.32572,
-     "at_m": 3.1
+     "volume_m3": 0.36769,
+     "at_m": 2.65
     }
    ],
-   "model": "models/parts/sic_tank_fuel.glb",
+   "model": "models/parts/meridian1_tank_fuel.glb",
    "attach_nodes": [
     {
      "id": "top",
-     "position_m": [0, 6.2, 0],
+     "position_m": [0, 5.3, 0],
      "direction": [0, 1, 0],
-     "size_m": 10.06
+     "size_m": 10.8
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 10.06
+     "size_m": 10.8
     }
    ],
-   "provenance": "diameter 10.06 m: commonly quoted figure, not checked against a source this time",
+   "provenance": "SUPERIOR's own design",
    "tanks": [
     {
      "holds": "fuel",
      "material": "kerosene",
-     "volume_m3": 806.9859,
-     "base_m": -2.133,
-     "length_m": 10.467,
-     "radius_m": 5.03
+     "volume_m3": 873.7957,
+     "base_m": -2.267,
+     "length_m": 9.833,
+     "radius_m": 5.4
     }
    ],
-   "clear_m": [-3.2, -3.2],
+   "clear_m": [-3.4, -3.4],
    "outline_m": [
-    [0.0, 5.03],
-    [6.2, 5.03]
+    [0.0, 5.4],
+    [5.3, 5.4]
    ],
-   "interior": "models/interior/sic_tank_fuel.glb"
+   "interior": "models/interior/meridian1_tank_fuel.glb"
   },
   {
-   "id": "engine_f1_cluster",
-   "display": "Five F-1 engines",
-   "family": "Saturn V and Apollo",
+   "id": "engine_basalt_cluster",
+   "display": "Seven Basalt engines",
+   "family": "Meridian, moon rocket",
    "category": "engine",
-   "length_m": 13.74,
-   "diameter_m": 10.06,
+   "length_m": 13.2,
+   "diameter_m": 10.8,
    "made_of": [
     {
      "what": "thrust ring and skirt",
      "material": "aluminum_7075",
-     "volume_m3": 2.5849,
+     "volume_m3": 2.8972,
      "at_m": 9.5
     },
     {
      "what": "engine beams",
      "material": "aluminum_7075",
-     "volume_m3": 1.6669,
+     "volume_m3": 2.0058,
      "at_m": 8.2
     },
     {
      "what": "base heat shield",
      "material": "stainless_304",
-     "volume_m3": 0.23846,
+     "volume_m3": 0.27483,
      "at_m": 6.2
     },
     {
      "what": "engine fairings",
      "material": "aluminum_7075",
-     "volume_m3": 0.32403,
+     "volume_m3": 0.48604,
      "at_m": 5.0
     },
     {
@@ -3213,7 +3334,7 @@
     {
      "what": "feed lines",
      "material": "stainless_304",
-     "volume_m3": 0.31667,
+     "volume_m3": 0.32591,
      "at_m": 9.0
     },
     {
@@ -3231,186 +3352,188 @@
     {
      "what": "engine chamber",
      "material": "nickel_alloy",
-     "volume_m3": 0.12375,
+     "volume_m3": 0.11432,
      "at_m": 3.6
     },
     {
      "what": "engine nozzle",
      "material": "nickel_alloy",
-     "volume_m3": 0.42621,
-     "at_m": 1.45
+     "volume_m3": 0.46829,
+     "at_m": 1.65
     },
     {
      "what": "engine injector",
      "material": "nickel_alloy",
-     "volume_m3": 0.21781,
-     "at_m": 4.209
+     "volume_m3": 0.1773,
+     "at_m": 4.107
     },
     {
      "what": "engine injector dome",
      "material": "nickel_alloy",
-     "volume_m3": 0.045623,
-     "at_m": 4.209
+     "volume_m3": 0.040955,
+     "at_m": 4.107
     },
     {
      "what": "engine gimbal and thrust mount",
      "material": "carbon_steel",
-     "volume_m3": 0.20325,
-     "at_m": 4.818
+     "volume_m3": 0.18228,
+     "at_m": 4.614
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.23714,
+     "volume_m3": 0.27768,
      "at_m": 3.6
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 0.65795,
+     "volume_m3": 0.65012,
      "at_m": 3.6
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.157,
+     "volume_m3": 0.18436,
      "at_m": 3.6
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 0.32164,
+     "volume_m3": 0.32123,
      "at_m": 3.6
     },
     {
      "what": "engine turbopump",
      "material": "nickel_alloy",
-     "volume_m3": 0.8909,
+     "volume_m3": 1.1956,
      "at_m": 3.6
     },
     {
      "what": "engine wiring and sensors",
      "material": "wiring",
-     "volume_m3": 0.00828,
+     "volume_m3": 0.010472,
      "at_m": 3.6
     },
     {
      "what": "engine fittings: frame, manifolds, actuators",
      "material": "nickel_alloy",
-     "volume_m3": 2.4979,
+     "volume_m3": 2.5941,
      "at_m": 3.6
     }
    ],
-   "model": "models/parts/engine_f1_cluster.glb",
+   "model": "models/parts/engine_basalt_cluster.glb",
    "attach_nodes": [
     {
      "id": "top",
-     "position_m": [0, 13.74, 0],
+     "position_m": [0, 13.2, 0],
      "direction": [0, 1, 0],
-     "size_m": 10.06
+     "size_m": 10.8
     }
    ],
-   "provenance": "engine published: engine data sheet or encyclopedia figures, read through search summaries; thrust frame length estimated",
-   "engine": "f1",
-   "count": 5,
+   "provenance": "SUPERIOR's own design",
+   "engine": "basalt",
+   "count": 7,
    "engine_check": {
-    "mass_kg": 8391,
-    "shapes_alone_kg": 4299.3,
-    "source": "engine data sheet or encyclopedia figures, read through search summaries"
+    "mass_kg": 6500,
+    "shapes_alone_kg": 3465.0,
+    "source": "SUPERIOR's own design"
    },
    "clear_m": [0.0, 4.4],
    "nozzles_m": [
     [0.0, 0.0],
-    [3.26683332908185, 3.2668333290818494],
-    [-3.2668333290818494, 3.26683332908185],
-    [-3.2668333290818503, -3.2668333290818494],
-    [3.266833329081849, -3.2668333290818503]
+    [2.9344931419241727, 2.934493141924172],
+    [-1.0740990371754606, 4.008592179099634],
+    [-4.008592179099633, 1.0740990371754624],
+    [-2.934493141924173, -2.934493141924172],
+    [1.0740990371754593, -4.008592179099634],
+    [4.008592179099634, -1.0740990371754608]
    ],
    "outline_m": [
-    [0.0, 5.03],
-    [13.74, 5.03]
+    [0.0, 5.4],
+    [13.2, 5.4]
    ],
-   "interior": "models/interior/engine_f1_cluster.glb"
+   "interior": "models/interior/engine_basalt_cluster.glb"
   },
   {
-   "id": "fins_saturn",
-   "display": "S-IC fins (4)",
-   "family": "Saturn V and Apollo",
+   "id": "fins_meridian",
+   "display": "Meridian fins (4)",
+   "family": "Meridian, moon rocket",
    "category": "fins",
-   "length_m": 3.6,
-   "diameter_m": 12.06,
+   "length_m": 4.4,
+   "diameter_m": 12.8,
    "made_of": [
     {
      "what": "titanium skins",
      "material": "titanium",
-     "volume_m3": 0.12668,
+     "volume_m3": 0.1647,
      "at_m": 1.3
     }
    ],
-   "model": "models/parts/fins_saturn.glb",
+   "model": "models/parts/fins_meridian.glb",
    "attach_nodes": [
     {
      "id": "surface",
-     "position_m": [6.03, 0, 0],
+     "position_m": [6.4, 0, 0],
      "direction": [-1, 0, 0],
      "size_m": 0
     }
    ],
-   "provenance": "commonly quoted figure, not checked against a source this time",
+   "provenance": "SUPERIOR's own design",
    "fins": {
     "count": 4,
-    "root_chord_m": 3.6,
-    "tip_chord_m": 1.5,
-    "span_m": 2.3,
-    "sweep_length_m": 2.1,
+    "root_chord_m": 4.4,
+    "tip_chord_m": 1.7,
+    "span_m": 2.5,
+    "sweep_length_m": 2.7,
     "thickness_m": 0.35,
-    "body_radius_m": 6.03
+    "body_radius_m": 6.4
    },
-   "fits": 10.06
+   "fits": 10.8
   },
   {
-   "id": "booster_srb",
-   "display": "Shuttle solid booster",
-   "family": "Space Shuttle",
+   "id": "booster_onyx",
+   "display": "Onyx solid booster",
+   "family": "Boreas, core stage and wings",
    "category": "engine",
-   "length_m": 40.23,
-   "diameter_m": 3.71,
+   "length_m": 37.5,
+   "diameter_m": 3.9,
    "made_of": [
     {
      "what": "steel case",
      "material": "case_steel",
-     "volume_m3": 5.5331,
-     "at_m": 20.0
+     "volume_m3": 5.6493,
+     "at_m": 18.5
     },
     {
      "what": "case ends",
      "material": "case_steel",
-     "volume_m3": 0.46679,
-     "at_m": 20.0
+     "volume_m3": 0.54224,
+     "at_m": 18.5
     },
     {
      "what": "joints between segments",
      "material": "case_steel",
-     "volume_m3": 0.59232,
-     "at_m": 20.0
+     "volume_m3": 0.1779,
+     "at_m": 18.5
     },
     {
      "what": "rubber liner",
      "material": "rubber",
-     "volume_m3": 9.1028,
-     "at_m": 20.0
+     "volume_m3": 8.8412,
+     "at_m": 18.5
     },
     {
      "what": "aft skirt",
      "material": "aluminum_2219",
-     "volume_m3": 0.66303,
+     "volume_m3": 0.61539,
      "at_m": 1.6
     },
     {
      "what": "forward skirt",
      "material": "aluminum_2219",
      "volume_m3": 0.42365,
-     "at_m": 38.0
+     "at_m": 35.6
     },
     {
      "what": "nozzle",
@@ -3431,244 +3554,239 @@
      "at_m": 2.0
     }
    ],
-   "model": "nasa/solid_booster.glb",
+   "model": "models/parts/booster_onyx.glb",
    "attach_nodes": [
     {
      "id": "top",
-     "position_m": [0, 40.23, 0],
+     "position_m": [0, 37.5, 0],
      "direction": [0, 1, 0],
-     "size_m": 3.71
+     "size_m": 3.9
     }
    ],
-   "provenance": "length, diameter and thrust published: NASA key figures and Apollo by the Numbers (SP-4029), read through search summaries. The nose cone is left off so stages can sit on top",
-   "engine": "srb",
-   "published": {
-    "mass_kg": 79406,
-    "note": "with nose cone and parachutes",
-    "source": "NASA key figures and Apollo by the Numbers (SP-4029), read through search summaries"
-   },
+   "provenance": "SUPERIOR's own design",
+   "engine": "onyx",
    "grain": {
     "base_m": 2.5,
-    "length_m": 35.5,
-    "radius_m": 1.45
+    "length_m": 32.8,
+    "radius_m": 1.5
    },
    "outline_m": [
-    [0.0, 1.855],
-    [40.23, 1.855]
+    [0.0, 1.95],
+    [37.5, 1.95]
    ],
-   "interior": "models/interior/booster_srb.glb"
+   "interior": "models/interior/booster_onyx.glb"
   },
   {
-   "id": "et_tank_oxidizer",
-   "display": "Shuttle oxygen tank (straight-sided)",
-   "family": "Space Shuttle",
+   "id": "boreas_tank_oxidizer",
+   "display": "Boreas oxygen tank",
+   "family": "Boreas, core stage and wings",
    "category": "tank",
-   "length_m": 9.1,
-   "diameter_m": 8.41,
+   "length_m": 8.5,
+   "diameter_m": 8.8,
    "made_of": [
     {
      "what": "tank wall",
      "material": "aluminum_lithium",
-     "volume_m3": 0.94079,
-     "at_m": 3.05
+     "volume_m3": 0.88573,
+     "at_m": 2.75
     },
     {
      "what": "tank dome",
      "material": "aluminum_lithium",
-     "volume_m3": 0.52603,
-     "at_m": 6.1
+     "volume_m3": 0.57398,
+     "at_m": 5.5
     },
     {
      "what": "tank dome",
      "material": "aluminum_lithium",
-     "volume_m3": 0.52603,
+     "volume_m3": 0.57398,
      "at_m": 0.0
     },
     {
      "what": "foam",
      "material": "foam",
-     "volume_m3": 7.2129,
-     "at_m": 4.55
+     "volume_m3": 7.0497,
+     "at_m": 4.25
     },
     {
      "what": "joint rings",
      "material": "aluminum_lithium",
      "volume_m3": 0.39078,
-     "at_m": 4.55
+     "at_m": 4.25
     },
     {
      "what": "feed line",
      "material": "aluminum_2219",
-     "volume_m3": 0.036879,
-     "at_m": 4.55
+     "volume_m3": 0.034448,
+     "at_m": 4.25
     },
     {
      "what": "wiring",
      "material": "wiring",
      "volume_m3": 0.03,
-     "at_m": 4.55
+     "at_m": 4.25
     },
     {
      "what": "slosh baffle",
      "material": "aluminum_lithium",
-     "volume_m3": 0.02173,
+     "volume_m3": 0.022808,
      "at_m": 0.8
     },
     {
      "what": "slosh baffle",
      "material": "aluminum_lithium",
-     "volume_m3": 0.02173,
+     "volume_m3": 0.022808,
      "at_m": 1.7
     },
     {
      "what": "slosh baffle",
      "material": "aluminum_lithium",
-     "volume_m3": 0.02173,
+     "volume_m3": 0.022808,
      "at_m": 2.6
     },
     {
      "what": "slosh baffle",
      "material": "aluminum_lithium",
-     "volume_m3": 0.02173,
+     "volume_m3": 0.022808,
      "at_m": 3.5
     }
    ],
-   "model": "models/parts/et_tank_oxidizer.glb",
+   "model": "models/parts/boreas_tank_oxidizer.glb",
    "attach_nodes": [
     {
      "id": "top",
-     "position_m": [0, 9.1, 0],
+     "position_m": [0, 8.5, 0],
      "direction": [0, 1, 0],
-     "size_m": 8.41
+     "size_m": 8.8
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 8.41
+     "size_m": 8.8
     }
    ],
-   "provenance": "diameter 8.4 m published: engine data sheet or encyclopedia figures, read through search summaries; tank volumes commonly quoted figure, not checked against a source this time. The real oxygen tank has a pointed nose; this one is straight so parts can sit on it",
+   "provenance": "SUPERIOR's own design",
    "tanks": [
     {
      "holds": "oxidizer",
      "material": "liquid_oxygen",
-     "volume_m3": 542.0653,
-     "base_m": -1.98,
-     "length_m": 10.06,
-     "radius_m": 4.205
+     "volume_m3": 568.3339,
+     "base_m": -2.067,
+     "length_m": 9.633,
+     "radius_m": 4.4
     }
    ],
-   "clear_m": [-2.97, 0.03],
+   "clear_m": [-3.1, -0.1],
    "outline_m": [
-    [0.0, 4.205],
-    [9.1, 4.205]
+    [0.0, 4.4],
+    [8.5, 4.4]
    ],
-   "interior": "models/interior/et_tank_oxidizer.glb"
+   "interior": "models/interior/boreas_tank_oxidizer.glb"
   },
   {
-   "id": "et_tank_fuel",
-   "display": "Shuttle hydrogen tank",
-   "family": "Space Shuttle",
+   "id": "boreas_tank_fuel",
+   "display": "Boreas hydrogen tank",
+   "family": "Boreas, core stage and wings",
    "category": "tank",
-   "length_m": 26.4,
-   "diameter_m": 8.41,
+   "length_m": 24.7,
+   "diameter_m": 8.8,
    "made_of": [
     {
      "what": "tank wall",
      "material": "aluminum_lithium",
-     "volume_m3": 3.0351,
-     "at_m": 14.75
+     "volume_m3": 2.8006,
+     "at_m": 13.95
     },
     {
      "what": "tank dome",
      "material": "aluminum_lithium",
-     "volume_m3": 0.337,
-     "at_m": 26.4
+     "volume_m3": 0.38039,
+     "at_m": 24.7
     },
     {
      "what": "tank dome",
      "material": "aluminum_lithium",
-     "volume_m3": 0.337,
-     "at_m": 3.1
+     "volume_m3": 0.38039,
+     "at_m": 3.2
     },
     {
      "what": "foam",
      "material": "foam",
-     "volume_m3": 20.925,
-     "at_m": 13.2
+     "volume_m3": 20.486,
+     "at_m": 12.35
     },
     {
      "what": "joint rings",
      "material": "aluminum_lithium",
-     "volume_m3": 0.40381,
-     "at_m": 13.2
+     "volume_m3": 0.41683,
+     "at_m": 12.35
     },
     {
      "what": "feed line",
      "material": "aluminum_2219",
-     "volume_m3": 0.10699,
-     "at_m": 13.2
+     "volume_m3": 0.1001,
+     "at_m": 12.35
     },
     {
      "what": "wiring",
      "material": "wiring",
      "volume_m3": 0.03,
-     "at_m": 13.2
+     "at_m": 12.35
     }
    ],
-   "model": "models/parts/et_tank_fuel.glb",
+   "model": "models/parts/boreas_tank_fuel.glb",
    "attach_nodes": [
     {
      "id": "top",
-     "position_m": [0, 26.4, 0],
+     "position_m": [0, 24.7, 0],
      "direction": [0, 1, 0],
-     "size_m": 8.41
+     "size_m": 8.8
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 8.41
+     "size_m": 8.8
     }
    ],
-   "provenance": "diameter 8.4 m published: engine data sheet or encyclopedia figures, read through search summaries; tank volumes commonly quoted figure, not checked against a source this time. The real oxygen tank has a pointed nose; this one is straight so parts can sit on it",
+   "provenance": "SUPERIOR's own design",
    "tanks": [
     {
      "holds": "fuel",
      "material": "liquid_hydrogen",
-     "volume_m3": 1468.8568,
-     "base_m": 1.12,
-     "length_m": 27.26,
-     "radius_m": 4.205
+     "volume_m3": 1512.2794,
+     "base_m": 1.133,
+     "length_m": 25.633,
+     "radius_m": 4.4
     }
    ],
-   "clear_m": [0.13, -2.97],
+   "clear_m": [0.1, -3.1],
    "outline_m": [
-    [0.0, 4.205],
-    [26.4, 4.205]
+    [0.0, 4.4],
+    [24.7, 4.4]
    ],
-   "interior": "models/interior/et_tank_fuel.glb"
+   "interior": "models/interior/boreas_tank_fuel.glb"
   },
   {
-   "id": "et_intertank",
-   "display": "Shuttle intertank",
-   "family": "Space Shuttle",
+   "id": "boreas_intertank",
+   "display": "Boreas middle",
+   "family": "Boreas, core stage and wings",
    "category": "structure",
-   "length_m": 6.86,
-   "diameter_m": 8.41,
+   "length_m": 6.7,
+   "diameter_m": 8.8,
    "made_of": [
     {
      "what": "ribbed skin",
      "material": "aluminum_7075",
-     "volume_m3": 0.89046,
-     "at_m": 3.43
+     "volume_m3": 0.86969,
+     "at_m": 3.35
     },
     {
      "what": "foam",
      "material": "foam",
-     "volume_m3": 5.4374,
-     "at_m": 3.43
+     "volume_m3": 5.5568,
+     "at_m": 3.35
     },
     {
      "what": "cross beam",
@@ -3680,7 +3798,7 @@
      "what": "wiring",
      "material": "wiring",
      "volume_m3": 0.03,
-     "at_m": 3.43
+     "at_m": 3.35
     },
     {
      "what": "electronics",
@@ -3689,69 +3807,64 @@
      "at_m": 3.4
     }
    ],
-   "model": "models/parts/et_intertank.glb",
+   "model": "models/parts/boreas_intertank.glb",
    "attach_nodes": [
     {
      "id": "top",
-     "position_m": [0, 6.86, 0],
+     "position_m": [0, 6.7, 0],
      "direction": [0, 1, 0],
-     "size_m": 8.41
+     "size_m": 8.8
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 8.41
+     "size_m": 8.8
     }
    ],
-   "provenance": "length 22.5 ft, diameter and weight published: NASA HAER TX-116, read through search summaries",
-   "published": {
-    "mass_kg": 5489,
-    "note": "built for the pull of two side boosters, which this one does not carry",
-    "source": "NASA HAER TX-116"
-   },
+   "provenance": "SUPERIOR's own design",
    "outline_m": [
-    [0.0, 4.205],
-    [6.86, 4.205]
+    [0.0, 4.4],
+    [6.7, 4.4]
    ],
-   "interior": "models/interior/et_intertank.glb"
+   "interior": "models/interior/boreas_intertank.glb"
   },
   {
-   "id": "engine_rs25_cluster",
-   "display": "Four RS-25 engines",
-   "family": "Space Shuttle",
+   "id": "engine_glacier_cluster",
+   "display": "Five Glacier engines",
+   "family": "Boreas, core stage and wings",
    "category": "engine",
    "length_m": 6.6,
-   "diameter_m": 8.41,
+   "diameter_m": 8.8,
    "made_of": [
     {
      "what": "engine section skirt",
      "material": "aluminum_2219",
-     "volume_m3": 0.38093,
+     "volume_m3": 0.42496,
      "at_m": 5.0
     },
     {
      "what": "engine beams",
      "material": "aluminum_2219",
-     "volume_m3": 0.38505,
+     "volume_m3": 0.44948,
      "at_m": 4.6
     },
     {
      "what": "base heat shield",
      "material": "stainless_304",
-     "volume_m3": 0.1111,
+     "volume_m3": 0.12164,
      "at_m": 3.6
     },
     {
      "what": "base insulation",
      "material": "cork",
-     "volume_m3": 1.111,
+     "volume_m3": 1.2164,
      "at_m": 3.5
     },
     {
      "what": "feed lines",
      "material": "stainless_304",
-     "volume_m3": 0.072382,
+     "volume_m3": 0.090478,
      "at_m": 4.8
     },
     {
@@ -3763,124 +3876,131 @@
     {
      "what": "engine chamber",
      "material": "nickel_alloy",
-     "volume_m3": 0.0099256,
+     "volume_m3": 0.011566,
      "at_m": 2.4
     },
     {
      "what": "engine nozzle",
      "material": "nickel_alloy",
-     "volume_m3": 0.13666,
-     "at_m": 0.865
+     "volume_m3": 0.14918,
+     "at_m": 0.925
     },
     {
      "what": "engine injector",
      "material": "nickel_alloy",
-     "volume_m3": 0.0075612,
-     "at_m": 2.631
+     "volume_m3": 0.009249,
+     "at_m": 2.633
     },
     {
      "what": "engine injector dome",
      "material": "nickel_alloy",
-     "volume_m3": 0.0028182,
-     "at_m": 2.631
+     "volume_m3": 0.0033003,
+     "at_m": 2.633
     },
     {
      "what": "engine gimbal and thrust mount",
      "material": "carbon_steel",
-     "volume_m3": 0.013826,
-     "at_m": 2.862
+     "volume_m3": 0.015785,
+     "at_m": 2.867
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.083976,
+     "volume_m3": 0.08254,
      "at_m": 2.4
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 0.062372,
+     "volume_m3": 0.06819,
      "at_m": 2.4
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.21133,
+     "volume_m3": 0.2018,
      "at_m": 2.4
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 0.27821,
+     "volume_m3": 0.29599,
      "at_m": 2.4
     },
     {
      "what": "engine turbopump",
      "material": "nickel_alloy",
-     "volume_m3": 0.97356,
+     "volume_m3": 1.1755,
      "at_m": 2.4
     },
     {
      "what": "engine wiring and sensors",
      "material": "wiring",
-     "volume_m3": 0.00464,
+     "volume_m3": 0.00556,
+     "at_m": 2.4
+    },
+    {
+     "what": "engine fittings: frame, manifolds, actuators",
+     "material": "nickel_alloy",
+     "volume_m3": 0.031302,
      "at_m": 2.4
     }
    ],
-   "model": "models/parts/engine_rs25_cluster.glb",
+   "model": "models/parts/engine_glacier_cluster.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 6.6, 0],
      "direction": [0, 1, 0],
-     "size_m": 8.41
+     "size_m": 8.8
     }
    ],
-   "provenance": "engine published: engine data sheet or encyclopedia figures, read through search summaries; engine bay estimated",
-   "engine": "rs25",
-   "count": 4,
+   "provenance": "SUPERIOR's own design",
+   "engine": "glacier",
+   "count": 5,
    "engine_check": {
-    "mass_kg": 3177,
-    "shapes_alone_kg": 3625.1,
-    "source": "engine data sheet or encyclopedia figures, read through search summaries"
+    "mass_kg": 2950,
+    "shapes_alone_kg": 2898.7,
+    "source": "SUPERIOR's own design"
    },
    "nozzles_m": [
-    [1.6263455967290592, 1.626345596729059],
-    [-1.626345596729059, 1.6263455967290592],
-    [-1.6263455967290597, -1.626345596729059],
-    [1.6263455967290588, -1.6263455967290597]
+    [1.9445436482630059, 1.9445436482630054],
+    [-1.2484738742837533, 2.4502679415180117],
+    [-2.7161429366366288, -0.4301947788606345],
+    [-0.43019477886063534, -2.7161429366366288],
+    [2.4502679415180113, -1.2484738742837542]
    ],
    "clear_m": [0.0, 1.0],
    "outline_m": [
-    [0.0, 4.205],
-    [6.6, 4.205]
+    [0.0, 4.4],
+    [6.6, 4.4]
    ],
-   "interior": "models/interior/engine_rs25_cluster.glb"
+   "interior": "models/interior/engine_glacier_cluster.glb"
   },
   {
-   "id": "wing_shuttle",
-   "display": "Shuttle-type delta wing",
-   "family": "Space Shuttle",
+   "id": "wing_boreas",
+   "display": "Boreas delta wing",
+   "family": "Boreas, core stage and wings",
    "category": "wings",
-   "length_m": 13.3,
-   "diameter_m": 8.41,
+   "length_m": 12.4,
+   "diameter_m": 8.8,
    "made_of": [
     {
      "what": "skins and ribs",
      "material": "aluminum_2219",
-     "volume_m3": 1.1712,
+     "volume_m3": 0.98496,
      "at_m": 5.0
     },
     {
      "what": "spars",
      "material": "aluminum_2219",
-     "volume_m3": 0.58559,
+     "volume_m3": 0.49248,
      "at_m": 5.0
     },
     {
      "what": "silica tiles",
      "material": "foam",
-     "volume_m3": 13.013,
+     "volume_m3": 10.944,
      "at_m": 5.0
     },
     {
@@ -3890,62 +4010,62 @@
      "at_m": 1.0
     }
    ],
-   "model": "models/parts/wing_shuttle.glb",
+   "model": "models/parts/wing_boreas.glb",
    "attach_nodes": [
     {
      "id": "surface",
-     "position_m": [4.205, 0, 0],
+     "position_m": [4.4, 0, 0],
      "direction": [-1, 0, 0],
      "size_m": 0
     }
    ],
-   "provenance": "span 23.8 m commonly quoted figure, not checked against a source this time; planform estimated",
+   "provenance": "SUPERIOR's own design",
    "fins": {
     "count": 2,
-    "root_chord_m": 13.3,
-    "tip_chord_m": 3.6,
-    "span_m": 7.7,
-    "sweep_length_m": 9.2,
-    "thickness_m": 1.5,
+    "root_chord_m": 12.4,
+    "tip_chord_m": 2.8,
+    "span_m": 7.2,
+    "sweep_length_m": 8.4,
+    "thickness_m": 1.3,
     "planar": true
    }
   },
   {
-   "id": "capsule_gemini",
-   "display": "Gemini spacecraft",
-   "family": "Gemini, Agena and Centaur",
+   "id": "capsule_tandem",
+   "display": "Tandem capsule",
+   "family": "Tandem and upper stages",
    "category": "capsule",
    "length_m": 5.78,
-   "diameter_m": 3.05,
+   "diameter_m": 3.2,
    "made_of": [
     {
      "what": "pressure shell",
      "material": "titanium",
-     "volume_m3": 0.04067,
+     "volume_m3": 0.04216,
      "at_m": 2.312
     },
     {
      "what": "outer skin",
      "material": "nickel_alloy",
-     "volume_m3": 0.0152748,
+     "volume_m3": 0.0158382,
      "at_m": 2.312
     },
     {
      "what": "heat shield",
      "material": "ablator",
-     "volume_m3": 0.13513,
+     "volume_m3": 0.14842,
      "at_m": 0.0
     },
     {
      "what": "heat shield backing",
      "material": "stainless_304",
-     "volume_m3": 0.0045042,
+     "volume_m3": 0.0049473,
      "at_m": 0.0
     },
     {
      "what": "instruments and life support",
      "material": "electronics",
-     "volume_m3": 1.62,
+     "volume_m3": 1.74,
      "at_m": 1.618
     },
     {
@@ -3963,7 +4083,7 @@
     {
      "what": "adapter section",
      "material": "magnesium",
-     "volume_m3": 0.020681,
+     "volume_m3": 0.021357,
      "at_m": 1.1
     },
     {
@@ -3999,33 +4119,28 @@
     {
      "what": "parachute cloth",
      "material": "ripstop_nylon",
-     "volume_m3": 0.042019,
+     "volume_m3": 0.044675,
      "at_m": 4.8
     },
     {
      "what": "parachute lines",
      "material": "ripstop_nylon",
-     "volume_m3": 0.025165,
+     "volume_m3": 0.025949,
      "at_m": 4.8
     }
    ],
-   "model": "nasa/capsule_gemini.glb",
+   "model": "models/parts/capsule_tandem.glb",
    "attach_nodes": [
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 3.05
+     "size_m": 3.2
     }
    ],
-   "provenance": "base diameter and parachute published: engine data sheet or encyclopedia figures, read through search summaries; shape from NASA's 3D model",
+   "provenance": "SUPERIOR's own design",
    "crew": 2,
    "crew_limit_g": 8.0,
-   "published": {
-    "mass_kg": 3500,
-    "note": "3,220 to 3,790 kg",
-    "source": "engine data sheet or encyclopedia figures, read through search summaries"
-   },
    "recovery": [
     {
      "id": "drogue",
@@ -4040,7 +4155,7 @@
     {
      "id": "main",
      "count": 1,
-     "diameter_m": 25.7,
+     "diameter_m": 26.5,
      "cd": 0.75,
      "deploy": {
       "event": "descent_below_agl",
@@ -4050,126 +4165,130 @@
    ],
    "outline_m": [
     [0.0, 0.38],
-    [1.45, 0.45],
-    [3.35, 1.2],
-    [5.78, 1.525]
+    [0.33, 0.47],
+    [1.16, 0.5],
+    [1.58, 0.64],
+    [3.16, 1.24],
+    [3.63, 1.27],
+    [4.43, 1.6],
+    [5.78, 1.6]
    ],
-   "interior": "models/interior/capsule_gemini.glb"
+   "interior": "models/interior/capsule_tandem.glb"
   },
   {
-   "id": "centaur_tank_fuel",
-   "display": "Centaur hydrogen tank",
-   "family": "Gemini, Agena and Centaur",
+   "id": "tandem_tank_fuel",
+   "display": "Tandem hydrogen tank",
+   "family": "Tandem and upper stages",
    "category": "tank",
-   "length_m": 6.0,
-   "diameter_m": 3.05,
+   "length_m": 5.6,
+   "diameter_m": 3.2,
    "made_of": [
     {
      "what": "steel balloon tank wall",
      "material": "stainless_304",
-     "volume_m3": 0.053812,
-     "at_m": 2.9
+     "volume_m3": 0.052276,
+     "at_m": 2.7
     },
     {
      "what": "steel balloon tank dome",
      "material": "stainless_304",
-     "volume_m3": 0.012344,
-     "at_m": 5.6
+     "volume_m3": 0.013504,
+     "at_m": 5.2
     },
     {
      "what": "insulation panels",
      "material": "fiberglass_panel",
-     "volume_m3": 0.057491,
-     "at_m": 3.0
+     "volume_m3": 0.056297,
+     "at_m": 2.8
     },
     {
      "what": "joint rings",
      "material": "aluminum_7075",
-     "volume_m3": 0.0049826,
-     "at_m": 3.0
+     "volume_m3": 0.0052276,
+     "at_m": 2.8
     },
     {
      "what": "electronics",
      "material": "electronics",
      "volume_m3": 0.12,
-     "at_m": 3.0
+     "at_m": 2.8
     },
     {
      "what": "slosh baffle",
      "material": "stainless_304",
-     "volume_m3": 0.00088367,
-     "at_m": 3.4
+     "volume_m3": 0.00092891,
+     "at_m": 3.1
     }
    ],
-   "model": "models/parts/centaur_tank_fuel.glb",
+   "model": "models/parts/tandem_tank_fuel.glb",
    "attach_nodes": [
     {
      "id": "top",
-     "position_m": [0, 6.0, 0],
+     "position_m": [0, 5.6, 0],
      "direction": [0, 1, 0],
-     "size_m": 3.05
+     "size_m": 3.2
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 3.05
+     "size_m": 3.2
     }
    ],
-   "provenance": "diameter 3.05 m: commonly quoted figure, not checked against a source this time; tank volumes estimated",
+   "provenance": "SUPERIOR's own design",
    "tanks": [
     {
      "holds": "fuel",
      "material": "liquid_hydrogen",
-     "volume_m3": 38.2697,
-     "base_m": 0.92,
-     "length_m": 5.4,
-     "radius_m": 1.525
+     "volume_m3": 39.006,
+     "base_m": 0.947,
+     "length_m": 5.0,
+     "radius_m": 1.6
     }
    ],
-   "clear_m": [1.28, -0.68],
+   "clear_m": [1.32, -0.72],
    "outline_m": [
-    [0.0, 1.525],
-    [6.0, 1.525]
+    [0.0, 1.6],
+    [5.6, 1.6]
    ],
-   "interior": "models/interior/centaur_tank_fuel.glb"
+   "interior": "models/interior/tandem_tank_fuel.glb"
   },
   {
-   "id": "centaur_tank_oxidizer",
-   "display": "Centaur oxygen tank",
-   "family": "Gemini, Agena and Centaur",
+   "id": "tandem_tank_oxidizer",
+   "display": "Tandem oxygen tank",
+   "family": "Tandem and upper stages",
    "category": "tank",
    "length_m": 1.7,
-   "diameter_m": 3.05,
+   "diameter_m": 3.2,
    "made_of": [
     {
      "what": "steel balloon tank wall",
      "material": "stainless_304",
-     "volume_m3": 0.0059791,
-     "at_m": 1.6
+     "volume_m3": 0.0052276,
+     "at_m": 1.55
     },
     {
      "what": "steel balloon tank dome",
      "material": "stainless_304",
-     "volume_m3": 0.012344,
-     "at_m": 1.9
+     "volume_m3": 0.013376,
+     "at_m": 1.8
     },
     {
      "what": "steel balloon tank dome",
      "material": "stainless_304",
-     "volume_m3": 0.012344,
+     "volume_m3": 0.013376,
      "at_m": 1.3
     },
     {
      "what": "insulation panels",
      "material": "fiberglass_panel",
-     "volume_m3": 0.016289,
+     "volume_m3": 0.01709,
      "at_m": 0.85
     },
     {
      "what": "joint rings",
      "material": "aluminum_7075",
-     "volume_m3": 0.0049826,
+     "volume_m3": 0.0052276,
      "at_m": 0.85
     },
     {
@@ -4181,61 +4300,61 @@
     {
      "what": "slosh baffle",
      "material": "stainless_304",
-     "volume_m3": 0.0010933,
+     "volume_m3": 0.0011498,
      "at_m": 0.9
     },
     {
      "what": "slosh baffle",
      "material": "stainless_304",
-     "volume_m3": 0.0010933,
+     "volume_m3": 0.0011498,
      "at_m": 1.3
     }
    ],
-   "model": "models/parts/centaur_tank_oxidizer.glb",
+   "model": "models/parts/tandem_tank_oxidizer.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 1.7, 0],
      "direction": [0, 1, 0],
-     "size_m": 3.05
+     "size_m": 3.2
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 3.05
+     "size_m": 3.2
     }
    ],
-   "provenance": "diameter 3.05 m: commonly quoted figure, not checked against a source this time; tank volumes estimated",
+   "provenance": "SUPERIOR's own design",
    "tanks": [
     {
      "holds": "oxidizer",
      "material": "liquid_oxygen",
-     "volume_m3": 14.4574,
-     "base_m": 0.58,
-     "length_m": 2.04,
-     "radius_m": 1.525
+     "volume_m3": 15.3424,
+     "base_m": 0.567,
+     "length_m": 1.967,
+     "radius_m": 1.6
     }
    ],
-   "clear_m": [0.22, -1.28],
+   "clear_m": [0.2, -1.2],
    "outline_m": [
-    [0.0, 1.525],
-    [1.7, 1.525]
+    [0.0, 1.6],
+    [1.7, 1.6]
    ],
-   "interior": "models/interior/centaur_tank_oxidizer.glb"
+   "interior": "models/interior/tandem_tank_oxidizer.glb"
   },
   {
-   "id": "engine_rl10",
-   "display": "RL10B-2 engine",
-   "family": "Gemini, Agena and Centaur",
+   "id": "engine_quartz",
+   "display": "Quartz engine",
+   "family": "Tandem and upper stages",
    "category": "engine",
    "length_m": 0.7,
-   "diameter_m": 3.05,
+   "diameter_m": 3.2,
    "made_of": [
     {
      "what": "thrust cone",
      "material": "aluminum_7075",
-     "volume_m3": 0.014781,
+     "volume_m3": 0.016085,
      "at_m": 0.35
     },
     {
@@ -4253,107 +4372,107 @@
     {
      "what": "engine chamber",
      "material": "stainless_304",
-     "volume_m3": 0.0002605,
+     "volume_m3": 0.0002918,
      "at_m": -0.3
     },
     {
      "what": "engine nozzle",
      "material": "stainless_304",
-     "volume_m3": 0.018936,
-     "at_m": -1.9
+     "volume_m3": 0.016194,
+     "at_m": -1.75
     },
     {
      "what": "engine injector",
      "material": "stainless_304",
-     "volume_m3": 0.0001364,
-     "at_m": -0.141
+     "volume_m3": 0.0001639,
+     "at_m": -0.135
     },
     {
      "what": "engine injector dome",
      "material": "stainless_304",
-     "volume_m3": 5.7861e-05,
-     "at_m": -0.141
+     "volume_m3": 6.6919e-05,
+     "at_m": -0.135
     },
     {
      "what": "engine gimbal and thrust mount",
      "material": "carbon_steel",
-     "volume_m3": 8.9915e-05,
-     "at_m": 0.018
+     "volume_m3": 0.00010675,
+     "at_m": 0.03
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.00089431,
+     "volume_m3": 0.0008917,
      "at_m": -0.3
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 0.00015937,
+     "volume_m3": 0.00019335,
      "at_m": -0.3
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.0016127,
+     "volume_m3": 0.0015701,
      "at_m": -0.3
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 0.00068637,
+     "volume_m3": 0.00078381,
      "at_m": -0.3
     },
     {
      "what": "engine turbopump",
      "material": "nickel_alloy",
-     "volume_m3": 0.0029481,
+     "volume_m3": 0.0031092,
      "at_m": -0.3
     },
     {
      "what": "engine wiring and sensors",
      "material": "wiring",
-     "volume_m3": 0.0010584,
+     "volume_m3": 0.001,
      "at_m": -0.3
     },
     {
      "what": "engine fittings: frame, manifolds, actuators",
      "material": "nickel_alloy",
-     "volume_m3": 0.011456,
+     "volume_m3": 0.016853,
      "at_m": -0.3
     }
    ],
-   "model": "models/parts/engine_rl10.glb",
+   "model": "models/parts/engine_quartz.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 0.7, 0],
      "direction": [0, 1, 0],
-     "size_m": 3.05
+     "size_m": 3.2
     }
    ],
-   "provenance": "engine published: engine data sheet or encyclopedia figures, read through search summaries (L3Harris data sheet)",
-   "engine": "rl10",
-   "overhang_m": 3.4,
+   "provenance": "SUPERIOR's own design",
+   "engine": "quartz",
+   "overhang_m": 3.1,
    "engine_check": {
-    "mass_kg": 301,
-    "shapes_alone_kg": 207.2,
-    "source": "engine data sheet or encyclopedia figures, read through search summaries"
+    "mass_kg": 325,
+    "shapes_alone_kg": 187.0,
+    "source": "SUPERIOR's own design"
    },
-   "clear_m": [-3.4, 0.0],
+   "clear_m": [-3.1, 0.0],
    "outline_m": [
-    [0.0, 1.525],
-    [0.7, 1.525]
+    [0.0, 1.6],
+    [0.7, 1.6]
    ],
-   "interior": "models/interior/engine_rl10.glb"
+   "interior": "models/interior/engine_quartz.glb"
   },
   {
    "id": "tank_storable",
    "display": "Storable propellant tanks",
-   "family": "Gemini, Agena and Centaur",
+   "family": "Tandem and upper stages",
    "category": "tank",
    "length_m": 1.6,
-   "diameter_m": 3.05,
+   "diameter_m": 3.2,
    "made_of": [
     {
      "what": "oxidizer tanks wall",
@@ -4466,7 +4585,7 @@
     {
      "what": "shell",
      "material": "aluminum_7075",
-     "volume_m3": 0.015944,
+     "volume_m3": 0.016728,
      "at_m": 0.8
     },
     {
@@ -4482,16 +4601,16 @@
      "id": "top",
      "position_m": [0, 1.6, 0],
      "direction": [0, 1, 0],
-     "size_m": 3.05
+     "size_m": 3.2
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 3.05
+     "size_m": 3.2
     }
    ],
-   "provenance": "estimated: generic pressure-fed module",
+   "provenance": "SUPERIOR's own design",
    "tanks": [
     {
      "holds": "oxidizer",
@@ -4511,275 +4630,392 @@
     }
    ],
    "outline_m": [
-    [0.0, 1.525],
-    [1.6, 1.525]
+    [0.0, 1.6],
+    [1.6, 1.6]
    ],
    "interior": "models/interior/tank_storable.glb"
   },
   {
-   "id": "engine_lmde",
-   "display": "Lunar descent engine",
-   "family": "Gemini, Agena and Centaur",
+   "id": "engine_topaz",
+   "display": "Topaz lander engine",
+   "family": "Tandem and upper stages",
    "category": "engine",
    "length_m": 0.5,
-   "diameter_m": 3.05,
+   "diameter_m": 3.2,
    "made_of": [
     {
      "what": "mount",
      "material": "aluminum_7075",
-     "volume_m3": 0.0049826,
+     "volume_m3": 0.0052276,
      "at_m": 0.25
     },
     {
      "what": "thrust cone",
      "material": "aluminum_7075",
-     "volume_m3": 0.0093954,
+     "volume_m3": 0.01028,
      "at_m": 0.25
     },
     {
      "what": "engine chamber",
      "material": "titanium",
-     "volume_m3": 0.00037704,
+     "volume_m3": 0.00039889,
      "at_m": -0.2
     },
     {
      "what": "engine nozzle",
      "material": "niobium",
-     "volume_m3": 0.0079999,
+     "volume_m3": 0.008362,
      "at_m": -1.15
     },
     {
      "what": "engine injector",
      "material": "titanium",
-     "volume_m3": 0.00019898,
-     "at_m": 0.001
+     "volume_m3": 0.00022254,
+     "at_m": 0.005
     },
     {
      "what": "engine injector dome",
      "material": "titanium",
-     "volume_m3": 9.9374e-05,
-     "at_m": 0.001
+     "volume_m3": 0.00010623,
+     "at_m": 0.005
     },
     {
      "what": "engine gimbal and thrust mount",
      "material": "carbon_steel",
-     "volume_m3": 5.7575e-05,
-     "at_m": 0.202
+     "volume_m3": 6.552e-05,
+     "at_m": 0.209
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.00031625,
+     "volume_m3": 0.00034768,
      "at_m": -0.2
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 3.4817e-05,
+     "volume_m3": 4.0913e-05,
      "at_m": -0.2
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.00031625,
+     "volume_m3": 0.00034768,
      "at_m": -0.2
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 3.4817e-05,
+     "volume_m3": 4.0913e-05,
      "at_m": -0.2
     },
     {
      "what": "engine wiring and sensors",
      "material": "wiring",
-     "volume_m3": 0.0008,
+     "volume_m3": 0.000824,
      "at_m": -0.2
     },
     {
      "what": "engine fittings: frame, manifolds, actuators",
      "material": "nickel_alloy",
-     "volume_m3": 0.01171,
+     "volume_m3": 0.012547,
      "at_m": -0.2
     }
    ],
-   "model": "models/parts/engine_lmde.glb",
+   "model": "models/parts/engine_topaz.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 0.5, 0],
      "direction": [0, 1, 0],
-     "size_m": 3.05
+     "size_m": 3.2
     }
    ],
-   "provenance": "engine published: engine data sheet or encyclopedia figures, read through search summaries",
-   "engine": "lmde",
-   "overhang_m": 2.3,
+   "provenance": "SUPERIOR's own design",
+   "engine": "topaz",
+   "overhang_m": 2.2,
    "engine_check": {
-    "mass_kg": 179,
-    "shapes_alone_kg": 83.1,
-    "source": "engine data sheet or encyclopedia figures, read through search summaries"
+    "mass_kg": 190,
+    "shapes_alone_kg": 87.2,
+    "source": "SUPERIOR's own design"
    },
-   "clear_m": [-2.3, 0.0],
+   "clear_m": [-2.2, 0.0],
    "outline_m": [
-    [0.0, 1.525],
-    [0.5, 1.525]
+    [0.0, 1.6],
+    [0.5, 1.6]
    ],
-   "interior": "models/interior/engine_lmde.glb"
+   "interior": "models/interior/engine_topaz.glb"
   },
   {
-   "id": "engine_oms",
-   "display": "Shuttle orbital engine",
-   "family": "Gemini, Agena and Centaur",
+   "id": "engine_jasper",
+   "display": "Jasper landing engine",
+   "family": "Tandem and upper stages",
    "category": "engine",
    "length_m": 0.5,
-   "diameter_m": 3.05,
+   "diameter_m": 3.2,
    "made_of": [
     {
      "what": "mount",
      "material": "aluminum_7075",
-     "volume_m3": 0.0049826,
+     "volume_m3": 0.0052276,
      "at_m": 0.25
     },
     {
      "what": "thrust cone",
      "material": "aluminum_7075",
-     "volume_m3": 0.0093954,
+     "volume_m3": 0.01028,
      "at_m": 0.25
     },
     {
      "what": "engine chamber",
      "material": "stainless_304",
-     "volume_m3": 0.00021433,
+     "volume_m3": 0.00015663,
      "at_m": -0.2
     },
     {
      "what": "engine nozzle",
-     "material": "niobium",
-     "volume_m3": 0.0040846,
-     "at_m": -0.85
+     "material": "stainless_304",
+     "volume_m3": 0.00070494,
+     "at_m": -0.51
     },
     {
      "what": "engine injector",
      "material": "stainless_304",
-     "volume_m3": 7.4167e-05,
-     "at_m": -0.035
+     "volume_m3": 5.8045e-05,
+     "at_m": -0.065
     },
     {
      "what": "engine injector dome",
      "material": "stainless_304",
-     "volume_m3": 4.9153e-05,
-     "at_m": -0.035
+     "volume_m3": 2.9269e-05,
+     "at_m": -0.065
     },
     {
      "what": "engine gimbal and thrust mount",
      "material": "carbon_steel",
-     "volume_m3": 2.3362e-05,
-     "at_m": 0.13
+     "volume_m3": 4.6667e-05,
+     "at_m": 0.07
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.00017631,
+     "volume_m3": 0.00012289,
      "at_m": -0.2
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 1.4728e-05,
+     "volume_m3": 8.8137e-05,
      "at_m": -0.2
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.00017631,
+     "volume_m3": 0.00012289,
      "at_m": -0.2
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 1.4728e-05,
+     "volume_m3": 8.8137e-05,
+     "at_m": -0.2
+    },
+    {
+     "what": "engine turbopump",
+     "material": "nickel_alloy",
+     "volume_m3": 0.0014854,
      "at_m": -0.2
     },
     {
      "what": "engine wiring and sensors",
      "material": "wiring",
-     "volume_m3": 0.000648,
+     "volume_m3": 0.0003408,
      "at_m": -0.2
     },
     {
      "what": "engine fittings: frame, manifolds, actuators",
      "material": "nickel_alloy",
-     "volume_m3": 0.0089313,
+     "volume_m3": 0.0086547,
      "at_m": -0.2
     }
    ],
-   "model": "models/parts/engine_oms.glb",
+   "model": "models/parts/engine_jasper.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 0.5, 0],
      "direction": [0, 1, 0],
-     "size_m": 3.05
+     "size_m": 3.2
     }
    ],
-   "provenance": "engine published: engine data sheet or encyclopedia figures, read through search summaries",
-   "engine": "oms",
-   "overhang_m": 1.96,
+   "provenance": "SUPERIOR's own design",
+   "engine": "jasper",
+   "overhang_m": 0.95,
    "engine_check": {
-    "mass_kg": 118,
-    "shapes_alone_kg": 44.9,
-    "source": "engine data sheet or encyclopedia figures, read through search summaries"
+    "mass_kg": 95,
+    "shapes_alone_kg": 24.1,
+    "source": "SUPERIOR's own design"
    },
-   "clear_m": [-1.96, 0.0],
+   "clear_m": [-0.95, 0.0],
    "outline_m": [
-    [0.0, 1.525],
-    [0.5, 1.525]
+    [0.0, 1.6],
+    [0.5, 1.6]
    ],
-   "interior": "models/interior/engine_oms.glb"
+   "interior": "models/interior/engine_jasper.glb"
   },
   {
-   "id": "stage_agena",
-   "display": "Agena stage",
-   "family": "Gemini, Agena and Centaur",
+   "id": "engine_opal",
+   "display": "Opal orbital engine",
+   "family": "Tandem and upper stages",
+   "category": "engine",
+   "length_m": 0.5,
+   "diameter_m": 3.2,
+   "made_of": [
+    {
+     "what": "mount",
+     "material": "aluminum_7075",
+     "volume_m3": 0.0052276,
+     "at_m": 0.25
+    },
+    {
+     "what": "thrust cone",
+     "material": "aluminum_7075",
+     "volume_m3": 0.01028,
+     "at_m": 0.25
+    },
+    {
+     "what": "engine chamber",
+     "material": "stainless_304",
+     "volume_m3": 0.00022964,
+     "at_m": -0.2
+    },
+    {
+     "what": "engine nozzle",
+     "material": "niobium",
+     "volume_m3": 0.003896,
+     "at_m": -0.825
+    },
+    {
+     "what": "engine injector",
+     "material": "stainless_304",
+     "volume_m3": 8.5346e-05,
+     "at_m": -0.031
+    },
+    {
+     "what": "engine injector dome",
+     "material": "stainless_304",
+     "volume_m3": 5.3601e-05,
+     "at_m": -0.031
+    },
+    {
+     "what": "engine gimbal and thrust mount",
+     "material": "carbon_steel",
+     "volume_m3": 2.73e-05,
+     "at_m": 0.137
+    },
+    {
+     "what": "engine pipes",
+     "material": "stainless_304",
+     "volume_m3": 0.00018442,
+     "at_m": -0.2
+    },
+    {
+     "what": "engine valves",
+     "material": "aluminum_7075",
+     "volume_m3": 1.7502e-05,
+     "at_m": -0.2
+    },
+    {
+     "what": "engine pipes",
+     "material": "stainless_304",
+     "volume_m3": 0.00018442,
+     "at_m": -0.2
+    },
+    {
+     "what": "engine valves",
+     "material": "aluminum_7075",
+     "volume_m3": 1.7502e-05,
+     "at_m": -0.2
+    },
+    {
+     "what": "engine wiring and sensors",
+     "material": "wiring",
+     "volume_m3": 0.00064,
+     "at_m": -0.2
+    },
+    {
+     "what": "engine fittings: frame, manifolds, actuators",
+     "material": "nickel_alloy",
+     "volume_m3": 0.0095761,
+     "at_m": -0.2
+    }
+   ],
+   "model": "models/parts/engine_opal.glb",
+   "attach_nodes": [
+    {
+     "id": "top",
+     "position_m": [0, 0.5, 0],
+     "direction": [0, 1, 0],
+     "size_m": 3.2
+    }
+   ],
+   "provenance": "SUPERIOR's own design",
+   "engine": "opal",
+   "overhang_m": 1.85,
+   "engine_check": {
+    "mass_kg": 122,
+    "shapes_alone_kg": 43.6,
+    "source": "SUPERIOR's own design"
+   },
+   "clear_m": [-1.85, 0.0],
+   "outline_m": [
+    [0.0, 1.6],
+    [0.5, 1.6]
+   ],
+   "interior": "models/interior/engine_opal.glb"
+  },
+  {
+   "id": "stage_garnet",
+   "display": "Garnet stage",
+   "family": "Tandem and upper stages",
    "category": "engine",
    "length_m": 6.7,
-   "diameter_m": 1.524,
+   "diameter_m": 1.6,
    "made_of": [
     {
      "what": "oxidizer tank wall",
      "material": "aluminum_6061_t6",
-     "volume_m3": 0.010428,
-     "at_m": 2.109
+     "volume_m3": 0.011252,
+     "at_m": 2.096
     },
     {
      "what": "oxidizer tank dome",
      "material": "aluminum_6061_t6",
-     "volume_m3": 0.0041362,
-     "at_m": 2.717
+     "volume_m3": 0.0047153,
+     "at_m": 2.692
     },
     {
      "what": "oxidizer tank dome",
      "material": "aluminum_6061_t6",
-     "volume_m3": 0.0041362,
+     "volume_m3": 0.0047153,
      "at_m": 1.5
     },
     {
      "what": "fuel tank wall",
      "material": "aluminum_6061_t6",
-     "volume_m3": 0.0059665,
-     "at_m": 3.848
+     "volume_m3": 0.0065555,
+     "at_m": 3.847
     },
     {
      "what": "fuel tank dome",
      "material": "aluminum_6061_t6",
-     "volume_m3": 0.0041362,
-     "at_m": 4.196
+     "volume_m3": 0.0047153,
+     "at_m": 4.194
     },
     {
      "what": "fuel tank dome",
      "material": "aluminum_6061_t6",
-     "volume_m3": 0.0041362,
+     "volume_m3": 0.0047153,
      "at_m": 3.5
     },
     {
@@ -4803,129 +5039,128 @@
     {
      "what": "engine chamber",
      "material": "aluminum_6061_t6",
-     "volume_m3": 0.00030279,
+     "volume_m3": 0.00034007,
      "at_m": 0.8
     },
     {
      "what": "engine nozzle",
      "material": "titanium",
-     "volume_m3": 0.0031477,
+     "volume_m3": 0.0034211,
      "at_m": 0.2
     },
     {
      "what": "engine injector",
      "material": "aluminum_6061_t6",
-     "volume_m3": 0.00014431,
-     "at_m": 0.947
+     "volume_m3": 0.00017261,
+     "at_m": 0.952
     },
     {
      "what": "engine injector dome",
      "material": "aluminum_6061_t6",
-     "volume_m3": 6.2353e-05,
-     "at_m": 0.947
+     "volume_m3": 7.2337e-05,
+     "at_m": 0.952
     },
     {
      "what": "engine gimbal and thrust mount",
      "material": "carbon_steel",
-     "volume_m3": 5.019e-05,
-     "at_m": 1.094
+     "volume_m3": 5.824e-05,
+     "at_m": 1.104
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.00025652,
+     "volume_m3": 0.00028576,
      "at_m": 0.8
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 8.7479e-05,
+     "volume_m3": 9.7143e-05,
      "at_m": 0.8
     },
     {
      "what": "engine pipes",
      "material": "stainless_304",
-     "volume_m3": 0.00020675,
+     "volume_m3": 0.00023207,
      "at_m": 0.8
     },
     {
      "what": "engine valves",
      "material": "aluminum_7075",
-     "volume_m3": 4.8834e-05,
+     "volume_m3": 5.5376e-05,
      "at_m": 0.8
     },
     {
      "what": "engine turbopump",
      "material": "nickel_alloy",
-     "volume_m3": 0.00072332,
+     "volume_m3": 0.00075778,
      "at_m": 0.8
     },
     {
      "what": "engine wiring and sensors",
      "material": "wiring",
-     "volume_m3": 0.00052,
+     "volume_m3": 0.000544,
      "at_m": 0.8
     },
     {
      "what": "engine fittings: frame, manifolds, actuators",
      "material": "nickel_alloy",
-     "volume_m3": 0.01208,
+     "volume_m3": 0.013136,
      "at_m": 0.8
     }
    ],
-   "model": "nasa/agena.glb",
+   "model": "models/parts/stage_garnet.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 6.7, 0],
      "direction": [0, 1, 0],
-     "size_m": 1.524
+     "size_m": 1.6
     }
    ],
-   "provenance": "diameter, thrust and propellant mass published: engine data sheet or encyclopedia figures, read through search summaries",
-   "engine": "bell_8247",
+   "provenance": "SUPERIOR's own design",
+   "engine": "garnet",
    "engine_check": {
-    "mass_kg": 127,
-    "shapes_alone_kg": 28.1,
-    "source": "USAF museum, Bell 8048"
+    "mass_kg": 138,
+    "shapes_alone_kg": 30.4,
+    "source": "SUPERIOR's own design"
    },
-   "model_scale": 0.84489,
    "tanks": [
     {
      "holds": "oxidizer",
      "material": "nitric_acid",
-     "volume_m3": 2.8615,
+     "volume_m3": 3.104,
      "base_m": 1.5,
-     "length_m": 1.6173245614035088,
-     "radius_m": 0.762
+     "length_m": 1.5915494309189533,
+     "radius_m": 0.8
     },
     {
      "holds": "fuel",
      "material": "udmh",
-     "volume_m3": 1.94,
+     "volume_m3": 2.134,
      "base_m": 3.3,
-     "length_m": 1.0964912280701753,
-     "radius_m": 0.762
+     "length_m": 1.0941902337567804,
+     "radius_m": 0.8
     }
    ],
    "outline_m": [
-    [0.0, 0.762],
-    [6.7, 0.762]
+    [0.0, 0.8],
+    [6.7, 0.8]
    ],
-   "interior": "models/interior/stage_agena.glb"
+   "interior": "models/interior/stage_garnet.glb"
   },
   {
-   "id": "engine_nstar",
-   "display": "NSTAR ion engine",
-   "family": "Gemini, Agena and Centaur",
+   "id": "engine_halo",
+   "display": "Halo ion engine",
+   "family": "Tandem and upper stages",
    "category": "engine",
    "length_m": 0.6,
-   "diameter_m": 1.524,
+   "diameter_m": 1.6,
    "made_of": [
     {
      "what": "frame",
      "material": "aluminum_7075",
-     "volume_m3": 0.0029876,
+     "volume_m3": 0.0031366,
      "at_m": 0.3
     },
     {
@@ -4949,82 +5184,82 @@
     {
      "what": "solar cells",
      "material": "glass",
-     "volume_m3": 0.0017236,
+     "volume_m3": 0.0018096,
      "at_m": 0.3
     }
    ],
-   "model": "models/parts/engine_nstar.glb",
+   "model": "models/parts/engine_halo.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 0.6, 0],
      "direction": [0, 1, 0],
-     "size_m": 1.524
+     "size_m": 1.6
     }
    ],
-   "provenance": "engine published: engine data sheet or encyclopedia figures, read through search summaries; mass 8.2 kg commonly quoted figure, not checked against a source this time",
-   "engine": "nstar",
+   "provenance": "SUPERIOR's own design",
+   "engine": "halo",
    "overhang_m": 0.12,
    "clear_m": [-0.12, 0.0],
    "outline_m": [
-    [0.0, 0.762],
-    [0.6, 0.762]
+    [0.0, 0.8],
+    [0.6, 0.8]
    ],
-   "interior": "models/interior/engine_nstar.glb"
+   "interior": "models/interior/engine_halo.glb"
   },
   {
-   "id": "wing_x15",
-   "display": "X-15 wing",
-   "family": "Gemini, Agena and Centaur",
+   "id": "wing_dart",
+   "display": "Dart wing",
+   "family": "Tandem and upper stages",
    "category": "wings",
-   "length_m": 3.1,
-   "diameter_m": 1.524,
+   "length_m": 3.0,
+   "diameter_m": 1.6,
    "made_of": [
     {
      "what": "skins",
      "material": "nickel_alloy",
-     "volume_m3": 0.02476,
+     "volume_m3": 0.022425,
      "at_m": 1.2
     },
     {
      "what": "titanium spars",
      "material": "titanium",
-     "volume_m3": 0.042854,
+     "volume_m3": 0.038812,
      "at_m": 1.2
     }
    ],
-   "model": "models/parts/wing_x15.glb",
+   "model": "models/parts/wing_dart.glb",
    "attach_nodes": [
     {
      "id": "surface",
-     "position_m": [0.762, 0, 0],
+     "position_m": [0.8, 0, 0],
      "direction": [-1, 0, 0],
      "size_m": 0
     }
    ],
-   "provenance": "span 6.8 m commonly quoted figure, not checked against a source this time; planform estimated",
+   "provenance": "SUPERIOR's own design",
    "fins": {
     "count": 2,
-    "root_chord_m": 3.1,
-    "tip_chord_m": 0.62,
-    "span_m": 2.56,
-    "sweep_length_m": 1.2,
+    "root_chord_m": 3.0,
+    "tip_chord_m": 0.75,
+    "span_m": 2.3,
+    "sweep_length_m": 1.5,
     "thickness_m": 0.18,
     "planar": true
    }
   },
   {
-   "id": "rcs_apollo",
-   "display": "R-4D thruster ring",
-   "family": "Saturn V and Apollo",
+   "id": "rcs_meridian",
+   "display": "Steering thruster ring",
+   "family": "Meridian, moon rocket",
    "category": "rcs",
    "length_m": 1.2,
-   "diameter_m": 3.91,
+   "diameter_m": 4.2,
    "made_of": [
     {
      "what": "ring",
      "material": "aluminum_7075",
-     "volume_m3": 0.01533,
+     "volume_m3": 0.016467,
      "at_m": 0.6
     },
     {
@@ -5040,412 +5275,412 @@
      "at_m": 0.6
     }
    ],
-   "model": "models/parts/rcs_apollo.glb",
+   "model": "models/parts/rcs_meridian.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 1.2, 0],
      "direction": [0, 1, 0],
-     "size_m": 3.91
+     "size_m": 4.2
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 3.91
+     "size_m": 4.2
     }
    ],
-   "provenance": "16 thrusters of 490 N, 3.4 kg each: commonly quoted figure, not checked against a source this time",
+   "provenance": "SUPERIOR's own design",
    "thrusters": {
     "count": 16,
     "thrust_N": 490,
-    "kind": "R-4D",
-    "provenance": "commonly quoted figure, not checked against a source this time"
+    "kind": "490 N steering thruster",
+    "provenance": "SUPERIOR's own design"
    },
    "outline_m": [
-    [0.0, 1.955],
-    [1.2, 1.955]
+    [0.0, 2.1],
+    [1.2, 2.1]
    ]
   },
   {
-   "id": "adapter_152_178",
-   "display": "Adapter 1.52 to 1.78 m",
+   "id": "adapter_160_200",
+   "display": "Adapter 1.6 to 2.0 m",
    "family": "Adapters",
    "category": "structure",
    "length_m": 2.6,
-   "diameter_m": 1.78,
+   "diameter_m": 2.0,
    "made_of": [
     {
      "what": "skin",
      "material": "aluminum_7075",
-     "volume_m3": 0.014051,
+     "volume_m3": 0.015336,
      "at_m": 1.3
     }
    ],
-   "model": "models/parts/adapter_152_178.glb",
+   "model": "models/parts/adapter_160_200.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 2.6, 0],
      "direction": [0, 1, 0],
-     "size_m": 1.524
+     "size_m": 1.6
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 1.78
+     "size_m": 2.0
     }
    ],
-   "provenance": "estimated: sized for its load",
+   "provenance": "SUPERIOR's own design",
    "separates": true,
    "outline_m": [
-    [0.0, 0.762],
-    [2.6, 0.89]
+    [0.0, 0.8],
+    [2.6, 1.0]
    ],
-   "interior": "models/interior/adapter_152_178.glb"
+   "interior": "models/interior/adapter_160_200.glb"
   },
   {
-   "id": "adapter_178_305",
-   "display": "Adapter 1.78 to 3.05 m",
+   "id": "adapter_200_320",
+   "display": "Adapter 2.0 to 3.2 m",
    "family": "Adapters",
    "category": "structure",
    "length_m": 2.2,
-   "diameter_m": 3.05,
+   "diameter_m": 3.2,
    "made_of": [
     {
      "what": "skin",
      "material": "aluminum_7075",
-     "volume_m3": 0.026173,
+     "volume_m3": 0.024975,
      "at_m": 1.1
     }
    ],
-   "model": "models/parts/adapter_178_305.glb",
+   "model": "models/parts/adapter_200_320.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 2.2, 0],
      "direction": [0, 1, 0],
-     "size_m": 1.78
+     "size_m": 2.0
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 3.05
+     "size_m": 3.2
     }
    ],
-   "provenance": "estimated: sized for its load",
+   "provenance": "SUPERIOR's own design",
    "separates": true,
    "outline_m": [
-    [0.0, 0.89],
-    [2.2, 1.525]
+    [0.0, 1.0],
+    [2.2, 1.6]
    ],
-   "interior": "models/interior/adapter_178_305.glb"
+   "interior": "models/interior/adapter_200_320.glb"
   },
   {
-   "id": "adapter_152_305",
-   "display": "Adapter 1.52 to 3.05 m",
+   "id": "adapter_160_320",
+   "display": "Adapter 1.6 to 3.2 m",
    "family": "Adapters",
    "category": "structure",
    "length_m": 2.6,
-   "diameter_m": 3.05,
+   "diameter_m": 3.2,
    "made_of": [
     {
      "what": "skin",
      "material": "aluminum_7075",
-     "volume_m3": 0.020554,
+     "volume_m3": 0.021331,
      "at_m": 1.3
     }
    ],
-   "model": "models/parts/adapter_152_305.glb",
+   "model": "models/parts/adapter_160_320.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 2.6, 0],
      "direction": [0, 1, 0],
-     "size_m": 1.524
+     "size_m": 1.6
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 3.05
+     "size_m": 3.2
     }
    ],
-   "provenance": "estimated: sized for its load",
+   "provenance": "SUPERIOR's own design",
    "separates": true,
    "outline_m": [
-    [0.0, 0.762],
-    [2.6, 1.525]
+    [0.0, 0.8],
+    [2.6, 1.6]
    ],
-   "interior": "models/interior/adapter_152_305.glb"
+   "interior": "models/interior/adapter_160_320.glb"
   },
   {
-   "id": "adapter_305_371",
-   "display": "Adapter 3.05 to 3.71 m",
+   "id": "adapter_320_390",
+   "display": "Adapter 3.2 to 3.9 m",
    "family": "Adapters",
    "category": "structure",
    "length_m": 4.4,
-   "diameter_m": 3.71,
+   "diameter_m": 3.9,
    "made_of": [
     {
      "what": "skin",
      "material": "aluminum_7075",
-     "volume_m3": 0.10985,
+     "volume_m3": 0.11001,
      "at_m": 2.2
     }
    ],
-   "model": "models/parts/adapter_305_371.glb",
+   "model": "models/parts/adapter_320_390.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 4.4, 0],
      "direction": [0, 1, 0],
-     "size_m": 3.05
+     "size_m": 3.2
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 3.71
+     "size_m": 3.9
     }
    ],
-   "provenance": "estimated: sized for its load",
+   "provenance": "SUPERIOR's own design",
    "separates": true,
    "outline_m": [
-    [0.0, 1.525],
-    [4.4, 1.855]
+    [0.0, 1.6],
+    [4.4, 1.95]
    ],
-   "interior": "models/interior/adapter_305_371.glb"
+   "interior": "models/interior/adapter_320_390.glb"
   },
   {
-   "id": "adapter_305_305",
-   "display": "Adapter 3.05 to 3.05 m",
+   "id": "adapter_320_320",
+   "display": "Adapter 3.2 to 3.2 m",
    "family": "Adapters",
    "category": "structure",
    "length_m": 1.2,
-   "diameter_m": 3.05,
+   "diameter_m": 3.2,
    "made_of": [
     {
      "what": "skin",
      "material": "aluminum_7075",
-     "volume_m3": 0.011958,
+     "volume_m3": 0.012546,
      "at_m": 0.6
     }
    ],
-   "model": "models/parts/adapter_305_305.glb",
+   "model": "models/parts/adapter_320_320.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 1.2, 0],
      "direction": [0, 1, 0],
-     "size_m": 3.05
+     "size_m": 3.2
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 3.05
+     "size_m": 3.2
     }
    ],
-   "provenance": "estimated: sized for its load",
+   "provenance": "SUPERIOR's own design",
    "separates": true,
    "outline_m": [
-    [0.0, 1.525],
-    [1.2, 1.525]
+    [0.0, 1.6],
+    [1.2, 1.6]
    ],
-   "interior": "models/interior/adapter_305_305.glb"
+   "interior": "models/interior/adapter_320_320.glb"
   },
   {
-   "id": "adapter_305_391",
-   "display": "Adapter 3.05 to 3.91 m",
+   "id": "adapter_320_420",
+   "display": "Adapter 3.2 to 4.2 m",
    "family": "Adapters",
    "category": "structure",
    "length_m": 4.4,
-   "diameter_m": 3.91,
+   "diameter_m": 4.2,
    "made_of": [
     {
      "what": "skin",
      "material": "aluminum_7075",
-     "volume_m3": 0.084994,
+     "volume_m3": 0.086274,
      "at_m": 2.2
     }
    ],
-   "model": "models/parts/adapter_305_391.glb",
+   "model": "models/parts/adapter_320_420.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 4.4, 0],
      "direction": [0, 1, 0],
-     "size_m": 3.05
+     "size_m": 3.2
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 3.91
+     "size_m": 4.2
     }
    ],
-   "provenance": "estimated: sized for its load",
+   "provenance": "SUPERIOR's own design",
    "separates": true,
    "outline_m": [
-    [0.0, 1.525],
-    [4.4, 1.955]
+    [0.0, 1.6],
+    [4.4, 2.1]
    ],
-   "interior": "models/interior/adapter_305_391.glb"
+   "interior": "models/interior/adapter_320_420.glb"
   },
   {
-   "id": "adapter_391_371",
-   "display": "Adapter 3.91 to 3.71 m",
+   "id": "adapter_420_390",
+   "display": "Adapter 4.2 to 3.9 m",
    "family": "Adapters",
    "category": "structure",
    "length_m": 4.0,
-   "diameter_m": 3.71,
+   "diameter_m": 3.9,
    "made_of": [
     {
      "what": "skin",
      "material": "aluminum_7075",
-     "volume_m3": 0.13847,
+     "volume_m3": 0.14008,
      "at_m": 2.0
     }
    ],
-   "model": "models/parts/adapter_391_371.glb",
+   "model": "models/parts/adapter_420_390.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 4.0, 0],
      "direction": [0, 1, 0],
-     "size_m": 3.91
+     "size_m": 4.2
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 3.71
+     "size_m": 3.9
     }
    ],
-   "provenance": "estimated: sized for its load",
+   "provenance": "SUPERIOR's own design",
    "separates": true,
    "outline_m": [
-    [0.0, 1.955],
-    [4.0, 1.855]
+    [0.0, 2.1],
+    [4.0, 1.95]
    ],
-   "interior": "models/interior/adapter_391_371.glb"
+   "interior": "models/interior/adapter_420_390.glb"
   },
   {
-   "id": "adapter_305_660",
-   "display": "Adapter 3.05 to 6.6 m",
+   "id": "adapter_320_700",
+   "display": "Adapter 3.2 to 7.0 m",
    "family": "Adapters",
    "category": "structure",
    "length_m": 5.0,
-   "diameter_m": 6.6,
+   "diameter_m": 7.0,
    "made_of": [
     {
      "what": "skin",
      "material": "aluminum_7075",
-     "volume_m3": 0.18857,
+     "volume_m3": 0.19152,
      "at_m": 2.5
     }
    ],
-   "model": "models/parts/adapter_305_660.glb",
+   "model": "models/parts/adapter_320_700.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 5.0, 0],
      "direction": [0, 1, 0],
-     "size_m": 3.05
+     "size_m": 3.2
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 6.6
+     "size_m": 7.0
     }
    ],
-   "provenance": "estimated: sized for its load",
+   "provenance": "SUPERIOR's own design",
    "separates": true,
    "outline_m": [
-    [0.0, 1.525],
-    [5.0, 3.3]
+    [0.0, 1.6],
+    [5.0, 3.5]
    ],
-   "interior": "models/interior/adapter_305_660.glb"
+   "interior": "models/interior/adapter_320_700.glb"
   },
   {
-   "id": "adapter_660_841",
-   "display": "Adapter 6.6 to 8.4 m",
+   "id": "adapter_700_880",
+   "display": "Adapter 7.0 to 8.8 m",
    "family": "Adapters",
    "category": "structure",
    "length_m": 5.0,
-   "diameter_m": 8.41,
+   "diameter_m": 8.8,
    "made_of": [
     {
      "what": "skin",
      "material": "aluminum_7075",
-     "volume_m3": 0.51924,
+     "volume_m3": 0.51524,
      "at_m": 2.5
     }
    ],
-   "model": "models/parts/adapter_660_841.glb",
+   "model": "models/parts/adapter_700_880.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 5.0, 0],
      "direction": [0, 1, 0],
-     "size_m": 6.6
+     "size_m": 7.0
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 8.41
+     "size_m": 8.8
     }
    ],
-   "provenance": "estimated: sized for its load",
+   "provenance": "SUPERIOR's own design",
    "separates": true,
    "outline_m": [
-    [0.0, 3.3],
-    [5.0, 4.205]
+    [0.0, 3.5],
+    [5.0, 4.4]
    ],
-   "interior": "models/interior/adapter_660_841.glb"
+   "interior": "models/interior/adapter_700_880.glb"
   },
   {
-   "id": "adapter_660_371",
-   "display": "Adapter 6.6 to 3.71 m",
+   "id": "adapter_700_390",
+   "display": "Adapter 7.0 to 3.9 m",
    "family": "Adapters",
    "category": "structure",
    "length_m": 5.0,
-   "diameter_m": 3.71,
+   "diameter_m": 3.9,
    "made_of": [
     {
      "what": "skin",
      "material": "aluminum_7075",
-     "volume_m3": 0.64988,
+     "volume_m3": 0.65738,
      "at_m": 2.5
     }
    ],
-   "model": "models/parts/adapter_660_371.glb",
+   "model": "models/parts/adapter_700_390.glb",
    "attach_nodes": [
     {
      "id": "top",
      "position_m": [0, 5.0, 0],
      "direction": [0, 1, 0],
-     "size_m": 6.6
+     "size_m": 7.0
     },
     {
      "id": "bottom",
      "position_m": [0, 0, 0],
      "direction": [0, -1, 0],
-     "size_m": 3.71
+     "size_m": 3.9
     }
    ],
-   "provenance": "estimated: sized for its load",
+   "provenance": "SUPERIOR's own design",
    "separates": true,
    "outline_m": [
-    [0.0, 3.3],
-    [5.0, 1.855]
+    [0.0, 3.5],
+    [5.0, 1.95]
    ],
-   "interior": "models/interior/adapter_660_371.glb"
+   "interior": "models/interior/adapter_700_390.glb"
   }
  ]
 }

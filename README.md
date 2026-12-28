@@ -1,69 +1,95 @@
 # SUPERIOR
-Superior is a simulation software for testing out space related technologies and ideas.
 
-Build a rocket from parts, fly it in a realistic simulation, improve it and share it.
-Or fly a four-fan drone with a PS4 controller.
-Virtual designs only: not a tool for designing real hardware.
+A 3D build-a-rocket simulator that runs in the browser. Build a rocket from parts, or draw your own parts, plan its path, launch it, and
+see why it flew as it did.
 
-![Starter rockets](docs/previews/builds.jpg)
+A game and simulator for play and learning with virtual designs. It is not a tool for designing real hardware.
 
-| Read | For |
-|---|---|
-| [SUPERIOR.md](SUPERIOR.md) | Goal, decisions, development order |
-| [TRACKING.md](TRACKING.md) | Status, accuracy checks, known issues |
-| [docs/TECH_STACK.md](docs/TECH_STACK.md) | Stack and how the physics step works |
-| [docs/SOURCES.md](docs/SOURCES.md) | Where every number comes from |
-| [assets/README.md](assets/README.md) | Asset conventions and the build file format |
+![The four small ready-made rockets](docs/previews/builds.jpg)
 
-## Commands
-Rebuild and test the assets (Python 3 with `numpy`, `pillow`, `pytest`):
+## Play
+Take `SUPERIOR.html` out of the release zip and double-click it. It needs a browser with WebGL 2 and nothing else.
+First flight, controls and saving are in [HOW TO PLAY.txt](app/release/HOW%20TO%20PLAY.txt).
+To build your own rocket, follow [Your first rocket](docs/FIRST_ROCKET.md).
+
+## Build from source
+You need Node 22.18 or newer, and Rust with the browser target:
 
 ```bash
-python3 tools/assetgen/build.py
+rustup target add wasm32-unknown-unknown
 ```
 
-```bash
-python3 -m pytest -q
-```
-
-Test the simulation core (Rust):
-
-```bash
-cargo test
-```
-
-Run the game (Node, and Rust with the `wasm32-unknown-unknown` target):
+Run the game. This also compiles the flight core, and prints the address to open:
 
 ```bash
 cd app && npm install && npm run dev
 ```
 
-Fly the reference rockets and compare them with their sources:
+Make the single file for players, `app/release/out/SUPERIOR.zip`:
 
 ```bash
-cargo run --release --example compare
+npm run release
 ```
 
-Plan a path for one of the big rockets and fly it:
+Build it into `app/dist`, then look at the result. This build needs a web server, which the second command starts:
 
 ```bash
-cargo run --release --example fly -- saturn_v 72.058 orbit 185000 4.0
+npm run build
+npx vite preview
 ```
 
-Compare our weights with the real ones:
+Check it. From `app/`:
 
 ```bash
-python3 tools/assetgen/compare_weights.py
+npm run check
+npm test
 ```
 
-Check that the browser and native builds agree bit for bit (needs the `wasm32-unknown-unknown` target and Node):
+From the root of the repository, the flight core, and that browser and native builds agree bit for bit:
 
 ```bash
+cargo test
 node core/check-wasm.mjs
 ```
 
-Validate and render the models (Node; the first run may also need `npx playwright install chromium`):
+Rebuild and test the parts, models and data (Python 3 with `numpy`, `pillow` and `pytest`):
 
 ```bash
-cd tools/preview && npm install && npm run validate && npm run render
+python3 tools/assetgen/build.py
+python3 -m pytest -q
 ```
+
+Fly without the window, from `app/`. It takes a design saved as text, an OpenRocket file or the name of a ready-made rocket. Without a
+design it lists its options:
+
+```bash
+node tools/fly.mjs two_step --csv flight.csv
+```
+
+## What is where
+| Folder | Holds |
+|---|---|
+| `core/` | Flight simulation in Rust |
+| `bridge/` | Calls from the game to the core |
+| `app/` | The game: TypeScript, Three.js, Vite |
+| `assets/` | Parts, rockets, models, launch sites and other data. See [assets/README.md](assets/README.md) |
+| `tools/` | Python and Node tools that make and check the assets |
+| `tests/` | Tests of the assets |
+| `docs/` | Methods, sources and plans |
+| `dev/` | Comparisons with other programs and measured rockets. Not part of the game |
+
+[SUPERIOR.md](SUPERIOR.md) has the goal and the decisions, [TRACKING.md](TRACKING.md) the status, and
+[docs/TECH_STACK.md](docs/TECH_STACK.md) the reasons for the tools.
+
+## How the physics was checked
+The world comes first, without a rocket: gravity, orbits, falling and spinning bodies and the air are compared with textbook answers and
+published tables. Rockets are flown after that, and nothing is adjusted to make a result match.
+
+- [Results and known faults](TRACKING.md#world-physics-checks-no-rocket-involved): our number beside the expected one.
+- [Methods](docs/METHODS.md): every formula, who published it, and the limits we know of.
+- [Sources](docs/SOURCES.md): where the numbers come from, and which of them are estimates.
+
+It is not exact. For example, drag comes out up to 35% too high near the speed of sound, and hot parts keep their strength.
+
+## Licence
+[Apache License 2.0](LICENSE). Data and pictures from others keep their own terms, listed in [docs/SOURCES.md](docs/SOURCES.md).

@@ -20,10 +20,10 @@ export class Pictures {
   /** Fills the image as soon as someone can see it. */
   show(img: HTMLImageElement, p: Part) { this.wanted.set(img, p); this.watch.observe(img); }
   private async fill(img: HTMLImageElement) {
-    const p = this.wanted.get(img)!; let made = this.made.get(p.id);
+    const p = this.wanted.get(img)!; let made = this.made.get(p.model);
     // One after another, with a pause for the main picture in between.
-    if (!made) { made = this.last.then(() => new Promise(r => setTimeout(r, 12))).then(() => this.draw(p)); this.made.set(p.id, made); this.last = made.catch(() => {}); }
-    try { img.src = await made; img.classList.add('on'); } catch { this.made.delete(p.id); }
+    if (!made) { made = this.last.then(() => new Promise(r => setTimeout(r, 12))).then(() => this.draw(p)); this.made.set(p.model, made); this.last = made.catch(() => {}); }
+    try { img.src = await made; img.classList.add('on'); } catch { this.made.delete(p.model); }
   }
   private async draw(p: Part): Promise<string> {
     const m = await model(p.model), r = this.renderer, turn = new THREE.Group(); turn.add(m);

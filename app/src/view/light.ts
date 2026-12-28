@@ -20,10 +20,14 @@ export function savedTime(): TimeOfDay { try { const t = localStorage.getItem(KE
 export function saveTime(t: TimeOfDay) { try { localStorage.setItem(KEY, t); } catch { /* not allowed here */ } }
 
 /** Towards the sun (x east, y up, z south) by sun time, on a day when day and night are equally long. */
-export function sunAt(latitude_deg: number, t: TimeOfDay): V3 {
-  const a = latitude_deg * Math.PI / 180, h = (hour[t] - 12) * Math.PI / 12;
+export function sunAt(latitude_deg: number, t: TimeOfDay, low = false): V3 {
+  // The cliff coast is seen in the early, slanting light off the sea unless the player chooses another time.
+  const a = latitude_deg * Math.PI / 180, h = ((low && t === 'morning' ? 7.5 : hour[t]) - 12) * Math.PI / 12;
   return unit(v(-Math.sin(h), Math.cos(a) * Math.cos(h), Math.sin(a) * Math.cos(h)));
 }
+
+/** Where on Earth the Sun stands highest at that time of day. It says how the whole sky is turned. */
+export const sunLongitude = (longitude_deg: number, t: TimeOfDay, low = false) => longitude_deg - ((low && t === 'morning' ? 7.5 : hour[t]) - 12) * 15;
 
 function airmass(mu: number) { const deg = Math.acos(clamp(mu, -0.05, 1)) * 180 / Math.PI; return 1 / (Math.max(mu, 0) + 0.15 * Math.max(93.9 - deg, 0.4) ** -1.253); }
 /** The share of sunlight left at a height, red, green and blue. `mu` is the sine of the sun's height in the sky. */
@@ -60,7 +64,7 @@ vec3 haze_(vec3 col, vec3 way) {
   vec3 br = vec3(5.8e-6, 13.5e-6, 33.1e-6) * much.x, all = br + 5.0e-6 * much.y, T = exp(-all);
   vec3 S = uAirSun * (br * .0597 * (1.0 + cs * cs) + 5.0e-6 * much.y * .0597 * .3759 * (1.0 + cs * cs) / pow(1.6241 - 1.58 * cs, 1.5) / .5) + br * uAirDim;
   col = col * T + S * (1.0 - T) / max(all, vec3(1e-7));
-  return uVol > .5 || uMist > 0.0 ? veil_(col, way, uAirTo, uAirSun) : col;
+  return uVol > .5 || uMist > 0.0 || uMurk > 0.0 ? veil_(col, way, uAirTo, uAirSun) : col;
 }
 `;
 
@@ -79,7 +83,7 @@ export function lightAt(h: number, mu: number): Light {
   const sun = sunlight(h, mu).map(x => x * SUN) as RGB, sky = skylight(h, mu), s = bright(sun), k = bright(sky), level = s * Math.max(mu, 0);
   // Eyes and cameras open up when it gets darker, but not all the way: an evening still looks darker than noon.
   const seen = s * (0.35 + 0.4 * Math.max(mu, 0)) + k;
-  return { sun, sky, share: level / Math.max(level + k, 1e-6), exposure: clamp(0.33 * (12.8 / Math.max(seen, 0.01)) ** 0.9, 0.2, 2), white: sun.map((x, i) => (x * 0.6 + sky[i]!) / Math.PI) as RGB };
+  return { sun, sky, share: level / Math.max(level + k, 1e-6), exposure: clamp(0.33 * (12.8 / Math.max(seen, 0.01)) ** 0.9 * (1 - 0.42 * smooth(2e4, 1.2e5, h)), 0.2, 2), white: sun.map((x, i) => (x * 0.6 + sky[i]!) / Math.PI) as RGB };
 }
 /** What to lay over a picture that is already finished, so that this share of its light is gone. */
 export const veil = (share: number) => 1 - Math.max(1 - share, 0) ** (1 / 2.2);
