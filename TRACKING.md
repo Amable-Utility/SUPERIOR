@@ -244,3 +244,10 @@ Folded legs moving the balance point, choice of time step, better search for ste
   **To do:** laying the three sites out as launch places (roads, tank yards, masts, trench), from satellite pictures of real ones.
 - **2026-12-28** Kauaʻi is laid out as a launch place (`view/base.ts`): roads, cleared ground, soot and ponds marked on the land; masts, water tower, tank yards, compound and fence on it; the pad as a raised mound down to the yard.
 - **2026-12-28** Alvord and Wadi Rum are laid out as launch places too, with their own plants, rocks and air.
+- **2026-12-28** **UI reworked** after a mission-control picture, taking only its quiet parts: a line of the flight with its phases, height and speed under it
+  (dashed = the same launch flown ahead in the core), readings at the left, a map at the right, and a ring on the ground under a rocket landing on its engine
+  (`screens/timeline.ts`, `view/landing.ts`). "Air and balance" no longer fails on rockets with landing legs.
+- **2026-12-28** **The three real sites are laid out as launch places** (`view/base.ts`, `terra.ts`, `flora.ts`), with darker trees, dark corners, faint sun shafts, sheen and a
+  new splash (`view/post.ts`, docs/GRAPHICS.md). **Known faults:** kit casts no shadow on the measured ground, the apron is plain at eye level, boulders are smooth
+  close up, tower legs stand partly in the big mound, and the cliff coast needs 216 draws from the ground (limit 200).
+- **2026-12-28** **Known fault:** the g the crew feels reads 0 on the pad and near 0 under a parachute; at rest it should read 1.
