@@ -114,6 +114,8 @@ float sunlit_(vec3 from, vec3 dir, vec3 sun, float sinSun, float first, float pi
       if (was[k] > 1e8) was[k] = band_(k, from, w, uSize[k] * .004);
       rise += band_(k, at, w, uSize[k] * .004) - was[k];
     }
+    // What has been levelled away casts no shadow.
+    rise *= 1.0 - uFlat * (1.0 - smoothstep(14.0, 42.0, length(vAt - uSub)));
     open = min(open, clamp((over - rise) / (t * .025) + .5, 0.0, 1.0)); t *= ratio;
   }
   return open;
@@ -127,13 +129,14 @@ void main() {
     for (int i = 0; i < 2; i++) { vec3 w = planes_(6, dir); float h = band_(6, from, w, pixel) + band_(7, from, planes_(7, dir), pixel);
       from = vFrom + (dBody - dir * dot(dBody, dir)) / max(-dot(dBody, dir), .25) * -h * (1.0 - smoothstep(20.0, 40.0, far)); }
   }
-  vec3 slope = rise_(dir, measured_(dir, pixel)); float pale = 0.0;
+  vec3 slope = rise_(dir, measured_(dir, pixel)) * flat_; float pale = 0.0;
   for (int k = 0; k < ${BANDS}; k++) {
     // Sizes too fine for this pixel fade out before they would shimmer.
     float seen = 1.0 - smoothstep(.035, .12, pixel / uSize[k]); if (seen <= 0.0) break;
-    vec4 s = slopes_(k, from, planes_(k, dir), dx, dy) * seen; slope += s.xyz * (k < ${CRATERED} ? 1.0 : .8); pale += s.w * (k < ${CRATERED} ? (k < 2 ? .35 : .55) : .3);
+    vec4 s = slopes_(k, from, planes_(k, dir), dx, dy) * seen; // Under the craft the land is level, but it is still soil.
+    slope += s.xyz * (k < ${CRATERED} ? flat_ : .8); pale += s.w * (k < ${CRATERED} ? (k < 2 ? .35 : .55) : .3);
   }
-  vec3 n = normalize(dir - (slope - dir * dot(slope, dir)) * flat_);
+  vec3 n = normalize(dir - (slope - dir * dot(slope, dir)));
   // How light or dark the ground is here.
   float tone = shade_(dir, pixel);
   tone *= clamp(1.0 + pale * .55, .7, 1.8);
