@@ -360,8 +360,8 @@ export class View {
     this.moonSide = atMoon;
     const round = (yaw: number, pitch: number) => add(add(scale(east, Math.sin(yaw) * Math.cos(pitch)), south, Math.cos(yaw) * Math.cos(pitch)), over, Math.sin(pitch));
     // Low over the ground, take the ring below into the picture.
-    this.low += ((this.mode === 'chase' ? this.aid.room : 0) - this.low) * 0.03; if (this.low > 0.05) target = add(target, over, -this.low * 0.36);
-    let eye = add(target, round(this.yaw, this.pitch), this.dist + (this.mode === 'chase' ? this.canopy * 1.8 + this.low * 1.8 : 0)), fov = FOV, camUp = over, near = Math.max(0.05, this.dist * 0.02);
+    this.low += ((this.mode === 'chase' ? this.aid.room : 0) - this.low) * 0.06; if (this.low > 0.05) target = add(target, over, -this.low * 0.45);
+    let eye = add(target, round(this.yaw, this.pitch), this.dist + (this.mode === 'chase' ? this.canopy * 1.8 + this.low * 2.4 : 0)), fov = FOV, camUp = over, near = Math.max(0.05, this.dist * 0.02);
     if (m && b && l && this.mode === 'ground') {
       const far = Math.max(70, l.length_m * 4.2);
       eye = add(v(Math.sin(this.yaw) * far, groundY + 2.2, Math.cos(this.yaw) * far), v());
@@ -432,10 +432,10 @@ export class View {
     return true;
   }
 
-  /** The ring on the ground below a rocket that comes down on its engine. */
+  /** The ring on the ground below a rocket that comes down on its engine. On the Earth it lies as high as the concrete round the pad. */
   private guide(b: BodyPose | undefined, l: Layout | null, o: V3, moon: V3 | null, up: V3, east: V3, south: V3, groundY: number, w: number, h: number) {
     const m = this.moment; if (!m || !b || !l || !this.descends || b.landing || this.flyer) { this.aid.hide(); return; }
-    const R = moon ? 1_737_400 : EARTH_R, p = b.position, flat = (x: number, z: number) => groundY + this.drawn(x, z) - (x * x + z * z) / (2 * R);
+    const R = moon ? 1_737_400 : EARTH_R, p = b.position, flat = (x: number, z: number) => groundY + 0.36 + this.drawn(x, z) - (x * x + z * z) / (2 * R);
     const under = moon ? add(moon, up, R + this.space.ground(sub(p, moon))) : v(p.x, flat(p.x, p.z), p.z);
     const high = moon ? (a: number, c: number) => { const d = add(add(sub(under, moon), east, a), south, c); return R + this.space.ground(d) - len(d); } : (a: number, c: number) => flat(p.x + east.x * a + south.x * c, p.z + east.z * a + south.z * c) - under.y;
     this.aid.show(sub(under, o), up, east, south, Math.max(0, dot(sub(p, under), up)), l.stages[b.stages[0]]!.top_m - l.stages[b.stages[1] - 1]!.bottom_m, this.clock, high, this.camera, w, h);

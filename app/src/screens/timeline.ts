@@ -142,8 +142,8 @@ export function timeline(seek: (t: number) => void) {
     const height = (t: number, l: FlightLog) => { const i = l.samples.findIndex(s => s.t >= t), s = l.samples[i < 0 ? l.samples.length - 1 : i]; return s ? s.h / near[+s.moon]!.h : 0; };
     for (const m of marks) { const l = plan && !open ? plan : log; c.beginPath(); c.arc(X(m.t), Y(height(m.t, l)), 2.6, 0, 7); c.fillStyle = m.t <= shown ? v('--high') : v('--solid'); c.fill(); c.lineWidth = 1.2; c.strokeStyle = v('--high'); c.stroke(); }
     // When each phase begins, and the end.
-    c.fillStyle = v('--soft'); const last = clock(end, false), wl = c.measureText(last).width; free = 0;
-    map.time.slice(0, -1).forEach((t, i) => { const x = map.at[i]! * W, text = clock(t, false), w = c.measureText(text).width; if (x >= free && x + w < W - (open || plan ? wl + 8 : 0)) { c.fillText(text, x, H - 3); free = x + w + 8; } });
+    c.fillStyle = v('--soft'); const last = clock(end, false), hid = Math.min(X(shown), W - 44), wl = c.measureText(last).width; free = 0;
+    map.time.slice(0, -1).forEach((t, i) => { const x = map.at[i]! * W, text = clock(t, false), w = c.measureText(text).width; if (x >= free && (x > hid + 46 || x + w < hid) && x + w < W - (open || plan ? wl + 8 : 0)) { c.fillText(text, x, H - 3); free = x + w + 8; } });
     if ((open || plan) && X(shown) < W - 80) c.fillText(last, W - wl, H - 3);
     const m = !!log.samples.at(-1)?.moon, a = far(near[+m]!.h), b = `${num(near[+m]!.v)} m/s`; if (topH.textContent !== a) topH.textContent = a; if (topV.textContent !== b) topV.textContent = b;
   }

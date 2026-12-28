@@ -207,7 +207,7 @@ export function flyScreen(app: App, root: HTMLElement) {
     const thrust = a.bodies.reduce((s, x) => s + (x.engine_on ? 1 : 0), 0);
     sound.set(thrust && !paused ? store.facts.layout.diameter_m : 0, view.listener, Math.exp(-Math.max(view.moment.height_m, 0) / 7200), view.mode === 'onboard', view.ears.y);
     hear(t && !paused ? t.speed_m_s : 0, !!thrust && !paused);
-    line.now(shown); if (r) guide(r);
+    line.now(shown); if (r) guide(r, dt);
     if ((textClock += dt) > 0.1) { textClock = 0; moonWords(); otherWords(); if (roaming && performance.now() - lookedAt > 1000) { lookedAt = performance.now(); roundMoon(); }
       if (roaming && maps.open && state === 'fly' && performance.now() - mapAsked > 900) { mapAsked = performance.now(); void core.ahead('live', 9e5).then(a => { if (mine === visit) { mapped = !!a; drawMap(); map.set(a, near.bodies[0]!.engine_on); } }, () => {}); }
       if (roaming) burn.textContent = near.bodies[0]!.engine_on ? 'Stop' : 'Burn'; time.textContent = clock(shown); if (r) readout(near, r); tanks(near); tell(); }
@@ -217,12 +217,12 @@ export function flyScreen(app: App, root: HTMLElement) {
 
   let slowClock = 0, guided = 0;
   /** The ring on the ground, and the label beside it. */
-  function guide(r: Reading) {
+  function guide(r: Reading, dt: number) {
     const m = view.moment!, i = view.watch, b = m.bodies[i]; if (!b) return;
     view.descends = i ? b.engine_on && b.velocity.y < -1 : log.at(shown)?.name === 'Landing burn';
     const l = view.descends && view.mode !== 'lens' && !view.gazeAt ? view.aid.label : null, free = l && l.y < controls.offsetTop - 24 && l.x < innerWidth - 110; aid.hidden = !free; if (!l || !free) return;
     const at = `translate(${Math.round(l.x + 12)}px,${Math.round(l.y - 18)}px)`; if (at !== aidAt) { aidAt = at; aid.style.transform = at; } aid.style.opacity = l.strength.toFixed(2);
-    if (performance.now() - guided < 100 && !paused) return; guided = performance.now();
+    if ((guided += dt) < 0.1 && aidHigh.textContent) return; guided = 0;
     const down = Math.max(0, -(i ? b.velocity.y : r.climb_m_s)); aidHigh.textContent = far(Math.max(0, i ? b.position.y : above(r))); aidFast.textContent = `${num(down, 1)} m/s down`;
   }
   const inOrbit = () => store.design.program?.start?.at.endsWith('_orbit') ?? false;
@@ -298,7 +298,7 @@ export function flyScreen(app: App, root: HTMLElement) {
   }
 
   function fit() {
-    view.setInsets({ left: 0, right: 0, top: innerWidth <= 640 ? 110 : 40, bottom: (innerHeight - controls.getBoundingClientRect().top) * 0.9 }); }
+    view.setInsets({ left: 0, right: 0, top: innerWidth <= 640 ? 96 : 64, bottom: (innerHeight - controls.getBoundingClientRect().top) * 0.9 }); }
   return {
     enter() { ambience.on = sound.on; hear(0, false); ambience.start(); show(); fit(); cams.set('chase'); view.setMode('chase'); void ready().then(() => { fit(); if (view.mode === 'chase' && state === 'wait') view.setMode('chase'); }); },
     leave() { visit++; view.descends = false; aid.hidden = true; noGaze(); state = 'wait'; looks = []; view.moment = null; view.setLive(false); sound.set(0, 1, 0, false); ambience.stop(); view.mode = 'orbit'; },

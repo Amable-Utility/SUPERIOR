@@ -27,7 +27,7 @@ export class LandingAid {
   }
   /** `below`: the ground under the rocket. `ground`: how high it lies there at metres along `east` and `south`. All as the camera sees it. */
   show(below: V3, up: V3, east: V3, south: V3, height_m: number, long_m: number, clock: number, ground: (east_m: number, south_m: number) => number, cam: THREE.PerspectiveCamera, w: number, h: number) {
-    const strength = smooth(1000, 650, height_m), wide = Math.max(long_m * 1.6, height_m * 0.3); this.label = null; this.room = height_m * smooth(long_m * 4.5, long_m * 2.5, height_m);
+    const strength = smooth(1000, 650, height_m), wide = Math.max(long_m * 1.6, height_m * 0.3); this.label = null; this.room = height_m * smooth(long_m * 8, long_m * 3.5, height_m);
     this.mesh.visible = strength > 0.01; if (!this.mesh.visible) return;
     // The shape of the ground is asked for a few times a second.
     if (Math.abs(clock - this.asked) > 0.12 || Math.abs(wide / this.wide - 1) > 0.2) {
