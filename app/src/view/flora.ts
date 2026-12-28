@@ -4,6 +4,7 @@ import { dice, type Spot } from '../field.ts';
 import { bud, canopy, lobed } from './canopy.ts';
 import { chart, meadow } from './grass.ts';
 import { Cards, Crowd, crown, material, sprigMaterial, sprigs, tree } from './plants.ts';
+import { RING_M, kit } from './base.ts';
 import type { Terra } from './terra.ts';
 import { MOUNDS } from '../ground.ts';
 import { skin } from './surface.ts';
@@ -22,26 +23,32 @@ function ironwood(level: number): THREE.BufferGeometry {
 }
 
 /** The pad and what is round it stay clear. */
-const taken = (x: number, z: number) => Math.abs(x) < 98 && Math.abs(z) < 90 || Math.hypot(x - 620, z - 260) < 75;
+const taken = (x: number, z: number) => Math.hypot(x, z) < RING_M || Math.hypot(x - 620, z - 260) < 75 || Math.hypot(x - 345, z + 232) < 85;
+const onMarks = ([road, earth, , low]: number[]) => road! > 0.2 || earth! > 0.35 || low! > 0.7;
 
 export class Flora {
   readonly group = new THREE.Group();
+  /** What stands there that is made: seen from much further off than plants are. */
+  readonly base = new THREE.Group();
+  /** How long the rocket on the pad is, m: the masts stand over it. */
+  length = 30;
   private key = ''; private crowds: Crowd[] = []; private turf: THREE.Object3D[] = []; private last = p3(1e9, 0, 0); private lastZoom = 0; private detail = -1; private low = 0;
 
   private build(terra: Terra, low: number) {
-    this.group.clear(); this.crowds = []; this.turf = []; this.low = low; this.last.set(1e9, 0, 0);
+    this.group.clear(); this.base.clear(); this.crowds = []; this.turf = []; this.low = low; this.last.set(1e9, 0, 0);
     if (terra.place !== 0) return;
     const rnd = dice(907), g = this.group, pad = terra.heights!.mound ?? MOUNDS.big;
+    if (terra.heights!.mound) this.base.add(kit(terra, pad === MOUNDS.big ? 'big' : pad === MOUNDS.mid ? 'mid' : 'small', this.length, low));
     const slope = (x: number, z: number) => Math.hypot(terra.at(x + 12, z) - terra.at(x - 12, z), terra.at(x, z + 12) - terra.at(x, z - 12)) / 24;
     const palms: Spot[] = [], broad: Spot[] = [], iron: Spot[] = [], scrub: Spot[] = [];
     const spot = (x: number, z: number, size: number): Spot => ({ x, z, turn: rnd() * 6.3, size, y: terra.at(x, z) });
     // Groups: a middle chosen by what the ground is like there, and a few plants about it.
     const groups = (count: number, reach: number, like: (x: number, z: number, look: ReturnType<Terra['look']>) => boolean, each: number, wide: number, put: (x: number, z: number) => void) => {
       for (let tries = 0, made = 0; tries < count * 40 && made < count; tries++) {
-        const a = rnd() * 6.283, d = 95 + rnd() ** 1.6 * reach, x = Math.cos(a) * d, z = Math.sin(a) * d, l = terra.look(x, z);
-        if (taken(x, z) || l.shore > -28 || !like(x, z, l)) continue;
+        const a = rnd() * 6.283, d = RING_M + rnd() ** 1.6 * reach, x = Math.cos(a) * d, z = Math.sin(a) * d, l = terra.look(x, z);
+        if (taken(x, z) || onMarks(terra.marked(x, z)) || l.shore > -28 || !like(x, z, l)) continue;
         made++;
-        for (let i = 0; i < each * (0.5 + rnd()); i++) { const px = x + (rnd() - 0.5) * wide, pz = z + (rnd() - 0.5) * wide; if (!taken(px, pz) && terra.look(px, pz).shore < -28) put(px, pz); }
+        for (let i = 0; i < each * (0.5 + rnd()); i++) { const px = x + (rnd() - 0.5) * wide, pz = z + (rnd() - 0.5) * wide; if (!taken(px, pz) && !onMarks(terra.marked(px, pz)) && terra.look(px, pz).shore < -28) put(px, pz); }
       }
     };
     // Palms and broad trees in groups on the plain, more of them along the beach.
@@ -62,17 +69,18 @@ export class Flora {
     const bush = lobed([[0, 0.38, 0, 0.62, 0.5], [0.42, 0.28, 0.2, 0.4, 0.36], [-0.3, 0.26, -0.33, 0.42, 0.34]], 1.1, 9, true);
     this.crowds.push(new Crowd(g, null, [bush, bud(0, 0.75, 0.75, 1.1)], canopy(false, 0.03), scrub, low, [28, 420], true));
     // Tall grass about the camera, on flat ground that is neither beach nor pad.
-    const floor = (x: number, z: number) => Math.abs(x) < pad.x + pad.spread + 3 && Math.abs(z) < pad.z + pad.spread + 3 || terra.look(x, z).shore > -40 ? null : terra.at(x, z);
-    this.turf = meadow(false, low, floor, .92, chart(floor), terra.colour); g.add(...this.turf);
+    const floor = (x: number, z: number) => Math.abs(x) < pad.x + pad.spread + 3 && Math.abs(z) < pad.z + pad.spread + 3 || terra.look(x, z).shore > -40 || onMarks(terra.marked(x, z)) || terra.marked(x, z)[2] > 0.2 ? null : terra.at(x, z);
+    this.turf = meadow(false, low, floor, .8, chart(floor, (x, z) => terra.marked(x, z)[3] > 0.3 ? 0.7 : 1), terra.colour); g.add(...this.turf);
     // The measured ground takes no shadows, so casting them would only cost.
     g.traverse(o => { o.castShadow = false; });
   }
   /** `x, y, z`: the camera from the pad. `ground`: the height of the ground at the pad. */
   update(terra: Terra, origin: { x: number; y: number; z: number }, ground: number, x: number, y: number, z: number, zoom: number) {
-    const key = terra.heights ? `${terra.place} ${ground}` : '';
-    if (key !== this.key) { this.key = key; if (key) this.build(terra, ground); else { this.group.clear(); this.crowds = []; this.turf = []; } }
+    const key = terra.heights ? `${terra.place} ${ground} ${Math.round(this.length / 5)}` : '';
+    if (key !== this.key) { this.key = key; if (key) this.build(terra, ground); else { this.group.clear(); this.base.clear(); this.crowds = []; this.turf = []; } }
     this.group.position.set(-origin.x, -origin.y, -origin.z);
     const high = y - this.low - terra.at(x, z);
+    this.base.position.copy(this.group.position); this.base.visible = high < 9000;
     this.group.visible = high < 2500; for (const t of this.turf) t.visible = high < 40;
     const q = skin.uDetail.value;
     if (!this.group.visible || q === this.detail && Math.hypot(this.last.x - x, this.last.y - y, this.last.z - z) < 8 + Math.abs(y) * 0.04 && Math.abs(zoom / this.lastZoom - 1) < 0.2) return;

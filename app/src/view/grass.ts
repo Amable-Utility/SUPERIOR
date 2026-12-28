@@ -38,7 +38,7 @@ export type Floor = (x: number, z: number) => number | null;
 /** The map covers a square this wide around the pad, with one point every 2 m. */
 const MAP = 640, POINTS = 320;
 /** Heights in red, 1 for grass in green. Steep faces stay bare. */
-export function chart(floor: Floor | null): THREE.DataTexture {
+export function chart(floor: Floor | null, growth?: (x: number, z: number) => number): THREE.DataTexture {
   const n = floor ? POINTS : 1, d = new Float32Array(n * n * 2).fill(floor ? 0 : 1), step = MAP / POINTS;
   if (!floor) d[0] = 0;
   else {
@@ -47,7 +47,7 @@ export function chart(floor: Floor | null): THREE.DataTexture {
     for (let k = 1; k < n - 1; k++) for (let i = 1; i < n - 1; i++) {
       const j = k * n + i; if (bare[j]) continue;
       const high = (m: number) => bare[m] ? d[j * 2]! : d[m * 2]!, slope = Math.hypot(high(j + 1) - high(j - 1), high(j + n) - high(j - n)) / (2 * step);
-      d[j * 2 + 1] = 1 - THREE.MathUtils.smoothstep(slope, 0.6, 1.1);
+      d[j * 2 + 1] = (1 - THREE.MathUtils.smoothstep(slope, 0.6, 1.1)) * (growth?.(at(i), at(k)) ?? 1);
     }
     // A bare point takes the height of a neighbour, so that grass at the edge does not sink.
     for (let j = 1; j < n * n - 1; j++) if (bare[j]) d[j * 2] = !bare[j - 1] ? d[j * 2 - 2]! : !bare[j + 1] ? d[j * 2 + 2]! : 0;

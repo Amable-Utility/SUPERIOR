@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Site } from '../contract.ts';
 import { terrain } from '../terrain.ts';
 import { MOUNDS } from '../ground.ts';
+import { FAR_M, NEAR_M, marks, paint } from './base.ts';
 import { groundGlsl, type Sky } from './sky.ts';
 
 const colours = import.meta.glob<string>('@assets/terrain/*_colour.webp', { query: '?url', import: 'default', eager: true });
@@ -94,7 +95,7 @@ function shadows(g: Heights, sx: number, sy: number, sz: number, out: Uint8Array
 }
 
 /** Squares along one side of a tile, and how close the camera must be for a tile to be split, in its own widths. */
-const PATCH = 32, NEAR = 1.5, SMALLEST = 128, TILES = 160;
+const PATCH = 24, NEAR = 1.5, SMALLEST = 128, TILES = 160;
 
 function patch(): THREE.InstancedBufferGeometry {
   const pos: number[] = [], ix: number[] = [], n = PATCH + 1;
@@ -128,7 +129,7 @@ void main() {
 }`;
 
 const fragment = groundGlsl + /* glsl */`
-uniform sampler2D uTerraShade; uniform float uDeep, uSpan, uStep; uniform int uPlace;
+uniform sampler2D uTerraShade, uMarks, uMarksNear; uniform float uDeep, uSpan, uStep, uMarked; uniform int uPlace;
 varying vec3 vAt; varying float vRise;
 /* Distance between the edges of cells of about unit size, and a number for the cell: cracked mud. */
 vec2 cracks_(vec2 p) {
@@ -205,7 +206,7 @@ void main() {
       float w = noise(at / 29.0) * .6 + noise(at / 7.7) * .4, cover = smoothstep(.30, .42, w);
       float tone = mix(.5, noise(at / 2.3), 1.0 - smoothstep(.4, 2.0, foot)) * .6 + mix(.5, noise(at / 9.0), mid_) * .4;
       vec3 land_ = mix(vec3(.11, .066, .032), mix(vec3(.036, .058, .015), vec3(.082, .092, .034), tone), cover);
-      float track = (1.0 - smoothstep(.006, .014 + foot * .004, abs(noise(at / 210.0 + 3.0) + .09 * noise(at / 27.0) - .55))) * step(130.0, length(at.xz));
+      float track = (1.0 - smoothstep(.006, .014 + foot * .004, abs(noise(at / 210.0 + 3.0) + .09 * noise(at / 27.0) - .55))) * smoothstep(900.0, 1500.0, length(at.xz));
       land_ = mix(land_, vec3(.17, .105, .058), track);
       c = mix(c, land_ * (.82 + .36 * tone), plain * .88);
     }
@@ -251,6 +252,23 @@ void main() {
     c = mix(c, vec3(.36, .29, .18) * (.85 + .3 * b_), beach * .85);
     c *= 1.0 - .55 * smoothstep(-13.0, -5.0, shore + 2.5 * sin(uTime * .5 + noise(at / 40.0) * 7.0)) * beach;
   }
+  // The launch place, marked on the land.
+  float pond = 0.0;
+  if (uMarked > .5) {
+    vec2 a = abs(at.xz);
+    vec4 k = mix(texture(uMarksNear, at.xz / ${NEAR_M}.0 + .5), texture(uMarks, at.xz / ${FAR_M}.0 + .5), smoothstep(${NEAR_M * 0.42}, ${NEAR_M * 0.48}, max(a.x, a.y))) * (1.0 - step(${FAR_M / 2}.0, max(a.x, a.y)));
+    // Edges that no ruler drew.
+    float rough_ = mix(.5, noise(at / 3.1), 1.0 - smoothstep(.6, 3.0, foot)), coarse = noise(at / 17.0);
+    float mown = clamp(1.0 - abs(k.a - .5) * 2.2, 0.0, 1.0), road = smoothstep(.08, .62, k.r + (rough_ - .5) * .35 * step(.02, k.r)), earth_ = smoothstep(.08, .7, k.g * (.55 + .9 * coarse) + (rough_ - .5) * .3 * step(.02, k.g)), soot = k.b * (.6 + .8 * noise(at / 6.0));
+    pond = smoothstep(.66, .9, k.a);
+    float stripe = sin(at.x * 1.9) * (1.0 - smoothstep(.25, 1.0, foot)) + sin(at.z * .23 + noise(at / 40.0) * 4.0) * .6;
+    c = mix(c, mix(vec3(.040, .068, .017), vec3(.085, .10, .034), coarse) * (1.0 + .07 * stripe) * (.85 + .3 * rough_), mown);
+    vec3 bare_ = uPlace == 0 ? vec3(.17, .10, .052) : uPlace == 1 ? vec3(.30, .25, .17) : vec3(.34, .17, .085), stone = uPlace == 0 ? vec3(.36, .31, .23) : uPlace == 1 ? vec3(.33, .30, .24) : vec3(.37, .25, .16);
+    c = mix(c, bare_ * (.78 + .44 * rough_), earth_);
+    c = mix(c, stone * (.68 + .3 * rough_ + .16 * coarse + .2 * (mix(.5, noise(at / .45), 1.0 - smoothstep(.08, .4, foot)) - .5)), road);
+    c *= 1.0 - .82 * clamp(soot, 0.0, 1.0);
+    bump *= 1.0 - .8 * max(max(road, earth_), mown * .6);
+  }
   n = normalize(n + bump);
   float mu = dot(up, uSun);
   vec3 sunny = sunlight(max(at.y, 0.0), mu) * SUN * (uVol > .5 && uH < 30000.0 ? mix(1.0, gaps_(at, uSun), smoothstep(400.0, 1500.0, length(at.xz))) : 1.0), blue = uBlue * smoothstep(-.12, .1, mu);
@@ -279,6 +297,11 @@ void main() {
   } else {
     float sky = mix(1.0, m.z, flat_);
     col = c * (sunny * max(dot(n, uSun), 0.0) * lit + blue * (.55 + .45 * n.y) * sky + sunny * c * .12 * (1.0 - n.y)) / 3.1416;
+    if (pond > 0.0) {
+      vec3 d = way / t, nn = normalize(up + vec3(noise(vec3(at.xz / 2.0, uTime * .4)) - .5, 0.0, noise(vec3(at.zx / 2.0, uTime * .4)) - .5) * .05);
+      float graze = .02 + .98 * pow(1.0 - max(dot(-d, nn), 0.0), 5.0);
+      col = mix(col, vec3(.005, .016, .012) * (sunny * max(mu, 0.0) * lit + blue) / 3.1416 + blue / 3.1416 * (1.0 + 1.4 * graze) * graze * 2.0 + sunny * lit * .5 * graze * pow(max(dot(reflect(d, nn), uSun), 0.0), 200.0), pond);
+    }
   }
   gl_FragColor = vec4(haze_(col, way), 1.0);
   #include <tonemapping_fragment>
@@ -290,7 +313,7 @@ export class Terra {
   heights: Heights | null = null;
   onReady = () => {};
   private key = ''; private sky: Sky; private lit = new THREE.Vector3();
-  private u = { uRise: { value: null as THREE.Texture | null }, uTerraShade: { value: null as THREE.DataTexture | null }, uDeep: { value: 0 }, uSpan: { value: 40960 }, uStep: { value: 32 }, uPlace: { value: 0 } };
+  private u = { uRise: { value: null as THREE.Texture | null }, uMarks: { value: null as THREE.DataTexture | null }, uMarksNear: { value: null as THREE.DataTexture | null }, uMarked: { value: 0 }, uTerraShade: { value: null as THREE.DataTexture | null }, uDeep: { value: 0 }, uSpan: { value: 40960 }, uStep: { value: 32 }, uPlace: { value: 0 } };
   /** Lowest and highest ground in squares of 128 m, and in squares twice, four times ... as wide. */
   private range: [Float32Array, number][] = [];
   private frustum = new THREE.Frustum(); private clip = new THREE.Matrix4(); private box = new THREE.Box3(); private eye = new THREE.Vector3(); private quality = -1; private map: ImageBitmap | null = null; private rgb: Uint8ClampedArray | null = null; private shore: Uint8Array | null = null;
@@ -299,6 +322,23 @@ export class Terra {
     this.sky = sky;
     const m = new THREE.ShaderMaterial({ uniforms: { ...sky.u, ...this.u }, vertexShader: vertex, fragmentShader: fragment, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 6 });
     this.mesh = new THREE.Mesh(patch(), m); this.mesh.frustumCulled = false; this.mesh.visible = false;
+  }
+  /** What is marked on the land, as two pictures and as bytes for whatever grows there. */
+  private painted: [Uint8Array, Uint8Array] | null = null; private paintedFor: object | null = null;
+  private lay() {
+    const list = marks(this), sheet = (span: number, size: number) => {
+      const t = new THREE.DataTexture(paint(list, span, size), size, size); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t;
+    };
+    const near = sheet(NEAR_M, 1024), far = sheet(FAR_M, this.quality === 0 ? 1024 : 2048);
+    this.u.uMarksNear.value?.dispose(); this.u.uMarks.value?.dispose(); this.u.uMarksNear.value = near; this.u.uMarks.value = far;
+    this.painted = [near.image.data as Uint8Array, far.image.data as Uint8Array];
+  }
+  /** What is marked there: road, earth, soot (0 to 1), and mown turf (a half) or water (1). */
+  marked(x: number, z: number): [number, number, number, number] {
+    const near = Math.abs(x) < NEAR_M / 2 && Math.abs(z) < NEAR_M / 2, span = near ? NEAR_M : FAR_M, d = this.painted?.[near ? 0 : 1];
+    if (!d || Math.abs(x) >= span / 2 || Math.abs(z) >= span / 2) return [0, 0, 0, 0];
+    const size = Math.sqrt(d.length / 4), k = (Math.floor((z / span + 0.5) * size) * size + Math.floor((x / span + 0.5) * size)) * 4;
+    return [d[k]! / 255, d[k + 1]! / 255, d[k + 2]! / 255, d[k + 3]! / 255];
   }
   get on() { return this.mesh.visible; }
   /** The colour of the ground there as the picture has it, and how far the shore is, m, positive at sea. */
@@ -335,7 +375,7 @@ export class Terra {
   }
   private drop() {
     for (const t of [this.u.uRise.value, this.u.uTerraShade.value, this.sky.u.uTerra.value, this.sky.u.uTerraN.value]) t?.dispose();
-    this.u.uRise.value = this.u.uTerraShade.value = this.sky.u.uTerra.value = this.sky.u.uTerraN.value = null; this.map?.close(); this.map = null; this.rgb = this.shore = null;
+    this.u.uRise.value = this.u.uTerraShade.value = this.sky.u.uTerra.value = this.sky.u.uTerraN.value = null; this.map?.close(); this.map = null; this.rgb = this.shore = null; this.painted = null;
   }
   private ranges(g: Heights) {
     const n = g.cells + 1, per = Math.round(SMALLEST / g.step);
@@ -359,6 +399,9 @@ export class Terra {
   update(camera: THREE.PerspectiveCamera, origin: { x: number; y: number; z: number }, ground: number, sun: { x: number; y: number; z: number }) {
     const g = this.heights; if (!g) return;
     g.mound = Object.values(MOUNDS).find(m => m.high === -ground) ?? null;
+    // The launch place belongs to the rocket's pad, not to the drone's field. It is painted once the land is known.
+    this.u.uMarked.value = g.mound ? 1 : 0;
+    if (g.mound && (!this.painted || this.paintedFor !== g.mound)) { this.paintedFor = g.mound; this.lay(); }
     this.u.uDeep.value = ground; this.mesh.position.set(-origin.x, -origin.y, -origin.z);
     if (this.lit.lengthSq() === 0 || this.lit.x * sun.x + this.lit.y * sun.y + this.lit.z * sun.z < 0.9998) {
       this.lit.set(sun.x, sun.y, sun.z);

@@ -99,7 +99,7 @@ export class View {
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048);
     // The map is made again only when what it shows has changed.
     this.sun.shadow.autoUpdate = false; this.sun.shadow.camera.layers.set(SHADOW);
-    this.scene.add(this.splash.group, this.sky.mesh, this.space.group, this.hills.mesh, this.terra.mesh, this.flora.group, this.sun, this.sun.target, this.rocket.group, this.place.group, this.fire.group, this.drone.group, this.field.group);
+    this.scene.add(this.splash.group, this.sky.mesh, this.space.group, this.hills.mesh, this.terra.mesh, this.flora.group, this.flora.base, this.sun, this.sun.target, this.rocket.group, this.place.group, this.fire.group, this.drone.group, this.field.group);
     // Hides whatever dug itself into the ground: it writes only depth, after the ground and before the wreck.
     const lid = new THREE.Mesh(this.shadowed.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })); lid.renderOrder = -1; this.shadowed.add(lid);
     this.scene.add(this.holes.group);
@@ -123,7 +123,7 @@ export class View {
   }
 
   async setRocket(layout: Layout, site: Site, progress?: (done: number, all: number) => void) {
-    this.stand(site);
+    this.stand(site); this.flora.length = layout.length_m;
     const first = !this.rocket.layout, before = this.rocket.layout?.length_m;
     const [ok] = await Promise.all([this.rocket.setLayout(layout, progress), this.place.set(site, { ...layout, diameter_m: layout.sides.reduce((a, s) => Math.max(a, 2 * Math.hypot(s.places[0]?.at.x ?? 0, s.places[0]?.at.z ?? 0) + s.layout.diameter_m), layout.diameter_m) })]);
     if (!ok) return;
@@ -495,7 +495,7 @@ export class View {
     const mu = dot(r, s); air.uAirAt.value.copy(u.uPad.value); air.uAirAt.value.y = H; air.uDrift.value.set(8, 5).multiplyScalar(this.clock); air.uMist.value = this.quality ? mist(this.time, this.surface) : 0; air.uAirH.value = H; air.uAirUp.value.set(r.x, r.y, r.z); air.uAirTo.value.set(s.x, s.y, s.z); air.uAirSun.value.set(...sunlight(H, mu)).multiplyScalar(SUN); air.uAirDim.value = SUN * 0.045 * smooth(-0.1, 0.2, mu);
     const wide = this.rocket.layout?.diameter_m ?? 1, soot = !this.flyer && this.place.ground_y ? this.moment ? smooth(-1, 4, this.moment.time_s) * 0.3 + 0.7 : 0.7 : 0;
     skin.uHome.value.set(-target.x, groundY - target.y, -target.z); skin.uScorch.value.set(Math.max(2.6, wide * 2.4), soot, -groundY);
-    this.push(groundY); skin.uTime.value = this.clock; this.hills.sink(groundY); this.hills.mesh.position.set(-target.x, -target.y, -target.z); this.terra.update(cam, target, this.flyer ? 0 : groundY, s); this.flora.update(this.terra, target, this.flyer ? 0 : groundY, eye.x, eye.y, eye.z, Math.tan(fov * Math.PI / 360) / 0.45); this.flora.group.visible &&= !this.flyer;
+    this.push(groundY); skin.uTime.value = this.clock; this.hills.sink(groundY); this.hills.mesh.position.set(-target.x, -target.y, -target.z); this.terra.update(cam, target, this.flyer ? 0 : groundY, s); this.flora.update(this.terra, target, this.flyer ? 0 : groundY, eye.x, eye.y, eye.z, Math.tan(fov * Math.PI / 360) / 0.45); this.flora.group.visible &&= !this.flyer; this.flora.base.visible &&= !this.flyer;
     (this.flyer ? this.field : this.place).grove?.update(eye.x, eye.y, eye.z, Math.tan(fov * Math.PI / 360) / 0.45);
     return [e, H];
   }

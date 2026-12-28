@@ -281,9 +281,9 @@ draws has no depth and gets no shade. Cost in the software renderer: within the 
 `terra.ts` draws Kauai, the Alvord Desert and Wadi Rum from the measured maps. The heights are those of the flight
 core, worked out the same way on the graphics card and, for the camera and splashes, in the app (a test compares 900
 points with the core; they agree within 0.1 m). Between its points the mesh is flat: under the camera the points are
-4 to 8 m apart, so on a steep face it can lie up to about 1 m off the core's curved ground.
+5 to 11 m apart, so on a steep face it can lie up to about 1 m off the core's curved ground.
 
-- One patch of 32 x 32 squares, drawn many times in one call. A square of the map is split in four while the camera is
+- One patch of 24 x 24 squares, drawn many times in one call. A square of the map is split in four while the camera is
   near it; tiles out of view are left out, and the splitting stops at 58 tiles (44 at quality 0). Hems hide the joins.
 - Colour from the map's picture (times 0.5). Which way the ground leans, how much sky it sees and how far the shore is
   are worked out when the map loads. Mountain shadows are swept across the map when the sun has moved by a degree
@@ -303,3 +303,15 @@ from the beach. Tall grass moves in the wind about the camera and takes the colo
 near the pad is painted green with red earth in patches and tracks. Grass tells the corner shading to leave it alone
 (it writes an alpha under 1 for that pass), or it would sit in black crosses. These plants cast no shadows: the
 measured ground takes none.
+
+### Kauai laid out as a launch place (`base.ts`)
+
+- **On the land**, painted once into two pictures (640 m at 0.6 m a dot, 6.4 km at 3 m): ring road and apron of pale
+  crushed stone, mown turf with drains, haul road to the hall, roads to the tank yards, compound and beach, a road
+  behind the dune, dirt tracks for kilometres, soot at the trench's ends, two ponds. No extra triangles.
+- **Standing on it**: four lattice masts, a water tower, two tank yards behind turfed banks with pipes on trestles to the
+  mound, a service compound, a control post behind its bank, light masts and a fence on the sea side. A small rocket gets
+  two lamps, a trailer and a tent instead.
+- Plants start outside the ring and keep off the roads. These are own designs, after how real launch places look from
+  above; nothing is copied from them.
+- To fit the budget the ground's tiles went from 32 to 24 squares a side.

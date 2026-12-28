@@ -242,3 +242,4 @@ Folded legs moving the balance point, choice of time step, better search for ste
 - **2026-12-28** **The pad of a real site stands on a mound in the flight core too** (8, 4 or 3 m high by the width of the rocket, shape in `app/src/ground.ts`):
   its top is the level heights are measured from, and bodies land on its top, its sides or the yard. The yard is level to 260 m, the land as measured from 560 m.
   **To do:** laying the three sites out as launch places (roads, tank yards, masts, trench), from satellite pictures of real ones.
+- **2026-12-28** Kauaʻi is laid out as a launch place (`view/base.ts`): roads, cleared ground, soot and ponds marked on the land; masts, water tower, tank yards, compound and fence on it; the pad as a raised mound down to the yard.
