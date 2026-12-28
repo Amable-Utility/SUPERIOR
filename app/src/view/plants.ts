@@ -131,19 +131,21 @@ export class Grove {
   private crowds: Crowd[] = []; private last = p3(1e9, 0, 0); private lastZoom = 0; private low: number;
   /** The grass around the camera, and where the camera may be for it to lie on the ground. */
   private turf: THREE.Object3D[] = []; private keep: ((x: number, z: number) => boolean) | null;
-  constructor(site: Pick<Site, 'id' | 'surface'>, low: number, from: number, reach: number, more: number, grass: boolean, keep: ((x: number, z: number) => boolean) | null = null) {
+  constructor(site: Pick<Site, 'id' | 'surface'>, low: number, from: number, reach: number, more: number, grass: boolean, keep: ((x: number, z: number) => boolean) | null = null, woods: Spot[] = []) {
     this.low = low; this.keep = keep; const dry = site.surface !== 'coast', g = this.group, spots = spotsAt(site, from, reach, more).map(x => ({ ...x, spots: x.spots.filter(p => keep ? keep(p.x, p.z) : !(p.x < 0 && Math.abs(p.z) < 34 && from > 40)) }));
+    // A temperate coast has no palms, and it has woods of its own.
+    if (keep) for (const x of spots) if (x.name === 'tree') x.spots = [...x.spots.map(p => p.kind === 'palm' ? { ...p, kind: 'oak' as const } : p), ...woods];
     for (const { name, spots: all } of spots) {
-      if (name === 'tree') for (const kind of Object.keys(TREES) as Tree[]) { const mine = all.filter(p => p.kind === kind); if (mine.length) this.crowds.push(new Crowd(g, kind, [0, 1, 2].map(k => tree(kind, k)), material(kind === 'pine' ? 'needles' : kind === 'oak' ? 'leaf' : 'frond', dry, { sway: 0.012 }), mine, low, [40, 130])); }
+      if (name === 'tree') for (const kind of Object.keys(TREES) as Tree[]) { const mine = all.filter(p => p.kind === kind); if (mine.length) this.crowds.push(new Crowd(g, kind, [0, 1, 2].map(k => tree(kind, k)), material(kind === 'pine' ? 'needles' : kind === 'oak' ? 'leaf' : 'frond', dry, { sway: 0.012 }), mine, low, this.keep ? [22, 70] : [40, 130])); }
       if (name === 'rock') for (let s = 0; s < 3; s++) this.crowds.push(new Crowd(g, 'rock', [0, 1, 2].map(k => rock(s, k)), stone, all.filter((_, i) => i % 3 === s), low, [14, 60]));
-      if (name === 'shrub') g.add(...bunches('bush', dry, all, low));
+      if (name === 'shrub') g.add(...bunches('bush', dry, all, low, !!keep));
     }
     if (grass && site.surface !== 'dry_lakebed') { const rnd = dice(23), n = dry ? 900 : keep ? 2600 : 5200; this.turf = bunches('grass', dry, Array.from({ length: n }, () => ({ x: (rnd() - 0.5) * AROUND, z: (rnd() - 0.5) * AROUND, turn: rnd() * 6, size: 0.6 + rnd() * 0.8 })), low); g.add(...this.turf); }
   }
   /** `x, y, z`: the camera, in metres from the pad. `zoom`: how much closer things look than to the eye. */
   update(x: number, y: number, z: number, zoom: number) {
-    if (this.keep) for (const t of this.turf) t.visible = this.keep(x, z);
-    if (Math.hypot(this.last.x - x, this.last.y - y, this.last.z - z) < 6 && Math.abs(zoom / this.lastZoom - 1) < 0.2) return;
+    if (this.keep) for (const t of this.turf) t.visible = this.keep(x, z) && y - this.low < 60;
+    if (Math.hypot(this.last.x - x, this.last.y - y, this.last.z - z) < 6 + Math.abs(y) * 0.04 && Math.abs(zoom / this.lastZoom - 1) < 0.2) return;
     this.last.set(x, y, z); this.lastZoom = zoom; for (const c of this.crowds) c.sort(x, y - this.low, z, zoom);
   }
 }
@@ -151,8 +153,8 @@ export class Grove {
 const AROUND = 44;
 
 /** Bunches of crossed pictures, a few faces each. */
-function bunches(kind: 'bush' | 'grass', dry: boolean, spots: Spot[], low: number): THREE.Object3D[] {
-  const sheets = kind === 'bush' ? 4 : 2, wide = kind === 'bush' ? 1.5 : 0.34, tall = kind === 'bush' ? 1.15 : 0.13, rnd = dice(23);
+function bunches(kind: 'bush' | 'grass', dry: boolean, spots: Spot[], low: number, few = false): THREE.Object3D[] {
+  const sheets = kind === 'bush' ? (few ? 2 : 4) : 2, wide = kind === 'bush' ? 1.5 : 0.34, tall = kind === 'bush' ? 1.15 : 0.13, rnd = dice(23);
   const g = mergeGeometries(Array.from({ length: sheets * 2 }, (_, i) => new THREE.PlaneGeometry(wide, tall).translate(0, tall / 2 - tall * 0.07, 0).rotateY(i * Math.PI / sheets)));
   // Each sheet has two faces, and all are lit from above like the ground, not like upright boards.
   const n = g.attributes.normal!; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);

@@ -3,7 +3,7 @@ import { GROUND } from './outline.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Layout, Site, Weather, Wind } from '../contract.ts';
-import { FIELD } from '../field.ts';
+import { FIELD, type Spot } from '../field.ts';
 import { coastLand, landAt } from './coast.ts';
 import { SEA, coastAt } from './coastline.ts';
 import { model } from './models.ts';
@@ -19,8 +19,6 @@ const DECK_M = 14.6, HOLE_M = 10.3;
 const paint = (color: number, metalness = 0, roughness = 0.85) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
 const concrete = paint(0x9b978e), dark = paint(0x55524c), red = paint(0xb5341c, 0.2, 0.55), grey = paint(0x7d868c, 0.5, 0.5);
 const cone = paint(0xe24a0c); dress(cone);
-/** Concrete that has stood by the sea: darker than new. */
-const weathered = paint(0x827d72, 0, 0.72); dress(weathered, { look: [Coat.concrete, 7, 1.3] });
 dress(concrete, { look: [Coat.concrete, 4, 0.8] }); dress(dark, { look: [Coat.concrete, 4, 0.8] }); dress(red, { look: [Coat.steel, 1.4, 0.5] }); dress(grey, { look: [Coat.steel, 2.2, 0.4] });
 
 function box(w: number, h: number, d: number, x: number, y: number, z: number) { return new THREE.BoxGeometry(w, h, d).translate(x, y, z); }
@@ -130,17 +128,17 @@ export class Field {
 /** The invented cliff coast around a pad: land, woods, roads and buildings, and what moves. */
 class Coast {
   private sky: Sky; private air: Air;
-  private life: THREE.Object3D[] = []; private camps = new Map<Size, ReturnType<typeof camp>>(); private lands = new Map<Size, THREE.Group>();
+  private life: THREE.Object3D[] = []; private camps = new Map<Size, ReturnType<typeof camp>>(); private lands = new Map<Size, ReturnType<typeof coastLand>>();
   constructor(sky: Sky, air: Air) { this.sky = sky; this.air = air; }
   /** The woods keep clear of this camp, so each size of camp has its own. The land is the same. */
-  around(size: Size, long: number): { group: THREE.Group; taken: (x: number, z: number) => boolean } {
+  around(size: Size, long: number): { group: THREE.Group; taken: (x: number, z: number) => boolean; near: Spot[] } {
     let c = this.camps.get(size); if (!c) this.camps.set(size, c = camp(size));
     // Trees stay out of the camp, and out of the line from the ground camera to the pad.
     const far = Math.max(90, long * 4.6), taken = c.taken, clear = (x: number, z: number) => !taken(x, z) && !(z < 0 && x < -z * 0.2 && x > z * 1.1 && Math.hypot(x, z) < far);
     let l = this.lands.get(size); if (!l) this.lands.set(size, l = coastLand(this.sky, clear));
     if (!this.life.length) { this.life = [farThings(), birds(this.air), ...waterfall(this.air), mist(this.air)]; }
-    const group = new THREE.Group(); group.add(l, c.group, ...this.life);
-    return { group, taken };
+    const group = new THREE.Group(); group.add(l.group, c.group, ...this.life);
+    return { group, taken, near: l.near };
   }
 }
 
@@ -189,7 +187,7 @@ export class Place {
     if (big && cliffs) {
       low = -DECK_M - MOUNDS.big.high;
       jobs.push(put('nasa/mobile_launcher.glb', HOLE_M, -DECK_M, 0).then(() => { const a = freeArm(g); if (mine === this.turnNo) this.arm = a; }));
-      g.add(...mound(size, low, weathered));
+      g.add(...mound(size, low));
     } else if (big) {
       low = -DECK_M - 2;
       jobs.push(put('nasa/mobile_launcher.glb', HOLE_M, -DECK_M, 0).then(() => { const a = freeArm(g); if (mine === this.turnNo) this.arm = a; }));
@@ -205,25 +203,25 @@ export class Place {
       const half = Math.max(1.1, wide * 0.55), t = tower(layout.length_m * 0.98 - low, half, wide * 1.4 + half, low);
       t.position.x = wide * 2.1 + half; g.add(t);
       // The ground lies lower than the pad's top.
-      if (cliffs) { low -= MOUNDS.mid.high; g.add(...mound(size, low, weathered)); }
+      if (cliffs) { low -= MOUNDS.mid.high; g.add(...mound(size, low)); }
     } else {
       const base = -1;
       jobs.push(put('models/scenery/launch_pad.glb', 0, base, 0, -Math.PI / 4), put('models/scenery/windsock.glb', 9, base, 6));
       low = cliffs ? base - MOUNDS.small.high : base;
       if (cliffs) {
         // A red mast beside the raised pad.
-        const t = tower(20, 0.7, 1.2, base); t.position.set(-7.5, 0, 7.5); g.add(t, ...mound(size, low, weathered));
+        const t = tower(20, 0.7, 1.2, base); t.position.set(-7.5, 0, 7.5); g.add(t, ...mound(size, low));
       } else g.add(footprint(14, 14, low, -Math.PI / 4));
     }
     // Buildings: on the coast at their real distance, elsewhere a small camp.
-    let taken: ((x: number, z: number) => boolean) | undefined;
+    let taken: ((x: number, z: number) => boolean) | undefined, near: Spot[] = [];
     if (cliffs) {
       this.coast ??= new Coast(this.sky!, this.puff);
-      const c = this.coast.around(size, layout.length_m); c.group.position.y = low; g.add(c.group); taken = c.taken; this.raised = MOUNDS[size];
+      const c = this.coast.around(size, layout.length_m); c.group.position.y = low; g.add(c.group); taken = c.taken; near = c.near; this.raised = MOUNDS[size];
       this.vapour = vapour(this.puff, wide); g.add(this.vapour);
     } else if (site.surface === 'coast') jobs.push(put('nasa/vab.glb', -5000, low, 180, Math.PI / 2));
     else if (site.surface !== 'concrete') jobs.push(put('models/scenery/hangar.glb', -70, low, -50, 0.9).then(still), put('models/scenery/ground_station.glb', 46, low, -42, 0.4).then(still));
-    const grove = cliffs ? new Grove(site, low, big ? 90 : mid ? 45 : 22, 420, 1, true, (x, z) => !taken!(x, z) && x < coastAt(z) - 14 && !(z < 0 && x < 0 && x > z && Math.hypot(x, z) < 500)) : new Grove(site, low, big ? 150 : 45, 900, 1, false);
+    const grove = cliffs ? new Grove(site, low, big ? 90 : mid ? 45 : 22, 420, 0.4, true, (x, z) => !taken!(x, z) && x < coastAt(z) - 14 && !(z < 0 && x < 0 && x > z && Math.hypot(x, z) < 500), near) : new Grove(site, low, big ? 150 : 45, 900, 1, false);
     g.add(grove.group);
     await Promise.all(jobs);
     if (mine !== this.turnNo) return;
