@@ -122,10 +122,14 @@ fn meridian_gets_to_the_moon() {
     w.run(900.0);
     let mut last = near(&mut w);
     let mut closest = last.height_m;
+    let mut arriving = w.clone();
     while w.time() < 6.0 * 86400.0 {
         w.run(if last.height_m > 20e6 { 300.0 } else { 20.0 });
         assert!(!w.finished(), "it hit the Moon after {:.2} days, from {last:?}", w.time() / 86400.0);
         last = near(&mut w);
+        if last.height_m > 20e6 {
+            arriving = w.clone();
+        }
         if last.height_m > closest {
             break;
         }
@@ -133,4 +137,27 @@ fn meridian_gets_to_the_moon() {
     }
     println!("{:.2} days, closest {:.0} km, {last:?}", w.time() / 86400.0, closest / 1e3);
     assert!(closest > 0.0 && closest < 3000e3, "it passes at {closest} m");
+
+    // It arrives, brakes at the lowest point and stays.
+    let ahead = w.ahead(20.0 * 86400.0).unwrap();
+    println!("path ahead: {} points, closest {:?}, hits {:?}", ahead.track.len(), ahead.closest, ahead.hits);
+    let mut w = arriving;
+    let stay = w.moon_stay().expect("it comes closer");
+    println!("{stay:?}");
+    w.sync_in(&[Command::Point { to: superior_core::world::Heading::Backward }]);
+    let mut wait = stay.wait_s;
+    while wait > 0.0 {
+        w.run(wait.min(300.0));
+        wait -= 300.0;
+    }
+    w.sync_in(&[Command::Boost { by_m_s: stay.by_m_s }]);
+    w.run(600.0);
+    let [low, high] = near(&mut w).orbit_m.unwrap();
+    println!("round the Moon at {:.0} by {:.0} km", low / 1e3, high / 1e3);
+    assert!((low - stay.pass_m).abs() < 60e3 && (high - stay.pass_m).abs() < 60e3, "{low} {high}");
+    for _ in 0..12 * 24 {
+        w.run(300.0);
+    }
+    let later = near(&mut w).orbit_m.unwrap();
+    assert!(later[0] > low - 300e3 && later[1] < high + 300e3, "after a day {later:?}");
 }

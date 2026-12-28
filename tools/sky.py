@@ -50,7 +50,7 @@ moon["width_deg"] = round(float(np.degrees(2 * np.arcsin(1737.4 / c.distance.to(
     "stars": packed}, indent=1) + "\n")
 
 m = Image.open(IN / "PIA14011.jpg").convert("L")
-m = m.crop(m.point(lambda x: 255 * (x > 24)).getbbox()).resize((256, 256), Image.LANCZOS)
+m = m.crop(m.point(lambda x: 255 * (x > 24)).getbbox()).resize((1024, 1024), Image.LANCZOS)
 m.save(OUT / "moon.jpg", quality=82, optimize=True)
 
 Image.open(IN / "earth-blue-marble.jpg").convert("RGB").resize((2048, 1024), Image.LANCZOS).save(

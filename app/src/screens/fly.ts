@@ -3,6 +3,7 @@ import type { FlightEvent, Heading, Look } from '../contract.ts';
 import type { App } from '../main.ts';
 import type { CameraMode } from '../view/view.ts';
 import { between, damage, headline, place, request } from '../flight.ts';
+import { spaceMap } from './spacemap.ts';
 import { choice, clock, far, h, icon, iconButton, num, short } from '../ui.ts';
 import { BEACH_M, Rumble, ambience } from '../sound.ts';
 import { Flight } from '../record.ts';
@@ -30,7 +31,8 @@ export function flyScreen(app: App, root: HTMLElement) {
   const fuel = h('div', { class: 'tanks', 'aria-label': 'Propellant left' });
   const mini = h('canvas', { class: 'mini', 'aria-label': 'Planned and flown path' });
   const read = h('div', { class: 'read', 'aria-label': 'Instruments' }, time, h('div', { class: 'cells' }, c.alt.el, c.speed.el, c.g.el, c.mach.el, c.q.el, c.orbit.el), fuel, mini);
-  const cams = choice<CameraMode>('Camera', [['chase', 'Follow'], ['ground', 'From the ground'], ['onboard', 'On board']], m => { view.setMode(m); cams.set(m); });
+  const cams = choice<CameraMode>('Camera', [['chase', 'Follow'], ['ground', 'From the ground'], ['onboard', 'On board'], ['lens', 'Moon behind']], m => setCam(m));
+  function setCam(m: CameraMode) { view.setMode(m); cams.set(m); if (m === 'lens' && view.moonHidden) app.say('The Moon is behind the Earth right now. Wait for it to rise.'); }
   const speeds = choice<number>('Speed of time', [[1, '1×'], [2, '2×'], [5, '5×'], [20, '20×'], [60, '60×'], [300, '300×'], [1500, '1,500×'], [10000, '10,000×']], w => { warp = w; speeds.set(w); });
   // In orbit, after the climb.
   let roaming = false;
@@ -50,16 +52,21 @@ export function flyScreen(app: App, root: HTMLElement) {
   } }, 'Come down');
   /** A burn planned for later: the core lights the engine at that second. */
   let due: { at: number; by: number } | null = null;
-  const toMoon = h('button', { type: 'button', title: 'Work out when to burn, and how much, to pass close by the Moon', onclick: async () => {
-    if (due) { due = null; toMoon.textContent = 'To the Moon'; return; }
+  /** The way to come, asked for about once a second. */
+  const map = spaceMap(); let mapAsked = 0;
+  const mapButton = h('button', { type: 'button', 'aria-pressed': 'true', onclick: () => { const on = mapButton.getAttribute('aria-pressed') !== 'true'; mapButton.setAttribute('aria-pressed', String(on)); show(); mapAsked = 0; } }, 'Map');
+  const nearMoon = () => !!looks.at(-1)?.bodies[0]!.telemetry?.moon?.orbit_m;
+  const toMoon = h('button', { type: 'button', title: 'Work out when to burn, and how much', onclick: async () => {
+    if (due) { due = null; moonWords(); return; }
     const l = looks.at(-1)!; if (!l.bodies[0]!.can_light) { app.say('This engine cannot be lit again. Drop this stage to use the next one.'); return; }
-    warp = 1; speeds.set(1); const trip = await core.moonTrip('live'), from = looks.at(-1)!.time_s;
-    if (!trip) { app.say('No single burn leads there from this orbit. Launch with the heading “To the Moon” from the Path screen.'); return; }
-    due = { at: Math.max(from, l.time_s + trip.wait_s), by: trip.by_m_s }; by.value = String(Math.round(trip.by_m_s)); aims.set('forward'); void core.command('live', { type: 'point', to: 'forward' });
+    warp = 1; speeds.set(1); const stay = nearMoon(), trip = await (stay ? core.moonStay('live') : core.moonTrip('live')), from = looks.at(-1)!.time_s;
+    if (!trip) { app.say(stay ? 'It is already on its way out, or its path ends in the Moon.' : 'No single burn leads there from this orbit. Launch with the heading “To the Moon” from the Path screen.'); return; }
+    due = { at: Math.max(from, l.time_s + trip.wait_s), by: trip.by_m_s }; by.value = String(Math.round(trip.by_m_s)); aims.set(stay ? 'backward' : 'forward'); void core.command('live', { type: 'point', to: stay ? 'backward' : 'forward' });
     toMoon.textContent = 'Cancel the burn';
-    app.say(`Burn of ${num(trip.by_m_s)} m/s in ${clock(trip.wait_s, false)}. It lights by itself. At the Moon after ${num(trip.arrive_s / 86400, 1)} days.`);
+    app.say(`Burn of ${num(trip.by_m_s)} m/s in ${clock(trip.wait_s, false)}. It lights by itself. ${stay ? `Then it stays about ${far(trip.pass_m)} above the Moon.` : `At the Moon after ${num(trip.arrive_s / 86400, 1)} days.`}`);
   } }, 'To the Moon');
-  const roam = h('div', { class: 'row roam' }, h('span', { class: 'hint' }, 'Nose points'), aims.el, h('label', { class: 'inline', for: 'boost-by' }, 'Change speed by, m/s ', by), burn, home, toMoon);
+  const moonWords = () => { const o = looks.at(-1)?.bodies[0]!.telemetry?.moon?.orbit_m; toMoon.hidden = !due && !!o && o[1] >= 0; if (!due) toMoon.textContent = nearMoon() ? 'Stay at the Moon' : 'To the Moon'; };
+  const roam = h('div', { class: 'row roam' }, h('span', { class: 'hint' }, 'Nose points'), aims.el, h('label', { class: 'inline', for: 'boost-by' }, 'Change speed by, m/s ', by), burn, home, toMoon, mapButton);
   const pause = iconButton('pause', 'Pause', () => setPause(!paused));
   const mute = iconButton('sound', 'Sound off', () => { sound.on = ambience.on = !sound.on; hear(0, false); mute.replaceChildren(icon(sound.on ? 'sound' : 'mute') as unknown as Node); mute.setAttribute('aria-label', sound.on ? 'Sound off' : 'Sound on'); mute.title = sound.on ? 'Sound off' : 'Sound on'; });
   const go = h('button', { type: 'button', class: 'primary', onclick: () => launch() }, 'Launch');
@@ -70,15 +77,15 @@ export function flyScreen(app: App, root: HTMLElement) {
   const seekRow = h('label', { class: 'seek', for: 'replay' }, 'Replay', seek);
   const buttons = h('div', { class: 'controls' }, seekRow, h('div', { class: 'row' }, go, crashRow, pause, speeds.el, cams.el, mute, iconButton('camera', 'Save a picture of the view', () => void app.photo()), hands), roam);
   const card = h('section', { class: 'card', 'aria-label': 'Result' }), controls = h('section', { class: 'panel dock', 'aria-label': 'Flight' }, card, read, buttons);
-  root.append(title, controls);
+  root.append(title, map.el, controls);
   cams.set('chase'); speeds.set(1);
 
   const setPause = (p: boolean) => { paused = p; pause.replaceChildren(icon(p ? 'play' : 'pause') as unknown as Node); pause.setAttribute('aria-label', p ? 'Go on' : 'Pause'); pause.title = p ? 'Go on' : 'Pause'; };
-  const show = () => { root.dataset.state = state; go.hidden = state !== 'wait'; pause.hidden = speeds.el.hidden = state === 'wait' || state === 'count'; hands.hidden = state !== 'fly'; roam.hidden = !roaming || state !== 'fly'; for (const b of [...speeds.el.children].slice(5)) (b as HTMLElement).hidden = !roaming; crashRow.hidden = state !== 'wait' || !store.facts?.layout.parts.some(p => p.part.recovery?.length); seekRow.hidden = state !== 'done'; card.hidden = state !== 'done'; read.hidden = state === 'done'; };
+  const show = () => { root.dataset.state = state; go.hidden = state !== 'wait'; pause.hidden = speeds.el.hidden = state === 'wait' || state === 'count'; hands.hidden = state !== 'fly'; roam.hidden = !roaming || state !== 'fly'; map.el.hidden = roam.hidden || mapButton.getAttribute('aria-pressed') !== 'true'; mini.hidden = !roam.hidden; for (const b of [...speeds.el.children].slice(5)) (b as HTMLElement).hidden = !roaming; crashRow.hidden = state !== 'wait' || !store.facts?.layout.parts.some(p => p.part.recovery?.length); seekRow.hidden = state !== 'done'; card.hidden = state !== 'done'; read.hidden = state === 'done'; };
 
   async function ready() {
     const mine = ++visit;
-    state = 'wait'; roaming = false; due = null; burnAt = Infinity; toMoon.textContent = 'To the Moon'; looks = []; events = []; told = passed = 0; flown = []; shown = 0; warp = 1; ended = slowed = false; speeds.set(1); setPause(false); title.textContent = ''; view.fire.clear(); show();
+    state = 'wait'; roaming = false; due = null; burnAt = Infinity; map.set(null); looks = []; events = []; told = passed = 0; flown = []; shown = 0; warp = 1; ended = slowed = false; speeds.set(1); setPause(false); title.textContent = ''; view.fire.clear(); show();
     go.disabled = true;
     const bad = store.facts.problems;
     if (bad.length) { title.textContent = bad[0]!; view.moment = null; return; }
@@ -101,7 +108,7 @@ export function flyScreen(app: App, root: HTMLElement) {
     const last = looks.at(-1)!; let piece = Math.min(roaming ? (warp > 1500 ? 300 : 30) : 5, Math.max(1 / 30, warp / 30));
     if (last.time_s - shown > piece * 2.5) return;
     if (due) {
-      if (last.time_s >= due.at - 0.02) { void core.command('live', { type: 'boost', by_m_s: due.by }); burnAt = due.at; due = null; toMoon.textContent = 'To the Moon'; }
+      if (last.time_s >= due.at - 0.02) { void core.command('live', { type: 'boost', by_m_s: due.by }); burnAt = due.at; due = null; }
       else piece = Math.min(piece, due.at - last.time_s);
     }
     asking = true;
@@ -141,7 +148,9 @@ export function flyScreen(app: App, root: HTMLElement) {
     const thrust = a.bodies.reduce((s, x) => s + (x.engine_on ? 1 : 0), 0);
     sound.set(thrust && !paused ? store.facts.layout.diameter_m : 0, view.listener, Math.exp(-Math.max(view.moment.height_m, 0) / 7200), view.mode === 'onboard', view.ears.y);
     hear(t && !paused ? t.speed_m_s : 0, !!thrust && !paused);
-    if ((textClock += dt) > 0.1) { textClock = 0; if (roaming) burn.textContent = near.bodies[0]!.engine_on ? 'Stop' : 'Burn'; time.textContent = clock(shown); readout(near); tanks(near); if (state === 'fly') flown.push(place(near)); drawMini(place(near)); if (!paused && state === 'done') seek.value = String(shown); }
+    if ((textClock += dt) > 0.1) { textClock = 0; moonWords();
+      if (roaming && !map.el.hidden && state === 'fly' && performance.now() - mapAsked > 900) { mapAsked = performance.now(); void core.ahead('live', 9e5).then(a => { if (mine === visit) map.set(a); }, () => {}); }
+      if (roaming) burn.textContent = near.bodies[0]!.engine_on ? 'Stop' : 'Burn'; time.textContent = clock(shown); readout(near); tanks(near); if (state === 'fly') flown.push(place(near)); drawMini(place(near)); if (!paused && state === 'done') seek.value = String(shown); }
     if (state === 'fly' && ended && shown >= last.time_s - 1e-6) finish();
   });
 
@@ -153,6 +162,7 @@ export function flyScreen(app: App, root: HTMLElement) {
     c.speed.set(num(t.speed_m_s), 'm/s'); c.g.set(num(t.felt_g, 1), 'g'); c.mach.set(t.altitude_m > 100_000 ? '–' : num(t.mach, 2), ''); c.q.set(short(t.dynamic_pressure_pa / 1000), 'kPa');
     const m = t.moon, there = m?.orbit_m;
     if (m && there) { c.alt.set(short(Math.max(0, m.height_m) / 1000), 'km over the Moon'); c.speed.set(num(m.speed_m_s), 'm/s'); c.orbit.set(there[1] < 0 ? `flies by at ${num(there[0] / 1000)}` : `${num(there[0] / 1000)} by ${num(there[1] / 1000)}`, 'km'); return; }
+    if (roaming) c.speed.set(num(t.space_speed_m_s), 'm/s');
     const [lo, hi] = t.orbit_m; c.orbit.set(hi > 0 && hi < 1e9 && t.height_m > 1000 ? `${lo < -2e6 ? 'none' : num(lo / 1000) + ' by ' + num(hi / 1000)}` : '–', lo >= -2e6 && t.height_m > 1000 ? 'km' : '');
   }
   function tanks(l: Look) {
@@ -210,7 +220,7 @@ export function flyScreen(app: App, root: HTMLElement) {
   return {
     enter() { ambience.on = sound.on; hear(0, false); ambience.start(); show(); fit(); cams.set('chase'); view.setMode('chase'); void ready().then(() => { fit(); if (view.mode === 'chase' && state === 'wait') view.setMode('chase'); }); },
     leave() { visit++; state = 'wait'; looks = []; view.moment = null; view.setLive(false); sound.set(0, 1, 0, false); ambience.stop(); view.mode = 'orbit'; },
-    resize() { fit(); drawMini(); },
-    key(k: string) { if (k === ' ') { if (state === 'wait') launch(); else setPause(!paused); return true; } const i = ['1', '2', '3'].indexOf(k); if (i >= 0) { const m = (['chase', 'ground', 'onboard'] as const)[i]!; view.setMode(m); cams.set(m); return true; } return false; },
+    resize() { fit(); drawMini(); map.draw(); },
+    key(k: string) { if (k === ' ') { if (state === 'wait') launch(); else setPause(!paused); return true; } const i = ['1', '2', '3', '4'].indexOf(k); if (i >= 0) { const m = (['chase', 'ground', 'onboard', 'lens'] as const)[i]!; setCam(m); return true; } return false; },
   };
 }

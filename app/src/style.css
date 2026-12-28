@@ -30,6 +30,8 @@ h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: i
 .quick { display: flex; align-items: center; gap: 8px; padding: 6px; } #bar { display: flex; gap: 6px; } .quick button { border-color: transparent; background: none; } .quick button:hover { background: var(--field); }
 nav { display: flex; gap: 2px; padding: 0 8px; border: solid var(--rule); border-width: 0 1px; } nav button { padding: 4px 14px; color: var(--soft); } nav button[aria-current=page] { background: var(--over) !important; color: var(--ink); }
 .screen { position: fixed; inset: 0; pointer-events: none; } .screen > * { pointer-events: auto; }
+.spacemap { position: absolute; right: var(--edge); top: 74px; width: 340px; padding: 10px 12px; display: grid; gap: 6px; } .spacemap canvas { width: 100%; height: 250px; display: block; }
+@media (max-width: 760px), (max-height: 620px) { .spacemap { width: 210px; top: 122px; } .spacemap canvas { height: 130px; } }
 .dock { position: absolute; left: var(--edge); right: var(--edge); bottom: var(--edge); padding: 10px 12px 12px; }
 .chip, .headline { position: absolute; left: var(--edge); top: 84px; margin: 0; padding: 6px 12px 6px 10px; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; font-size: 13.5px; max-width: min(380px, calc(100vw - 28px)); }
 .notes { position: absolute; left: var(--edge); top: 84px; display: grid; gap: 6px; justify-items: start; } .notes[hidden] { display: none; } .notes .chip { position: static; } .loose { padding: 5px 12px 5px 10px; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; font-size: 13px; } .do { display: flex; gap: 5px; } .do button { padding: 2px 9px; }
@@ -39,6 +41,7 @@ nav { display: flex; gap: 2px; padding: 0 8px; border: solid var(--rule); border
 
 /* ---- build ---- */
 .head { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; } .filters { flex: 1; flex-wrap: nowrap; } .filters select { width: 160px; } .filters input[type=search] { width: 170px; } .ends { margin-left: auto; flex-wrap: nowrap; }
+button[aria-pressed=true] { background: var(--light); color: var(--on-light); }
 .tool { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; } .tool[aria-pressed=true] { background: var(--light); color: var(--on-light); }
 [data-tab=rocket] .filters, [data-tab=stuff] .filters, [data-tab=seams] .filters, [data-tab=balance] .filters, .dock:not([data-tab=balance]) > .balance, .dock:not([data-tab=parts]) > .cards, .dock[data-tab]:not([data-tab=rocket]) > .whole, .dock:not([data-tab=stuff]) > .stuff, .dock:not([data-tab=seams]) > .seams, .shut > :not(.head), .shut .filters, [data-tab=stuff] > .pick, [data-tab=seams] > .pick, [data-tab=balance] > .pick { display: none; }
 .pick { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; padding: 7px 8px 7px 12px; background: var(--field); border-radius: 8px; } .pick .last { margin-left: auto; border-color: transparent; background: none; }

@@ -49,7 +49,7 @@ MATERIALS = {
     "stringer_white": _m([0.78, 0.79, 0.78], 0.0, 0.48),
     "stringer_black": _m([0.02, 0.02, 0.022], 0.0, 0.5),
     "foam_orange": _m([0.48, 0.145, 0.032], 0.0, 0.92),
-    "primer_green": _m([0.22, 0.27, 0.09], 0.1, 0.6),
+    "primer_green": _m([0.27, 0.29, 0.17], 0.1, 0.6),
     # Insides. Tank walls are single sheets, so they show from both sides.
     "end_cap": _m([0.22, 0.27, 0.09], 0.1, 0.6),
     "tank_inside": _m([0.62, 0.63, 0.61], 0.75, 0.42, double_sided=True),

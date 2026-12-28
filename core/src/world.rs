@@ -1267,6 +1267,7 @@ impl World {
             altitude_m: here.altitude_m,
             height_m: here.altitude_m - self.environment.ground_m,
             speed_m_s: over_ground.norm(),
+            space_speed_m_s: b.state.velocity.norm(),
             climb_m_s: over_ground.dot(here.compass.up),
             mach,
             dynamic_pressure_pa: here.air.dynamic_pressure(v),
@@ -1376,6 +1377,8 @@ pub struct Telemetry {
     pub height_m: f64,
     /// Relative to the ground.
     pub speed_m_s: f64,
+    /// Relative to the middle of the Earth, which does not turn.
+    pub space_speed_m_s: f64,
     pub climb_m_s: f64,
     pub mach: f64,
     pub dynamic_pressure_pa: f64,

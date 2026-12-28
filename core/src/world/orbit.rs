@@ -1,7 +1,7 @@
 //! Flying on in orbit: turning, measured burns, and long steps while nothing pushes.
 
 use super::*;
-use crate::moon::{Push, REACH, Trip};
+use crate::moon::{Ahead, Push, REACH, Trip};
 
 /// Fastest the small thrusters turn it. Their propellant is not counted.
 const TURN_RATE: f64 = 0.035;
@@ -54,14 +54,32 @@ impl World {
         if !self.in_orbit || b.phase != Phase::Flying {
             return None;
         }
+        let s = &b.state;
+        moon.trip(&self.environment.planet, s.position, s.velocity, self.time(), self.push())
+    }
+
+    /// When to brake, and how much, to stay in a circle round the Moon.
+    pub fn moon_stay(&self) -> Option<Trip> {
+        let (s, moon) = (&self.bodies[0].state, self.environment.moon.as_ref()?);
+        moon.stay(&self.environment.planet, s.position, s.velocity, self.time(), self.push())
+    }
+
+    /// Where the rocket goes from here with its engine off.
+    pub fn ahead(&self, longest_s: f64) -> Option<Ahead> {
+        let (s, moon) = (&self.bodies[0].state, self.environment.moon.as_ref()?);
+        Some(moon.ahead(&self.environment.planet, s.position, s.velocity, self.time(), longest_s))
+    }
+
+    /// What the lowest stage's engine would do now, in empty space.
+    fn push(&self) -> Push {
+        let b = &self.bodies[0];
         let e = &self.rocket.stages[b.stages.end - 1].engine;
         let mass = self.rocket.mass(b.stages.clone(), &self.left).mass;
         let engines = f64::from(b.engines);
-        let push = Push {
+        Push {
             m_s2: e.thrust(5.0, b.throttle, 0.0) * engines / mass,
             burn_share: e.flow(b.throttle) * engines / mass,
-        };
-        moon.trip(&self.environment.planet, b.state.position, b.state.velocity, self.time(), push)
+        }
     }
 
     /// Engine off: many ticks at once for what is high up, one by one for the rest.

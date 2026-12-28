@@ -57,13 +57,20 @@ export function join(root: THREE.Object3D): THREE.Group {
   return out;
 }
 
+/** As `join`, but a piece named `arm` stays apart and can still turn about its own middle. */
+function joinRound(root: THREE.Object3D): THREE.Group {
+  const arm = root.getObjectByName('arm'); if (!arm) return join(root);
+  root.updateMatrixWorld(true); const at = new THREE.Vector3().setFromMatrixPosition(arm.matrixWorld);
+  arm.removeFromParent(); arm.position.set(0, 0, 0); const loose = join(arm), out = join(root); loose.name = 'arm'; loose.position.copy(at); out.add(loose); return out;
+}
+
 /** A fresh copy that shares its shapes and materials. `whole` keeps the named pieces apart. */
 export async function model(path: string, whole = false): Promise<THREE.Group> {
   let p = kept.get(path);
   const own = ownShapes.get(path);
   if (!p && own) kept.set(path, p = Promise.resolve(whole ? insideOf(own.sketch, own.part) : join(shapeOf(own.sketch, own.part))));
   if (!p) {
-    p = load(assetUrl(path)).then(g => { if (whole) g.scene.traverse(o => { if (o instanceof THREE.Mesh) glass(o.material as THREE.MeshPhysicalMaterial); }); return whole ? g.scene : join(g.scene); });
+    p = load(assetUrl(path)).then(g => { if (whole) g.scene.traverse(o => { if (o instanceof THREE.Mesh) glass(o.material as THREE.MeshPhysicalMaterial); }); return whole ? g.scene : joinRound(g.scene); });
     p.catch(() => kept.delete(path));
     kept.set(path, p);
   }

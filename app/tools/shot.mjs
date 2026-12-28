@@ -57,6 +57,7 @@ for (const s of rest) {
   if (k === 'dark') await page.emulateMedia({ colorScheme: 'dark' });
   if (k === 'open') { await page.locator('#menu input[type=file], dialog input[accept*=ork]').first().setInputFiles(x.split('|')); await page.waitForTimeout(1500); }
   if (k === 'eval') console.log(await page.evaluate(x));
+  if (k === 'shot') await page.evaluate(async () => { for (let i = 0; i < 9; i++) app.view.paint(); });
   if (k === 'shot') { await page.evaluate(() => { const v = app.view; v.dist = v.wantDist; v.look = v.wantLook; v.arrange(); v.renderer.toneMappingExposure = v.light.exposure; v.arrange(); app.view.paint(); }); await page.screenshot({ path: join(out, x + '.png') }); console.log('shot', x); }
 }
 await browser.close(); server.close();

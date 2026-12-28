@@ -218,4 +218,100 @@ impl Moon {
         }
         best
     }
+
+    /// One long step without an engine.
+    fn drift(&self, planet: &Planet, r: Vec3, v: Vec3, time_s: f64, h: f64) -> (Vec3, Vec3) {
+        let g = |p: Vec3, t: f64| planet.gravity(p) + self.pull(p, t);
+        let a1 = g(r, time_s);
+        let (r2, v2) = (r + v * (h / 2.0), v + a1 * (h / 2.0));
+        let a2 = g(r2, time_s + h / 2.0);
+        let (r3, v3) = (r + v2 * (h / 2.0), v + a2 * (h / 2.0));
+        let a3 = g(r3, time_s + h / 2.0);
+        let (r4, v4) = (r + v3 * h, v + a3 * h);
+        let a4 = g(r4, time_s + h);
+        (r + (v + (v2 + v3) * 2.0 + v4) * (h / 6.0), v + (a1 + (a2 + a3) * 2.0 + a4) * (h / 6.0))
+    }
+
+    /// Where the path leads with the engine off: once round, or to the ground, or this long at most.
+    pub fn ahead(&self, planet: &Planet, r: Vec3, v: Vec3, time_s: f64, longest_s: f64) -> Ahead {
+        let (mut r, mut v, mut t) = (r, v, 0.0);
+        let near = |r: Vec3, t: f64| (r - self.at(time_s + t).0).norm();
+        // Round whichever of the two rules at the start.
+        let home = near(r, 0.0) > REACH;
+        let from = |r: Vec3, t: f64| if home { r } else { r - self.at(time_s + t).0 };
+        let mut out = Ahead { track: vec![(0.0, r, self.at(time_s).0)], closest: None, hits: None };
+        let (mut swept, mut last) = (0.0, from(r, 0.0).unit());
+        while t < longest_s && out.track.len() < 1500 && swept < core::f64::consts::TAU {
+            let quick = |d: f64, mu: f64| 0.05 * sqrt(d * d * d / mu);
+            let h = quick(r.norm(), planet.mu()).min(quick(near(r, t), MU)).min(3600.0).max(1.0);
+            (r, v) = self.drift(planet, r, v, time_s + t, h);
+            t += h;
+            let moon = self.at(time_s + t).0;
+            out.track.push((t, r, moon));
+            let high = (r - moon).norm() - RADIUS;
+            if high < REACH && out.closest.is_none_or(|c| high < c.1) {
+                out.closest = Some((t, high));
+            }
+            let now = from(r, t).unit();
+            swept += libm::acos(now.dot(last).clamp(-1.0, 1.0));
+            last = now;
+            // On its way out again: its path round the Moon ends here.
+            if !home && high > 1.02 * REACH {
+                break;
+            }
+            if high < 0.0 || planet.locate(r).0 < 0.0 {
+                out.hits = Some(if high < 0.0 { "moon" } else { "earth" });
+                break;
+            }
+        }
+        out
+    }
+
+    /// The burn at the lowest point of a path past the Moon that makes it a circle round it.
+    pub fn stay(&self, planet: &Planet, r: Vec3, v: Vec3, time_s: f64, push: Push) -> Option<Trip> {
+        let (mut r, mut v, mut t) = (r, v, 0.0);
+        let rel = |r: Vec3, v: Vec3, t: f64| {
+            let (m, w) = self.at(time_s + t);
+            (r - m, v - w)
+        };
+        let (d, w) = rel(r, v, 0.0);
+        if d.norm() > REACH || d.dot(w) > 0.0 {
+            return None;
+        }
+        loop {
+            let (d, w) = rel(r, v, t);
+            if d.norm() < RADIUS || t > 5.0 * 86400.0 {
+                return None;
+            }
+            if d.dot(w) >= 0.0 {
+                let by = w.norm() - sqrt(MU / d.norm());
+                if by <= 0.0 {
+                    return None;
+                }
+                // The engine gets lighter to push as it burns. Half of the change comes before the lowest point.
+                let burn = |by: f64| {
+                    let f = push.burn_share / push.m_s2;
+                    if f > 0.0 { (1.0 - libm::exp(-by * f)) / push.burn_share } else { by / push.m_s2 }
+                };
+                return Some(Trip {
+                    wait_s: (t - burn(by / 2.0)).max(0.0),
+                    by_m_s: by,
+                    arrive_s: t,
+                    pass_m: d.norm() - RADIUS,
+                });
+            }
+            let h = (0.01 * sqrt(d.norm().powi(3) / MU)).clamp(0.5, 600.0);
+            (r, v) = self.drift(planet, r, v, time_s + t, h);
+            t += h;
+        }
+    }
+}
+
+/// The path to come: seconds from now, the rocket and the Moon, in the frame that does not turn.
+#[derive(Clone, Debug, Serialize)]
+pub struct Ahead {
+    pub track: Vec<(f64, Vec3, Vec3)>,
+    /// Closest to the Moon: seconds from now, and height, m.
+    pub closest: Option<(f64, f64)>,
+    pub hits: Option<&'static str>,
 }

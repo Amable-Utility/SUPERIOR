@@ -27,6 +27,8 @@ export function blend(a: Quat, b: Quat, k: number): Quat {
   return { w: q.w * n, x: q.x * n, y: q.y * n, z: q.z * n };
 }
 
+/** Turned about a unit axis, right-handed, radians. */
+export const about = (p: V3, axis: V3, angle: number): V3 => add(add(scale(p, Math.cos(angle)), cross(axis, p), Math.sin(angle)), axis, dot(axis, p) * (1 - Math.cos(angle)));
 /** Axes of the pad (east, up, south) in planet coordinates, row by row. */
 export function padAxes(lat: number, lon: number): [V3, V3, V3] {
   const a = lat * Math.PI / 180, o = lon * Math.PI / 180, [sa, ca, so, co] = [Math.sin(a), Math.cos(a), Math.sin(o), Math.cos(o)];

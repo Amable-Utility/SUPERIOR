@@ -142,6 +142,15 @@ enum Question {
     MoonTrip {
         slot: Slot,
     },
+    /// When to brake to stay near the Moon.
+    MoonStay {
+        slot: Slot,
+    },
+    /// The path to come with the engine off.
+    Ahead {
+        slot: Slot,
+        longest_s: f64,
+    },
     /// Weigh a drone and work out how hard each fan has to work.
     DroneReport {
         loading: Loading,
@@ -341,6 +350,12 @@ impl Bridge {
             }
             Question::MoonTrip { slot } => {
                 to_json(self.worlds.get(&slot).ok_or("nothing is on the pad")?.moon_trip())
+            }
+            Question::MoonStay { slot } => {
+                to_json(self.worlds.get(&slot).ok_or("nothing is on the pad")?.moon_stay())
+            }
+            Question::Ahead { slot, longest_s } => {
+                to_json(self.worlds.get(&slot).ok_or("nothing is on the pad")?.ahead(longest_s.min(2e6)))
             }
             Question::DroneReport { loading, site } => {
                 let env = environment(&site)?;

@@ -191,6 +191,8 @@ export interface Telemetry {
   /** Above the pad. */
   height_m: number;
   speed_m_s: number;
+  /** Relative to the middle of the Earth, which does not turn. */
+  space_speed_m_s: number;
   climb_m_s: number;
   mach: number;
   dynamic_pressure_pa: number;
@@ -214,6 +216,8 @@ export interface Telemetry {
 /** The Moon from the rocket. `to_m` goes to its middle, in the axes the pad had at lift-off. `orbit_m` is there once the Moon rules. */
 export interface NearMoon { to_m: V3; height_m: number; speed_m_s: number; orbit_m: [number, number] | null }
 /** A burn that leads to the Moon, times from now. */
+/** The path to come: seconds from now, the rocket and the Moon. */
+export interface Ahead { track: [number, V3, V3][]; closest: [number, number] | null; hits: 'moon' | 'earth' | null }
 export interface Trip { wait_s: number; by_m_s: number; arrive_s: number; pass_m: number }
 
 export interface BodyView {

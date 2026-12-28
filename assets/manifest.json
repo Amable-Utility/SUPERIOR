@@ -121,7 +121,7 @@
    "path": "materials/materials.json",
    "kind": "data",
    "bytes": 10851,
-   "sha256": "65c11a59c953683a04e5115db9c80f7e3c1fc641bc4175f92caba13cad64fded"
+   "sha256": "619ba8e582d85814ad5ed516852c10d9d5874bce907a8548ba493d5367e3f83a"
   },
   {
    "path": "materials/strengths.json",
@@ -133,7 +133,7 @@
    "path": "models/interior/adapter_160_200.glb",
    "kind": "model",
    "bytes": 58676,
-   "sha256": "95a833a8f5b6d0dd3a11fdc2d1a1a1f92054481d8ff86d119b7017c8e524cf0b",
+   "sha256": "515a7be783cb315460e9c85af5456922f9833a8500fa8af85e1da960af1561aa",
    "triangles": 1920,
    "nodes": [
     "ring frames"
@@ -145,7 +145,7 @@
    "path": "models/interior/adapter_160_320.glb",
    "kind": "model",
    "bytes": 58672,
-   "sha256": "0c23052ec52d2f439fc824549b4cc2b8032b8fa614ae355f1a82925ada20248c",
+   "sha256": "7fe7e8d463d046585d1ec3601b9967218454977390bc326be6c581d437d1f3f4",
    "triangles": 1920,
    "nodes": [
     "ring frames"
@@ -157,7 +157,7 @@
    "path": "models/interior/adapter_200_320.glb",
    "kind": "model",
    "bytes": 39472,
-   "sha256": "108b09670b5655a4cfee1a5300bf01e2a423ed54a056d59b218b27000427c73a",
+   "sha256": "ca8b893d1417a4a31c7a895360210567accf8f9693f1ee3663b7eda38cc58fc0",
    "triangles": 1280,
    "nodes": [
     "ring frames"
@@ -169,7 +169,7 @@
    "path": "models/interior/adapter_320_320.glb",
    "kind": "model",
    "bytes": 39476,
-   "sha256": "f6fcd1f688bc9ecdfe9542316c791b62feaa8398b60584a90e7f85a469bd3bc3",
+   "sha256": "55323107a0ad3a8a2d2c88ca7fb482cca90a19b53a3674c8bd68fe2f3660b1a1",
    "triangles": 1280,
    "nodes": [
     "ring frames"
@@ -181,7 +181,7 @@
    "path": "models/interior/adapter_320_390.glb",
    "kind": "model",
    "bytes": 77876,
-   "sha256": "a0868dbd48abb96ecf0d000fdfbbd52f30bfacf68b21d119c710d8396e96968f",
+   "sha256": "488e6c7ade89575b3da35149d185935f260b1ab9fa995d059ba2d681f4de4d38",
    "triangles": 2560,
    "nodes": [
     "ring frames"
@@ -193,7 +193,7 @@
    "path": "models/interior/adapter_320_420.glb",
    "kind": "model",
    "bytes": 77876,
-   "sha256": "d03f2f0fac84b0f6cc0d253f0105c3290d441670810539dcf9db2a9ec69e6a08",
+   "sha256": "d1b00373ff27a55197bc14c7d78e0d1c2ab5954493d5a0e2e192aaa87a6edd2f",
    "triangles": 2560,
    "nodes": [
     "ring frames"
@@ -205,7 +205,7 @@
    "path": "models/interior/adapter_320_700.glb",
    "kind": "model",
    "bytes": 97076,
-   "sha256": "aa020f901cfd29d1b20c9f4b88714cc89af3d6e9935d821294bc6fe9b2673e83",
+   "sha256": "466e8cb53d862593d4be238b5202a5345dbd0439cf19806c3c063eb432a6978a",
    "triangles": 3200,
    "nodes": [
     "ring frames"
@@ -217,7 +217,7 @@
    "path": "models/interior/adapter_420_390.glb",
    "kind": "model",
    "bytes": 77872,
-   "sha256": "113c09f20e5436b72a7f2f77eaa94b459e7c57ea93a5af48dbc931225b6d443b",
+   "sha256": "e5c5f16c00271f88d8f2046ede0ada28cc32fdeb28130ba085f5e8043fbf81de",
    "triangles": 2560,
    "nodes": [
     "ring frames"
@@ -229,7 +229,7 @@
    "path": "models/interior/adapter_700_390.glb",
    "kind": "model",
    "bytes": 97076,
-   "sha256": "21c2edb39a274a8236ec926f39ccdd038eb57fccadbec592fb2e7430ffb0c374",
+   "sha256": "0e8966da5629098d4402aaf2403468fded3f86c5085a13e5e88d77eef5784afe",
    "triangles": 3200,
    "nodes": [
     "ring frames"
@@ -241,7 +241,7 @@
    "path": "models/interior/adapter_700_880.glb",
    "kind": "model",
    "bytes": 97068,
-   "sha256": "e202dd949f5e507e0d1f33650cf949fa5ae826782bf531d03ad56689a97c2b35",
+   "sha256": "712f8332383f62696adb3f68a3fb18be7a4e33db88b7b81bbdd9f725160eb40d",
    "triangles": 3200,
    "nodes": [
     "ring frames"
@@ -253,7 +253,7 @@
    "path": "models/interior/adapter_meridian.glb",
    "kind": "model",
    "bytes": 135472,
-   "sha256": "bb2a73526a1a544f488c9152bc9377f25c74728169d8184e81449bfcd3b8ea20",
+   "sha256": "d16a68263bc63d86dbaf5392d6ab070db326bfc95171a5da8cdabe4c948e8f14",
    "triangles": 4480,
    "nodes": [
     "ring frames"
@@ -265,7 +265,7 @@
    "path": "models/interior/adapter_meridian_lander.glb",
    "kind": "model",
    "bytes": 175236,
-   "sha256": "325c3356dcce84505d0ab18f15974f7328fc012a74c05c401eb86e5aa32a6bc2",
+   "sha256": "cdd1aef9e6bb8128dc4b9db801c9d748f357b01e865fdc505dd2257c19e0ea86",
    "triangles": 5696,
    "nodes": [
     "ring frames",
@@ -307,7 +307,7 @@
    "path": "models/interior/boreas_intertank.glb",
    "kind": "model",
    "bytes": 109112,
-   "sha256": "bedbceccdb17700fe45c3de37a14a72b4c27b4ee25fa35a123c6f728ca7f2082",
+   "sha256": "dcd90b87af6ddb5bea275b0e8b4d7976f1a7c715e67859e72c9fb7a5595a856c",
    "triangles": 3732,
    "nodes": [
     "ring frames",
@@ -409,7 +409,7 @@
    "path": "models/interior/engine_basalt_cluster.glb",
    "kind": "model",
    "bytes": 262040,
-   "sha256": "5343a93733b65bd6e99b6a244c601e3c3706b23ddd9604854c60f31128487e1d",
+   "sha256": "494a3364fe3f6a3b1aeffe14c3a16b244ca86d3ef6519d6292df7894674c9d39",
    "triangles": 11228,
    "nodes": [
     "cross beams that carry the engines",
@@ -478,7 +478,7 @@
    "path": "models/interior/engine_glacier_cluster.glb",
    "kind": "model",
    "bytes": 43124,
-   "sha256": "804a7f5a23d5fb402ec684b823461194cbd4a815b45ae6b526e674129aa13f6f",
+   "sha256": "2746f4392aee4246972c9cccd5bf14e17859d0111fcd21f8a4f244d71758519c",
    "triangles": 1992,
    "nodes": [
     "engine beams",
@@ -555,7 +555,7 @@
    "path": "models/interior/interstage_meridian2.glb",
    "kind": "model",
    "bytes": 116280,
-   "sha256": "177932730bc654a7e0c958054db577cb7a2eeecf1b04ec26144c1f84a2ebae18",
+   "sha256": "c2f8330609b912362b7c9363b9349eb45b11a914acb9b573ed0d43b04533ffbc",
    "triangles": 3840,
    "nodes": [
     "ring frames"
@@ -567,7 +567,7 @@
    "path": "models/interior/interstage_meridian3.glb",
    "kind": "model",
    "bytes": 116276,
-   "sha256": "8931c989aa0aa9a63f50470b1a6079666bd75b2df90818325e6eb181013ecdf3",
+   "sha256": "eebf03058faece796881355ec0b85de43475313939991dbc017cbf82f0316cd6",
    "triangles": 3840,
    "nodes": [
     "ring frames"
@@ -579,7 +579,7 @@
    "path": "models/interior/lantern_instruments.glb",
    "kind": "model",
    "bytes": 179424,
-   "sha256": "738bf7c3f3e1ab0332143bd392f5ec4f0872dcb6bb00b3abfcb83a2030b3364e",
+   "sha256": "0094ef125c81d87eed4660c192fdd53c1e56d6eea521940114036dd9c368630b",
    "triangles": 5752,
    "nodes": [
     "shelves",
@@ -623,7 +623,7 @@
    "path": "models/interior/meridian1_intertank.glb",
    "kind": "model",
    "bytes": 125500,
-   "sha256": "b7a86c4034ba5ba560ca96b5de99d13dcd5b536f8412bf507153ee47a37af175",
+   "sha256": "041a5b54f348cbc41fc8f8a8de823b5bc1cbfc13379745b390a900012e334cd9",
    "triangles": 4120,
    "nodes": [
     "ring frames",
@@ -651,7 +651,7 @@
    "path": "models/interior/meridian1_tank_oxidizer.glb",
    "kind": "model",
    "bytes": 404936,
-   "sha256": "04395722db3d21fe3a776418f6c58c31d0d05b7ef332676f567201932d3478d9",
+   "sha256": "311e9fa039cfc566192004d70a29ef06b584f350ccbc4273fbc7a5493f382e35",
    "triangles": 15188,
    "nodes": [
     "tank wall",
@@ -729,7 +729,7 @@
    "path": "models/interior/meridian_instruments.glb",
    "kind": "model",
    "bytes": 40352,
-   "sha256": "ce89928b00d63a058481096a91770cf800ee0ad7468d22a4b276d4f962fa6fd5",
+   "sha256": "b7925517c9330994efdd72e3cbdf9332aa0d0e6c3137f33294813bfc66f545bb",
    "triangles": 860,
    "nodes": [
     "cooling plates",
@@ -799,7 +799,7 @@
    "path": "models/interior/service_meridian.glb",
    "kind": "model",
    "bytes": 174000,
-   "sha256": "0b6744fcb2cd4ac40bbea678303edecb53f4470ffd18ef2d74962aae623db684",
+   "sha256": "4a1a3cba0f101443b0b121afb892e9b4267324b874296d397a6ccbe369de90cd",
    "triangles": 7784,
    "nodes": [
     "radial beams",
@@ -906,7 +906,7 @@
    "path": "models/parts/adapter_160_200.glb",
    "kind": "model",
    "bytes": 42932,
-   "sha256": "2a5ec05f572540d78b488add26272543677bf1f9ff0bb6a20cacb6e8daadfb6f",
+   "sha256": "51ddab6a03e1cd1261a6ae452a03635a62e2b094f98acaa59fefb1a24ddc0118",
    "triangles": 1296,
    "nodes": [
     "adapter_160_200"
@@ -918,7 +918,7 @@
    "path": "models/parts/adapter_160_320.glb",
    "kind": "model",
    "bytes": 42992,
-   "sha256": "5f491a1ba32212495cb7d7315cce58ce07c4957a8d460111b9c63f4f3322f8ef",
+   "sha256": "5892ff4343d7225c28b6f661eaf14d6e2606a1560050c6d28468e96558eddcba",
    "triangles": 1296,
    "nodes": [
     "adapter_160_320"
@@ -930,7 +930,7 @@
    "path": "models/parts/adapter_200_320.glb",
    "kind": "model",
    "bytes": 42988,
-   "sha256": "32549ba5e807d433486f37e983d9415dc3ce51b74c270913213266fb391ce89e",
+   "sha256": "ca2abf4b54202eafc53ca28021a2f023f28a617f4db819aa19d0c804482a2f68",
    "triangles": 1296,
    "nodes": [
     "adapter_200_320"
@@ -942,7 +942,7 @@
    "path": "models/parts/adapter_320_320.glb",
    "kind": "model",
    "bytes": 42988,
-   "sha256": "a51543e79785d8f495f5b537329709c9dd64dac66977b8d6ca150cd8388b905a",
+   "sha256": "8e996ad897e81593d75ad246512ad44c1c3fefc4265eb87c12711af8fcfceb87",
    "triangles": 1296,
    "nodes": [
     "adapter_320_320"
@@ -954,7 +954,7 @@
    "path": "models/parts/adapter_320_390.glb",
    "kind": "model",
    "bytes": 42988,
-   "sha256": "57e459f887ea905dcb65d8ab7a7d2dc61fc6b2bb8ba5d64434615c013c396e73",
+   "sha256": "7762042b885a885243edab5c033d99b3623ef0f52f52d9f7e256b4e3e31c2dfd",
    "triangles": 1296,
    "nodes": [
     "adapter_320_390"
@@ -966,7 +966,7 @@
    "path": "models/parts/adapter_320_420.glb",
    "kind": "model",
    "bytes": 42984,
-   "sha256": "24a283b83082adeef60bec00efce7d5454bd4e49ac93305a638d73f4a4876787",
+   "sha256": "2c5166b4e9de04067f2a81c5814f30346344b3c8a4c7934766688ba1dcdf0b31",
    "triangles": 1296,
    "nodes": [
     "adapter_320_420"
@@ -978,7 +978,7 @@
    "path": "models/parts/adapter_320_700.glb",
    "kind": "model",
    "bytes": 42864,
-   "sha256": "27179d20f1f80bfd963a19a48876a210c9166031c3cdce7c607071c5458cc7b9",
+   "sha256": "82ec786a2aa16346bafe9c160c2246bcd59297c3219431d6952baf5a0521b63a",
    "triangles": 1296,
    "nodes": [
     "adapter_320_700"
@@ -990,7 +990,7 @@
    "path": "models/parts/adapter_420_390.glb",
    "kind": "model",
    "bytes": 42928,
-   "sha256": "e73c91be5c7e6ebe8fdeff383392fbd9116fccd916462b83a243b1562b106b7a",
+   "sha256": "e99a70f2245f3240edb0e191ede2417b41814bc86b0835d519349fe5b553aaa5",
    "triangles": 1296,
    "nodes": [
     "adapter_420_390"
@@ -1002,7 +1002,7 @@
    "path": "models/parts/adapter_700_390.glb",
    "kind": "model",
    "bytes": 42812,
-   "sha256": "a096d0ab2fa00b25ad54fb11e1a2fd6357900faeea461d8ddbe87a4bdacdc60b",
+   "sha256": "3eacf23cd48af1fefcb5cb5690f27d944e435c8e2fa369ab8872d2b6019919c6",
    "triangles": 1296,
    "nodes": [
     "adapter_700_390"
@@ -1014,7 +1014,7 @@
    "path": "models/parts/adapter_700_880.glb",
    "kind": "model",
    "bytes": 42916,
-   "sha256": "2827e4e43727ed220e94577fd04a611857a110741e8318a3380854c3cdb6c0af",
+   "sha256": "f544bac3d5ad7e47d7ad007cffb7218e3f5778433ab327b834ae2cb0be548d15",
    "triangles": 1296,
    "nodes": [
     "adapter_700_880"
@@ -1026,7 +1026,7 @@
    "path": "models/parts/adapter_meridian.glb",
    "kind": "model",
    "bytes": 46916,
-   "sha256": "ddee1403c466bc56e1272e5497551da158209305b5f6d1fb04ee23359083a037",
+   "sha256": "e6542188dbf48affdb5050c9bce1b1c8ac3e68eb5b398dca8d71182554fc6666",
    "triangles": 1440,
    "nodes": [
     "adapter_meridian"
@@ -1038,7 +1038,7 @@
    "path": "models/parts/adapter_meridian_lander.glb",
    "kind": "model",
    "bytes": 46944,
-   "sha256": "256108853a74dcb0915f0912d951708e6c9669f2382e140877cb1af58f329a12",
+   "sha256": "2837a09134e2ba6e1f84210cea3657b9b7e92617c84234f7b07813da23d0e66f",
    "triangles": 1440,
    "nodes": [
     "adapter_meridian_lander"
@@ -1098,7 +1098,7 @@
    "path": "models/parts/boreas_intertank.glb",
    "kind": "model",
    "bytes": 39272,
-   "sha256": "68a466f4d57ff0c1855808e0e24839e2f35363f0d0e1476b8785e32c9fee72bc",
+   "sha256": "400448ee85f70950ce536c6cbb169dfda7f2129100e71d1de594fa67f40be235",
    "triangles": 1164,
    "nodes": [
     "boreas_intertank"
@@ -1170,7 +1170,7 @@
    "path": "models/parts/engine_basalt_cluster.glb",
    "kind": "model",
    "bytes": 753016,
-   "sha256": "7fa000a3f8ac2540c206e796d1ce4d29a6ca145f8c03a19545504f7113009238",
+   "sha256": "17858fa3df92fafb056d51ab4d4c5e47c10ef08862a0dff803a5703b092f21af",
    "triangles": 30840,
    "nodes": [
     "engine_basalt_cluster"
@@ -1182,7 +1182,7 @@
    "path": "models/parts/engine_cobalt.glb",
    "kind": "model",
    "bytes": 143860,
-   "sha256": "d3b06a6d60cd5efb4f41b81c4aacd837a3925f352c3b6e6ff86d378197306a3d",
+   "sha256": "813107921e2ffc1c5da29f23e1603931912ddc0adfd40cb1b6506f9c3467ca4e",
    "triangles": 5528,
    "nodes": [
     "engine_cobalt"
@@ -1194,7 +1194,7 @@
    "path": "models/parts/engine_cobalt_cluster.glb",
    "kind": "model",
    "bytes": 440276,
-   "sha256": "5eb7df2c62dce86449cef5f50780d7ea9123a56ba050a6924526b9a43b6f7112",
+   "sha256": "7c17909e42984df9e4b29f5afd239bea2644bdfe5be9b82686772d2799f27daf",
    "triangles": 18152,
    "nodes": [
     "engine_cobalt_cluster"
@@ -1218,7 +1218,7 @@
    "path": "models/parts/engine_flint.glb",
    "kind": "model",
    "bytes": 138664,
-   "sha256": "9f702c813f812d9354d6b388d764346903606b4443979b6ef1101941b5fafdce",
+   "sha256": "4761769393a05d6710a0ea2553765a99226d10c09f5c3c430266226443674def",
    "triangles": 5336,
    "nodes": [
     "engine_flint"
@@ -1230,7 +1230,7 @@
    "path": "models/parts/engine_glacier_cluster.glb",
    "kind": "model",
    "bytes": 594744,
-   "sha256": "33ef7a65eebcd7b684716ee98b1a1065910d14a5b2ebde85d6c6886f7e151a73",
+   "sha256": "2a91aa81dbbddb61cf01f81624acba5ba2e670121c345d908779b1ce4a0ca8cf",
    "triangles": 24328,
    "nodes": [
     "engine_glacier_cluster"
@@ -1278,7 +1278,7 @@
    "path": "models/parts/engine_opal.glb",
    "kind": "model",
    "bytes": 120000,
-   "sha256": "11fc8e84ed83ac0a4ac0fb936dbcd09f473582eedef34454740fea9f3b31e521",
+   "sha256": "827e51001d0b084a2dfa55048f32ee6d68ef0db25a4d4678c4e151b1d9019328",
    "triangles": 4712,
    "nodes": [
     "engine_opal"
@@ -1290,7 +1290,7 @@
    "path": "models/parts/engine_quartz.glb",
    "kind": "model",
    "bytes": 128428,
-   "sha256": "128b073a1799f61f331977d12b5b67021accdef59fe544211c987dc3deeb0621",
+   "sha256": "03985e426cb11fd6338275a42caeef2980c6380bdbcca928d6db988aafe12883",
    "triangles": 4984,
    "nodes": [
     "engine_quartz"
@@ -1314,7 +1314,7 @@
    "path": "models/parts/engine_topaz.glb",
    "kind": "model",
    "bytes": 120008,
-   "sha256": "ebf979eaf8863898ee783e8586a4eb3c6a64d3dd6449940e00e6e46e4a3cc328",
+   "sha256": "0d660671569cf5fd41d210e96f70360907f36bba820f0c7f5a88a4ffebb22650",
    "triangles": 4712,
    "nodes": [
     "engine_topaz"
@@ -1410,7 +1410,7 @@
    "path": "models/parts/interstage_meridian2.glb",
    "kind": "model",
    "bytes": 46984,
-   "sha256": "55191a2b33a757c8ccf1e593133e80912e7221646a6175b23d7069861755adbf",
+   "sha256": "4d74d35fc0966ff97f46d99b39fc71c99b767279ca0af291b453fb83599f6259",
    "triangles": 1440,
    "nodes": [
     "interstage_meridian2"
@@ -1422,7 +1422,7 @@
    "path": "models/parts/interstage_meridian3.glb",
    "kind": "model",
    "bytes": 42996,
-   "sha256": "068f163340a015989fb0a4159c991781d0d74e0044902eca75a0174645aea034",
+   "sha256": "fadd581c8a7175edbe762ace704624b5a534fac3b90633263bceea265effd831",
    "triangles": 1296,
    "nodes": [
     "interstage_meridian3"
@@ -1566,7 +1566,7 @@
    "path": "models/parts/meridian_instruments.glb",
    "kind": "model",
    "bytes": 41980,
-   "sha256": "db567254c1a01bfdfd048d9f5b2e29ab42a7daba3517c07b0a70a9f2f1f28c04",
+   "sha256": "abcc52cbf1f44bec13c975cf59ceb522486de314970ea13e5a0bdc3bd16990ef",
    "triangles": 1296,
    "nodes": [
     "meridian_instruments"
@@ -1958,8 +1958,8 @@
   {
    "path": "sky/moon.jpg",
    "kind": "picture",
-   "bytes": 15084,
-   "sha256": "33bff32f1daefe60e2c38727244b72f7e8d8b2792248462ed9505e6b47c049b4"
+   "bytes": 268635,
+   "sha256": "429e8b2dd035309f1f4ed3060ed1500847581e5c2954e2febae894a63ea8af22"
   }
  ]
 }
