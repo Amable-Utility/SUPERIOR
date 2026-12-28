@@ -104,7 +104,7 @@ export class View {
   async setRocket(layout: Layout, site: Site, progress?: (done: number, all: number) => void) {
     this.stand(site);
     const first = !this.rocket.layout, before = this.rocket.layout?.length_m;
-    const [ok] = await Promise.all([this.rocket.setLayout(layout, progress), this.place.set(site, layout)]);
+    const [ok] = await Promise.all([this.rocket.setLayout(layout, progress), this.place.set(site, { ...layout, diameter_m: layout.sides.reduce((a, s) => Math.max(a, 2 * Math.hypot(s.places[0]?.at.x ?? 0, s.places[0]?.at.z ?? 0) + s.layout.diameter_m), layout.diameter_m) })]);
     if (!ok) return;
     this.corners.rocket = true;
     this.fire.setLayout(layout);
@@ -161,7 +161,7 @@ export class View {
   /** Move in on one part. */
   focus(index: number) {
     const p = this.rocket.layout?.parts[index]; if (!p) return;
-    this.wantLook = p.base_m + p.part.length_m / 2;
+    this.wantLook = p.base_m + p.part.length_m / 2 + (this.rocket.layout!.stages[p.stage]!.side?.at.y ?? 0);
     const h = this.canvas.clientHeight, free = Math.max(0.3, (h - this.insets.top - this.insets.bottom) / h);
     this.wantDist = Math.max(p.part.length_m, p.part.diameter_m * 1.2) * 0.75 / free / Math.tan(FOV * Math.PI / 360);
     this.redraw();

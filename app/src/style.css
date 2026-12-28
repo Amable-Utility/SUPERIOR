@@ -148,3 +148,4 @@ dialog { border: 1px solid var(--rule); border-radius: 12px; padding: 20px; back
 @media (pointer: coarse) { button, select, input:not([type=checkbox], [type=range]) { min-height: 40px !important; } .icon { width: 40px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .headline.go { animation: none; } }
 .maker .kind { width: auto; flex: none; }
+.where { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; } .where[hidden], .dock:not([data-tab=parts]):not([data-tab=rocket]) > .where, .dock.shut > .where { display: none; } .where label { display: flex; align-items: center; gap: 6px; color: var(--soft); } .where input { width: 72px; }

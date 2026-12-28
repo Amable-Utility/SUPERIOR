@@ -2,6 +2,7 @@
 // only writes down where and when each puff was born.
 import * as THREE from 'three';
 import type { BodyPose, EngineMount, Layout, Moment, V3 } from '../contract.ts';
+import { withBoosters, withSides } from '../kit.ts';
 import { add, clamp, len, scale, smooth, sub, turn, unit, v } from './math.ts';
 
 interface Flame { hot: number; edge: number; bright: number; length: number; smoke: number; tint: number }
@@ -149,7 +150,8 @@ export class Fire {
     this.group.add(this.puffs, this.cloud, this.glow, this.light);
   }
 
-  setLayout(layout: Layout) {
+  setLayout(bare: Layout) {
+    const layout = withSides(bare);
     for (const p of this.plumes) for (const m of p.meshes) { this.group.remove(m); m.material.dispose(); }
     this.plumes = layout.engines.map(mount => {
       const f = lookOf(mount);
@@ -200,8 +202,8 @@ export class Fire {
     const air = Math.exp(-Math.max(m.height_m, 0) / 7200);
     u.uGlow!.value = 0; u.uGround!.value = m.height_m < 3000 ? groundY - origin.y : -1e9;
 
-    m.bodies.forEach((b, bi) => {
-      if (!b.engine_on || b.down) { this.last.delete(bi); return; }
+    withBoosters(m.bodies, layout).forEach((b, bi) => {
+      if (!b.engine_on || b.down) { this.last.delete(b.stages[1]); return; }
       const p = this.plumes.find(x => x.mount.stage === b.stages[1] - 1);
       if (!p) return;
       this.burn(p, b, bi, m, origin, clock, air, groundY);
@@ -251,8 +253,8 @@ export class Fire {
       const u = this.puffs.material.uniforms; (u.uFlame!.value as THREE.Vector3).set(l.x, l.y, l.z); (u.uGlowC!.value as THREE.Color).set(f.edge); u.uGlow!.value = 26 * f.bright * (0.5 + 0.5 * b.throttle); u.uReach!.value = r * Math.sqrt(n) * 3.2;
     }
     // Smoke: one puff per stretch of path, so a fast rocket leaves no gaps.
-    const was = this.last.get(bi), all = r * Math.sqrt(n), dt = was ? m.time_s - was.t : 0;
-    this.last.set(bi, { t: m.time_s, at: mouth });
+    const was = this.last.get(b.stages[1]), all = r * Math.sqrt(n), dt = was ? m.time_s - was.t : 0;
+    this.last.set(b.stages[1], { t: m.time_s, at: mouth });
     if (!was || dt <= 0 || dt > 3) return;
     const tint = new THREE.Color(f.tint), h = mouth.y - groundY, density = f.smoke * smooth(0.01, 0.12, air);
     const gone = len(sub(mouth, was.at)), end = add(mouth, dir, Math.min(long * 0.55, Math.max(h, 0)));

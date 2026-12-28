@@ -138,7 +138,11 @@ export function flyScreen(app: App, root: HTMLElement) {
   function tanks(l: Look) {
     const order = store.facts.report?.firing_order ?? [], b = l.bodies[0]!;
     // The core reports the lowest stage; those above it are still full.
-    fuel.replaceChildren(...order.map((s, i) => {
+    const sides = (store.facts.report?.sides ?? []).map((s, set) => ({ s, on: b.sides.find(x => x.set === set) })).filter(x => x.s.propellant_kg > 0);
+    fuel.replaceChildren(...sides.map(({ s, on }, i) => {
+      const left = on ? Math.min(1, on.propellant_kg / s.propellant_kg) : 0;
+      return h('div', { class: on ? '' : 'gone' }, h('span', {}, sides.length > 1 ? `Boosters ${i + 1}` : 'Boosters'), h('i', {}, h('u', { style: `width:${left * 100}%` })), h('span', {}, on ? `${num(left * 100)}%` : 'dropped'));
+    }), ...order.map((s, i) => {
       const gone = s.stage >= b.stages[1], left = gone ? 0 : s.stage === b.stages[1] - 1 ? Math.min(1, b.propellant_kg / s.propellant_kg) : 1;
       return h('div', { class: gone ? 'gone' : '' }, h('span', {}, `Stage ${i + 1}`), h('i', {}, h('u', { style: `width:${left * 100}%` })), h('span', {}, gone ? 'dropped' : `${num(left * 100)}%`));
     }));

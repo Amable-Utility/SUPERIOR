@@ -1,6 +1,7 @@
 // The rocket, assembled from its parts: one moving group per stage, a cutaway, and parachutes.
 import * as THREE from 'three';
 import type { BodyPose, Layout, PieceView, V3 } from '../contract.ts';
+import { withBoosters, withSides } from '../kit.ts';
 import { model } from './models.ts';
 import { SHADOW, bells, castAll, outline } from './outline.ts';
 import { dress, skin, type Dress } from './surface.ts';
@@ -45,6 +46,7 @@ export class Rocket {
   version = 0;
   private shade = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   private mark = new THREE.Group();
+  private marked = new THREE.Vector3();
   private turnNo = 0;
   private open = false;
   /** Height of the parachute above the nose piece, or 0. */
@@ -62,7 +64,8 @@ export class Rocket {
     this.group.add(this.mark);
   }
 
-  async setLayout(layout: Layout, progress?: (done: number, all: number) => void): Promise<boolean> {
+  async setLayout(bare: Layout, progress?: (done: number, all: number) => void): Promise<boolean> {
+    const layout = withSides(bare);
     const mine = ++this.turnNo;
     let done = 0;
     const wanted = layout.parts.map(p => [p.part.model, ...(p.part.extra_models ?? [])]);
@@ -88,7 +91,7 @@ export class Rocket {
         if (!k) { m.position.y = p.part.model_base_m ?? 0; m.scale.setScalar(p.part.model_scale ?? 1); }
         const stays = k > 0;
         // Oxygen this cold turns the damp air around the tank to frost. Smoke darkens what stands around the engines.
-        const last = p.stage === layout.stages.length - 1, look: Dress = { cold: /tank_oxidizer/.test(p.part.id), ...(last && (p.part.category === 'engine' || p.part.fins) ? { hot_m: Math.max(p.part.diameter_m * 0.7, 0.3) } : {}) };
+        const last = p.stage >= bare.stages.length - 1, look: Dress = { cold: /tank_oxidizer/.test(p.part.id), ...(last && (p.part.category === 'engine' || p.part.fins) ? { hot_m: Math.max(p.part.diameter_m * 0.7, 0.3) } : {}) };
         if (!stays) m.traverse(o => this.sliceable(o, own, look));
         g.add(m);
         if (stays) this.hidden.push({ stage: p.stage, m });
@@ -174,6 +177,7 @@ export class Rocket {
     const p = index === null ? undefined : this.layout?.parts[index];
     this.mark.visible = !!p;
     if (!p) return;
+    const beside = this.layout!.stages[p.stage]!.side?.at; this.marked.set(beside?.x ?? 0, beside?.y ?? 0, beside?.z ?? 0);
     const r = (p.part.diameter_m / 2 + (p.out_m ?? 0) + (p.part.fins?.span_m ?? 0)) * 1.04, [tube, low, high] = this.mark.children;
     tube!.scale.set(r, p.part.length_m, r); tube!.position.y = p.base_m + p.part.length_m / 2;
     low!.scale.setScalar(r); low!.position.y = p.base_m;
@@ -199,20 +203,21 @@ export class Rocket {
   }
 
   /** Stand still on the pad, or follow the bodies of a flight. */
-  pose(bodies: BodyPose[] | null, origin: { x: number; y: number; z: number }) {
-    this.weather(bodies);
+  pose(flying: BodyPose[] | null, origin: { x: number; y: number; z: number }) {
+    this.weather(flying);
+    const bodies = flying && this.layout ? withBoosters(flying, this.layout) : flying;
     this.canopy_m = 0;
     for (const c of this.chutes) c.group.visible = false;
     this.stages.forEach((s, i) => {
       const b = bodies?.find(x => i >= x.stages[0] && i < x.stages[1]);
       s.visible = !bodies || !!b;
       if (b) { s.position.set(b.position.x - origin.x, b.position.y - origin.y, b.position.z - origin.z); s.quaternion.set(b.attitude.x, b.attitude.y, b.attitude.z, b.attitude.w); }
-      else { s.position.set(-origin.x, -origin.y, -origin.z); s.quaternion.identity(); }
+      else { const p = this.layout?.stages[i]?.side, a = p?.at, q = p?.turn; s.position.set((a?.x ?? 0) - origin.x, (a?.y ?? 0) - origin.y, (a?.z ?? 0) - origin.z); if (q) s.quaternion.set(q.x, q.y, q.z, q.w); else s.quaternion.identity(); }
     });
     this.spread(bodies, origin);
     // The top of a stage is in the open once what stood on it has gone.
     for (const h of this.hidden) h.m.visible = this.open || !!bodies?.some(b => b.stages[0] === h.stage || b.landing);
-    this.mark.position.set(-origin.x, -origin.y, -origin.z);
+    this.mark.position.set(this.marked.x - origin.x, this.marked.y - origin.y, this.marked.z - origin.z);
     for (const t of this.tower) t.visible = !bodies || (bodies[0]?.escape_tower ?? true);
     for (const b of bodies ?? []) {
       if (b.parachute === null || b.down || b.landing) continue;

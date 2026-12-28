@@ -18,6 +18,8 @@ export function turn(q: Quat, p: V3): V3 {
   const u = { x: q.x, y: q.y, z: q.z }, t = scale(cross(u, p), 2);
   return add(add(p, t, q.w), cross(u, t));
 }
+/** First `b`, then `a`. */
+export const times = (a: Quat, b: Quat): Quat => ({ w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z, x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w });
 export function blend(a: Quat, b: Quat, k: number): Quat {
   const s = a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z < 0 ? -k : k;
   const q = { w: a.w * (1 - k) + b.w * s, x: a.x * (1 - k) + b.x * s, y: a.y * (1 - k) + b.y * s, z: a.z * (1 - k) + b.z * s };

@@ -1155,12 +1155,17 @@ impl World {
         let from_pad = tail - self.foot;
         let m = rocket.mass(b.stages.clone(), left);
         let telemetry = (b.phase != Phase::Down).then(|| self.telemetry(b, &m));
+        // Boosters count as further stages after the real ones, so that every body has numbers of its own.
+        let first = b.dropped.as_ref().map_or(0, |d| {
+            let before: u32 = self.rocket.sides[..d.set].iter().map(|s| s.count).sum();
+            self.rocket.stages.len() + (before + d.number) as usize
+        });
         let place = |l: &Landing| {
             let pieces = l.from.iter().enumerate().map(|(k, &(s, fin))| {
                 let (p, c) = (l.wreck.pose(k), &rocket.sections[s]);
                 let at = l.origin + l.axes.rotate(p.position);
                 PieceView {
-                    stage: c.stage,
+                    stage: first + c.stage,
                     index: c.index,
                     surface: c.surface,
                     fin,
@@ -1177,7 +1182,7 @@ impl World {
         };
         BodyView {
             landing: b.landing.as_deref().map(place),
-            stages: [b.stages.start, b.stages.end],
+            stages: [first + b.stages.start, first + b.stages.end],
             position_planet_m: tail,
             position_scene_m: to_scene.rotate(from_pad),
             attitude_scene: (to_scene * attitude).unit(),
@@ -1268,7 +1273,7 @@ pub struct Snapshot {
 
 #[derive(Clone, Debug, Serialize)]
 pub struct BodyView {
-    /// First stage and one past the last, counted from the nose.
+    /// First stage and one past the last, counted from the nose. Every side booster counts as one more after them.
     pub stages: [usize; 2],
     /// Tail of the complete rocket, planet-fixed. Place part models from here with `base_y_m`.
     pub position_planet_m: Vec3,

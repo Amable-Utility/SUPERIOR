@@ -1,8 +1,8 @@
 // The player's design, its undo history, and what follows from it.
 import type { Core } from './core.ts';
-import type { Design, Facts, Made, Path, Sketch } from './contract.ts';
+import type { BuildStage, Design, Facts, Made, Path, Sketch } from './contract.ts';
 import { cleanAir, cleanWeather } from './tables.ts';
-import { cleanSet, engines, inWords, keepOwn, layOut, parts, presets, sites, toBuild, toItems, type Item } from './kit.ts';
+import { allItems, cleanSet, engines, inWords, keepOwn, layOut, parts, presets, sideItems, sites, toBuild, toItems, toSide, type Item } from './kit.ts';
 
 const KEY = 'superior.design.v1';
 const copy = <T>(v: T): T => structuredClone(v);
@@ -23,7 +23,7 @@ export const emptyDesign = (): Design => ({ ...fromPreset('first_flight'), name:
 export const withOwn = (d: Design, own: Sketch[]): Design => ({ ...d, own: [...d.own, ...own.filter(o => !d.own.some(x => x.id === o.id))] });
 /** To send to someone: only the own parts that are in it. */
 export function forSharing(d: Design): Design {
-  const used = new Set(toItems(d.build).flatMap(i => [i.part, ...i.surface.map(s => s.part)]));
+  const used = new Set(allItems(d.build).flatMap(i => [i.part, ...i.surface.map(s => s.part)]));
   return { ...d, own: d.own.filter(o => used.has(o.id)) };
 }
 const isLine = (l: unknown) => Array.isArray(l) && l.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite));
@@ -40,15 +40,17 @@ export function readDesign(raw: unknown): Design | null {
     const stages = d.build?.stages ?? d.stages;
     if (!Array.isArray(stages) || (!stages.length && !Array.isArray(d.own))) return null;
     const own = (Array.isArray(d.own) ? d.own : []).filter(isSketch).slice(0, 200), known = (id: string) => parts.has(id) && !id.startsWith('own_') || own.some(o => o.id === id);
-    const ok = stages.every(s => Array.isArray(s.stack) && s.stack.length > 0 && s.stack.every(known) && (s.surface ?? []).every(f => known(f.part) && Number.isFinite(f.offset_y_m) && f.on >= 0 && f.on < s.stack.length));
+    const sides = (Array.isArray(d.build?.sides) ? d.build.sides : []).filter(s => s?.stack?.length).slice(0, 4);
+    const ok = [...stages, ...sides].every((s: BuildStage) => Array.isArray(s.stack) && s.stack.length > 0 && s.stack.every(known) && (s.surface ?? []).every(f => known(f.part) && Number.isFinite(f.offset_y_m) && f.on >= 0 && f.on < s.stack.length));
     if (!ok) return null;
-    for (const s of stages) {
+    for (const s of sides) { s.count = Number.isInteger(s.count) ? s.count : 2; for (const k of ['up_m', 'turn_deg', 'gap_m'] as const) if (!Number.isFinite(s[k])) delete s[k]; }
+    for (const s of [...stages, ...sides] as BuildStage[]) {
       if (s.set_weights) s.set_weights = Array.isArray(s.set_weights) ? s.set_weights.filter(w => Number.isInteger(w?.on) && w.on >= 0 && w.on < s.stack.length).map(w => ({ on: w.on, ...cleanSet(w) })).filter(w => Object.keys(w).length > 1) : [];
       if (s.set_stage) s.set_stage = cleanSet(s.set_stage);
       s.surface = (s.surface ?? []).map(f => ({ part: f.part, on: f.on, offset_y_m: f.offset_y_m, ...cleanSet(f) }));
     }
     const air = cleanAir(d.build?.air), base = fromPreset(typeof d.from === 'string' ? d.from : 'saturn_v');
-    const out = { ...base, ...d, name: String(d.name ?? base.name).slice(0, 60), build: { stages, ...(d.build?.loose === true && { loose: true }), ...(air && { air }) }, own } as Design & { stages?: unknown };
+    const out = { ...base, ...d, name: String(d.name ?? base.name).slice(0, 60), build: { stages, ...(sides.length && { sides }), ...(d.build?.loose === true && { loose: true }), ...(air && { air }) }, own } as Design & { stages?: unknown };
     delete out.stages;
     if (!sites.some(s => s.id === out.site)) out.site = base.site;
     if (!['calm', 'light', 'jet_stream'].includes(out.wind)) out.wind = base.wind;
@@ -107,7 +109,7 @@ export class Store {
     await this.edit(`making ${sketch.name}`, d => { const i = d.own.findIndex(o => o.id === sketch.id); if (i < 0) d.own.unshift(sketch); else d.own[i] = sketch; }, merge);
     if (this.uses(sketch.id)) await this.restack(`making ${sketch.name}`, () => {}, merge);
   }
-  uses(id: string) { return this.items.some(i => i.part === id || i.surface.some(s => s.part === id)); }
+  uses(id: string) { return allItems(this.design.build).some(i => i.part === id || i.surface.some(s => s.part === id)); }
   setPath(label: string, path: Path, merge?: string) { return this.edit(label, d => { d.path = path; }, merge); }
   async undo() {
     const s = this.past.pop(); if (!s) return;
@@ -138,7 +140,8 @@ export class Store {
       // A damaged design may hold parts that cannot be. They are left out.
       if (good.length < d.own.length) {
         d.own = good.map(g => g.sketch); this.sentOwn = JSON.stringify(d.own);
-        d.build = { ...d.build, ...toBuild(toItems(d.build).filter(i => parts.has(i.part)).map(i => ({ ...i, surface: i.surface.filter(s => parts.has(s.part)) }))) };
+        const left = (l: Item[]) => l.filter(i => parts.has(i.part)).map(i => ({ ...i, surface: i.surface.filter(s => parts.has(s.part)) }));
+        d.build = { ...d.build, ...toBuild(left(toItems(d.build))), ...(d.build.sides && { sides: d.build.sides.map(s => toSide(s, left(sideItems(s)))) }) };
       }
     }
     const [weights, result] = await Promise.all([this.core.weights(),

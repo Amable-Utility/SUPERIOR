@@ -56,7 +56,7 @@ export async function flyTest(app: App, wanted: () => boolean): Promise<TestFlig
       if (e.type === 'liftoff') out.lifted = true;
       if (e.type === 'no_liftoff') done = true;
       if (e.type === 'orbit') out.orbit = e;
-      if (e.type === 'separation' && e.body === 0) out.marks.push({ at, name: 'separation' });
+      if ((e.type === 'separation' || e.type === 'sides_away') && e.body === 0) out.marks.push({ at, name: 'separation' });
       if (e.type === 'touchdown' && e.body === 0) { out.landed = { range_m: at[0], speed_m_s: e.speed_m_s }; done = true; }
     }
     if (done || l.time_s > 5400) break;
@@ -81,7 +81,7 @@ export function between(a: Look, b: Look, k: number): Moment {
     return {
       stages: x.stages, position: same ? mix(x.position_scene_m, y.position_scene_m, k) : x.position_scene_m, attitude: same ? blend(x.attitude_scene, y.attitude_scene, k) : x.attitude_scene,
       engine_on: x.engine_on, engines: x.engines, throttle: x.throttle, swivel: x.swivel, parachute: x.parachute, escape_tower: x.escape_tower, down: x.down,
-      velocity: y ? scale(sub(y.position_scene_m, x.position_scene_m), 1 / dt) : { x: 0, y: 0, z: 0 }, landing: landing(x, y, k),
+      velocity: y ? scale(sub(y.position_scene_m, x.position_scene_m), 1 / dt) : { x: 0, y: 0, z: 0 }, sides: x.sides, landing: landing(x, y, k),
     };
   });
   return { time_s: m(a.time_s, b.time_s), bodies, latitude_deg: m(t.latitude_deg, u.latitude_deg), longitude_deg: Math.abs(u.longitude_deg - t.longitude_deg) > 180 ? t.longitude_deg : m(t.longitude_deg, u.longitude_deg),
@@ -93,6 +93,8 @@ export function headline(e: FlightEvent): string | null {
     case 'liftoff': return 'Liftoff';
     case 'no_liftoff': return 'It did not leave the pad';
     case 'burnout': return e.body ? null : 'Engine out of propellant';
+    case 'side_burnout': return 'Side boosters empty';
+    case 'sides_away': return e.body ? null : 'Side boosters away';
     case 'engine_stop': return 'Engine stopped';
     case 'engine_out': return 'Middle engine stopped, to go easy on the crew';
     case 'separation': return e.body ? null : 'Stage separation';
@@ -103,7 +105,7 @@ export function headline(e: FlightEvent): string | null {
     case 'flutter': return e.body ? null : 'The fins may begin to shake';
     case 'apogee': return e.body ? null : 'Highest point';
     case 'parachute': return e.body ? null : e.index ? 'Main parachutes open' : 'First parachute open';
-    case 'touchdown': return e.body ? 'A dropped stage hit the ground' : 'Touchdown';
+    case 'touchdown': return e.body ? 'A dropped part hit the ground' : 'Touchdown';
     case 'broke': return e.body ? null : 'It is breaking apart';
     default: return null;
   }

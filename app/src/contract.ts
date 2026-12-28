@@ -5,7 +5,9 @@
 export interface V3 { x: number; y: number; z: number }
 export interface Quat { w: number; x: number; y: number; z: number }
 
-export interface Build { stages: BuildStage[]; /** Parts of any width join. */ loose?: boolean; /** Measured elsewhere, in place of our own values. */ air?: AirTables }
+/** A set of equal boosters or pods, evenly around the lowest stage. */
+export interface SideSet extends BuildStage { count: number; /** Height of their lower end above that of the rocket. */ up_m?: number; turn_deg?: number; /** Room between their skin and the rocket's. */ gap_m?: number }
+export interface Build { stages: BuildStage[]; sides?: SideSet[]; /** Parts of any width join. */ loose?: boolean; /** Measured elsewhere, in place of our own values. */ air?: AirTables }
 /** For the complete rocket, on its widest cross-section. */
 export interface AirTables {
   /** Mach, drag coefficient. */
@@ -46,6 +48,8 @@ export interface SetValues {
 }
 /** What one part does to the whole rocket. */
 export interface Effect {
+  /** Set of side boosters, or null. Its numbers are for the whole set. */
+  side: number | null;
   stage: number; index: number; surface: boolean;
   /** Loaded, and its balance point from the nose tip. */
   mass_kg: number; balance_m: number;
@@ -124,7 +128,8 @@ export interface StageReport {
   flutter_m_s: number | null;
 }
 /** `firing_order[0]` is the stage that lifts off. `stage` counts from the nose. */
-export interface Report { length_m: number; ideal_delta_v_m_s: number; volume: Volume | null; joints: { above: PartPlace; below: PartPlace; holds: Strength }[]; firing_order: StageReport[] }
+export interface SideReport { count: number; mass_kg: number; dry_kg: number; propellant_kg: number; length_m: number; thrust_n: number; burn_time_s: number; off_m: number }
+export interface Report { sides: SideReport[]; length_m: number; ideal_delta_v_m_s: number; volume: Volume | null; joints: { above: PartPlace; below: PartPlace; holds: Strength }[]; firing_order: StageReport[] }
 /** Where a part is listed in a build. */
 export interface PartPlace { stage: number; index: number; surface: boolean }
 
@@ -226,6 +231,10 @@ export interface BodyView {
   /** The engine is off and can be lit. */
   can_light: boolean;
   telemetry: Telemetry | null;
+  /** A side booster by itself: its set, and which one of it. */
+  booster: [number, number] | null;
+  /** Sets still fixed to it. The propellant is that of one booster. */
+  sides: { set: number; on: boolean; propellant_kg: number }[];
   /** From the first touch of the ground on. `ground` is that place. Broken joints come first. */
   landing: { ground: V3; pieces: PieceView[]; joints: JointLoad[] } | null;
 }
@@ -236,6 +245,8 @@ export type FlightEvent = { time_s: number; body: number } & (
   | { type: 'no_liftoff' }
   | { type: 'rail_exit'; speed_m_s: number }
   | { type: 'burnout'; stage: number }
+  | { type: 'side_burnout'; set: number }
+  | { type: 'sides_away'; set: number; dropped: [number, number] }
   | { type: 'engine_stop'; speed_m_s: number }
   | { type: 'separation'; dropped: number }
   | { type: 'engine_out'; left: number }
@@ -416,14 +427,19 @@ export interface EngineMount {
   mouth_radius_m: number;
 }
 
+/** Where one side booster stands: from the rocket's tail to its own, and its turn about the long axis. */
+export interface SidePlace { set: number; number: number; at: V3; turn: Quat }
+
 export interface Layout {
   parts: PlacedPart[];
   length_m: number;
   /** Widest body. */
   diameter_m: number;
   /** Height above the tail of each stage's lower and upper end. */
-  stages: { bottom_m: number; top_m: number }[];
+  stages: { bottom_m: number; top_m: number; /** A side booster, measured from its own lower end. */ side?: SidePlace }[];
   engines: EngineMount[];
+  /** Each set as a small rocket of its own. */
+  sides: { layout: Layout; places: SidePlace[] }[];
 }
 
 // ---- the player's design ----
@@ -536,6 +552,8 @@ export interface BodyPose {
   down: boolean;
   /** m/s, in pad axes. */
   velocity: V3;
+  /** Side boosters still fixed to it. */
+  sides: { set: number; on: boolean }[];
   /** Once it has touched the ground. */
   landing: { ground: V3; pieces: PieceView[] } | null;
 }

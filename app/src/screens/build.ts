@@ -1,5 +1,5 @@
 // Build: pick parts, stack them, look inside, change what they are made of.
-import type { Design, Effect, Part, SetValues } from '../contract.ts';
+import type { Design, Effect, Part, SetValues, SideSet } from '../contract.ts';
 import type { App } from '../main.ts';
 import { finPoints } from '../view/own.ts';
 import { request } from '../flight.ts';
@@ -9,7 +9,7 @@ import { spreadWindow } from './spread.ts';
 import { airWindow } from './tables.ts';
 import { drawingWindow } from './drawing.ts';
 import { fileName, saveFile, stlFile } from '../save.ts';
-import { cleanSet, finishes, ownShapes, setOf, fitsAt, goodWeight, isSurface, isOwn, partList, parts, placeFor, toBuild, toItems, type Item } from '../kit.ts';
+import { cleanSet, finishes, ownShapes, setOf, fitsAt, goodWeight, isSurface, isOwn, partList, parts, placeFor, sideItems, toBuild, toItems, toSide, type Item } from '../kit.ts';
 import { force } from '../flight.ts';
 import { makeScreen } from './make.ts';
 import { exact, far, h, icon, iconButton, mass, num, short, volume, choice } from '../ui.ts';
@@ -25,6 +25,8 @@ export function buildScreen(app: App, root: HTMLElement) {
   const { store, view, core } = app;
   let picked: number | null = null;   // index into items
   let search = '', kind = '', onlyFits = true;
+  /** What is being built: the rocket itself, or one of its sets of side boosters. */
+  let beside: number | null = null;
 
   type Tab = 'parts' | 'rocket' | 'balance' | 'stuff' | 'seams';
   // ---- the panel at the bottom ----
@@ -34,7 +36,11 @@ export function buildScreen(app: App, root: HTMLElement) {
   const fitBox = h('input', { type: 'checkbox', id: 'part-fits', checked: true, onchange: () => { onlyFits = fitBox.checked; drawParts(); } });
   const makeOne = h('button', { type: 'button', class: 'tool make', onclick: () => make(null) }, icon('plus') as unknown as Node, 'Make a part');
   const filters = h('div', { class: 'row filters' }, makeOne, pickKind, find, h('label', { class: 'check', for: 'part-fits' }, fitBox, 'Only what fits'));
-  const facts = h('div', { class: 'facts' }), stack = h('ol', { class: 'cards stack' }), rocket = h('div', { class: 'whole' }, h('div', {}, h('button', { type: 'button', class: 'better', onclick: () => improver.open() }, 'Improve this rocket'), ' ', h('button', { type: 'button', class: 'better', onclick: () => many.open() }, 'Many flights'), ' ', h('button', { type: 'button', class: 'better', onclick: () => void drawing.open() }, 'Drawing'), facts), stack), stuff = h('div', { class: 'grid stuff' }), seams = h('div', { class: 'grid seams' }), balance = h('div', { class: 'balance' });
+  const where = h('div', { class: 'where', hidden: true }), moreSides = h('button', { type: 'button', class: 'better', onclick: () => {
+    const n = store.design.build.sides?.length ?? 0;
+    void store.edit('adding side boosters', d => { (d.build.sides ??= []).push({ stack: [], surface: [], count: 2 }); d.path = null; }).then(() => { workOn(n); tabs.set('parts'); dock.dataset.tab = 'parts'; });
+  } }, 'Add side boosters');
+  const facts = h('div', { class: 'facts' }), stack = h('ol', { class: 'cards stack' }), rocket = h('div', { class: 'whole' }, h('div', {}, h('button', { type: 'button', class: 'better', onclick: () => improver.open() }, 'Improve this rocket'), ' ', h('button', { type: 'button', class: 'better', onclick: () => many.open() }, 'Many flights'), ' ', h('button', { type: 'button', class: 'better', onclick: () => void drawing.open() }, 'Drawing'), ' ', moreSides, facts), stack), stuff = h('div', { class: 'grid stuff' }), seams = h('div', { class: 'grid seams' }), balance = h('div', { class: 'balance' });
   const tabs = choice<Tab>('Show', [['parts', 'Parts'], ['rocket', 'Rocket'], ['balance', 'Air and balance'], ['stuff', 'Materials'], ['seams', 'Joints']], t => { dock.dataset.tab = t; tabs.set(t); shut(false); if (t === 'rocket') drawStack(); if (t === 'balance') void drawBalance(); });
   const cut = h('button', { type: 'button', class: 'tool', 'aria-pressed': 'false', 'aria-label': 'Look inside', title: 'Look inside', onclick: async () => {
     const on = !view.rocket.isOpen;
@@ -45,7 +51,7 @@ export function buildScreen(app: App, root: HTMLElement) {
   const snap = iconButton('camera', 'Save a picture of the view', () => void app.photo());
   const whole = iconButton('look', 'Show the whole rocket', () => view.frame());
   const fold = iconButton('down', 'Hide the panel', () => shut(!dock.classList.contains('shut')));
-  const dock = h('section', { class: 'panel dock', 'aria-label': 'Build', 'data-tab': 'parts' }, h('div', { class: 'head' }, tabs.el, filters, h('div', { class: 'row ends' }, cut, snap, whole, fold)), pick, cards, rocket, balance, stuff, seams);
+  const dock = h('section', { class: 'panel dock', 'aria-label': 'Build', 'data-tab': 'parts' }, h('div', { class: 'head' }, tabs.el, filters, h('div', { class: 'row ends' }, cut, snap, whole, fold)), where, pick, cards, rocket, balance, stuff, seams);
   tabs.set('parts');
   function shut(on: boolean) { dock.classList.toggle('shut', on); fold.replaceChildren(icon(on ? 'up' : 'down') as unknown as Node); fold.setAttribute('aria-label', on ? 'Show the panel' : 'Hide the panel'); fold.title = on ? 'Show the panel' : 'Hide the panel'; fitPanels(); view.frame(); }
   // A wheel that only goes up and down also moves the row of cards.
@@ -77,7 +83,29 @@ export function buildScreen(app: App, root: HTMLElement) {
     maker.open(id ? store.design.own.find(o => o.id === id)! : null); fitPanels(); view.frame();
   }
 
-  const items = () => store.items;
+  const items = () => beside === null ? store.items : sideItems(store.design.build.sides![beside]!);
+  /** Change the list being worked on. */
+  const relist = (d: Design, change: (it: Item[]) => void) => {
+    if (beside === null) { const it = toItems(d.build); change(it); d.build = { ...d.build, ...toBuild(it) }; }
+    else { const s = d.build.sides![beside]!, it = sideItems(s); change(it); d.build.sides![beside] = toSide(s, it); }
+    d.path = null;
+  };
+  const restack = (label: string, change: (it: Item[]) => void) => store.edit(label, d => relist(d, change));
+  function workOn(set: number | null) { beside = set; select(null); drawWhere(); }
+  function drawWhere() {
+    const sets = store.design.build.sides ?? []; if (beside !== null && beside >= sets.length) beside = null;
+    where.hidden = !sets.length; moreSides.hidden = sets.length >= 4 || !store.items.length; if (!sets.length) { where.replaceChildren(); return; }
+    if (where.contains(document.activeElement) && document.activeElement?.tagName === 'INPUT') return;
+    const names = sets.map((s, i) => [i, `${engineIn(s) || !s.stack.length ? 'Side boosters' : 'Pods'}${sets.length > 1 ? ` ${i + 1}` : ''}`] as [number, string]), pickOne = choice<number>('Work on', [[-1, 'Rocket'], ...names], v => workOn(v < 0 ? null : v)); pickOne.set(beside ?? -1);
+    const s = beside === null ? null : sets[beside]!, k = beside;
+    const box = (id: 'count' | 'up_m' | 'turn_deg' | 'gap_m', label: string, low: number, high: number, step: string) => h('label', { for: `side-${id}` }, label, h('input', { type: 'number', id: `side-${id}`, min: low, max: high, step, value: Number((s![id] ?? 0).toFixed(4)), onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === 'Enter') (e.target as HTMLElement).blur(); }, onchange: (e: Event) => {
+      const i = e.target as HTMLInputElement, x = i.valueAsNumber; i.blur(); if (!(x >= low && x <= high) || id === 'count' && !Number.isInteger(x)) { app.say(`Choose a number from ${short(low)} to ${short(high)}.`); drawWhere(); return; }
+      void store.edit('placing the side boosters', d => { d.build.sides![k!]![id] = x; d.path = null; }, `side-${id}-${k}`);
+    } }));
+    where.replaceChildren(pickOne.el, ...(s ? [box('count', 'How many', 2, 8, '1'), box('up_m', 'Height, m', 0, 200, 'any'), box('turn_deg', 'Turned by, °', -360, 360, 'any'), box('gap_m', 'Gap, m', 0, 5, 'any'),
+      h('button', { type: 'button', class: 'link', onclick: () => void store.edit('removing side boosters', d => { d.build.sides!.splice(k!, 1); if (!d.build.sides!.length) delete d.build.sides; d.path = null; }).then(() => workOn(null)) }, 'Remove them')] : []));
+  }
+  const engineIn = (s: SideSet) => s.stack.some(id => parts.get(id)?.category === 'engine');
   const select = (i: number | null, focus = false) => {
     picked = i; drawPick(); drawStack(); drawParts(); fitPanels();
     const at = i === null ? null : partIndex(i);
@@ -86,17 +114,19 @@ export function buildScreen(app: App, root: HTMLElement) {
   };
   /** From the list, nose to tail, to the parts as drawn. */
   const partIndex = (i: number) => {
-    let n = -1;
-    return store.facts.layout.parts.findIndex(p => !p.surface && ++n === i);
+    let n = -1; const l = store.facts.layout;
+    if (beside === null) return l.parts.findIndex(p => !p.surface && ++n === i);
+    const before = l.sides.slice(0, beside).reduce((a, s) => a + s.places.length * s.layout.parts.length, l.parts.length);
+    return before + l.sides[beside]!.layout.parts.findIndex(p => !p.surface && ++n === i);
   };
   view.onPick = at => {
     if (at === null) return select(null);
-    const p = store.facts.layout.parts[at]!;
-    let n = -1;
-    if (p.surface) {
-      const s = store.design.build.stages[p.stage]!.surface![p.index]!;
-      n = store.design.build.stages.slice(0, p.stage).reduce((a, s) => a + s.stack.length, 0) + s.on;
-    } else store.facts.layout.parts.slice(0, at + 1).forEach(q => { if (!q.surface) n++; });
+    let list = store.facts.layout.parts, set: number | null = null; const b = store.design.build;
+    if (at >= list.length) { at -= list.length; set = 0; for (const s of store.facts.layout.sides) { const all = s.places.length * s.layout.parts.length; list = s.layout.parts; if (at < all) { at %= list.length; break; } at -= all; set++; } }
+    if (set !== beside) { beside = set; drawWhere(); }
+    const p = list[at]!; let n = -1;
+    if (p.surface) n = set === null ? b.stages.slice(0, p.stage).reduce((a, s) => a + s.stack.length, 0) + b.stages[p.stage]!.surface![p.index]!.on : b.sides![set]!.surface![p.index]!.on;
+    else list.slice(0, at + 1).forEach(q => { if (!q.surface) n++; });
     select(n);
   };
 
@@ -106,7 +136,7 @@ export function buildScreen(app: App, root: HTMLElement) {
     if (at < 0 && !isSurface(p)) { at = all.length ? near : 0; fits = false; }
     if (!fits && picked === null && parts.get(all.at(-1)?.part ?? '')?.category === 'engine' && !p.separates) at = Math.max(1, all.length - 1);
     if (at < 0) { app.say(`No part in this rocket is the right width for ${p.display}.`); return; }
-    void store.restack(`adding ${p.display}`, it => {
+    void restack(`adding ${p.display}`, it => {
       if (isSurface(p)) { it[at]!.surface = it[at]!.surface.filter(s => parts.get(s.part)!.category !== p.category); it[at]!.surface.push({ part: p.id, offset_y_m: Math.min(0.03, parts.get(it[at]!.part)!.length_m - p.length_m) }); }
       else it.splice(at, 0, { part: p.id, surface: [] });
     }).then(() => select(at));
@@ -119,7 +149,7 @@ export function buildScreen(app: App, root: HTMLElement) {
   }
   function swap(p: Part) {
     const at = picked!, old = parts.get(items()[at]!.part)!;
-    void store.restack(`replacing ${old.display}`, it => {
+    void restack(`replacing ${old.display}`, it => {
       // Fins stay on if the new part can carry them.
       const keep = it[at]!.surface.filter(s => { const f = parts.get(s.part)!; return (loose() || (f.fits ?? f.diameter_m) === p.diameter_m) && f.length_m <= p.length_m; }).map(s => ({ ...s, offset_y_m: Math.min(s.offset_y_m, p.length_m - parts.get(s.part)!.length_m) }));
       it.splice(at, 1, { part: p.id, surface: keep });
@@ -170,7 +200,7 @@ export function buildScreen(app: App, root: HTMLElement) {
       setField(`balance-${id}`, 'Balance point from its foot, m ', set.balance_m, short(height), long, put('balance_m')), setField(`cd-${id}`, 'Drag coefficient ', set.cd, 'from shape', 20, put('cd')), finishField(`finish-${id}`, set.rough_m, 'As the stage', put('rough_m')));
   };
   /** Change one item of the list inside the design. */
-  const reweigh = (d: Design, i: number, fn: (it: Item) => void) => { const it = toItems(d.build); fn(it[i]!); d.build = { ...d.build, ...toBuild(it) }; };
+  const reweigh = (d: Design, i: number, fn: (it: Item) => void) => { const path = d.path; relist(d, it => fn(it[i]!)); d.path = path; };
 
   /** The picked part: its weight, its place and its fins. */
   function drawPick() {
@@ -185,7 +215,7 @@ export function buildScreen(app: App, root: HTMLElement) {
       h('button', { type: 'button', title: 'For 3D printing and drawing programs, life size in millimetres', onclick: async () => { app.say(await saveFile(fileName(p.display, 'stl'), stlFile([view.rocket.bodies()[partIndex(i)]!], 1, view.rocket.bodies()[partIndex(i)]!))); } }, 'Save its shape'),
       h('div', { class: 'acts' },
         iconButton('up', 'Move up', () => move(i, -1), i === 0 ? { disabled: true } : {}), iconButton('down', 'Move down', () => move(i, 1), i === all.length - 1 ? { disabled: true } : {}),
-        iconButton('zoom', 'Look closer', () => select(i, true)), iconButton('bin', 'Remove', () => { void store.restack(`removing ${p.display}`, x => { x.splice(i, 1); }).then(() => select(null)); })),
+        iconButton('zoom', 'Look closer', () => select(i, true)), iconButton('bin', 'Remove', () => { void restack(`removing ${p.display}`, x => { x.splice(i, 1); }).then(() => select(null)); })),
       ...it.surface.map((s, k) => {
         const f = parts.get(s.part)!, room = p.length_m - f.length_m;
         return h('div', { class: 'fin' }, h('span', {}, f.display),
@@ -193,9 +223,9 @@ export function buildScreen(app: App, root: HTMLElement) {
           more(`${i}-${k}`, f.display, s, f.length_m, w[f.id]?.[1] ?? 0, x => x.surface[k]!, i),
           room > 0.05 && h('input', { type: 'range', id: `fin-${i}-${k}`, min: 0, max: room, step: room / 100, value: s.offset_y_m, 'aria-label': `Height of ${f.display}`, title: 'Height on the part', oninput: (e: Event) => {
             const y = Number((e.target as HTMLInputElement).value);
-            void store.edit(`moving ${f.display}`, d => { const st = d.build.stages; let n = i; for (const g of st) { if (n < g.stack.length) { const mine = g.surface!.filter(x => x.on === n)[k]; if (mine) mine.offset_y_m = y; break; } n -= g.stack.length; } }, `fin-${i}-${k}`);
+            void store.edit(`moving ${f.display}`, d => { const st = beside === null ? d.build.stages : [d.build.sides![beside]!]; let n = i; for (const g of st) { if (n < g.stack.length) { const mine = g.surface!.filter(x => x.on === n)[k]; if (mine) mine.offset_y_m = y; break; } n -= g.stack.length; } }, `fin-${beside}-${i}-${k}`);
           } }),
-          iconButton('bin', `Remove ${f.display}`, () => void store.restack(`removing ${f.display}`, x => { x[i]!.surface.splice(k, 1); })));
+          iconButton('bin', `Remove ${f.display}`, () => void restack(`removing ${f.display}`, x => { x[i]!.surface.splice(k, 1); })));
       }),
       iconButton('close', 'Let go of this part', () => select(null), { class: 'icon last' }));
   }
@@ -206,9 +236,9 @@ export function buildScreen(app: App, root: HTMLElement) {
     const rows: HTMLElement[] = [];
     all.forEach((it, i) => {
       const p = parts.get(it.part)!;
-      if (i === 0 || p.separates) {
-        const r = firing.find(x => x.stage === stage);
-        rows.push(h('li', { class: 'stage' }, h('b', {}, `Stage ${store.design.build.stages.length - stage}`), h('span', {}, r ? `Push ${short(r.twr)}× its weight` : store.facts.report ? 'No engine' : ''), r && h('span', {}, `Burns ${num(r.burn_time_s)} s`)));
+      if (i === 0 || beside === null && p.separates) {
+        const side = beside === null ? null : store.facts.report?.sides[beside], r = beside === null ? firing.find(x => x.stage === stage) : undefined;
+        rows.push(h('li', { class: 'stage' }, h('b', {}, beside === null ? `Stage ${store.design.build.stages.length - stage}` : `Each of ${store.design.build.sides![beside]!.count}`), h('span', {}, side ? side.thrust_n > 0 ? `Pushes ${force(side.thrust_n)}` : 'No engine' : r ? `Push ${short(r.twr)}× its weight` : store.facts.report ? 'No engine' : ''), side && side.thrust_n > 0 && h('span', {}, `Burns ${num(side.burn_time_s)} s`), r && h('span', {}, `Burns ${num(r.burn_time_s)} s`)));
         stage++;
       }
       rows.push(h('li', { class: 'item' + (i === picked ? ' on' : '') }, h('button', { type: 'button', class: 'over', 'aria-pressed': String(i === picked), 'aria-label': p.display, onclick: () => select(i === picked ? null : i), ondblclick: () => select(i, true) }), h('b', {}, p.display), photo(p),
@@ -218,12 +248,12 @@ export function buildScreen(app: App, root: HTMLElement) {
     // Bring the picked part into view, moving only this row.
     const on = stack.querySelector<HTMLElement>('.on'); if (on) { const a = on.getBoundingClientRect(), b = stack.getBoundingClientRect(); if (a.left < b.left) stack.scrollLeft += a.left - b.left - 12; else if (a.right > b.right) stack.scrollLeft += a.right - b.right + 12; }
   }
-  const move = (i: number, by: number) => void store.restack('moving a part', x => { const [a] = x.splice(i, 1); x.splice(i + by, 0, a!); }).then(() => select(i + by));
+  const move = (i: number, by: number) => void restack('moving a part', x => { const [a] = x.splice(i, 1); x.splice(i + by, 0, a!); }).then(() => select(i + by));
 
   function drawFacts() {
     looseBox.checked = loose();
     const { report: r, layout: l, problems: bad } = store.facts, v = r?.volume, first = r?.firing_order[0];
-    if (!items().length) { chip.classList.remove('bad'); chip.replaceChildren(icon('plus') as unknown as Node, 'An empty base. Add a part, or make your own.'); facts.replaceChildren(h('p', { class: 'hint' }, 'Nothing here yet. Add a part first.')); return; }
+    if (!store.items.length) { chip.classList.remove('bad'); chip.replaceChildren(icon('plus') as unknown as Node, 'An empty base. Add a part, or make your own.'); facts.replaceChildren(h('p', { class: 'hint' }, 'Nothing here yet. Add a part first.')); return; }
     const c = flown && flown !== 'going' ? flown : null;
     const warn = bad.length || !c ? null : !c.lifted ? ['It does not lift off', 'The engines push less than the rocket weighs.']
       : c.turned_s !== null ? [`It turns over ${num(c.turned_s)} seconds into the flight`, `${c.least ? `At Mach ${short(c.least.mach)} the air pushes ${c.least.widths < 0 ? `${short(-c.least.widths)} body widths ahead of` : `only ${short(c.least.widths)} body widths behind`} the balance point. ` : ''}Fins grip less at high speed. Make them larger, or move weight forward. The button Improve this rocket can try for you.`]
@@ -296,12 +326,12 @@ export function buildScreen(app: App, root: HTMLElement) {
     const all = await core.effects(store.design.build, mach).catch(() => [] as Effect[]); if (mine !== effectTurn) return;
     const kg = all.reduce((a, e) => a + e.mass_kg, 0), cg = all.reduce((a, e) => a + e.mass_kg * e.balance_m, 0) / kg, lift = all.reduce((a, e) => a + e.lift, 0), cp = all.reduce((a, e) => a + e.lift * (e.pressure_m ?? 0), 0) / lift, cd = all.reduce((a, e) => a + e.cd, 0), wide = store.facts.layout.diameter_m;
     const spin = all.reduce((a, e) => a + e.spins * e.holds_spin, 0) / (all.reduce((a, e) => a + e.holds_spin, 0) || 1), turns = Math.abs(spin) > 1e-6;
-    const called = (e: Effect) => { const s = store.design.build.stages[e.stage]!; return parts.get(e.surface ? s.surface![e.index]!.part : s.stack[e.index]!)?.display ?? ''; };
+    const called = (e: Effect) => { const s = e.side === null ? store.design.build.stages[e.stage]! : store.design.build.sides![e.side]!; return `${parts.get(e.surface ? s.surface![e.index]!.part : s.stack[e.index]!)?.display ?? ''}${e.side === null ? '' : `, ${(s as SideSet).count} beside`}`; };
     const head = ['Part', 'Weight', 'Balance from nose', 'Drag', 'Holds it straight', ...(turns ? ['Spin alone, 100 m/s'] : [])];
     balance.replaceChildren(h('div', {}, sideView(cg, cp), h('p', { class: 'hint' }, `${short((cp - cg) / wide)} body widths between the two. ${cp > cg ? 'The air pushes behind the balance point, which keeps it straight.' : 'The air pushes ahead of the balance point: it needs steering.'}${turns ? ` It settles at ${short(Math.abs(spin) * 100)} turns a second at 100 m/s.` : ''}`),
       h('details', { open: !!store.items.find(i => i.stage?.set && Object.keys(i.stage.set).length) }, h('summary', {}, 'Set the values of a whole stage'), ...store.design.build.stages.map((s, n) => {
         const put = (k: keyof SetValues) => (x: number | undefined) => void store.edit(`the values of stage ${n + 1}`, d => { const st = d.build.stages[n]!, set = setOf(st.set_stage); if (x === undefined) delete set[k]; else set[k] = x; if (Object.keys(set).length) st.set_stage = cleanSet(set); else delete st.set_stage; d.path = null; });
-        const long = s.stack.reduce((a, id) => a + parts.get(id)!.length_m, 0), set = s.set_stage ?? {}, own = all.filter(e => e.stage === n);
+        const long = s.stack.reduce((a, id) => a + parts.get(id)!.length_m, 0), set = s.set_stage ?? {}, own = all.filter(e => e.side === null && e.stage === n);
         return h('div', {}, h('b', {}, `Stage ${store.design.build.stages.length - n}`), h('div', { class: 'setrow' }, setField(`stage-kg-${n}`, 'Empty weight, kg', set.dry_kg, 'added up', 1e7, put('dry_kg')), setField(`stage-balance-${n}`, 'Balance from its foot, m', set.balance_m, 'worked out', long, put('balance_m')), setField(`stage-cd-${n}`, 'Drag coefficient', set.cd, short(own.reduce((a, e) => a + e.cd, 0)), 20, put('cd')), finishField(`stage-finish-${n}`, set.rough_m, 'Ordinary paint', put('rough_m'))));
       }))),
       h('div', { class: 'shares' }, h('div', { class: 'row' }, speedPick.el, h('button', { type: 'button', class: 'better', onclick: () => airTable.open() }, store.design.build.air ? 'Air table in use' : 'Use an air table')), store.design.build.air && h('p', { class: 'hint' }, 'The rocket flies with your table. The shares below are still our own.'), h('table', {}, h('thead', {}, h('tr', {}, head.map(t => h('th', { scope: 'col' }, t)))), h('tbody', {}, ...all.map(e => h('tr', {}, h('td', {}, called(e)), h('td', {}, mass(e.mass_kg)), h('td', {}, `${short(e.balance_m)} m`), h('td', {}, `${num(100 * e.cd / cd)}%`),
@@ -328,7 +358,7 @@ export function buildScreen(app: App, root: HTMLElement) {
 
   store.on(() => {
     if (!store.facts) return;
-    if (picked !== null && picked >= items().length) picked = null;
+    drawWhere(); if (picked !== null && picked >= items().length) picked = null;
     flyAhead(); drawFacts(); drawPick(); drawStack(); drawParts(); drawStuff(); drawSeams(); void drawBalance();
   });
   return {

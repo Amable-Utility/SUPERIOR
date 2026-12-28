@@ -2,7 +2,8 @@
 import cat from '@assets/parts/catalogue.json';
 import eng from '@assets/propulsion/engines.json';
 import sit from '@assets/environment/sites.json';
-import type { Build, Engine, EngineMount, Goal, Layout, Made, Part, PlacedPart, SetValues, Site, Sketch } from './contract.ts';
+import { add, times, turn } from './view/math.ts';
+import type { BodyPose, Build, Engine, EngineMount, Goal, Layout, Made, Part, PlacedPart, SetValues, SideSet, Site, Sketch } from './contract.ts';
 
 export const partList = (cat as { parts: Part[] }).parts;
 export const parts = new Map(partList.map(p => [p.id, p]));
@@ -71,10 +72,10 @@ export const toItems = (b: Build): Item[] => b.stages.flatMap(s => s.stack.map((
 }));
 
 /** A new stage begins at every part that separates. */
-export function toBuild(items: Item[]): Build {
+export function toBuild(items: Item[], one = false): Build {
   const stages: Build['stages'] = [];
   for (const it of items) {
-    if (!stages.length || parts.get(it.part)?.separates) stages.push({ stack: [], surface: [], ...(it.stage?.fill !== undefined && { fill: it.stage.fill }), ...(it.stage?.set && Object.keys(it.stage.set).length && { set_stage: it.stage.set }) });
+    if (!stages.length || !one && parts.get(it.part)?.separates) stages.push({ stack: [], surface: [], ...(it.stage?.fill !== undefined && { fill: it.stage.fill }), ...(it.stage?.set && Object.keys(it.stage.set).length && { set_stage: it.stage.set }) });
     const s = stages[stages.length - 1]!;
     for (const x of it.surface) s.surface!.push({ ...x, on: s.stack.length });
     const set = setOf(it); if (Object.keys(set).length) (s.set_weights ??= []).push({ on: s.stack.length, ...set });
@@ -82,6 +83,12 @@ export function toBuild(items: Item[]): Build {
   }
   return { stages };
 }
+
+/** One booster of a set as a list, and back. */
+export const sideItems = (s: SideSet): Item[] => toItems({ stages: [s] });
+export const toSide = ({ count, up_m, turn_deg, gap_m }: SideSet, items: Item[]): SideSet => ({ ...(toBuild(items, true).stages[0] ?? { stack: [], surface: [] }), count, ...(up_m && { up_m }), ...(turn_deg && { turn_deg }), ...(gap_m && { gap_m }) });
+/** Every part of the rocket, those of its side boosters too. */
+export const allItems = (b: Build): Item[] => [...toItems(b), ...(b.sides ?? []).flatMap(sideItems)];
 
 const face = (p: Part | undefined, id: 'top' | 'bottom') => p?.attach_nodes.find(n => n.id === id)?.size_m;
 
@@ -157,7 +164,52 @@ export function layOut(build: Build): Layout {
     });
     stages.push({ bottom_m: y, top_m });
   });
-  return { parts: out, length_m, diameter_m, stages, engines: mounts };
+  const layout: Layout = { parts: out, length_m, diameter_m, stages, engines: mounts, sides: [] };
+  layout.sides = (build.sides ?? []).map((s, set) => {
+    const one = layOut({ stages: [s] }), up = s.up_m ?? 0, off = widest(layout, up, up + one.length_m) + one.diameter_m / 2 + (s.gap_m ?? 0);
+    return { layout: one, places: Array.from({ length: s.count }, (_, number) => {
+      const a = (s.turn_deg ?? 0) * Math.PI / 180 + number / s.count * Math.PI * 2;
+      return { set, number, at: { x: off * Math.cos(a), y: up, z: -off * Math.sin(a) }, turn: { w: Math.cos(a / 2), x: 0, y: Math.sin(a / 2), z: 0 } };
+    }) };
+  });
+  return layout;
+}
+
+/** Widest radius of the body between two heights above the tail. */
+function widest(l: Layout, low: number, high: number): number {
+  let r = 0;
+  for (const p of l.parts) {
+    if (p.surface) continue;
+    const line = p.part.outline_m ?? [[0, p.part.diameter_m / 2], [p.part.length_m, p.part.diameter_m / 2]], y = (x: number) => p.base_m + p.part.length_m - x;
+    line.forEach(([x, q], i) => {
+      if (y(x) >= low - 1e-9 && y(x) <= high + 1e-9) r = Math.max(r, q);
+      const next = line[i + 1]; if (!next) return;
+      for (const h of [low, high]) if (h < y(x) && h > y(next[0])) r = Math.max(r, q + (next[1] - q) * (y(x) - h) / (y(x) - y(next[0])));
+    });
+  }
+  return r;
+}
+
+/** The same with every side booster as one more stage, for drawing. Its parts are measured from its own lower end. */
+export function withSides(l: Layout): Layout {
+  const out: Layout = { ...l, parts: [...l.parts], stages: [...l.stages], engines: [...l.engines] };
+  for (const s of l.sides) for (const side of s.places) {
+    const stage = out.stages.length;
+    out.stages.push({ bottom_m: 0, top_m: s.layout.length_m, side });
+    out.parts.push(...s.layout.parts.map(p => ({ ...p, stage })));
+    out.engines.push(...s.layout.engines.map(e => ({ ...e, stage })));
+  }
+  return out;
+}
+
+/** Side boosters that are still fixed count as bodies too: they follow the one they stand beside. */
+export function withBoosters(bodies: BodyPose[], l: Layout): BodyPose[] {
+  const out = [...bodies];
+  l.stages.forEach(({ side }, stage) => {
+    const on = side && bodies.find(b => b.sides.some(s => s.set === side.set)); if (!on) return;
+    out.push({ ...on, stages: [stage, stage + 1], position: add(on.position, turn(on.attitude, side.at)), attitude: times(on.attitude, side.turn), engine_on: on.sides.find(s => s.set === side.set)!.on, engines: 99, throttle: 1, swivel: [0, 0], parachute: null, escape_tower: false, sides: [], landing: null });
+  });
+  return out;
 }
 
 /** The core names parts by id. People know them by name. */
