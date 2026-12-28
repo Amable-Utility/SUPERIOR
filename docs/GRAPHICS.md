@@ -335,3 +335,57 @@ measured ground takes none.
   The parachute models and the windsock get it by their cloth materials; a cloth made in code takes `dress(m, { fuzz: .9 })`.
 - A splash is a thin ring of small drops, see-through, then a narrow column. Under 10 m/s only a low ring and a few drops,
   gone within 2 s.
+
+## Water (2026-12-28)
+
+`view/water.ts` holds one shader for all water: the sea drawn by the sky layer (every site, also from orbit), the sea near
+the real island drawn by the land, and the ponds. It only changes the picture. The flight core knows no waves, so nothing
+floats or lands differently.
+
+**Colour.** No blue is chosen. For red, green and blue (610, 550 and 465 nm) the code adds up what the water absorbs and
+what it scatters back, and takes the light coming up from deep water as R = 0.33 x backscatter / absorption
+(Gordon; Morel and Prieur 1977).
+
+| Part | Source |
+|---|---|
+| Absorption of pure water | Pope and Fry 1997 |
+| Scattering of pure sea water, half of it backwards | Morel 1974 |
+| Absorption by plankton (chlorophyll) | rounded from Bricaud et al. 1995 |
+| Yellow dissolved matter, falling towards red | Bricaud, Morel and Prieur 1981 |
+| Backscatter by particles, as 1/wavelength | a common simple choice |
+
+The amounts in each water are chosen as typical values, not measured at the places:
+
+| Water | Chlorophyll mg/m3 | Yellow matter at 440 nm, 1/m | Particle backscatter at 550 nm, 1/m |
+|---|---|---|---|
+| Ocean off Kauai (and elsewhere) | 0.08 | 0.006 | 0.0005 |
+| Cliff coast | 1.5 | 0.08 | 0.006 |
+| Florida shelf | 0.8 | 0.05 | 0.004 |
+| Ponds | 20 | 1.5 | 0.03 |
+
+Clear ocean comes out dark navy when looked into. What makes the far sea pale is the sky in it, and from high up the air.
+
+**Depth.** There is no measured sea floor. **The depth is invented** from the distance to the shore (off Kauai a shallow
+flat of about 150 m with channels, then steeply down; steeper under the cliffs, gentle in Florida). The distance to the
+shore comes from the measured heights. Sand and reef on the bed are made up too, with brightness rounded from
+Hochberg et al. 2003. Light goes down and up along the bent ray (Snell, index 1.34) and fades by Beer and Lambert,
+R = R_deep + (bed - R_deep) x exp(-(a + bb) x path), as in Maritorena, Morel and Gentili 1994.
+
+**Surface.**
+- Waves: two long swells as sine waves and up to ten layers of noise from 37 m to 0.5 m, each moving at the deep water
+  speed (omega^2 = g k). A wave fades out when it gets close to the size of a dot of the picture, counting the stretch of
+  a slanted view. Its slopes are then counted as roughness, so near and far agree.
+- Spread of the slopes by wind: Cox and Munk 1954, 0.003 + 0.00512 x wind speed. Wind is set per place (5 to 8 m/s),
+  with gusts in long patches. It is not the wind of the flight.
+- Mirror: Fresnel (Schlick's form for index 1.34), averaged over the unseen slopes as in Bruneton, Neyret and
+  Holzschuch 2010. It mirrors our clear sky, worked out in one step in the way of the mirrored ray. At a graze it
+  looks higher into the sky (our own estimate of which facets are seen), so the far sea is darker than the sky above it.
+- Sun glitter: Gaussian slopes (Cox and Munk) in the form of Torrance and Sparrow.
+- Light through the tops of waves: an estimate of our own, not a published formula.
+- Whitecaps: share of the sea 3.84e-6 x wind^3.41 (Monahan and O'Muircheartaigh 1980). From far off they are an even
+  share of white with about 0.4 of the weight of fresh foam (after Koepke 1984).
+- Quality 0 draws fewer layers, no groups of waves, no light through crests and no single whitecaps.
+
+**Still weak:** clouds, hills and the rocket are not mirrored in the water; the depth is invented; no caustics on the bed;
+waves do not turn towards the beach and the surf is painted lines; the ponds have a ragged outline from their map; no
+water at the desert sites was looked at.
