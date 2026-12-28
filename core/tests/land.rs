@@ -2,9 +2,10 @@
 
 use superior_core::drone::{Drone, Flight, Loading, Mode, Order, Phase, Sticks};
 use superior_core::environment::Environment;
-use superior_core::land::{HIGHEST, Land};
+use superior_core::land::{Grid, HIGHEST, Land};
 use superior_core::rocket::{Build, Catalog};
-use superior_core::world::{LaunchPad, World};
+use superior_core::sea::Sea;
+use superior_core::world::{Command, EventKind, LaunchPad, World};
 
 const SITE: (f64, f64, f64) = (32.940664, -106.921705, 1401.0);
 
@@ -98,4 +99,71 @@ fn the_drone_keeps_its_height_over_hills_and_lands_on_them() {
     let ground = land.rise(down.position.x, down.position.z);
     assert!(matches!(down.phase, Phase::Off | Phase::Idle), "{:?} {:?}", down.phase, down.events);
     assert!((down.height_m - ground).abs() < 0.05, "at {} m, ground at {ground} m", down.height_m);
+}
+
+/// A made-up island: sea in the west, a lake at sea level inland, and a wall 800 m high in the east.
+fn island() -> Environment {
+    let n = 101;
+    let heights: Vec<f32> = (0..n * n)
+        .map(|k| {
+            let (r, c) = (k / n, k % n);
+            match c {
+                0..40 => 0.0,
+                55..58 if (20..24).contains(&r) => 0.0,
+                0..60 => 6.0,
+                _ => 806.0,
+            }
+        })
+        .collect();
+    Grid::learn("island", 20_000.0, 100, 6.0, &heights).unwrap();
+    let mut e = Environment::earth("calm", 6.0).unwrap();
+    e.land = Land::measured(&e.planet, 22.0, -160.0, 6.0, "island");
+    e.sea = Sea::measured(&e.planet, 22.0, -160.0, 6.0, "island");
+    e
+}
+
+#[test]
+fn measured_land_has_its_own_heights_and_shore() {
+    let e = island();
+    let land = e.land.unwrap();
+    assert_eq!(land.rise(0.0, 0.0), 0.0);
+    assert!((land.rise(4000.0, 300.0) - 800.0).abs() < 0.01);
+    assert!((land.highest() - 800.0).abs() < 0.01);
+    assert_eq!(land.rise(9_999.0, 0.0).round(), 0.0, "the edge joins the level planet");
+    assert_eq!(land.rise(30_000.0, 0.0), 0.0);
+    let (foot, c) = e.site(22.0, -160.0);
+    let place = |east: f64, south: f64| foot + c.east * east - c.north * south;
+    assert!(e.over_sea(place(-4000.0, 0.0)) && !e.over_sea(place(500.0, 0.0)));
+    assert!((e.rise(place(-4000.0, 0.0)) + 6.0).abs() < 0.01, "the sea lies 6 m below the pad");
+    // Low land that does not touch the sea stays land.
+    assert!(!e.over_sea(place(1200.0, -5600.0)));
+    assert!(Grid::learn("broken", 20_000.0, 100, 0.0, &[0.0; 5]).is_err());
+}
+
+#[test]
+fn a_rocket_can_fly_into_a_mountain_on_its_way_up() {
+    let text = format!("{}/../assets/builds/first_flight.json", env!("CARGO_MANIFEST_DIR"));
+    let build = Build::from_json(&std::fs::read_to_string(text).unwrap()).unwrap();
+    let e = island();
+    let pad = LaunchPad {
+        latitude_deg: 22.0,
+        longitude_deg: -160.0,
+        rail_length_m: 9.8,
+        elevation_deg: 38.0,
+        azimuth_deg: 90.0,
+    };
+    let mut w = World::new(Catalog::bundled().assemble(&build).unwrap(), e, pad);
+    w.sync_in(&[Command::Ignite]);
+    let mut climb = 0.0;
+    for _ in 0..240 * 120 {
+        w.step();
+        let s = w.sync_out();
+        if s.events.iter().any(|e| matches!(e.kind, EventKind::Touchdown { .. })) {
+            break;
+        }
+        climb = s.bodies[0].telemetry.map_or(climb, |t| t.climb_m_s);
+    }
+    let [east, _] = w.from_pad(0);
+    println!("met the wall {east:.0} m out after {:.1} s, still climbing at {climb:.0} m/s", w.time());
+    assert!(climb > 5.0 && (1750.0..2100.0).contains(&east));
 }

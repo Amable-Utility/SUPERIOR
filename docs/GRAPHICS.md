@@ -62,7 +62,7 @@ surfaces and land. Volumetrics cost the most, so they get what is left of the bu
 ## How step 3 works
 - **Hills touch the physics.** One function in the Rust core, `core/src/land.rs`, gives the height of the land. Rockets, wrecks
   and the drone come down on it, and the picture asks it for the same heights (`app/src/view/hills.ts`).
-- The desert is level within 1.5 km of the start, then up to about 170 m high. The dry lake is level for 3.3 km, with
+- (Before the real launch sites replaced these maps.) The desert is level within 1.5 km of the start, then up to about 170 m high. The dry lake is level for 3.3 km, with
   mountains up to about 380 m around it. Beyond 14 to 15 km it is level again. Florida has no hills, so it stays level.
 - The height the game shows is still counted from the launch site, not from the hill below.
 - A wreck breaks up on level ground at the height of the place it hits. It does not slide down the slope.

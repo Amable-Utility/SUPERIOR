@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use superior_core::breakup::Solid;
 use superior_core::drone::{Drone, Flight, Loading, Mode, Order, Sticks};
 use superior_core::environment::Environment;
-use superior_core::land::Land;
+use superior_core::land::{Grid, Land};
 use superior_core::maker::{Made, Sketch};
 use superior_core::moon::Moon;
 use superior_core::path::{Goal, Path, estimate};
@@ -42,6 +42,9 @@ struct Site {
     /// Kind of ground, which decides the hills around the site. Left out: level.
     #[serde(default)]
     surface: String,
+    /// A real place with measured heights, by the name they came in under with `Terrain`.
+    #[serde(default)]
+    terrain: Option<String>,
     /// `none`, `light`, `moderate` or `severe`.
     #[serde(default = "none")]
     gusts: String,
@@ -91,6 +94,16 @@ enum Question {
     },
     Curve {
         path: Path,
+    },
+    /// Measured heights round a site. `steps` is base64 of 16-bit numbers, low byte first: the change from the western
+    /// neighbour, and in the first column from the northern one, in units of `unit_m`.
+    Terrain {
+        id: String,
+        span_m: f64,
+        cells: usize,
+        unit_m: f64,
+        pad_m: f64,
+        steps: String,
     },
     /// Height of the land at places so far east and south of the site, m.
     Land {
@@ -222,13 +235,54 @@ fn to_json(v: impl Serialize) -> Result<Value, String> {
     serde_json::to_value(v).map_err(|e| e.to_string())
 }
 
+/// Heights from the steps between them.
+fn unpack(text: &str, across: usize, unit_m: f64) -> Result<Vec<f32>, String> {
+    let (mut bytes, mut bits, mut held) = (Vec::with_capacity(text.len() * 3 / 4), 0_u32, 0);
+    for c in text.bytes().filter(|c| *c != b'=') {
+        let six = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return Err("that map of the land is broken".into()),
+        };
+        (bits, held) = (bits << 6 | u32::from(six), held + 6);
+        if held >= 8 {
+            held -= 8;
+            bytes.push((bits >> held) as u8);
+        }
+    }
+    let (mut out, mut first, mut last) = (Vec::with_capacity(bytes.len() / 2), 0_i64, 0_i64);
+    for (k, b) in bytes.chunks_exact(2).enumerate() {
+        let step = i64::from(i16::from_le_bytes([b[0], b[1]]));
+        if k % across == 0 {
+            first += step;
+            last = first;
+        } else {
+            last += step;
+        }
+        out.push((last as f64 * unit_m) as f32);
+    }
+    Ok(out)
+}
+
 fn environment(s: &Site) -> Result<Environment, String> {
     if !(s.latitude_deg.abs() <= 90.0 && s.longitude_deg.abs() <= 360.0 && s.altitude_m.abs() < 9000.0) {
         return Err("that launch site is not on Earth".into());
     }
     let mut e = Environment::earth(&s.wind, s.altitude_m)?;
-    e.land = Land::around(&e.planet, s.latitude_deg, s.longitude_deg, s.altitude_m, &s.surface);
-    e.sea = Some(Sea::around(&e.planet, s.latitude_deg, s.longitude_deg, s.altitude_m, &s.surface));
+    let (lat, lon, level) = (s.latitude_deg, s.longitude_deg, s.altitude_m);
+    if let Some(id) = &s.terrain {
+        e.land = Land::measured(&e.planet, lat, lon, level, id);
+        e.sea = Sea::measured(&e.planet, lat, lon, level, id);
+        if e.land.is_none() {
+            return Err("the map of that place has not arrived yet".into());
+        }
+    } else {
+        e.land = Land::around(&e.planet, lat, lon, level, &s.surface);
+        e.sea = Some(Sea::around(&e.planet, lat, lon, level, &s.surface));
+    }
     e.moon = s.sun_longitude_deg.filter(|l| l.is_finite()).map(|l| Moon::new(l));
     if let Some(m) = &s.weather {
         e.measure(m)?;
@@ -285,6 +339,10 @@ impl Bridge {
             Question::Curve { path } => {
                 let points: Vec<[f64; 2]> = path.curve()?.points.iter().map(|p| p.at).collect();
                 to_json(points)
+            }
+            Question::Terrain { id, span_m, cells, unit_m, pad_m, steps } => {
+                Grid::learn(&id, span_m, cells, pad_m, &unpack(&steps, cells + 1, unit_m)?)?;
+                Ok(Value::Null)
             }
             Question::Land { site, at } => {
                 let e = environment(&site)?;

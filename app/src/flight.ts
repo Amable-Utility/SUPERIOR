@@ -9,7 +9,7 @@ import { blend, mix, scale, sub } from './view/math.ts';
 export function request(app: App, space = false): LaunchRequest {
   const { design: d, site, facts } = app.store, steers = facts.steers, s = d.program?.start, orbit = space && !!s && s.at !== 'air', start = orbit || !steers && s?.at === 'air' ? s! : null;
   return {
-    build: d.build, site: { latitude_deg: site.latitude_deg, longitude_deg: site.longitude_deg, altitude_m: site.altitude_m, wind: d.wind, surface: site.scenery ?? site.surface, gusts: d.gusts, gust_seed: d.gust_seed, weather: d.weather, sun_longitude_deg: sunLongitude(site.longitude_deg, app.view?.time ?? 'morning', site.scenery === 'cliffs') },
+    build: d.build, site: { latitude_deg: site.latitude_deg, longitude_deg: site.longitude_deg, altitude_m: site.altitude_m, wind: d.wind, surface: site.scenery ?? site.surface, terrain: site.terrain, gusts: d.gusts, gust_seed: d.gust_seed, weather: d.weather, sun_longitude_deg: sunLongitude(site.longitude_deg, app.view?.time ?? 'morning', site.scenery === 'cliffs') },
     path: steers && !orbit ? d.path : null, limit_g: d.limit_g, rail_length_m: steers ? 1 : Math.max(site.rail_length_m, facts.layout.length_m * 0.9),
     elevation_deg: steers ? 90 : d.rail_elevation_deg, azimuth_deg: steers && !orbit ? 0 : d.azimuth_deg,
     ...(d.program && { program: { ...d.program, start } }),

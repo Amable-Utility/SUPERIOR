@@ -29,7 +29,7 @@
   }
  ],
  "flight": {
-  "site": "florida_south",
+  "site": "kauai",
   "aim": "height",
   "height_m": 180000,
   "stop_speed_m_s": 1950,

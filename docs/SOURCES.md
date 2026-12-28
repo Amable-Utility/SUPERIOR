@@ -24,6 +24,14 @@ Packed by `tools/sky.py` into `assets/sky/`.
 
 Satellites: heights and tilts are those of real orbits. Where each one is along its orbit is made up. The Milky Way, aurora and glowing air are drawn by our own code.
 
+### Real launch sites
+Packed by `tools/terrain.py` into `assets/terrain/`: squares of 41 km round the launch pads on Kauaʻi (Hawaii), in the Alvord Desert (Oregon) and in
+Wadi Rum (Jordan). The places are real; no real launch pad is shown.
+| Source | Used for | Licence | Copied files? |
+|---|---|---|---|
+| [Copernicus DEM GLO-30](https://registry.opendata.aws/copernicus-dem/) | Heights and shores, one point every 32 m | Free with notice: © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved | Yes, resampled |
+| [Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/) | Colour from above, 10 m a pixel: the middle of several clear days, with the sunlight on slopes taken out | Free with notice: contains modified Copernicus Sentinel data 2023–2025 | Yes, changed |
+
 ### Drone
 | Source | Used for | Licence | Copied files? |
 |---|---|---|---|

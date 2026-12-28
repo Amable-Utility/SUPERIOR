@@ -1178,11 +1178,16 @@ impl World {
                 }
             }
         }
-        if climb >= 0.0 || height > self.ship(&b).length + crate::land::HIGHEST {
+        let hills = self.environment.land.map_or(0.0, |l| l.highest());
+        if height > self.ship(&b).length + hills {
             return;
         }
         let still = self.environment.planet_attitude(self.time() + DT).conj();
         let rise = self.environment.rise(still.rotate(b.state.position));
+        // On the way up only a mountain can be in the way.
+        if climb >= 0.0 && rise < 5.0 {
+            return;
+        }
         if height - rise < self.ship(&b).length && self.lowest_point(&b) - rise <= 0.0 {
             let speed_m_s = over_ground.norm();
             // Boosters that are still fixed to it part from it here: every one meets the ground by itself.
