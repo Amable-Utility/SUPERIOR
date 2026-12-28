@@ -15,7 +15,7 @@ const vite = await createServer({ root, logLevel: 'error', server: { middlewareM
 let bad = 0;
 try {
   const load = p => vite.ssrLoadModule(p), [{ startEngine }, { Core }, shop, ork, motor, { request }, { Flight }, many, { presets }] = await Promise.all(['engine', 'core', 'store', 'ork', 'motor', 'flight', 'record', 'spread', 'kit'].map(m => load(`/src/${m}.ts`)));
-  const ask = await startEngine('data:application/wasm;base64,' + (await readFile(`${root}../target/wasm32-unknown-unknown/release/superior_bridge.wasm`)).toString('base64')), core = new Core(async q => ask(q));
+  const ask = await startEngine(new Uint8Array(await readFile(`${root}../target/wasm32-unknown-unknown/release/superior_bridge.wasm`)).buffer), core = new Core(async q => ask(q));
   const motors = []; for (const f of files.slice(1)) motors.push(...motor.readMotors(await readFile(f, 'utf8')));
   let design; const said = [], [name] = files;
   if (/\.json$/i.test(name)) { design = shop.readDesign(await readFile(name, 'utf8')); if (!design) throw new Error('This is not a design saved by Superior.'); }

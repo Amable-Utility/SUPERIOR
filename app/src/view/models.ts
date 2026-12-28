@@ -9,7 +9,7 @@ import { dress } from './surface.ts';
 const loader = new GLTFLoader();
 /** In a built app the models are JSON files, because some hosts serve only common web formats. See vite.config.ts. */
 async function load(url: string) {
-  if (!import.meta.env.PROD) return loader.loadAsync(url);
+  if (!import.meta.env.PROD || import.meta.env.MODE === 'one') return loader.loadAsync(url);
   const r = await fetch(url + '.json');
   if (!r.ok) throw new Error(`${r.status} for ${url}`);
   const { data } = await r.json() as { data: string }, text = atob(data), b = new Uint8Array(text.length);

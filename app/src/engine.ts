@@ -9,11 +9,9 @@ interface Exports {
 
 export type Ask = (question: string) => string;
 
-export async function startEngine(url: string): Promise<Ask> {
-  const file = await fetch(url);
-  if (!file.ok) throw new Error(`the flight core did not load (${file.status})`);
-  // Not instantiateStreaming: that needs a file type the host may not send.
-  const { instance } = await WebAssembly.instantiate(await file.arrayBuffer(), {});
+/** Not `instantiateStreaming`: that needs a file type the host may not send. */
+export async function startEngine(program: ArrayBuffer): Promise<Ask> {
+  const { instance } = await WebAssembly.instantiate(program, {});
   const x = instance.exports as unknown as Exports;
   const write = new TextEncoder(), read = new TextDecoder();
   return question => {

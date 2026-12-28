@@ -6,16 +6,20 @@ import wasmUrl from '@core-wasm?url';
 import { startEngine } from './engine.ts';
 import { terrain } from './terrain.ts';
 
-const address = () => new URL(wasmUrl, document.baseURI).href;
+async function program(): Promise<ArrayBuffer> {
+  const file = await fetch(new URL(wasmUrl, document.baseURI));
+  if (!file.ok) throw new Error(`the flight core did not load (${file.status})`);
+  return file.arrayBuffer();
+}
 
 type Send = (question: string) => Promise<string>;
 
-function inThread(): Promise<[Send, () => void]> {
+function inThread(core: ArrayBuffer): Promise<[Send, () => void]> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
     const waiting = new Map<number, (answer: string) => void>();
     let next = 0;
-    worker.postMessage(address());
+    worker.postMessage(core);
     worker.onerror = e => reject(new Error(e.message || 'no worker'));
     worker.onmessage = (m: MessageEvent<'ready' | { failed: string } | [number, string]>) => {
       if (Array.isArray(m.data)) {
@@ -36,11 +40,12 @@ export class Core {
   constructor(send: Send, stop: (() => void) | null = null) { this.send = send; this.stop = stop; }
 
   static async start(): Promise<Core> {
+    const core = await program();
     try {
-      return new Core(...await inThread());
+      return new Core(...await inThread(core));
     } catch {
       // Some browsers refuse threads inside a frame. Slower, but it works.
-      const ask = await startEngine(address());
+      const ask = await startEngine(core);
       return new Core(async q => ask(q));
     }
   }

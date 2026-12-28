@@ -6,6 +6,7 @@
     "dev": "vite",
     "check": "tsc --noEmit",
     "build": "vite build",
+    "release": "node tools/release.mjs",
     "test": "node --test \"test/*.test.ts\"",
     "shot": "node tools/shot.mjs"
   },

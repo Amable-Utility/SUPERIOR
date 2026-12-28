@@ -19,7 +19,7 @@ before(async () => {
   const { startEngine } = await vite.ssrLoadModule('/src/engine.ts') as typeof import('../src/engine.ts');
   const { Core } = await vite.ssrLoadModule('/src/core.ts') as typeof import('../src/core.ts');
   const file = process.env.CORE_WASM ?? fileURLToPath(new URL('../../target/wasm32-unknown-unknown/release/superior_bridge.wasm', import.meta.url));
-  const ask = await startEngine('data:application/wasm;base64,' + (await readFile(file)).toString('base64'));
+  const ask = await startEngine(new Uint8Array(await readFile(file)).buffer);
   core = new Core(async (q: string) => ask(q));
 });
 after(() => vite.close());
