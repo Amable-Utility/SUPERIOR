@@ -252,7 +252,8 @@ float heaps_(vec3 m, vec3 n, vec3 w, float cover, float foot) {
  *  the glare that only comes from the lens. 5,772 K, which is white above the air. */
 vec3 sun_(vec3 d) {
   float along = dot(d, uSunAt); if (along <= 0.0) return vec3(0.0);
-  vec3 off = cross(d, uSunAt); float s = length(off), r = s / uSunDisc.x, px = uSunDisc.w / uSunDisc.x;
+  // The edge is softened over a point and a half of the picture it is drawn in, which may be smaller than the screen's.
+  vec3 off = cross(d, uSunAt); float s = length(off), r = s / uSunDisc.x, px = max(uSunDisc.w, uPix * 1.5) / uSunDisc.x;
   vec3 col = vec3(1.0, .95, .91) * exp(-s * s * 900.0 * uSunDisc.z * uSunDisc.z) * 4.0 * min(uSunDisc.y / 30.0, 1.0);
   float disc = smoothstep(1.0 + px, 1.0 - px, r);
   if (disc > 0.0) {
@@ -262,7 +263,7 @@ vec3 sun_(vec3 d) {
       float grain = fbm(q * 55.0, 3) - .5, spot = smoothstep(.73, .78, fbm(q * 4.5 + 2.0, 3)) * smoothstep(.62, .2, abs(q.y));
       dim *= (1.0 + .35 * grain * smoothstep(.02, .006, px)) * (1.0 - .75 * spot) * (1.0 + .25 * pow(fbm(q * 14.0 + 9.0, 3), 4.0) * (1.0 - mu) * 4.0);
     }
-    col = mix(col, vec3(1.0, .93 - .12 * (1.0 - mu), .87 - .24 * (1.0 - mu)) * dim * uSunDisc.y, disc);
+    col = mix(col, vec3(1.0, .97 - .15 * (1.0 - mu), .94 - .32 * (1.0 - mu)) * dim * uSunDisc.y, disc);
   }
   return col;
 }

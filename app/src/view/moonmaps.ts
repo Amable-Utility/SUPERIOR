@@ -8,16 +8,25 @@ import { dice } from '../field.ts';
 import { assetUrl } from '../kit.ts';
 
 const MOON_R = 1_737_400;
-export interface Measured { colour: THREE.Texture; /** Height over the ball, m, and its slope to the east and north. North row first. */ high: THREE.DataTexture; height: (d: V3) => number }
+export interface Measured { bright: THREE.DataTexture; colour: THREE.Texture; /** Height over the ball, m, and its slope to the east and north. North row first. */ high: THREE.DataTexture; height: (d: V3) => number }
 /** Where the maps are read, for both shaders: by the way from the Moon's middle, in its own axes. */
 export const moonGlsl = /* glsl */`
-uniform sampler2D uColour, uHigh;
+uniform sampler2D uColour, uHigh, uBright;
+/** The brightness map laid \`km\` to a tile. */
+float laid_(vec3 p, float km, float wide) {
+  vec3 q = p * (${MOON_R / 1000} / km), a = abs(p); a *= a; a *= a; a = max(a / (a.x + a.y + a.z) - .2, 0.0); a /= a.x + a.y + a.z;
+  float lod = log2(max(wide * 1024.0 / (km * 1000.0), 1.0));
+  return (a.x > 0.0 ? a.x * textureLod(uBright, q.yz, lod).r : 0.0) + (a.y > 0.0 ? a.y * textureLod(uBright, q.zx, lod).r : 0.0) + (a.z > 0.0 ? a.z * textureLod(uBright, q.xy, lod).r : 0.0);
+}
 vec2 plain_(vec3 d) { return vec2(atan(d.x, d.z) / 6.2831853 + .5, .5 - asin(clamp(d.y, -1.0, 1.0)) / 3.1415927); }
 /** How light the ground is against the mean, from the colour map; \`wide\`: how much of the ground one point covers, m. */
 float shade_(vec3 d, float wide) {
   vec2 q = plain_(d); float t = dot(textureLod(uColour, vec2(q.x, 1.0 - q.y), log2(max(wide / 2665.0, 1.0))).rgb, vec3(.3333)) / .27;
-  // Towards the poles the picture is stretched and pale: the soil's own tone takes over there.
-  return mix(clamp(t, .3, 2.0), 1.0, .8 * smoothstep(.91, .98, abs(d.y)));
+  // Dark seas against bright highland; towards the poles the picture is stretched and pale, and the soil's own tone takes over.
+  t = mix(clamp(pow(t, 1.3), .25, 2.2), 1.0, .8 * smoothstep(.91, .98, abs(d.y)));
+  // Young craters and their rays, at two sizes, each on the three planes turned its own way.
+  float young = 1.15 * laid_(mat3(.36, .48, -.8, -.8, .60, .0, .48, .64, .60) * d, 190.0, wide) + .8 * laid_(mat3(.80, -.36, .48, .48, .86, -.16, -.36, .36, .86) * d, 41.0, wide);
+  return t * clamp(1.0 + young, .7, 2.1);
 }
 /** Height and slopes, from the measured map. */
 vec3 measured_(vec3 d, float wide) { return textureLod(uHigh, plain_(d), log2(max(wide / 3790.0, 1.0))).rgb; }
@@ -53,7 +62,7 @@ async function read(): Promise<Measured> {
     const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, a = (i + w) % w, b = (i + 1) % w, p = Math.max(0, Math.min(h - 1, j)) * w, q = Math.max(0, Math.min(h - 1, j + 1)) * w;
     return (z[p + a]! * (1 - fu) + z[p + b]! * fu) * (1 - fv) + (z[q + a]! * (1 - fu) + z[q + b]! * fu) * fv;
   };
-  return { colour, high, height };
+  return { colour, high, height, bright: brightness(1024) };
 }
 
 export interface HeightMap { size: number; /** Heights in tile widths. */ high: Float32Array; texture: THREE.DataTexture }
@@ -130,6 +139,27 @@ function soil(size: number): [Float32Array, Float32Array] {
     });
   }
   return [h, pale];
+}
+
+/** Where young strikes have laid bright dust: craters with rays, and a speckle of small ones. 0 changes nothing. */
+function brightness(size: number): THREE.DataTexture {
+  const v = new Float32Array(size * size), rnd = dice(5167);
+  noise(size, 11, rnd, (i, x) => { v[i]! += x * 0.06; }); noise(size, 47, rnd, (i, x) => { v[i]! += x * 0.05; });
+  for (let k = 0; k < 11; k++) {
+    const r = size * (0.004 + 0.012 * rnd() ** 2), strength = 0.5 + 0.5 * rnd(), rays = Array.from({ length: 9 + Math.floor(rnd() * 8) }, () => ({ way: rnd() * 6.283 - 3.1416, wide: 0.03 + 0.09 * rnd(), far: 4 + 14 * rnd() ** 2 })), grain = rnd() * 40;
+    around(size, rnd() * size, rnd() * size, r, 18, (i, q, way) => {
+      // Dark floor, bright wall, a halo that fades, and streaks that run far out, broken along their length.
+      let x = q < 1 ? 0.25 + 0.6 * step(0.4, 0.95, q) : 0.75 * Math.exp(-(q - 1) * 0.9);
+      if (q > 1) for (const l of rays) { const off = Math.abs(((way - l.way + 9.4248) % 6.2832) - 3.1416); if (off < l.wide * 2) x += 0.55 * Math.exp(-((off / l.wide) ** 2)) * step(l.far, l.far * 0.3, q) * (0.65 + 0.35 * Math.sin(q * 3.1 + grain)); }
+      v[i]! += x * strength * step(18, 12, q);
+    });
+  }
+  for (let k = 0; k < 1500; k++) { const r = 1 + 3 * rnd() ** 4, strength = 0.12 + 0.55 * rnd() ** 2; around(size, rnd() * size, rnd() * size, r, 2.5, (i, q) => { v[i]! += strength * Math.exp(-q * q); }); }
+  let mean = 0; for (const x of v) mean += x; mean /= v.length;
+  const data = new Uint16Array(size * size); for (let i = 0; i < v.length; i++) data[i] = THREE.DataUtils.toHalfFloat(Math.min(v[i]! - mean, 1.4));
+  const t = new THREE.DataTexture(data, size, size, THREE.RedFormat, THREE.HalfFloatType);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
 }
 
 function pack(size: number, [h, pale]: [Float32Array, Float32Array]): HeightMap {

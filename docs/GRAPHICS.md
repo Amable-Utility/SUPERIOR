@@ -230,7 +230,7 @@ when one happens to be below.
 - The ground from 120 km down is squares within squares round the camera (13 rings, under 90,000 triangles with stones
   and shadow), pushed up on the graphics card. Heights: the measured map (3.8 km to a point, real size), then maps made
   from numbers for craters from 3.5 km down and clods and pebbles below 5 m.
-- It casts its own shadows by walking towards the Sun (8 steps at full quality, 5 at medium, none at low). The land is
+- It casts its own shadows by walking towards the Sun (long ones once for each corner of the mesh: 8 steps at full quality, 6 at medium; short ones per point close by at full quality, none at low). The land is
   shifted to lie at the smooth ball's height under the craft and flattened within 42 m of the spot in the last 100 m.
   Coming into reach (120 km) the hills grow out of the smooth ball; the mesh ends a little past the horizon.
 - Not measured: everything under about 4 km. The colour map is calmed beyond 65 degrees north and south.
@@ -243,3 +243,17 @@ when one happens to be below.
   All surfaces are made up.
 - The Sun is in `sky.ts`: true size by its distance, darker rim, grains and spots when large, glare as from a lens.
 - `view.gazeAt = 'Sun' | a planet | 'Moon' | 'Earth' | null` turns the camera to a long lens at that body.
+
+## Cost of the Moon ground (2026-12-28)
+
+Software renderer, 1280x800, one frame of a ground view (the sky alone with the craft is about 0.3 s):
+
+| quality | before | now |
+|---|---|---|
+| full | 3.0 to 4.9 s | 0.65 to 1.2 s |
+| medium | 2.5 to 4.3 s | 0.5 to 1.1 s |
+| low | 1.4 to 2.2 s | 0.25 to 0.55 s |
+
+What did it: the level of each height map is worked out in the shader (handing the card the slopes was dearest); the
+round Moon behind is not drawn when the ground covers it; long shadows per corner; nothing is worked out in full
+shadow; one plane for each map except in narrow bands; the craft is drawn first.

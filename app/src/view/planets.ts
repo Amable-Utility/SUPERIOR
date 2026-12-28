@@ -8,7 +8,7 @@ const AU = 1.495978707e11;
 /** Brightness at 1 AU from Sun and eye, and colour, in the order of `KINDS`. */
 const KINDS = ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'];
 const V10 = [-0.4, -4.4, -1.5, -9.4, -8.9, -7.2, -6.9];
-const TINT: [number, number, number][] = [[0.86, 0.82, 0.78], [1, 0.95, 0.8], [1, 0.55, 0.32], [1, 0.9, 0.76], [1, 0.85, 0.6], [0.66, 0.92, 1], [0.5, 0.66, 1]];
+const TINT: [number, number, number][] = [[0.86, 0.82, 0.78], [1, 0.95, 0.8], [1, 0.62, 0.42], [1, 0.9, 0.76], [1, 0.85, 0.6], [0.66, 0.92, 1], [0.5, 0.66, 1]];
 /** Outer edge of Saturn's rings, in its radii. */
 const RINGS = 2.28;
 
@@ -42,18 +42,19 @@ vec3 surface_(vec3 q) {
   if (uKind == 1) return vec3(.82, .70, .47) * (.88 + .2 * fbm_(vec3(q.x * 2.0, q.y * 7.0 + w * 2.0, q.z * 2.0)));
   if (uKind == 2) {
     float dark = smoothstep(.47, .62, fbm_(q * 2.3 + w)) * smoothstep(1.0, .5, abs(lat + .1));
-    vec3 col = mix(vec3(.52, .23, .09), vec3(.20, .11, .07), dark) * (.82 + .36 * fbm_(q * 14.0));
+    vec3 col = mix(vec3(.43, .24, .13), vec3(.19, .12, .09), dark) * (.82 + .36 * fbm_(q * 14.0));
     return mix(col, vec3(.85, .83, .80), smoothstep(1.19, 1.24, abs(lat) + .12 * (fbm_(q * 8.0) - .5)));
   }
   if (uKind == 3 || uKind == 4) {
-    float y = q.y + .05 * (w - .5) + .022 * (fbm_(q * vec3(9.0, 30.0, 9.0)) - .5);
-    float band = .5 + .3 * sin(y * 27.0) + .2 * sin(y * 61.0 + 1.3);
-    vec3 col = mix(vec3(.36, .20, .12), vec3(.72, .63, .48), smoothstep(.25, .75, band + .25 * (fbm_(vec3(q.x * 3.0, y * 20.0, q.z * 3.0)) - .5)));
-    col = mix(col, vec3(.78, .72, .60), exp(-pow(y / .09, 2.0)) * .7);
-    col = mix(col, vec3(.28, .26, .26), smoothstep(.75, .95, abs(y)));
+    // Belts of uneven width, their edges torn by eddies.
+    float y = q.y + .075 * (fbm_(q * vec3(5.0, 16.0, 5.0)) - .5) + .032 * (fbm_(q * vec3(19.0, 52.0, 19.0) + 3.0) - .5);
+    float band = .55 * n_(vec3(y * 8.5, 1.7, .3)) + .3 * n_(vec3(y * 21.0, 4.1, 2.2)) + .15 * n_(vec3(y * 55.0 + 2.0 * w, 2.4, 7.0));
+    vec3 col = mix(vec3(.46, .31, .20), vec3(.72, .63, .49), smoothstep(.34, .62, band + .2 * (fbm_(vec3(q.x * 7.0, y * 34.0, q.z * 7.0)) - .5)));
+    col = mix(col, vec3(.75, .69, .57), exp(-pow(y / .11, 2.0)) * .65);
+    col = mix(col, vec3(.34, .31, .29), smoothstep(.68, .92, abs(y)));
     if (uKind == 4) return mix(vec3(.66, .52, .29), col, .28) * (1.0 - .25 * smoothstep(.8, .95, abs(y)));
-    float red = oval_(q, -.39, 1.0, .19, .105), white = oval_(q, -.58, 2.6, .07, .045) + oval_(q, -.58, -1.4, .06, .04) + oval_(q, .3, -2.4, .05, .035);
-    col = mix(col, vec3(.78, .72, .62), oval_(q, -.39, 1.0, .26, .145) * (1.0 - red));
+    float red = oval_(q, -.38, 1.0, .22, .12), white = oval_(q, -.58, 2.6, .07, .045) + oval_(q, -.58, -1.4, .06, .04) + oval_(q, .3, -2.4, .05, .035);
+    col = mix(col, vec3(.78, .72, .62), oval_(q, -.38, 1.0, .31, .17) * (1.0 - red));
     col = mix(col, vec3(.55, .17, .08) * (.85 + .3 * fbm_(q * 30.0)), red);
     return mix(col, vec3(.82, .80, .76), white);
   }
@@ -86,8 +87,15 @@ void main() {
     col = surface_(q) * light;
   }
   float alpha = cover;
-  if (uKind == 4 && abs(u.y) > 1e-5) {
-    float k = -o.y / u.y; vec3 p = o + u * k; float r = length(p.xz), a = ring_(r, fwidth(r)) * smoothstep(0.0, fwidth(r) * 1.5, ${RINGS} - r);
+  if (uKind == 4) {
+    // Seen nearly edge-on they are thinner than a point: then drawn as one smooth line, as faint as they are thin.
+    vec3 up_ = normalize(vec3(0.0, 1.0, 0.0) - u * u.y);
+    float off = dot(o, up_), along = length(o - up_ * off), wide = ${RINGS} * abs(u.y), thin = 1.0 - smoothstep(1.0, 3.0, wide / px);
+    if (thin > 0.0) {
+      float a = thin * exp(-off * off / (px * px)) * clamp((wide * 2.0 + .012) / px, 0.0, 1.0) * .7 * smoothstep(px, -px, along - ${RINGS}) * max(1.0 - cover, smoothstep(1.3, 1.0, length(o)));
+      col = mix(col * alpha, vec3(.66, .56, .40) * (.3 + .7 * pow(abs(s.y), .35)), a); alpha = a + alpha * (1.0 - a); col /= max(alpha, 1e-4);
+    }
+    float k = -o.y / (abs(u.y) > 1e-5 ? u.y : 1e-5); vec3 p = o + u * k; float r = length(p.xz), fr = max(fwidth(r), 1e-4), a = ring_(r, fr) * smoothstep(0.0, fr * 1.5, ${RINGS} - r) * (1.0 - thin);
     if (a > 0.0 && (cover <= 0.0 || k < t)) {
       // The globe's shadow on them.
       vec3 po = p * vec3(1.0, uFlat, 1.0); float b = dot(po, qs), lit = b < 0.0 && dot(po, po) - b * b < 1.0 ? .04 : 1.0;
