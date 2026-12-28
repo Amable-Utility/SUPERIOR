@@ -18,7 +18,7 @@ code for all of it: theirs is under the GPL.
 | Documented simulation methods | **Partly**: sources in `TRACKING.md` and code, no single document |
 | Easy interface | Have |
 | Balance point and centre of pressure, live | Have, in the tab "Air and balance" |
-| Height, speed, acceleration from a flight in the background while designing | **Missing**, next. It must warn when a rocket becomes unstable on the way up |
+| Height, speed, acceleration from a flight in the background while designing | Have, with a warning when a rocket becomes unstable on the way up. Steered rockets need a path first |
 | Side and rear drawing with zoom and turning | **Partly**: small side drawing, and the 3D view |
 | Many components | Have, plus own parts |
 | Trapezoidal, elliptical, free-form and tube fins | Have |
@@ -29,7 +29,7 @@ code for all of it: theirs is under the GPL.
 | Typed-in weight, balance point and drag, per part or stage | Have |
 | 6 degrees of freedom | Have |
 | Stability by extended Barrowman | Have |
-| Automatic optimisation | **Missing** |
+| Automatic optimisation | Have, for rockets off the rail: any mix of own part sizes, tank fill and lean |
 | Realistic wind | Have: wind by height and Dryden gusts, other gusts for every seed |
 | What each part does to stability, drag and spin | Have, at five Mach numbers |
 | Graphs with presets | Have |
@@ -72,7 +72,7 @@ code for all of it: theirs is under the GPL.
 | Many flights with small changes, landing area on a map | RocketPy, Cambridge | **Missing** |
 | Air brakes and own control rules | RocketPy | **Partly**: path following only |
 | Graphs of any value, export as a table | All | Have |
-| Automatic improvement of a design (highest, most stable) | OpenRocket | **Missing** |
+| Automatic improvement of a design (highest, most stable) | OpenRocket | Have, not for steered rockets |
 | Compare two designs or flights side by side | OpenRocket | Have, for flights of the same visit |
 | Open and save OpenRocket files | OpenRocket | **Missing** |
 | Running from code or the command line | RocketPy, openMotor | **Missing** as a public feature; the core is a separate library already |
@@ -102,7 +102,7 @@ with nothing to install. Next: folding wrecks.
 3. More preset motors, side boosters.
 4. Gusts (**done**), then real weather.
 5. Many flights and the landing area.
-6. Automatic improvement.
+6. Automatic improvement. **Done.**
 7. OpenRocket files in and out.
 8. Flying on in orbit, transfers.
 9. Bending and flutter in flight.

@@ -266,6 +266,8 @@ Weights are ours, paths are planned by the core and flown in calm air.
   can lean to spin the rocket. A free outline flies as the four-sided fin with the same area, span and mean chord, the usual handbook
   way. Gusts follow the Dryden model; the same seed gives the same gusts. A new tab "Air and balance" shows what each part does to
   weight, drag, stability and spin, and lets the player type in balance points and drag. Flights have graphs, a table, a CSV file and
-  a comparison with earlier flights. Shapes can be saved as OBJ. Seen while testing: a home-made rocket broke up near Mach 4 even
-  without wind, because its fins grip less there and it became unstable. That follows from the formulas and is not an error; the Build
-  screen does not warn about it yet.
+  a comparison with earlier flights. Shapes can be saved as OBJ. Seen while testing: a home-made rocket turned over near Mach 4 even
+  without wind, because its fins grip less there and it became unstable. That follows from the formulas and is not an error. The Build
+  screen now flies every change in the background, shows height, speed, load and least stability, and warns. "Improve this rocket"
+  tries many flights with small changes (pattern search) for the highest, fastest or lightest rocket that stays stable. It works for
+  rockets that fly straight off the rail, not for steered ones.

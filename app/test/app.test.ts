@@ -293,3 +293,19 @@ test('fins of every shape can be made, drawn and put on a rocket', async () => {
     const faces = text.split('\n').filter(l => l.startsWith('f ')).flatMap(l => l.split(' ').slice(1).map(Number)); assert.ok(faces.length && Math.max(...faces) === points.length && Math.min(...faces) === 1);
   }
 });
+
+test('the search for a better rocket finds the top of a hill, and keeps a rocket stable', async () => {
+  const better = await vite.ssrLoadModule('/src/improve.ts') as typeof import('../src/improve.ts'), make = await vite.ssrLoadModule('/src/screens/make.ts') as typeof import('../src/screens/make.ts');
+  // A narrow, slanted hill with its top at (0.7, 0.2).
+  const hill = await better.search([0.3, 0.9], async ([a, b]) => { const u = a! - 0.7, v = b! - 0.2; return -(u * u + v * v + 1.2 * u * v); }, 400, () => true);
+  assert.ok(Math.abs(hill!.x[0]! - 0.7) < 0.02 && Math.abs(hill!.x[1]! - 0.2) < 0.02, JSON.stringify(hill));
+  // The ready-made rocket on fins of our own: too small at first.
+  const d = shop.fromPreset('space_shot'), stage = d.build.stages.at(-1)!, fin = stage.surface![0]!, width = kit.parts.get(stage.stack[fin.on]!)!.diameter_m;
+  const small = { ...make.fresh('fins', width, 'own_f') }; small.fins = { count: 4, root_chord_m: width * 0.6, tip_chord_m: width * 0.3, span_m: width * 0.35, sweep_length_m: width * 0.3 };
+  d.own = [small]; stage.surface = [{ part: 'own_f', on: fin.on, offset_y_m: 0 }];
+  const s = new shop.Store(core, d); await s.refresh(); assert.deepEqual(s.facts.problems, []); const was = JSON.stringify(s.design);
+  const chosen = better.knobs(s.design, false).filter(k => /span|root/.test(k.id)).map(k => ({ ...k, high: k.high * 2 })); assert.equal(chosen.length, 2);
+  const r = (await better.improve({ core, store: s } as never, chosen, { aim: 'high', height_m: 0, widths: 1, most_g: null }, 40, () => true, () => {}))!;
+  assert.ok(!r.before.good && r.best.good, JSON.stringify([r.before.climb, r.best.climb])); assert.ok(r.best.climb.least!.widths >= 1);
+  assert.equal(JSON.stringify(s.design), was);
+});

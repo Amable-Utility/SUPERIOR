@@ -2,11 +2,14 @@
 import type { Design, Effect, Part, SetValues } from '../contract.ts';
 import type { App } from '../main.ts';
 import { finPoints } from '../view/own.ts';
+import { request } from '../flight.ts';
+import { climb, type Climb } from '../improve.ts';
+import { improveWindow } from './improve.ts';
 import { fileName, objText, saveFile } from '../save.ts';
 import { cleanSet, ownShapes, setOf, fitsAt, goodWeight, isSurface, isOwn, partList, parts, placeFor, toBuild, toItems, type Item } from '../kit.ts';
 import { force } from '../flight.ts';
 import { makeScreen } from './make.ts';
-import { h, icon, iconButton, mass, num, short, volume, choice } from '../ui.ts';
+import { far, h, icon, iconButton, mass, num, short, volume, choice } from '../ui.ts';
 
 const kinds: [string, string][] = [['', 'All kinds'], ['own', 'Your own parts'], ['nose', 'Noses'], ['escape', 'Escape towers'], ['capsule', 'Capsules'], ['tank', 'Fuel tanks'], ['engine', 'Engines'],
   ['fins', 'Fins'], ['wings', 'Wings'], ['structure', 'Joints and tubes'], ['avionics', 'Electronics'], ['payload', 'Payload'], ['recovery', 'Parachutes'], ['rcs', 'Thrusters']];
@@ -28,7 +31,7 @@ export function buildScreen(app: App, root: HTMLElement) {
   const fitBox = h('input', { type: 'checkbox', id: 'part-fits', checked: true, onchange: () => { onlyFits = fitBox.checked; drawParts(); } });
   const makeOne = h('button', { type: 'button', class: 'tool make', onclick: () => make(null) }, icon('plus') as unknown as Node, 'Make a part');
   const filters = h('div', { class: 'row filters' }, makeOne, pickKind, find, h('label', { class: 'check', for: 'part-fits' }, fitBox, 'Only what fits'));
-  const facts = h('div', { class: 'facts' }), stack = h('ol', { class: 'cards stack' }), rocket = h('div', { class: 'whole' }, facts, stack), stuff = h('div', { class: 'grid stuff' }), seams = h('div', { class: 'grid seams' }), balance = h('div', { class: 'balance' });
+  const facts = h('div', { class: 'facts' }), stack = h('ol', { class: 'cards stack' }), rocket = h('div', { class: 'whole' }, h('div', {}, h('button', { type: 'button', class: 'better', onclick: () => improver.open() }, 'Improve this rocket'), facts), stack), stuff = h('div', { class: 'grid stuff' }), seams = h('div', { class: 'grid seams' }), balance = h('div', { class: 'balance' });
   const tabs = choice<Tab>('Show', [['parts', 'Parts'], ['rocket', 'Rocket'], ['balance', 'Air and balance'], ['stuff', 'Materials'], ['seams', 'Joints']], t => { dock.dataset.tab = t; tabs.set(t); shut(false); if (t === 'rocket') drawStack(); if (t === 'balance') void drawBalance(); });
   const cut = h('button', { type: 'button', class: 'tool', 'aria-pressed': 'false', 'aria-label': 'Look inside', title: 'Look inside', onclick: async () => {
     const on = !view.rocket.isOpen;
@@ -201,18 +204,39 @@ export function buildScreen(app: App, root: HTMLElement) {
   function drawFacts() {
     const { report: r, layout: l, problems: bad } = store.facts, v = r?.volume, first = r?.firing_order[0];
     if (!items().length) { chip.classList.remove('bad'); chip.replaceChildren(icon('plus') as unknown as Node, 'An empty base. Add a part, or make your own.'); facts.replaceChildren(h('p', { class: 'hint' }, 'Nothing here yet. Add a part first.')); return; }
-    chip.classList.toggle('bad', !!bad.length);
-    chip.replaceChildren(icon(bad.length ? 'warn' : 'good') as unknown as Node, bad.length ? h('details', {}, h('summary', {}, bad.length === 1 ? 'One thing to fix' : `${bad.length} things to fix`), h('ul', {}, bad.map(b => h('li', {}, b)))) : 'Ready to fly');
+    const c = flown && flown !== 'going' ? flown : null;
+    const warn = bad.length || !c ? null : !c.lifted ? ['It does not lift off', 'The engines push less than the rocket weighs.']
+      : c.turned_s !== null ? [`It turns over ${num(c.turned_s)} seconds into the flight`, `${c.least ? `At Mach ${short(c.least.mach)} the air pushes ${c.least.widths < 0 ? `${short(-c.least.widths)} body widths ahead of` : `only ${short(c.least.widths)} body widths behind`} the balance point. ` : ''}Fins grip less at high speed. Make them larger, or move weight forward. The button Improve this rocket can try for you.`]
+      : c.least && c.least.widths < 0.5 ? [`Hardly stable at Mach ${short(c.least.mach)}`, `There the air pushes only ${short(c.least.widths)} body widths behind the balance point. Larger fins help, or weight further forward.`] : null;
+    chip.classList.toggle('bad', !!bad.length || !!warn);
+    chip.replaceChildren(icon(bad.length || warn ? 'warn' : 'good') as unknown as Node, warn ? h('details', {}, h('summary', {}, warn[0]), h('p', {}, warn[1])) : bad.length ? h('details', {}, h('summary', {}, bad.length === 1 ? 'One thing to fix' : `${bad.length} things to fix`), h('ul', {}, bad.map(b => h('li', {}, b)))) : 'Ready to fly');
     const one = (k: string, value: string, note?: string) => h('div', {}, h('dt', {}, k), h('dd', {}, value, note ? h('small', {}, note) : null));
     const sum = v ? v.hardware_m3 + v.propellant_m3 + Math.max(v.empty_m3, 0) : 1;
     facts.replaceChildren(h('dl', {},
       one('Weight', v ? mass(v.total_kg) : '–'), one('Height', `${short(l.length_m)} m`),
       one('Push at liftoff', first ? `${short(first.twr)}×` : '–', first ? 'its weight' : undefined), one('Speed it can add', r ? `${short(r.ideal_delta_v_m_s / 1000)} km/s` : '–'),
+      ...(flown && flown !== 'going' ? [one('Flies up to', flown.orbit ? 'orbit' : flown.lifted ? far(flown.height_m) : 'stays down'), one('Fastest', `${num(flown.speed_m_s)} m/s`, `Mach ${short(flown.mach)}`), one('Most felt', `${short(flown.felt_g)} g`), one('Least stability', flown.least ? short(flown.least.widths) : '–', flown.least ? 'widths, on the way up' : 'steered')] : flown ? [one('Flies up to', '…')] : []),
       one('Empty weight', v ? mass(v.dry_kg) : '–'), one('Stability', first ? `${short(first.static_margin_cal)}` : '–', first ? (first.steers ? 'widths, steered' : first.static_margin_cal >= 0.995 ? 'widths, stable' : 'widths, may tumble') : undefined)),
       ...(v ? [h('div', { class: 'fill', role: 'img', 'aria-label': `Volume ${volume(v.outside_m3)}: hardware ${volume(v.hardware_m3)}, propellant ${volume(v.propellant_m3)}, empty room ${volume(v.empty_m3)}` },
         ([['hard', v.hardware_m3], ['fuel', v.propellant_m3], ['room', Math.max(v.empty_m3, 0)]] as const).map(([c, x]) => h('i', { class: c, style: `flex:${Math.max(x / sum, 0.004)}` }))),
       h('p', { class: 'hint' }, `Of ${volume(v.outside_m3)}: `, h('b', { class: 'hard' }, volume(v.hardware_m3)), ' hardware, ', h('b', { class: 'fuel' }, volume(v.propellant_m3)), ' propellant, the rest empty room.')] : []));
   }
+
+  /** How the rocket as it is now would fly: tried in the background after every change. */
+  let flown: Climb | 'going' | null = null, flyTurn = 0, flyKey = '', flyTimer = 0;
+  function flyAhead() {
+    const d = store.design, f = store.facts, ready = !!f.report?.firing_order.length && !f.problems.length && (!f.steers || !!d.path) && !!items().length;
+    const key = ready ? JSON.stringify([d.build, d.own, d.densities, d.site, d.wind, d.gusts, d.gust_seed, d.rail_elevation_deg, d.azimuth_deg, d.path, d.limit_g]) : '';
+    if (key === flyKey) return; flyKey = key; const mine = ++flyTurn; clearTimeout(flyTimer); flown = ready ? 'going' : null;
+    if (!ready) return;
+    flyTimer = window.setTimeout(async () => {
+      const wanted = () => mine === flyTurn && document.body.dataset.mode === 'build' && !improver.running();
+      const c = await climb(core, request(app), store.facts.steers, wanted).catch(() => null);
+      if (mine !== flyTurn) return; if (!c) { flyKey = ''; flown = null; } else flown = c;
+      drawFacts();
+    }, 350);
+  }
+  const improver = improveWindow(app, () => { flyTurn++; flyKey = ''; }, () => { flyAhead(); drawFacts(); });
 
   function drawStuff() {
     const { report: r, weights: w } = store.facts, used = Object.entries(r?.volume?.materials ?? {}).sort((a, b) => b[1].kg - a[1].kg);
@@ -283,10 +307,10 @@ export function buildScreen(app: App, root: HTMLElement) {
   store.on(() => {
     if (!store.facts) return;
     if (picked !== null && picked >= items().length) picked = null;
-    drawFacts(); drawPick(); drawStack(); drawParts(); drawStuff(); drawSeams(); void drawBalance();
+    flyAhead(); drawFacts(); drawPick(); drawStack(); drawParts(); drawStuff(); drawSeams(); void drawBalance();
   });
   return {
-    enter() { view.mode = 'orbit'; view.moment = null; view.setLive(false); fitPanels(); view.frame(); if (picked !== null) select(picked); },
+    enter() { flyAhead(); drawFacts(); view.mode = 'orbit'; view.moment = null; view.setLive(false); fitPanels(); view.frame(); if (picked !== null) select(picked); },
     leave() { if (dock.hidden) maker.cancel(); view.rocket.select(null); if (view.rocket.isOpen) { cut.setAttribute('aria-pressed', 'false'); void view.rocket.setCut(false); } view.onHover?.(null, 0, 0); },
     resize: fitPanels,
   };
