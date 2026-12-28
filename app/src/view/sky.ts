@@ -35,6 +35,7 @@ uniform float uSea;              // how far the sea lies below the ground at the
 uniform highp sampler2DArray uSkin; uniform float uDetail;
 uniform int uLand, uSteps, uOct, uWalk;
 uniform sampler2D uClouds, uShafts; uniform vec4 uPix2;
+uniform sampler2D uTerra, uTerraN;    // a real place: its colour from above, and its lean, sky and shore
 const float R = ${EARTH_R}.0, HR = 8000.0, HM = 1200.0, TOP = 90000.0, DECK = 3200.0;
 const vec3 BR = vec3(5.8e-6, 13.5e-6, 33.1e-6);
 const float BM = 5.0e-6, SUN = 21.0;
@@ -97,6 +98,7 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   vec3 col = mix(pow(day, vec3(.72)) * .78, seen_, high_) * mix(.75 + .5 * rough, 1.0, smoothstep(8000.0, 40000.0, foot));
   // Around the pad, where the map is far too coarse.
   float near = 1.0 - smoothstep(18000.0, 70000.0, away + (rough - .5) * 20000.0);
+  if (uLand == 5) near = 1.0 - smoothstep(22000.0, 55000.0, away + (rough - .5) * 12000.0);
   vec3 slope = vec3(0.0);
   if (near > 0.0) {
     float k1 = 1.0 - smoothstep(.2, 1.4, foot / 8.0), k2 = 1.0 - smoothstep(.1, .9, foot);
@@ -112,7 +114,7 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
       // Lagoons keep away from the pad and from the beach.
       float wet = fbm(vec3(p.xz / 2600.0, 9.0), uOct) - .4 * (1.0 - smoothstep(700.0, 1500.0, away)) - .4 * smoothstep(-420.0, -120.0, p.x - shore), lagoon = smoothstep(.57, .575, wet);
       here *= 1.0 - lagoon;
-      c = mix(vec3(.070, .105, .036), vec3(.19, .21, .082), big * .6 + mid * .5 - .05);
+      c = mix(vec3(.052, .076, .030), vec3(.135, .148, .066), big * .6 + mid * .5 - .05);
       // Loose sand with the last plants on it, then wet sand, then foam that comes and goes with each wave.
       float out_ = p.x - shore, tide = 5.0 * sin(uTime * .32 + 5.0 * noise(vec3(p.z / 60.0, 2.0, uTime * .05)));
       c = mix(c, vec3(.48, .41, .30), smoothstep(-150.0, -20.0, out_ + (mid - .5) * 130.0));
@@ -133,7 +135,7 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
       float out_ = offshore_(p.xz);
       // Only well inland: nearer the edge the mesh has cliffs, and sea below them.
       here = 1.0 - smoothstep(-58.0, -48.0, inland_(p.xz));
-      c = mix(vec3(.030, .060, .018), vec3(.11, .13, .04), big * .7 + mid * .3);
+      c = mix(vec3(.024, .046, .016), vec3(.078, .092, .033), big * .7 + mid * .3);
       shoal_ = near * exp(-max(out_, 0.0) / 38.0);
       // Surf: a broken wash against the rocks, and fine lace drifting out, thinner the further from them.
       if (out_ > -4.0 && out_ < 140.0) {
@@ -146,6 +148,12 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
         float wash = (1.0 - smoothstep(.5, 7.0, out_ - 2.5 * swell_)) * smoothstep(.3, .8, noise(vec3(q_ / 1.7, uTime * .6)) * .55 + a_ * .45);
         foam_ = near * max(lace * (.08 + .92 * smoothstep(.38, .72, noise(vec3(q_ / 17.0, uTime * .07)))) * exp(-max(out_, 0.0) / (20.0 + 8.0 * swell_)), wash * .8) * smoothstep(120.0, 10.0, out_);
       }
+    } else if (uLand == 5) {   // a real place: beyond its square its own picture goes on, mirrored, so that no seam shows
+      vec2 m = 1.0 - abs(mod(p.xz / 40960.0 + .5, 2.0) - 1.0);
+      float lod = log2(max(foot / sqrt(max(-dot(d, up), .05)) / 10.0, 1.0));
+      c = textureLod(uTerra, m, lod).rgb * .5;
+      float s_ = (textureLod(uTerraN, m, max(lod - 1.7, 0.0)).a - .5) * 2.0;
+      if (s_ > 0.0) { here = 0.0; shoal_ = near * exp(-s_ * s_ * 1000.0 / 160.0); }
     } else { here = 0.0; c = vec3(.3); }
     if (uDetail > 0.0 && foot < .35 && uLand < 3) {
       // Close by, real soil, sand, cracked mud or turf.
@@ -163,6 +171,7 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   water = 1.0 - land;
   float mu = dot(up, uSun); vec3 sunny = sunlight(0.0, mu) * SUN * (uVol > .5 && uH < 30000.0 && !uAll ? mix(1.0, gaps_(p, uSun), smoothstep(500.0, 1800.0, away) * smoothstep(60000.0, 30000.0, away)) : 1.0), blue = uBlue * smoothstep(-.12, .1, mu);
   vec3 deep_ = mix(vec3(.004, .018, .036), vec3(.007, .030, .046), rough), shallow = vec3(.05, .13, .12);
+  if (uLand == 5) { deep_ = vec3(.004, .024, .052); shallow = vec3(.012, .085, .095); }
   if (uLand == 4) { deep_ = mix(vec3(.005, .034, .048), vec3(.010, .058, .066), noise(vec3(p.xz / 260.0, 1.0)) * .7 + rough * .3); shallow = vec3(.030, .175, .150); }
   if (uLand == 4) { float patch_ = fbm(vec3(p.xz / 1900.0 + 17.0, 0.0), 3); deep_ *= .55 + .9 * smoothstep(.3, .7, patch_); foam_ *= .25 + 1.3 * smoothstep(.32, .68, noise(vec3(p.xz / 83.0, uTime * .02))); float windy = smoothstep(.55, .72, noise(vec3(p.xz / 230.0, uTime * .02))) * (1.0 - smoothstep(1.0, 5.0, foot));
     if (windy > 0.0) { vec2 q = mat2(.8, -.6, .6, .8) * p.xz; q += (vec2(noise(vec3(q / 3.7, 3.0)), noise(vec3(q / 3.7, 8.0))) - .5) * 5.0;
@@ -456,7 +465,7 @@ export class Sky {
     uUp: { value: new THREE.Vector3(0, 1, 0) }, uSun: { value: new THREE.Vector3() }, uSunAt: { value: new THREE.Vector3(0, 1, 0) }, uSunDisc: { value: new THREE.Vector4(.00465, 300, 1, .001) }, uPad: { value: new THREE.Vector3() },
     uH: { value: 10 }, uPix: { value: 0.001 }, uTime: { value: 0 }, uFlat: { value: 0 }, uPlanet: { value: new THREE.Matrix3() },
     uBlue: { value: new THREE.Vector3() }, uAll: { value: false },
-    uDay: { value: null as THREE.Texture | null }, uMore: { value: null as THREE.Texture | null }, uGal: { value: new THREE.Matrix3() }, uEye: { value: 1 }, uSea: { value: 0 }, uLand: { value: 0 }, uSteps: { value: 14 }, uOct: { value: 5 }, uWalk: { value: 24 }, uClouds: { value: this.clouds.texture as THREE.Texture }, uShafts: { value: this.shafts.texture as THREE.Texture }, uPix2: { value: new THREE.Vector4() }, uSkin: skin.uSkin, uDetail: skin.uDetail, ...air,
+    uDay: { value: null as THREE.Texture | null }, uMore: { value: null as THREE.Texture | null }, uGal: { value: new THREE.Matrix3() }, uEye: { value: 1 }, uSea: { value: 0 }, uLand: { value: 0 }, uSteps: { value: 14 }, uOct: { value: 5 }, uWalk: { value: 24 }, uClouds: { value: this.clouds.texture as THREE.Texture }, uShafts: { value: this.shafts.texture as THREE.Texture }, uPix2: { value: new THREE.Vector4() }, uTerra: { value: null as THREE.Texture | null }, uTerraN: { value: null as THREE.Texture | null }, uSkin: skin.uSkin, uDetail: skin.uDetail, ...air,
   };
   constructor(redraw: () => void) {
     const g = new THREE.BufferGeometry();
@@ -480,6 +489,8 @@ export class Sky {
   get picture() { return this.target.texture; }
   /** `surface`: what the flight core lands on, or the kind of scenery where a site has its own. */
   setSurface(surface: string) { const cliffs = surface === 'cliffs'; this.u.uLand.value = lands[surface] ?? 3; this.u.uSea.value = cliffs ? SEA : 0; air.uMurk.value = cliffs ? 9e-5 : 0; }
+  /** A real place whose map has arrived. */
+  setLand() { this.u.uLand.value = 5; }
   quality(q: number) { this.u.uSteps.value = [8, 12, 16][q]!; this.u.uOct.value = [3, 4, 5][q]!; this.grain = [0.38, 0.7, 1][q]!; this.u.uWalk.value = [0, 14, 26][q]!; air.uVol.value = q ? 1 : 0; this.sun = q > 1; }
   /** Draw something small, and wipe out its grain. */
   private small(r: THREE.WebGLRenderer, camera: THREE.Camera, what: THREE.Scene, rough: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget) {

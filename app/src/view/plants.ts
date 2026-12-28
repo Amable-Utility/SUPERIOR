@@ -14,7 +14,8 @@ type Picture = 'leaf' | 'frond';
 /** Leaves or grass painted on a small picture with holes. The strip on the left is bark. */
 function paint(kind: Picture, dry: boolean): THREE.Texture {
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!, rnd = dice(11);
-  const tint = (l: number) => dry ? `hsl(${36 + rnd() * 16} ${22 + rnd() * 10}% ${l * 0.9 + 10}%)` : `hsl(${72 + rnd() * 26} ${34 + rnd() * 16}% ${l * 1.35 + 3}%)`;
+  // Fronds are painted as dark as real ones are; the sprigs are darkened by their material.
+  const green = kind === 'frond' ? 0.9 : 1.35, tint = (l: number) => dry ? `hsl(${36 + rnd() * 16} ${22 + rnd() * 10}% ${l * 0.9 + (kind === 'frond' ? 3 : 10)}%)` : `hsl(${72 + rnd() * 26} ${34 + rnd() * 16}% ${l * green + 3}%)`;
   const leaf = (px: number, py: number, a: number, b: number, l: number) => { x.fillStyle = tint(l); x.save(); x.translate(px, py); x.rotate(rnd() * 7); x.beginPath(); x.ellipse(0, 0, a, b, 0, 0, 7); x.fill(); x.restore(); };
   const line = (l: number, w: number, ...p: [number, number][]) => { x.strokeStyle = tint(l); x.lineWidth = w; x.beginPath(); x.moveTo(...p[0]!); if (p.length > 2) x.quadraticCurveTo(...p[1]!, ...p[2]!); else x.lineTo(...p[1]!); x.stroke(); };
   if (kind === 'leaf') for (let i = 0; i < 900; i++) { const a = rnd() * 7, r = Math.sqrt(rnd()) * (86 + 18 * Math.sin(a * 5)); leaf(146 + Math.cos(a) * r, 128 + Math.sin(a) * r, 4 + rnd() * 6, 2.5 + rnd() * 2.5, 13 + rnd() * 16); }
@@ -25,14 +26,14 @@ function paint(kind: Picture, dry: boolean): THREE.Texture {
   return t;
 }
 const kept = new Map<string, THREE.MeshStandardMaterial>();
-function material(kind: Picture, dry: boolean, extra: { sway?: number }) {
+export function material(kind: Picture, dry: boolean, extra: { sway?: number }) {
   const key = kind + dry; let m = kept.get(key);
   if (!m) { m = new THREE.MeshStandardMaterial({ map: paint(kind, dry), alphaTest: kind === 'frond' ? 0.55 : 0.4, roughness: 0.95, side: THREE.DoubleSide }); dress(m, extra); kept.set(key, m); }
   return m;
 }
 
 /** A flat picture. `out` is where light should think it faces, `up` the way its top points. */
-class Cards {
+export class Cards {
   private pos: number[] = []; private nor: number[] = []; private uv: number[] = []; private ix: number[] = [];
   quad(a: THREE.Vector3[], n: THREE.Vector3[], uv: [number, number][]) { const k = this.pos.length / 3; a.forEach((p, i) => { this.pos.push(p.x, p.y, p.z); this.nor.push(n[i]!.x, n[i]!.y, n[i]!.z); this.uv.push(...uv[i]!); }); this.ix.push(k, k + 1, k + 2, k, k + 2, k + 3); }
   leaf(at: THREE.Vector3, size: number, middle: THREE.Vector3, rnd: () => number) {
@@ -51,8 +52,8 @@ class Cards {
 const p3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 /** One tree of size 1. `level` 0 is for close up, 2 for far away. It stays inside the shape that the drone can hit. */
-function tree(kind: Tree, level: number, shape = 0): THREE.BufferGeometry {
-  const c = new Cards(), rnd = dice(41 + kind.length * 7), [low, high, wide] = TREES[kind].crown, r = TREES[kind].trunk[2], sides = [7, 5, 3][level]!;
+export function tree(kind: Tree, level: number, shape = 0): THREE.BufferGeometry {
+  const c = new Cards(), rnd = dice(41 + kind.length * 7), [low, high, wide] = TREES[kind].crown, r = TREES[kind].trunk[2] * 0.75, sides = [7, 5, 3][level]!;
   if (kind === 'palm') {
     const bend = [0, 0.05, 0.16, 0.2]; c.trunk(bend.map((b, i) => p3(b, i / 3 * 3.95, 0)), [r * 1.15, r * 0.85, r * 0.8, r], sides);
     const n = [15, 11, 9][level]!, parts = [4, 2, 2][level]!, top = p3(0.2, 3.95, 0);
@@ -72,26 +73,28 @@ function tree(kind: Tree, level: number, shape = 0): THREE.BufferGeometry {
   return c.done();
 }
 /** The leaves of a broad tree or a fir of size 1: two shapes of each broad one. */
-function crown(kind: Tree, level: number, shape: number): THREE.BufferGeometry {
+export function crown(kind: Tree, level: number, shape: number): THREE.BufferGeometry {
   const [low, high, wide] = TREES[kind].crown;
   if (kind === 'pine') return spire(low, high, wide, [6, 4, 3][level]!, [16, 12, 8][level]!, 0.8, 5);
   return round(low + (shape ? 0 : 0.15), high - (shape ? 0 : 0.3), wide * (shape ? 0.86 : 1), [6, 5, 3][level]!, level ? 0 : 1, 0.8, 3 + shape * 4, level === 2);
 }
 
 /** Loose bunches of leaves standing out of a broad crown: they break its outline close up. */
-function sprigs(level: number, shape: number): THREE.BufferGeometry {
+export function sprigs(level: number, shape: number): THREE.BufferGeometry {
   const c = new Cards(), rnd = dice(211 + shape * 31), [low, high, wide] = TREES.oak.crown, mid = p3(0, low + (high - low) * 0.45, 0), n = [44, 12][level]!;
   for (let i = 0; i < n; i++) {
     const h = 0.95 - (i + 0.5) / n * 1.45, a = i * 2.39996 + rnd(), side = Math.sqrt(1 - h * h), out = 0.84 + rnd() * 0.2;
     c.leaf(p3(Math.cos(a) * side * wide * out, mid.y + h * (high - low) * 0.52 * out, Math.sin(a) * side * wide * out), [0.75, 1.15][level]! * (0.75 + rnd() * 0.5), mid, rnd);
   }
+  // A few boughs hang below the crown, down beside the trunk.
+  if (level === 0) for (let i = 0; i < 6; i++) { const a = i * 2.39996 + rnd(), out = wide * (0.3 + rnd() * 0.4); c.leaf(p3(Math.cos(a) * out, low - 0.05 - rnd() * 0.45, Math.sin(a) * out), 0.5 + rnd() * 0.35, mid, rnd); }
   return c.done();
 }
 let sprigLeaves: THREE.MeshStandardMaterial[] = [];
-function sprigMaterial(dry: boolean): THREE.MeshStandardMaterial {
+export function sprigMaterial(dry: boolean): THREE.MeshStandardMaterial {
   let m = sprigLeaves[+dry];
   if (!m) {
-    m = sprigLeaves[+dry] = new THREE.MeshStandardMaterial({ map: paint('leaf', dry), alphaTest: 0.4, roughness: 1, side: THREE.DoubleSide, color: 0x9aa488 }); dress(m, { sway: 0.012 });
+    m = sprigLeaves[+dry] = new THREE.MeshStandardMaterial({ map: paint('leaf', dry), alphaTest: 0.4, roughness: 1, side: THREE.DoubleSide, color: 0x929e8a }); dress(m, { sway: 0.012, fuzz: 0.4 });
     const inner = m.onBeforeCompile, name = m.customProgramCacheKey(), mine = m;
     m.onBeforeCompile = (s, r) => { inner.call(mine, s, r); glow(s); }; m.customProgramCacheKey = () => name + ' sprig';
   }
@@ -99,7 +102,7 @@ function sprigMaterial(dry: boolean): THREE.MeshStandardMaterial {
 }
 
 /** A weathered boulder of size 1, about 1.7 m wide and 0.9 m high. */
-function rock(shape: number, level: number): THREE.BufferGeometry {
+export function rock(shape: number, level: number): THREE.BufferGeometry {
   const g = new THREE.IcosahedronGeometry(1, [3, 1, 0][level]!), p = g.attributes.position!, v = p3(0, 0, 0), rnd = dice(91 + shape * 13), cuts = Array.from({ length: 9 }, () => ({ n: p3(rnd() - 0.5, rnd() * 0.8 - 0.2, rnd() - 0.5).normalize(), d: 0.62 + rnd() * 0.3 }));
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
@@ -110,7 +113,7 @@ function rock(shape: number, level: number): THREE.BufferGeometry {
   }
   g.deleteAttribute('uv'); g.computeVertexNormals(); return g;
 }
-const stone = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.24, 0.195, 0.155), roughness: 0.95 }); dress(stone, { look: [Coat.soil, 1.6, 1] });
+export const stone = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.24, 0.195, 0.155), roughness: 0.95 }); dress(stone, { look: [Coat.soil, 1.6, 1] });
 /** Things with holes would throw square shadows, so plain lumps do it for them. */
 const lump = new THREE.MeshBasicMaterial();
 function shadow(kind: string): THREE.BufferGeometry {
@@ -121,13 +124,13 @@ function shadow(kind: string): THREE.BufferGeometry {
 }
 
 /** Many of the same thing. Which level each one gets follows from its distance to the camera. */
-class Crowd {
+export class Crowd {
   readonly levels: THREE.InstancedMesh[]; private at: THREE.Matrix4[]; private tint: THREE.Color[];
   private spots: Spot[]; private edges: [number, number]; private drop: boolean;
   /** `drop`: beyond the last shape there is nothing at all. */
   constructor(g: THREE.Group, kind: string | null, shapes: THREE.BufferGeometry[], m: THREE.Material, spots: Spot[], low: number, edges: [number, number], drop = false) {
-    const rnd = dice(5 + spots.length); this.spots = spots; this.edges = edges; this.drop = drop;
-    this.at = spots.map(p => new THREE.Matrix4().compose(p3(p.x, low, p.z), new THREE.Quaternion().setFromAxisAngle(p3(0, 1, 0), p.turn), p3(p.size, p.size, p.size)));
+    const rnd = dice(5 + spots.length), tall = dice(9 + spots.length); this.spots = spots; this.edges = edges; this.drop = drop;
+    this.at = spots.map(p => new THREE.Matrix4().compose(p3(p.x, low + (p.y ?? 0), p.z), new THREE.Quaternion().setFromAxisAngle(p3(0, 1, 0), p.turn), p3(p.size, p.size * ('kind' in p && p.kind ? 0.76 + 0.24 * tall() : 1), p.size)));
     // Some young and yellow, some old and dark.
     this.tint = spots.map(() => { const l = 0.7 + rnd() * 0.55, warm = rnd(); return new THREE.Color(l * (0.8 + warm * 0.55), l, l * (1.15 - warm * 0.5)); });
     this.levels = shapes.map(s => { const x = new THREE.InstancedMesh(s, m, spots.length); x.frustumCulled = false; x.receiveShadow = true; x.count = 0; x.setColorAt(0, this.tint[0]!); return x; });

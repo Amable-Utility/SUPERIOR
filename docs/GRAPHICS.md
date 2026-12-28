@@ -257,3 +257,81 @@ Software renderer, 1280x800, one frame of a ground view (the sky alone with the 
 What did it: the level of each height map is worked out in the shader (handing the card the slopes was dearest); the
 round Moon behind is not drawn when the ground covers it; long shadows per corner; nothing is worked out in full
 shadow; one plane for each map except in narrow bands; the craft is drawn first.
+
+## Leaves and grass at their real brightness (2026-12-28)
+
+Real leaves give back only 5 to 10% of visible light. The crowns did not: their picture's mean was (.07, .17, .02) and
+a second reading of it, meant to make bunches lighter and darker, lifted that by another 1.6 times, to about .23. The
+second reading now has a mean of one, and the colour is set so that a crown gives back about (.04, .065, .02). Grass,
+herbs, painted woods and turf went down with them (grass blades about .10). The exposure was not changed: it sets 18%
+grey rather bright, but lowering it would dim the rocket, the pad and the sky as well. Trunks are a quarter thinner,
+trees differ in height (never taller than the shape the drone can hit), and a few boughs hang under broad crowns.
+
+## Shade in corners (2026-12-28)
+
+At quality 2 the scene is drawn into a picture of its own, with four samples a pixel and its depth (`post.ts`). The
+programs are the ones used for the screen, so the colours do not change. A half-size pass looks eight times around each
+point and darkens joints, the feet of the pad tower, stones and trees; it is smoothed only across points that lie about
+equally far off, fades out from 150 to 320 m, takes less from what the sun lights brightly, and casts no edge on the
+sky. It works on the finished picture, so smoke in front of a corner darkens a little too. Ground that the sky layer
+draws has no depth and gets no shade. Cost in the software renderer: within the noise of the measurement (about 5%).
+
+## The real places (2026-12-28)
+
+`terra.ts` draws Kauai, the Alvord Desert and Wadi Rum from the measured maps. The heights are those of the flight
+core, worked out the same way on the graphics card and, for the camera and splashes, in the app (a test compares 900
+points with the core; they agree within 0.1 m). Between its points the mesh is flat: under the camera the points are
+5 to 11 m apart, so on a steep face it can lie up to about 1 m off the core's curved ground.
+
+- One patch of 24 x 24 squares, drawn many times in one call. A square of the map is split in four while the camera is
+  near it; tiles out of view are left out, and the splitting stops at 58 tiles (44 at quality 0). Hems hide the joins.
+- Colour from the map's picture (times 0.5). Which way the ground leans, how much sky it sees and how far the shore is
+  are worked out when the map loads. Mountain shadows are swept across the map when the sun has moved by a degree
+  (about 80 ms in the software test browser).
+- Close by, where the picture's 10 m dots are too coarse: patches and clumps of its own colour, grain and bumps,
+  cracked plates on the dry lake, ripples on the red sand, layers, joints and gullies on steep faces.
+- Kauai's sea: the shore from the heights, wobbled a little; the reef's colour from the picture going over to deep
+  blue; foam and crests; wet sand. Beyond 900 m offshore the sky layer draws the water, and beyond the map's square it
+  goes on with the map's picture mirrored, so that no edge shows.
+- The old flat field, roads, invented hills and plants are gone from these sites. Pad, tower and hall stay.
+- Drawing costs about 0.02 ms of processor time a frame and one draw call.
+
+### Plants on Kauai (`flora.ts`)
+
+Palms, ironwood, broad trees and scrub stand in groups chosen by the measured map: how flat it is, how green, how far
+from the beach. Tall grass moves in the wind about the camera and takes the colour of the picture under it. The plain
+near the pad is painted green with red earth in patches and tracks. Grass tells the corner shading to leave it alone
+(it writes an alpha under 1 for that pass), or it would sit in black crosses. These plants cast no shadows: the
+measured ground takes none.
+
+### Kauai laid out as a launch place (`base.ts`)
+
+- **On the land**, painted once into two pictures (640 m at 0.6 m a dot, 6.4 km at 3 m): ring road and apron of pale
+  crushed stone, mown turf with drains, haul road to the hall, roads to the tank yards, compound and beach, a road
+  behind the dune, dirt tracks for kilometres, soot at the trench's ends, two ponds. No extra triangles.
+- **Standing on it**: four lattice masts, a water tower, two tank yards behind turfed banks with pipes on trestles to the
+  mound, a service compound, a control post behind its bank, light masts and a fence on the sea side. A small rocket gets
+  two lamps, a trailer and a tent instead.
+- Plants start outside the ring and keep off the roads. These are own designs, after how real launch places look from
+  above; nothing is copied from them.
+- To fit the budget the ground's tiles went from 32 to 24 squares a side.
+
+### The two deserts
+
+- **Alvord**: a graded square, tyre tracks fanning out over the bed, one straight track north to south, a gravel road
+  west, soot under the engines. Guyed masts, containers, trailers, a water truck, a row of tanks, a control post behind
+  its bank, a wind sock and posts with a rope. Little on purpose.
+- **Wadi Rum**: spoil and soot at both ends of the trench, rails on a bank running 1.5 km to a hall (the way is chosen
+  from the heights: the flattest, towards the highest wall), four masts, a tank yard behind banks, a compound with a
+  row of trees against the wind, many faint tracks. Fallen blocks of red rock at the cliffs' feet, little dry scrub.
+- **Air**: at these two the haze over the measured square is halved, with a warm tint of dust in the red valley; towards
+  the square's edge it is the sky's air again, so that no edge shows from high up.
+
+## Light shafts, sheen and splashes (2026-12-28)
+
+- At quality 2 faint shafts stream from where the Sun stands in the picture, cut by whatever is before the sky. A
+  quarter-size pass, only when the Sun is in or near the picture and there is air (`post.ts`).
+- Cloth, leaves and grass catch a little more light where they are seen at a slant (`fuzz` in `dress`). Nothing on metal.
+  The parachute models and the windsock get it by their cloth materials; a cloth made in code takes `dress(m, { fuzz: .9 })`.
+- A splash is a thin ring of small drops, see-through, then a narrow column. Under 10 m/s only a low ring and a few drops,
+  gone within 2 s.

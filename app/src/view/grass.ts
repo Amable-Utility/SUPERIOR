@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { dice } from '../field.ts';
 import { dress } from './surface.ts';
+import { mark } from './post.ts';
 
 /** How grass grows: squares of it around the camera, m, height and blade width, m, how many tufts, and how much bare ground is left. */
 interface Kind { near: number; far: number; tall: number; wide: number; tufts: [number, number]; bare: string; sway: number; /** Width of a painted tuft, m. */ card: number }
@@ -37,7 +38,7 @@ export type Floor = (x: number, z: number) => number | null;
 /** The map covers a square this wide around the pad, with one point every 2 m. */
 const MAP = 640, POINTS = 320;
 /** Heights in red, 1 for grass in green. Steep faces stay bare. */
-export function chart(floor: Floor | null): THREE.DataTexture {
+export function chart(floor: Floor | null, growth?: (x: number, z: number) => number): THREE.DataTexture {
   const n = floor ? POINTS : 1, d = new Float32Array(n * n * 2).fill(floor ? 0 : 1), step = MAP / POINTS;
   if (!floor) d[0] = 0;
   else {
@@ -46,7 +47,7 @@ export function chart(floor: Floor | null): THREE.DataTexture {
     for (let k = 1; k < n - 1; k++) for (let i = 1; i < n - 1; i++) {
       const j = k * n + i; if (bare[j]) continue;
       const high = (m: number) => bare[m] ? d[j * 2]! : d[m * 2]!, slope = Math.hypot(high(j + 1) - high(j - 1), high(j + n) - high(j - n)) / (2 * step);
-      d[j * 2 + 1] = 1 - THREE.MathUtils.smoothstep(slope, 0.6, 1.1);
+      d[j * 2 + 1] = (1 - THREE.MathUtils.smoothstep(slope, 0.6, 1.1)) * (growth?.(at(i), at(k)) ?? 1);
     }
     // A bare point takes the height of a neighbour, so that grass at the edge does not sink.
     for (let j = 1; j < n * n - 1; j++) if (bare[j]) d[j * 2] = !bare[j - 1] ? d[j * 2 - 2]! : !bare[j + 1] ? d[j * 2 + 2]! : 0;
@@ -85,13 +86,19 @@ attribute vec2 aSide; attribute float aUp; varying vec3 vBlade; varying float vA
 float cell_(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float patch_(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3.0 - 2.0 * f); return mix(mix(cell_(i), cell_(i + vec2(1, 0)), f.x), mix(cell_(i + vec2(0, 1)), cell_(i + 1.0), f.x), f.y); }
 `;
-function material(dry: boolean, kind: Kind, around: number, map: THREE.Texture, drawn = false): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide, ...(drawn && { map: picture(), alphaTest: 0.3 }) }); dress(m, { sway: kind.sway, around_m: around, clean: true });
+function material(dry: boolean, kind: Kind, around: number, map: THREE.Texture, drawn = false, land: THREE.Texture | null = null): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide, ...(drawn && { map: picture(), alphaTest: 0.3 }) }); dress(m, { sway: kind.sway, around_m: around, clean: true, fuzz: 0.2 });
   const first = m.onBeforeCompile.bind(m), glsl = (c: number[]) => `vec3(${c.map(x => x.toFixed(3)).join()})`;
   // Foot, blade, and the dry tips that some patches have.
-  const [foot, blade, tip, ground] = dry ? [[0.085, 0.066, 0.034], [0.3, 0.235, 0.115], [0.42, 0.34, 0.18], [0.32, 0.23, 0.145]] : [[0.05, 0.085, 0.018], [0.12, 0.19, 0.036], [0.24, 0.25, 0.085], [0.125, 0.155, 0.055]];
+  const [foot, blade, tip, ground] = dry ? [[0.085, 0.066, 0.034], [0.3, 0.235, 0.115], [0.42, 0.34, 0.18], [0.32, 0.23, 0.145]] : [[0.036, 0.060, 0.015], [0.082, 0.128, 0.028], [0.17, 0.178, 0.066], [0.09, 0.11, 0.042]];
   m.onBeforeCompile = (s, r) => {
-    first(s, r); s.uniforms.uFloor = { value: map }; s.uniforms.uBlast = blast;
+    first(s, r); s.uniforms.uFloor = { value: map }; s.uniforms.uBlast = blast; s.uniforms.uMark = mark;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uMark;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\n\tgl_FragColor.a = uMark;');
+    if (land) {
+      s.uniforms.uLandColour = { value: land };
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform sampler2D uLandColour; varying vec3 vLand;').replace('vAfar = far_;', 'vLand = textureLod(uLandColour, spot / 40960.0 + .5, 2.0).rgb * .5; vAfar = far_;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLand;');
+    }
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + patches)
       // Blades that are far get wider, or they would flicker. Tall and short, dense and bare follow slow waves over the land.
       .replace('p *= smoothstep(.49', `float far_ = length(spot - eye), p1 = patch_(spot * .16 + 7.0), p2 = patch_(spot * .75), full_ = smoothstep(${kind.bare}, p1 * .65 + p2 * .35);
@@ -108,9 +115,9 @@ function material(dry: boolean, kind: Kind, around: number, map: THREE.Texture, 
       .replace('#include <color_fragment>', `#include <color_fragment>
 	diffuseColor.rgb = mix(mix(${glsl(foot!)}, ${glsl(ground!)}, ${drawn ? '.85' : '.4'}), mix(${glsl(blade!)}, ${glsl(tip!)}, smoothstep(.35, 1.0, up_) * smoothstep(.35, .8, vBlade.y)), smoothstep(0.0, .75, up_)) * light_ * (.82 + .36 * vBlade.y) * (1.0 + .14 * vBlade.z * vBlade.x);
 	// Far blades take the colour of the ground, so that no edge shows where they end.
-	diffuseColor.rgb = mix(diffuseColor.rgb, ${glsl(ground!)}, .75 * smoothstep(${(kind.far * 0.1).toFixed(1)}, ${(kind.far * 0.44).toFixed(1)}, vAfar));`);
+	diffuseColor.rgb = mix(diffuseColor.rgb, ${glsl(ground!)}, .75 * smoothstep(${(kind.far * 0.1).toFixed(1)}, ${(kind.far * 0.44).toFixed(1)}, vAfar));${land ? '\n\tdiffuseColor.rgb = mix(diffuseColor.rgb * 1.3, (vLand * .5 + vec3(.06, .08, .024)) * (.85 + .8 * up_), .6);' : ''}`);
   };
-  const old = m.customProgramCacheKey(); m.customProgramCacheKey = () => old + ' grass ' + dry + kind.tall + drawn;
+  const old = m.customProgramCacheKey(); m.customProgramCacheKey = () => old + ' grass ' + dry + kind.tall + drawn + !!land;
   return m;
 }
 
@@ -125,9 +132,9 @@ export function field(g: THREE.BufferGeometry, m: THREE.Material, count: number,
 }
 
 /** Grass for a place at this height. `share` thins it out where little can be spent, 1 is the full amount. */
-export function meadow(dry: boolean, low: number, floor: Floor | null = null, share = 1, map = chart(floor)): THREE.Object3D[] {
+export function meadow(dry: boolean, low: number, floor: Floor | null = null, share = 1, map = chart(floor), land: THREE.Texture | null = null): THREE.Object3D[] {
   const k = dry ? DRY : floor ? WILD : MOWN, size = k.tall / MOWN.tall;
-  const near = field(tuft(k === WILD ? 7 : 8, 2, k === WILD ? k.wide * 1.12 : k.wide, 0.2 * Math.sqrt(size), 31), material(dry, k, k.near, map), Math.round(k.tufts[0] * share), k.near, k.tall, low, 17);
-  const far = field(sheets(k.card), material(dry, k, k.far, map, true), Math.round(k.tufts[1] * share), k.far, k.tall * 1.15, low, 29);
+  const near = field(tuft(k === WILD ? 7 : 8, 2, k === WILD ? k.wide * (land ? 1.4 : 1.12) : k.wide, 0.2 * Math.sqrt(size), 31), material(dry, k, k.near, map, false, land), Math.round(k.tufts[0] * share), k.near, k.tall, low, 17);
+  const far = field(sheets(k.card), material(dry, k, k.far, map, true, land), Math.round(k.tufts[1] * share), k.far, k.tall * 1.15, low, 29);
   near.receiveShadow = true; return [near, far];
 }

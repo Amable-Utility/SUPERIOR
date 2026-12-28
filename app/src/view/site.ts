@@ -92,7 +92,7 @@ export class Field {
   }
   async set(site: Site) {
     if (site.id === this.key) return; this.key = site.id;
-    const mine = ++this.turnNo, g = new THREE.Group(), jobs: Promise<unknown>[] = [], grove = new Grove(site, 0, FIELD.from, FIELD.reach, FIELD.more, true); g.add(grove.group);
+    const mine = ++this.turnNo, g = new THREE.Group(), jobs: Promise<unknown>[] = [], grove = new Grove(site, 0, FIELD.from, FIELD.reach, FIELD.more, !site.terrain || site.surface === 'coast'); g.add(grove.group);
     const put = async (path: string, x: number, z: number, turn = 0) => { const m = await model(path); m.position.set(x, 0, z); m.rotation.y = turn; still(m); g.add(m); return m; };
     jobs.push(put('models/scenery/windsock.glb', FIELD.sock.x, FIELD.sock.z).then(m => { if (mine === this.turnNo) { this.sock = m; this.blow(this.wind); } }), put('models/scenery/hangar.glb', FIELD.hangar.x, FIELD.hangar.z, FIELD.hangar.turn), put('models/scenery/ground_station.glb', FIELD.station.x, FIELD.station.z, FIELD.station.turn));
     // Pairs of cones every so far to the north, to judge distance by.
@@ -185,26 +185,29 @@ export class Place {
       low = -DECK_M - 2;
       jobs.push(put('models/scenery/launch_tower.glb', HOLE_M, -DECK_M, 0).then(m => { if (mine === this.turnNo) this.arm = m.getObjectByName('arm') as THREE.Group ?? null; }));
       // The concrete hill of the pad, with a trench for the flames running north to south.
+      if (site.terrain) { low = -MOUNDS.big.high; g.add(...mound('big', low)); }
       const h = 2, side = (s: number) => box(62, h, 130, HOLE_M + s * 42 - 10.3, low + h / 2, 0);
-      g.add(mesh([side(-1), side(1), box(190, 0.3, 190, 0, low + 0.16, 0)], concrete), mesh([box(22, 0.1, 130, 0, low + 0.4, 0)], dark), footprint(190, 190, low));
+      if (!site.terrain) g.add(mesh([side(-1), side(1), box(190, 0.3, 190, 0, low + 0.16, 0)], concrete), mesh([box(22, 0.1, 130, 0, low + 0.4, 0)], dark), footprint(190, 190, low));
     } else if (mid) {
       low = -Math.max(1.6, wide * 0.9) - layout.engines.reduce((a, e) => Math.max(a, e.stage === layout.stages.length - 1 ? e.part.overhang_m ?? 0 : 0), 0);
+      // At a real place the pad's top is where the rocket rests; the legs stand down in the mound.
+      if (site.terrain) low = 0;
       const r = wide * 0.62, legs = [0, 1, 2, 3].map(i => box(wide * 0.16, -low, wide * 0.16, Math.cos(i * Math.PI / 2 + Math.PI / 4) * r, low / 2, Math.sin(i * Math.PI / 2 + Math.PI / 4) * r));
       const ring = new THREE.TorusGeometry(r, wide * 0.08, 8, 40).rotateX(Math.PI / 2).translate(0, -wide * 0.1, 0);
       g.add(mesh(legs, grey), mesh([ring], grey), mesh([box(wide * 1.6, 0.05, wide * 8, 0, low + 0.34, 0)], dark));
-      if (!cliffs) g.add(mesh([box(60, 0.3, 60, 0, low + 0.16, 0)], concrete), footprint(60, 60, low));
+      if (!cliffs && !site.terrain) g.add(mesh([box(60, 0.3, 60, 0, low + 0.16, 0)], concrete), footprint(60, 60, low));
       const half = Math.max(1.1, wide * 0.55), t = tower(layout.length_m * 0.98 - low, half, wide * 1.4 + half, low);
       t.position.x = wide * 2.1 + half; g.add(t);
       // The ground lies lower than the pad's top.
-      if (cliffs) { low -= MOUNDS.mid.high; g.add(...mound(size, low)); }
+      if (cliffs || site.terrain) { low -= MOUNDS.mid.high; g.add(...mound(size, low)); }
     } else {
       const base = -1;
       jobs.push(put('models/scenery/launch_pad.glb', 0, base, 0, -Math.PI / 4), put('models/scenery/windsock.glb', 9, base, 6));
-      low = cliffs ? base - MOUNDS.small.high : base;
+      low = site.terrain ? -MOUNDS.small.high : cliffs ? base - MOUNDS.small.high : base;
       if (cliffs) {
         // A red mast beside the raised pad.
         const t = tower(20, 0.7, 1.2, base); t.position.set(-7.5, 0, 7.5); g.add(t, ...mound(size, low));
-      } else g.add(footprint(14, 14, low, -Math.PI / 4));
+      } else if (site.terrain) g.add(...mound(size, low)); else g.add(footprint(14, 14, low, -Math.PI / 4));
     }
     // Buildings: on the coast at their real distance, elsewhere a small camp.
     let taken: ((x: number, z: number) => boolean) | undefined, near: Spot[] = [];
@@ -212,10 +215,12 @@ export class Place {
       this.coast ??= new Coast(this.sky!, this.puff);
       const c = this.coast.around(size, layout.length_m); c.group.position.y = low; g.add(c.group); taken = c.taken; near = c.near; this.raised = MOUNDS[size];
       this.vapour = vapour(this.puff, wide); g.add(this.vapour);
-    } else if (site.surface === 'coast') jobs.push(put('models/scenery/assembly_hall.glb', -5000, low, 180, Math.PI / 2));
-    else if (site.surface !== 'concrete') jobs.push(put('models/scenery/hangar.glb', -70, low, -50, 0.9).then(still), put('models/scenery/ground_station.glb', 46, low, -42, 0.4).then(still));
-    const grove = cliffs ? new Grove(site, low, big ? 90 : mid ? 45 : 22, 420, 0.25, true, (x, z) => !taken!(x, z) && x < coastAt(z) - 14 && !(z < 0 && x < 0 && x > z && Math.hypot(x, z) < 500), near, (x, z) => taken!(x, z) || x > coastAt(z) - 1 ? null : landAt(x, z)) : new Grove(site, low, big ? 150 : 45, 900, 1, false);
-    g.add(grove.group);
+    } else if (site.terrain && site.surface === 'coast') jobs.push(put('models/scenery/assembly_hall.glb', 620, low, 260, Math.PI / 2));
+    else if (site.surface === 'coast') jobs.push(put('models/scenery/assembly_hall.glb', -5000, low, 180, Math.PI / 2));
+    else if (site.surface !== 'concrete' && !site.terrain) jobs.push(put('models/scenery/hangar.glb', -70, low, -50, 0.9).then(still), put('models/scenery/ground_station.glb', 46, low, -42, 0.4).then(still));
+    // The real places grow their own plants (flora).
+    const grove = site.terrain ? null : cliffs ? new Grove(site, low, big ? 90 : mid ? 45 : 22, 420, 0.25, true, (x, z) => !taken!(x, z) && x < coastAt(z) - 14 && !(z < 0 && x < 0 && x > z && Math.hypot(x, z) < 500), near, (x, z) => taken!(x, z) || x > coastAt(z) - 1 ? null : landAt(x, z)) : new Grove(site, low, big ? 150 : 45, 900, 1, false);
+    if (grove) g.add(grove.group);
     await Promise.all(jobs);
     if (mine !== this.turnNo) return;
     this.ground_y = low; this.grove = grove;

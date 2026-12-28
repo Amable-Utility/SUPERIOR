@@ -238,6 +238,9 @@ Folded legs moving the balance point, choice of time step, better search for ste
   the test looked 800 m beside the summit; "Splashdown" fell on land, because the pad stood 1.6 km from the beach, so it now stands 540 m from it; and
   "Three ways home" broke a joint on sloping ground in a light wind, so that achievement's suggested rocket now flies in calm air.
   **To do:** drawing them. The view still shows its old ground there.
+- **2026-12-28** The real places are drawn (`view/terra.ts`): measured heights with finer tiles near the camera, the colour seen from above with detail close by, mountain shadows, and on Kauaʻi the shore, reef and surf. Plants, air and clouds per site still to come.
 - **2026-12-28** **The pad of a real site stands on a mound in the flight core too** (8, 4 or 3 m high by the width of the rocket, shape in `app/src/ground.ts`):
   its top is the level heights are measured from, and bodies land on its top, its sides or the yard. The yard is level to 260 m, the land as measured from 560 m.
   **To do:** laying the three sites out as launch places (roads, tank yards, masts, trench), from satellite pictures of real ones.
+- **2026-12-28** Kauaʻi is laid out as a launch place (`view/base.ts`): roads, cleared ground, soot and ponds marked on the land; masts, water tower, tank yards, compound and fence on it; the pad as a raised mound down to the yard.
+- **2026-12-28** Alvord and Wadi Rum are laid out as launch places too, with their own plants, rocks and air.

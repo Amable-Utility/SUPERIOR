@@ -1,6 +1,7 @@
 // What people built on the cliff coast, and what lives and moves there: raised pad, roads, hangars, tanks, dishes,
 // solar panels, a ship and a platform out at sea, a waterfall, birds, mist and vapour. All invented, life size, and
 // still except for what the graphics card moves by itself.
+import { MOUNDS, type Size } from '../ground.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { dice } from '../field.ts';
@@ -13,19 +14,21 @@ import { Coat, dress } from './surface.ts';
 import { EARTH_R } from './sky.ts';
 
 /** How large the pad is: for a wide rocket, a middling one, or a small one. */
-export type Size = 'big' | 'mid' | 'small';
+export type { Size };
 /** The raised pad: half its top, how far the sides spread, and its height, m. */
-export const MOUNDS: Record<Size, { x: number; z: number; spread: number; high: number }> = { big: { x: 70, z: 66, spread: 13, high: 8 }, mid: { x: 30, z: 30, spread: 7, high: 4 }, small: { x: 11, z: 11, spread: 4, high: 3 } };
+export { MOUNDS };
 /** How far out the camp's distances reach, for each size. */
 const CAMP: Record<Size, number> = { big: 1, mid: 0.62, small: 0.45 };
 
 type Color = [number, number, number];
-const WHITE: Color = [0.6, 0.595, 0.565], CREAM: Color = [0.5, 0.45, 0.35], GREY: Color = [0.27, 0.285, 0.29], STEEL: Color = [0.14, 0.15, 0.16], DARK: Color = [0.035, 0.038, 0.042], GLASS: Color = [0.025, 0.05, 0.072], GRASS: Color = [0.075, 0.13, 0.028], VERGE: Color = [0.27, 0.255, 0.215], RED: Color = [0.42, 0.045, 0.02], ORANGE: Color = [0.55, 0.2, 0.02], YELLOW: Color = [0.6, 0.38, 0.02], CELL: Color = [0.015, 0.03, 0.085], RUST: Color = [0.14, 0.065, 0.028];
+const WHITE: Color = [0.6, 0.595, 0.565], CREAM: Color = [0.5, 0.45, 0.35], GREY: Color = [0.27, 0.285, 0.29], STEEL: Color = [0.14, 0.15, 0.16], DARK: Color = [0.035, 0.038, 0.042], GLASS: Color = [0.025, 0.05, 0.072], GRASS: Color = [0.052, 0.088, 0.024], VERGE: Color = [0.27, 0.255, 0.215], RED: Color = [0.42, 0.045, 0.02], ORANGE: Color = [0.55, 0.2, 0.02], YELLOW: Color = [0.6, 0.38, 0.02], CELL: Color = [0.015, 0.03, 0.085], RUST: Color = [0.14, 0.065, 0.028];
 
 /** Further from the pad than this, the fine details are not drawn, m. */
 const FINE = 390;
 /** Shapes of many colours, drawn in one go. Each colour is a little blotchy, as weather leaves it. */
-class Heap {
+export class Heap {
+  /** Nothing is left out from far off: for what is slender all over, such as a lattice mast. */
+  whole = false;
   private parts: THREE.BufferGeometry[] = []; private thin: THREE.BufferGeometry[] = [];
   add(g: THREE.BufferGeometry, color: Color, over = false) {
     const x = g.index ? g.toNonIndexed() : g; x.deleteAttribute('uv');
@@ -36,7 +39,7 @@ class Heap {
     x.setAttribute('color', new THREE.BufferAttribute(c, 3));
     // Rails, rungs and other slender things are left out when seen from far off.
     x.computeBoundingBox(); const size = x.boundingBox!.getSize(new THREE.Vector3()).toArray().sort((a, b) => a - b);
-    (size[1]! < 1 ? this.thin : this.parts).push(x);
+    (size[1]! < 1 && !this.whole ? this.thin : this.parts).push(x);
   }
   box(w: number, h: number, d: number, x: number, y: number, z: number, color: Color, turn = 0) { this.add(new THREE.BoxGeometry(w, h, d).rotateY(turn).translate(x, y, z), color); }
   pole(r: number, h: number, x: number, y: number, z: number, color: Color) { this.add(new THREE.CylinderGeometry(r * 0.7, r, h, 7).translate(x, y + h / 2, z), color); }
@@ -66,7 +69,7 @@ class Heap {
     const g = new THREE.Group(); g.add(of(this.parts), near); return g;
   }
 }
-const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68, metalness: 0.08 }); dress(painted, { look: [Coat.paint, 2.6, 0.9] });
+export const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68, metalness: 0.08 }); dress(painted, { look: [Coat.paint, 2.6, 0.9] });
 const turfed = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }); dress(turfed, { look: [Coat.grass, 2.2, 1.5], clean: true });
 const distant = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }); dress(distant, { clean: true });
 const wet = new THREE.MeshStandardMaterial({ color: 0x35322c, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }); dress(wet, { clean: true });
