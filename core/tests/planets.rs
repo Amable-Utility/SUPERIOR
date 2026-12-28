@@ -78,6 +78,33 @@ fn the_sun_holds_them() {
     }
 }
 
+/// Falling onto Mars from rest far away, it hits at the speed that energy gives, and not before its ground.
+#[test]
+fn planets_are_solid() {
+    let sky = Moon::new(0.0);
+    let earth = superior_core::environment::Environment::earth("calm", 0.0).unwrap().planet;
+    let mars = PLANETS.iter().position(|p| p.name == "Mars").unwrap();
+    let at = |t: f64| from_earth(mars, t);
+    let moves = (at(30.0) - at(-30.0)) * (1.0 / 60.0);
+    let far = 6.0e7;
+    let (mut r, mut v, mut t, h) = (at(0.0) + vec3(0.0, 0.0, far), moves, 0.0, 1.0);
+    let speed = loop {
+        if let Some((name, speed)) = sky.struck(r, v, t) {
+            assert_eq!(name, "Mars");
+            break speed;
+        }
+        let mid = v + sky.gravity(&earth, r, t) * (h / 2.0);
+        r += mid * h;
+        t += h;
+        v = mid + sky.gravity(&earth, r, t) * (h / 2.0);
+        assert!(t < 1.0e6, "it missed");
+    };
+    let p = &PLANETS[mars];
+    let want = (2.0 * p.mu * (1.0 / p.radius[0] - 1.0 / far)).sqrt();
+    println!("hits Mars at {speed:.0} m/s after {:.1} hours, by energy {want:.0}", t / 3600.0);
+    assert!((speed / want - 1.0).abs() < 0.01);
+}
+
 /// A stone let go far out goes round the Sun: its energy and its swing about the Sun stay what they were.
 #[test]
 fn something_that_leaves_the_earth_goes_round_the_sun() {

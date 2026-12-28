@@ -296,6 +296,8 @@ export type FlightEvent = { time_s: number; body: number } & (
   /** Landing on the engine is not possible here and now. */
   | { type: 'no_landing' }
   | { type: 'moon_landing'; speed_m_s: number }
+  /** It ran into the Sun or another planet. */
+  | { type: 'hit_body'; name: string; speed_m_s: number }
   | { type: 'rule'; index: number }
   | { type: 'broke'; joint: number }
 );

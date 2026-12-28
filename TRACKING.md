@@ -174,7 +174,7 @@ The paths of Uranus and Neptune follow the centre of mass of the system, not the
 7. **Heating** only warns: hot parts keep their strength. By our formulas Space Shot (411 C on fibre that stands 127 C) and Tandem (344 C on aluminium that
    stands 177 C) get too hot on the way up. Not tuned away; a cork cover on own parts helps.
 8. The Moon is a smooth ball for landings, and small craters are made up.
-9. Rockets fly through planets and the Sun without harm. There is no planner for trips to other planets.
+9. The Sun and the other planets are solid balls without air: a rocket that touches one is lost, it cannot land there. There is no planner for trips to them.
 10. The sunlight stands up to 0.35 degrees from the Sun's place among the stars. Which side a planet shows is not the real one.
 
 ## To do
@@ -228,3 +228,5 @@ Folded legs moving the balance point, choice of time step, better search for ste
   any flight. "Meridian with a lander" goes from the pad to the Moon's ground. On the way there a fault came out: the landing's rule for
   the last metres took over 40 km up and throttled down, so landings from high orbits hit the ground at 1,400 m/s.
 - **2026-12-28** The Sun and planets are drawn where the core says they are, points far off and globes through a long lens (`view.gazeAt`); the sunlight turns with the Sun in long flights.
+- **2026-12-28** The Sun and the planets are solid: running into one ends the flight and says how fast (Mars from 1,000 km up at 4 km/s: 4,672 m/s, by energy 4,662;
+  the rest is the 5 s step). "Look at" in the flight bar points the long lens at the Sun, the Moon, the Earth or a planet once the rocket is above 9 km.

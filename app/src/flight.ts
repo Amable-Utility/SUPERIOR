@@ -112,6 +112,7 @@ export function headline(e: FlightEvent): string | null {
     case 'apogee': return e.body ? null : 'Highest point';
     case 'parachute': return e.body ? null : e.index ? 'Main parachutes open' : 'First parachute open';
     case 'touchdown': return e.water ? e.body ? 'A dropped part fell into the sea' : 'Splashdown' : e.body ? e.speed_m_s < 3 ? 'Dropped stage has landed' : 'A dropped part hit the ground' : 'Touchdown';
+    case 'hit_body': return `${e.body ? 'A dropped part hit' : 'It hit'} ${e.name === 'Sun' ? 'the Sun' : e.name}`;
     case 'moon_landing': return e.body ? 'A dropped part hit the Moon' : 'On the Moon';
     case 'broke': return e.body ? null : 'It is breaking apart';
     default: return null;

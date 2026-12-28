@@ -268,3 +268,69 @@ fn turned(attitude: Quat, want: Vec3, most: f64) -> Quat {
     let axis = if across.norm() > 1e-9 { across.unit() } else { attitude.rotate(vec3(1.0, 0.0, 0.0)) };
     (Quat::about(axis, angle.min(most)) * attitude).unit()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::moon::Moon;
+    use crate::planets::{PLANETS, from_earth};
+    use crate::rocket::{Build, Catalog};
+
+    /// A flight put 1,000 km above Mars and falling ends there: once, with the speed of the fall.
+    #[test]
+    fn a_flight_into_mars_ends_there() {
+        macro_rules! asset {
+            ($p:literal) => {
+                include_str!(concat!("../../../assets/", $p))
+            };
+        }
+        let parts = Catalog::from_json(
+            asset!("parts/catalogue.json"),
+            asset!("propulsion/engines.json"),
+            include_str!("../../tests/data/drag.json"),
+            asset!("materials/densities.json"),
+        )
+        .unwrap();
+        let build = r#"{"loose":true,"stages":[{"stack":["capsule_lantern","tank_storable","engine_topaz"]}]}"#;
+        let rocket = parts.assemble(&Build::from_json(build).unwrap()).unwrap();
+        let mut air = Environment::earth("calm", 3.0).unwrap();
+        air.moon = Some(Moon::new(0.0));
+        let pad = LaunchPad {
+            latitude_deg: 28.6,
+            longitude_deg: -80.6,
+            rail_length_m: 1.0,
+            elevation_deg: 90.0,
+            azimuth_deg: 90.0,
+        };
+        let mut w = World::new(rocket, air, pad);
+        let start = Some(Start::EarthOrbit { height_m: 400e3 });
+        w.program(&Program { start, ..Program::default() }).unwrap();
+
+        let i = PLANETS.iter().position(|p| p.name == "Mars").unwrap();
+        let (mars, t) = (&PLANETS[i], w.time());
+        let moves = (from_earth(i, t + 30.0) - from_earth(i, t - 30.0)) * (1.0 / 60.0);
+        let (ground, height, down) = (mars.radius[0], 1000e3, 4000.0);
+        let turned = |r| w.environment.moon.as_ref().unwrap().turned(r);
+        let place = turned(from_earth(i, t) + vec3(0.0, 0.0, ground + height));
+        let speed = turned(moves - vec3(0.0, 0.0, down));
+        (w.bodies[0].state.position, w.bodies[0].state.velocity) = (place, speed);
+
+        w.sync_in(&[Command::FlyOn]);
+        w.run(1000.0);
+        let hits: Vec<_> = w
+            .sync_out()
+            .events
+            .iter()
+            .filter_map(|e| match e.kind {
+                EventKind::HitBody { name, speed_m_s } => Some((name, speed_m_s, e.time_s)),
+                _ => None,
+            })
+            .collect();
+        let want = libm::sqrt(down * down + 2.0 * mars.mu * (1.0 / ground - 1.0 / (ground + height)));
+        println!("{hits:?}, by energy {want:.0} m/s");
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].0, "Mars");
+        assert!((hits[0].1 / want - 1.0).abs() < 0.01);
+        assert!(w.bodies[0].phase == Phase::Down && w.finished());
+    }
+}

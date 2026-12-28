@@ -174,6 +174,20 @@ pub fn seen(place: Vec3, time_s: f64) -> Vec<Seen> {
     all
 }
 
+/// The body whose surface a place is below, and the speed against its middle.
+pub fn struck(place: Vec3, velocity: Vec3, time_s: f64) -> Option<(&'static str, f64)> {
+    let hit = |radius: f64, at: &dyn Fn(f64) -> Vec3| {
+        ((at(time_s) - place).norm() <= radius)
+            .then(|| (velocity - (at(time_s + 30.0) - at(time_s - 30.0)) * (1.0 / 60.0)).norm())
+    };
+    if let Some(v) = hit(SUN_RADIUS, &sun_from_earth) {
+        return Some(("Sun", v));
+    }
+    (0..PLANETS.len())
+        .filter(|i| *i != EARTH)
+        .find_map(|i| hit(PLANETS[i].radius[0], &|t| from_earth(i, t)).map(|v| (PLANETS[i].name, v)))
+}
+
 /// From the Sun to a place given from the Earth's middle, on the map's axes, in Sun distances.
 pub fn on_map(place: Vec3, time_s: f64) -> Vec3 {
     let (r, t) = (place - sun_from_earth(time_s), -TILT_DEG.to_radians());
