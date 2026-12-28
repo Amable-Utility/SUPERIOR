@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Layout, Site, Weather, Wind } from '../contract.ts';
 import { FIELD, type Spot } from '../field.ts';
-import { coastLand, landAt } from './coast.ts';
+import { coastLand, landAt, padFoot } from './coast.ts';
 import { SEA, coastAt } from './coastline.ts';
 import { model } from './models.ts';
 import { Grove } from './plants.ts';
@@ -142,6 +142,17 @@ class Coast {
   }
 }
 
+/** On the cliff coast the steel is painted oxide red, so that its struts show against sky and sea. Its picture is dark, so the paint counts for more than white. */
+function reddened(o: THREE.Object3D) {
+  const made = new Map<THREE.Material, THREE.Material>();
+  o.traverse(x => {
+    const mesh = x as THREE.Mesh, m = mesh.material as THREE.MeshStandardMaterial; if (!mesh.isMesh || m?.name !== 'mobilelauncher_mat') return;
+    let red = made.get(m);
+    if (!red) { const n = m.clone(); n.color.setRGB(5.5, 1.25, 0.7); n.metalness = 0.15; n.metalnessMap = null; dress(n, { look: [Coat.steel, 2.6, 0.5] }); made.set(m, red = n); }
+    mesh.material = red;
+  });
+}
+
 export class Place {
   version = 0;
   /** Vapour around a rocket that waits, where the scenery has it. */
@@ -154,6 +165,9 @@ export class Place {
   private sky: Sky | null = null;
   setSky(sky: Sky) { this.sky = sky; this.puff.uTime = sky.u.uTime; }
   lit(white: [number, number, number]) { this.puff.uLight.value.set(...white); }
+  /** Fine things that are left out once the rocket has gone and the eye goes with it. */
+  private fine: THREE.Object3D[] = [];
+  aloft(yes: boolean) { if (this.vapour) this.vapour.visible = !yes; for (const o of this.fine) o.visible = !yes; }
   /** Height of what is drawn under a place, above the level of the pad's ground: the sea lies below it, the pad stands above. */
   floor(x: number, z: number): number {
     const m = this.raised; if (!m) return 0;
@@ -182,11 +196,11 @@ export class Place {
     };
     const jobs: Promise<unknown>[] = [];
     const cliffs = site.scenery === 'cliffs', size: Size = big ? 'big' : mid ? 'mid' : 'small';
-    this.raised = null; this.vapour = null;
+    this.raised = null; this.vapour = null; if (cliffs) padFoot.value.set(MOUNDS[size].x, MOUNDS[size].z, MOUNDS[size].spread);
     let low: number;
     if (big && cliffs) {
       low = -DECK_M - MOUNDS.big.high;
-      jobs.push(put('nasa/mobile_launcher.glb', HOLE_M, -DECK_M, 0).then(() => { const a = freeArm(g); if (mine === this.turnNo) this.arm = a; }));
+      jobs.push(put('nasa/mobile_launcher.glb', HOLE_M, -DECK_M, 0).then(m => { reddened(m); const a = freeArm(g); if (mine === this.turnNo) this.arm = a; }));
       g.add(...mound(size, low));
     } else if (big) {
       low = -DECK_M - 2;
@@ -231,5 +245,6 @@ export class Place {
     g.traverse(o => { if (o.castShadow && !(o instanceof THREE.InstancedMesh) && Math.abs(o.getWorldPosition(new THREE.Vector3()).x) < 300 && !o.layers.isEnabled(STILL)) o.layers.enable(GROUND); });
     this.shade.mesh.position.y = low + 0.02;
     this.group.add(g, this.shade.mesh); this.shade.stale();
+    this.fine = []; g.traverse(o => { if (o.name === 'fine') this.fine.push(o); });
   }
 }

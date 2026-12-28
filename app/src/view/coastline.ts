@@ -27,6 +27,12 @@ float offshore_(vec2 p) {
 }
 `;
 
+/** Where the woods stand and where the meadows lie open: above about 0.2 is wood. Used for the trees and painted on the ground beyond them. */
+export const woodland = (x: number, z: number) => Math.sin(x / 120 + 1.7 * Math.sin(z / 93)) + Math.sin(z / 104 + 1.3 * Math.sin(x / 137) + 2) + 0.7 * Math.sin((x + z) / 47 + Math.sin((x - z) / 71));
+export const woodGlsl = /* glsl */`
+float woodland_(vec2 p) { return sin(p.x / 120.0 + 1.7 * sin(p.y / 93.0)) + sin(p.y / 104.0 + 1.3 * sin(p.x / 137.0) + 2.0) + .7 * sin((p.x + p.y) / 47.0 + sin((p.x - p.y) / 71.0)); }
+`;
+
 /** Smooth ups and downs between 0 and 1, the same every time. */
 function corner(x: number, z: number) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }
 export function wave(x: number, z: number) {

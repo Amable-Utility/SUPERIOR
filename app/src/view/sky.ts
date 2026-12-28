@@ -147,11 +147,18 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   float mu = dot(up, uSun); vec3 sunny = sunlight(0.0, mu) * SUN * (uVol > .5 && uH < 30000.0 && !uAll ? mix(1.0, gaps_(p, uSun), smoothstep(500.0, 1800.0, away) * smoothstep(60000.0, 30000.0, away)) : 1.0), blue = uBlue * smoothstep(-.12, .1, mu);
   vec3 deep_ = mix(vec3(.004, .018, .036), vec3(.007, .030, .046), rough), shallow = vec3(.05, .13, .12);
   if (uLand == 4) { deep_ = mix(vec3(.005, .034, .048), vec3(.010, .058, .066), noise(vec3(p.xz / 260.0, 1.0)) * .7 + rough * .3); shallow = vec3(.030, .175, .150); }
+  if (uLand == 4) { float patch_ = fbm(vec3(p.xz / 1900.0 + 17.0, 0.0), 3); deep_ *= .55 + .9 * smoothstep(.3, .7, patch_); foam_ *= .25 + 1.3 * smoothstep(.32, .68, noise(vec3(p.xz / 83.0, uTime * .02))); foam_ = max(foam_, smoothstep(.80, .9, noise(vec3(p.xz / 9.0, uTime * .35))) * smoothstep(.55, .72, noise(vec3(p.xz / 230.0, uTime * .02))) * (1.0 - smoothstep(2.0, 9.0, foot)) * .7); }
   vec3 sea = mix(mix(deep_, shallow, shoal_), vec3(.62, .64, .64), foam_) * (sunny * max(mu, 0.0) + blue) / 3.1416;
   // Small waves near by, a broad shine from afar.
   vec3 wave = vec3(noise(vec3(p.xz / 5.0, uTime * .6)) - .5, 0.0, noise(vec3(p.zx / 5.0, uTime * .5 + 9.0)) - .5) * .35 / (1.0 + foot * .5);
   // A long swell from the open sea.
   if (uLand == 4 && foot < 12.0) { float k = 1.0 - smoothstep(2.0, 12.0, foot); vec2 q = vec2(p.x * .9 + p.z * .44, p.z * .9 - p.x * .44) / vec2(13.0, 34.0); float a = noise(vec3(q.x + uTime * .22, q.y, 2.0)); wave += vec3(a - noise(vec3(q.x + uTime * .22 + .35, q.y, 2.0)), 0.0, a - noise(vec3(q.x + uTime * .22, q.y + .35, 2.0))) * .55 * k; }
+  if (uLand == 4) {
+    // Gusts darken and roughen the water in long patches, and nowhere do two waves repeat.
+    float gust = fbm(vec3(p.xz / 830.0, uTime * .006), 3), k = 1.0 - smoothstep(10.0, 70.0, foot);
+    wave *= .2 + 2.6 * smoothstep(.32, .68, gust);
+    wave += vec3(noise(vec3(p.xz / 47.0 + 3.0, uTime * .12)) - .5, 0.0, noise(vec3(p.zx / 61.0, uTime * .1)) - .5) * .16 * k;
+  }
   vec3 nn = normalize(up + wave);
   float graze = pow(1.0 - max(dot(-d, nn), 0.0), 5.0);
   vec3 shine = blue / 3.1416 * (1.0 + 1.4 * graze) * (.02 + .98 * graze) + sunny * .55 * (.02 + .98 * graze) * pow(max(dot(reflect(d, nn), uSun), 0.0), 90.0);

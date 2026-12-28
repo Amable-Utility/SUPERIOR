@@ -2,7 +2,7 @@
 // and only looked at after that. The sea under it is drawn by the sky.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SEA, STACKS, coastAt, hill, wave } from './coastline.ts';
+import { SEA, STACKS, coastAt, hill, wave, woodGlsl, woodland } from './coastline.ts';
 import { dice, type Spot } from '../field.ts';
 import { crowns } from './paving.ts';
 import { smooth } from './math.ts';
@@ -13,7 +13,7 @@ import { dress } from './surface.ts';
 const INLAND = [-6, -1, 1, 6, 7.5, 12, 13.5, 18, 24, 32, 40, 60, 90, 130, 180, 240, 310, 390, 480, 620, 780, 970, 1200, 1550, 2100, 2900, 4100, 6000, 9000, 15_500];
 // Steep drops with ledges between them.
 const FACE = [-0.12, -0.04, 0.24, 0.3, 0.55, 0.61, 0.85, 0.94];
-const rows = (() => { const up = [0]; for (let z = 0; z < 14_500;) up.push(z += z < 400 ? 6.5 : z < 750 ? 12 : Math.min(600, 11 + (z - 750) * 0.1)); return [...up.slice(1).reverse().map(z => -z), ...up]; })();
+const rows = (() => { const up = [0]; for (let z = 0; z < 14_500;) up.push(z += z < 400 ? 8 : z < 750 ? 14 : Math.min(600, 11 + (z - 750) * 0.1)); return [...up.slice(1).reverse().map(z => -z), ...up]; })();
 const heightOf = (i: number, z: number) => { const x = coastAt(z) - INLAND[i]!, top = hill(x, z); return i < FACE.length ? -SEA + FACE[i]! * (SEA + top) : top; };
 
 /** Heights of the drawn land, kept for whatever stands on it. */
@@ -69,12 +69,15 @@ function shape(): THREE.BufferGeometry[] {
 /** Which piece of the ground a place belongs to: small ones near the pad, few large ones far out. */
 const tile = (x: number, z: number) => (x < -1200 ? 0 : x < -300 ? 1 : x < 150 ? 2 : x < 700 ? 3 : 4) + 10 * (z < -1500 ? 0 : z < -350 ? 1 : z < 50 ? 2 : z < 450 ? 3 : z < 1500 ? 4 : 5);
 
+/** How wide and deep the raised pad is, and how far its sides reach out: the ground is bare and shaded round its foot. */
+export const padFoot = { value: new THREE.Vector3(70, 66, 13) };
 const curve = `p.y -= dot(p.xz, p.xz) / ${2 * EARTH_R}.0;`;
 function ground(sky: Sky): THREE.Group {
   const m = new THREE.ShaderMaterial({
-    uniforms: sky.u, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 6,
+    uniforms: { ...sky.u, uMound: padFoot }, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 6,
     vertexShader: `varying vec3 vAt, vN; void main() { vN = normal; vec3 p = position; ${curve} vAt = p; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
-    fragmentShader: groundGlsl + /* glsl */`
+    fragmentShader: groundGlsl + woodGlsl + /* glsl */`
+uniform vec3 uMound;
 varying vec3 vAt, vN;
 void main() {
   vec3 at = vAt, way = at - uPad, up = normalize(vec3(at.x, R, at.z)), n = normalize(vN); float t = length(way), r = length(at.xz), foot = t * uPix / max(abs(dot(way / t, n)), .25);
@@ -110,13 +113,37 @@ void main() {
   stone *= mix(1.0, (.66 + .34 * smoothstep(.0, .14, abs(crack - .5))) * (.75 + .5 * seam), 1.0 - smoothstep(1.5, 9.0, foot));
   vec3 grass = mix(vec3(.052, .098, .020), vec3(.165, .185, .050), smoothstep(.3, .75, fbm(at / 61.0, 4)));
   grass = mix(grass, vec3(.23, .20, .085), smoothstep(.62, .8, big) * .6);
-  // Woods further off than the trees themselves are drawn: dark, in clumps that catch the light on one side.
-  float woods = smoothstep(.40, .55, fbm(at / 140.0 + 3.0, 4) + .25 * (mid - .5)) * smoothstep(330.0, 800.0, r) * smoothstep(12.0, 70.0, -offshore_(at.xz)) * (1.0 - rock);
+  // The meadows: dry and green by patches, scrub in clumps, earth where it is worn or steep, and tracks trodden through.
+  float k2_ = 1.0 - smoothstep(.6, 6.0, foot), k3_ = 1.0 - smoothstep(2.0, 14.0, foot);
+  float patch_ = fbm(at / 23.0 + 11.0, 4), dry = smoothstep(.50, .66, patch_) * k3_;
+  grass = mix(grass, vec3(.20, .155, .060) * (.8 + .4 * mid), dry * .7);
+  float scrub = smoothstep(.54, .70, fbm(at / 41.0 + 23.0, 3)) * smoothstep(.45, .68, mix(.5, noise(at / 3.3), k2_)) * smoothstep(90.0, 160.0, r);
+  grass = mix(grass, vec3(.018, .040, .012) * (.7 + .9 * mix(.5, noise(at / 1.1), k2_)), scrub);
+  float earth = max(smoothstep(.66, .76, fbm(at / 31.0 + 41.0, 4)), smoothstep(.96, .88, n.y) * smoothstep(.45, .65, mid));
+  float path = (1.0 - smoothstep(.004, .016, abs(noise(at / 170.0 + 5.0) + .08 * noise(at / 19.0) - .54))) * step(.42, noise(at / 260.0)) * smoothstep(150.0, 260.0, r) * k3_;
+  grass = mix(grass, vec3(.19, .125, .070) * (.75 + .5 * mix(.5, noise(at / 1.7), k2_)), max(earth * .8, path));
+  // Woods further off than the trees themselves are drawn: a closed roof of crowns, lit on one side, dark between.
+  float wood = woodland_(at.xz) + (mid - .5) * 3.0, inland = smoothstep(12.0, 60.0, -offshore_(at.xz));
+  float woods = smoothstep(-.25, .15, wood) * smoothstep(230.0, 420.0, r) * inland * (1.0 - rock);
+  if (uSun.y > .0) {
+    // Their shadow falls on the meadow beside them.
+    vec2 to = at.xz + uSun.xz / max(uSun.y, .15) * 11.0;
+    grass *= 1.0 - .55 * smoothstep(-.25, .15, woodland_(to) + (mid - .5) * 3.0) * smoothstep(230.0, 420.0, r) * inland * (1.0 - woods);
+  }
   if (woods > 0.0) {
-    float k = 1.0 - smoothstep(3.0, 22.0, foot);
-    float crown = mix(.5, noise(at / 8.0), k);
-    grass = mix(grass, vec3(.016, .038, .014) * (.5 + 1.1 * crown + .4 * mid), woods);
-    if (k > 0.0) n = normalize(n + (vec3(noise(at / 9.0 + vec3(.5, 0, 0)), .5, noise(at / 9.0 + vec3(0, 0, .5))) - vec3(noise(at / 9.0), .5, noise(at / 9.0))) * 2.2 * k * woods);
+    float k = 1.0 - smoothstep(3.0, 20.0, foot);
+    float crown = mix(.5, noise(at / 6.5), k), small = mix(.5, noise(at / 2.3), k2_);
+    vec3 leaf = mix(vec3(.006, .019, .007), vec3(.040, .072, .018), smoothstep(.3, .75, crown * .65 + small * .2 + mid * .25));
+    leaf = mix(leaf, vec3(.085, .080, .024), smoothstep(.62, .8, noise(at / 47.0)) * .5);
+    grass = mix(grass, leaf, woods);
+    if (k > 0.0) n = normalize(n + (vec3(noise(at / 6.5 + vec3(.45, 0, 0)), crown, noise(at / 6.5 + vec3(0, 0, .45))) - crown) * 4.0 * k * woods);
+  }
+  // Round the foot of the pad: gravel, then trodden earth, then turf.
+  float out_ = max(abs(at.x) - uMound.x, abs(at.z) - uMound.y) - uMound.z + (noise(at / 2.6) - .5) * 3.0;
+  if (out_ < 9.0 && above > ${SEA - 1}.0) {
+    vec3 gravel = vec3(.19, .17, .14) * (.7 + .6 * mix(.5, noise(at * 4.0), 1.0 - smoothstep(.1, .5, foot)));
+    grass = mix(grass, vec3(.17, .12, .07), (1.0 - smoothstep(3.0, 8.0, out_)) * .7);
+    grass = mix(grass, gravel, 1.0 - smoothstep(2.0, 3.4, out_));
   }
   if (uDetail > 0.0 && foot < .35) { float show = 1.0 - smoothstep(.05, .35, foot); vec3 s = bare(at.xz, rock > .5 ? 7.0 : 10.0, foot); grass *= mix(1.0, s.z, show); stone *= mix(1.0, s.z, show); n = normalize(n + vec3(s.x, 0.0, s.y) * show); }
   grass *= .8 + .4 * mix(.5, noise(at * 1.4), 1.0 - smoothstep(.2, 1.0, foot));
@@ -125,6 +152,8 @@ void main() {
   col *= 1.0 - .62 * (1.0 - smoothstep(1.0, 4.5, above + (mid - .5) * 3.0));
   float mu = dot(up, uSun); vec3 sunny = sunlight(0.0, mu) * SUN * (uVol > .5 && uH < 30000.0 ? mix(1.0, gaps_(at, uSun), smoothstep(500.0, 1800.0, r)) : 1.0), blue = uBlue * smoothstep(-.12, .1, mu);
   col *= (sunny * max(dot(n, uSun), 0.0) + blue * mix(.6 + .4 * n.y, 1.5, rock)) / 3.1416;
+  // Less of the sky reaches into the corner where the pad meets the ground.
+  col *= 1.0 - .45 * exp(-max(out_, 0.0) / 2.2) * step(${SEA - 1}.0, above);
   // Spray along the foot of the cliffs.
   col = mix(col, (sunny * max(mu, 0.0) + blue) * .2, (1.0 - smoothstep(.0, 1.7, above * .9 - 1.3 * sin(uTime * .7 + at.z * .11 + at.x * .07))) * smoothstep(.35, .7, noise(vec3(at.xz / 3.0, uTime * .4)) * .6 + noise(at / 1.3) * .4) * step(above, 4.0));
   gl_FragColor = vec4(haze_(col, way), 1.0);
@@ -168,7 +197,7 @@ function forest(clear: Keep): { far: THREE.Object3D[]; near: Spot[] } {
   for (let n = 0; n < 60_000 && broad.length + firs.length + near.length < 2300; n++) {
     // Most where they are seen from close by.
     const a = rnd() * Math.PI * 2, r = 55 + rnd() ** 1.7 * 1500, x = Math.cos(a) * r, z = Math.sin(a) * r, size = 5 + rnd() ** 1.5 * 8, pick = rnd();
-    if (coastAt(z) - x < 30 || wave(x / 75 + 11, z / 75 + 5) < (r < 250 ? 0.54 : 0.38) || !(clear(x, z) && clear(x + 4, z) && clear(x - 4, z) && clear(x, z + 4) && clear(x, z - 4))) continue;
+    if (coastAt(z) - x < 30 || woodland(x, z) + (wave(x / 23, z / 23) - 0.5) * 1.6 < (r < 250 ? 0.55 : pick < 0.04 ? -1 : 0.25) || !(clear(x, z) && clear(x + 4, z) && clear(x - 4, z) && clear(x, z + 4) && clear(x, z - 4))) continue;
     const y = landAt(x, z); if (y < -2 || Math.abs(landAt(x + 6, z) - y) > 6) continue;
     const fir = wave(x / 160, z / 160) + pick * 0.3 > 0.68;
     if (r < NEAR && y < 0.5) near.push({ x, z, turn: pick * 40, size: size * (fir ? 0.2 : 0.23), kind: fir ? 'pine' : 'oak' });

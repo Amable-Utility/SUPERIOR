@@ -128,7 +128,7 @@ export class View {
     this.sky.setSurface(site.scenery ?? site.surface); skin.uDust.value.set(...(DUST[site.surface] ?? DUST.concrete!)); this.lit = ''; this.turnSun(); void this.hills.set(site);
   }
   setTime(t: TimeOfDay) { this.time = t; saveTime(t); this.turnSun(); this.redraw(); }
-  private turnSun() { this.sunDir = sunAt(this.latitude, this.time); this.place.shade.stale(); this.field.shade.stale(); this.lit = this.shaded = ''; }
+  private turnSun() { this.sunDir = sunAt(this.latitude, this.time, this.facing === 'cliffs'); this.place.shade.stale(); this.field.shade.stale(); this.lit = this.shaded = ''; }
 
   /** Go to the flying field, or back to the pad with null. */
   async setField(site: Site | null, look: DroneLook | null) {
@@ -336,7 +336,7 @@ export class View {
 
     if (this.place.arm) this.place.arm.rotation.y += ((m ? 1.9 : 0) - this.place.arm.rotation.y) * (calm.matches ? 1 : 0.03);
     this.rocket.pose(m?.bodies ?? null, o);
-    if (this.place.vapour) this.place.vapour.visible = !m || m.time_s < 0.5;
+    this.place.aloft(!!m && m.time_s >= 0.5);
     const under = b?.landing?.ground; this.shadowed.visible = !!under;
     if (under) { this.shadowed.position.set(under.x - o.x, under.y - o.y, under.z - o.z); this.shadowed.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(up.x, up.y, up.z)); this.shadowed.scale.setScalar((l?.length_m || 20) * 12); }
     this.place.group.position.set(-o.x, -o.y, -o.z);

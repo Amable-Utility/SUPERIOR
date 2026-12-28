@@ -36,7 +36,7 @@ class Heap {
     x.setAttribute('color', new THREE.BufferAttribute(c, 3));
     // Rails, rungs and other slender things are left out when seen from far off.
     x.computeBoundingBox(); const size = x.boundingBox!.getSize(new THREE.Vector3()).toArray().sort((a, b) => a - b);
-    (size[1]! < 0.24 ? this.thin : this.parts).push(x);
+    (size[1]! < 0.3 ? this.thin : this.parts).push(x);
   }
   box(w: number, h: number, d: number, x: number, y: number, z: number, color: Color, turn = 0) { this.add(new THREE.BoxGeometry(w, h, d).rotateY(turn).translate(x, y, z), color); }
   pole(r: number, h: number, x: number, y: number, z: number, color: Color) { this.add(new THREE.CylinderGeometry(r * 0.7, r, h, 7).translate(x, y + h / 2, z), color); }
@@ -62,7 +62,7 @@ class Heap {
   mesh(m: THREE.Material, casts = true): THREE.Object3D {
     const of = (l: THREE.BufferGeometry[]) => { const o = new THREE.Mesh(mergeGeometries(l), m); o.castShadow = casts; o.receiveShadow = true; return o; };
     if (!this.thin.length) return of(this.parts);
-    const near = new THREE.LOD(); near.addLevel(of(this.thin), 0); near.addLevel(new THREE.Object3D(), FINE);
+    const near = new THREE.LOD(); near.addLevel(of(this.thin), 0); near.addLevel(new THREE.Object3D(), FINE); near.name = 'fine';
     const g = new THREE.Group(); g.add(of(this.parts), near); return g;
   }
 }

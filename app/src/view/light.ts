@@ -20,8 +20,9 @@ export function savedTime(): TimeOfDay { try { const t = localStorage.getItem(KE
 export function saveTime(t: TimeOfDay) { try { localStorage.setItem(KEY, t); } catch { /* not allowed here */ } }
 
 /** Towards the sun (x east, y up, z south) by sun time, on a day when day and night are equally long. */
-export function sunAt(latitude_deg: number, t: TimeOfDay): V3 {
-  const a = latitude_deg * Math.PI / 180, h = (hour[t] - 12) * Math.PI / 12;
+export function sunAt(latitude_deg: number, t: TimeOfDay, low = false): V3 {
+  // The cliff coast is seen in the early, slanting light off the sea unless the player chooses another time.
+  const a = latitude_deg * Math.PI / 180, h = ((low && t === 'morning' ? 7.5 : hour[t]) - 12) * Math.PI / 12;
   return unit(v(-Math.sin(h), Math.cos(a) * Math.cos(h), Math.sin(a) * Math.cos(h)));
 }
 
