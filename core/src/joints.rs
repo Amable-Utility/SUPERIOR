@@ -99,6 +99,8 @@ pub struct Section {
     pub fins: Option<(Fins, usize)>,
     /// Legs, and the section they stand on.
     pub legs: Option<(Legs, usize)>,
+    /// The section it is part of when it hits something.
+    pub rides: Option<usize>,
 }
 
 /// A joint of a build, for the builder screen.
@@ -144,8 +146,9 @@ impl Rocket {
             let stage = &self.stages[c.stage];
             let share = if stage.propellant() > 0.0 { left[c.stage] / stage.propellant() } else { 0.0 };
             let holds = |x: f64| x >= c.front && x < c.front + c.length;
+            let riding = self.sections.iter().filter(|x| x.rides == Some(i)).map(|x| x.lump);
             let loads = stage.loads.iter().filter(|l| holds(l.full.station)).map(|l| l.at(share));
-            let lumps: Vec<Lump> = loads.filter(|l| l.mass > 0.0).chain([c.lump]).collect();
+            let lumps: Vec<Lump> = loads.filter(|l| l.mass > 0.0).chain([c.lump]).chain(riding).collect();
             let mass: f64 = lumps.iter().map(|l| l.mass).sum();
             let station = lumps.iter().map(|l| l.mass * l.station).sum::<f64>() / mass;
             let mut turning = [Vec3::ZERO; 3];

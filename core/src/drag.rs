@@ -41,7 +41,7 @@ fn rub(mach: f64, re: f64, bumps: f64) -> f64 {
 }
 
 /// Pressure where the air is brought to a stop, as a share of the dynamic pressure.
-fn stagnation(mach: f64) -> f64 {
+pub(crate) fn stagnation(mach: f64) -> f64 {
     let m2 = mach * mach;
     if mach < 1.0 {
         1.0 + m2 / 4.0 + m2 * m2 / 40.0

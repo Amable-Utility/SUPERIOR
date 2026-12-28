@@ -4,7 +4,7 @@ import type { BodyPose, Layout, PieceView, V3 } from '../contract.ts';
 import { dented, type Fold } from './dents.ts';
 import { withBoosters, withSides } from '../kit.ts';
 import { model } from './models.ts';
-import { swing } from './own.ts';
+import { open, swing } from './own.ts';
 import { SHADOW, bells, castAll, outline } from './outline.ts';
 import { dress, skin, type Dress } from './surface.ts';
 import { add, len, scale, sub, turn, unit, v } from './math.ts';
@@ -62,6 +62,7 @@ export class Rocket {
   /** Things hidden inside a closed part: only drawn when the part is open. */
   private hidden: { stage: number; m: THREE.Object3D }[] = [];
   private legs: { i: number; m: THREE.Object3D; stage: number; folds: boolean; k: number }[] = [];
+  private plates: { i: number; m: THREE.Object3D; stage: number; k: number }[] = [];
   private swungAt = 0;
   /** Counts up whenever the shadow has to be made again. */
   version = 0;
@@ -102,7 +103,7 @@ export class Rocket {
     this.stages = layout.stages.map(() => new THREE.Group());
     for (const all of this.fins.values()) for (const f of all) { this.group.remove(f); f.children.forEach(m => (m as THREE.Mesh).geometry.dispose()); }
     this.holders = []; this.fins.clear(); this.scattered = false;
-    this.shells = []; this.cutters = []; this.caps = []; this.tower = []; this.chutes = []; this.insides = []; this.outsides = []; this.hidden = []; this.legs = [];
+    this.shells = []; this.cutters = []; this.caps = []; this.tower = []; this.chutes = []; this.insides = []; this.outsides = []; this.hidden = []; this.legs = []; this.plates = [];
     this.version++;
     const own = new Map<string, THREE.Material>();
     layout.parts.forEach((p, i) => {
@@ -110,6 +111,7 @@ export class Rocket {
       g.position.y = p.base_m;
       if (Math.abs(out) > 1e-6 && p.part.fins) got[i]!.forEach(m => moveOut(m, p.part.fins!, out));
       if (p.part.legs) { const m = got[i]![0]!; m.traverse(o => { if (o.name === 'leg') o.userData.r += out; }); this.legs.push({ i, m, stage: p.stage, folds: p.part.legs.folds, k: -1 }); }
+      if (p.part.brakes) { const m = got[i]![0]!; m.traverse(o => { if (o.name === 'flapside') { o.position.set(Math.cos(o.rotation.y) * out, 0, -Math.sin(o.rotation.y) * out); } }); this.plates.push({ i, m, stage: p.stage, k: 0 }); }
       got[i]!.forEach((m, k) => {
         if (!k) { m.position.y = p.part.model_base_m ?? 0; m.scale.setScalar(p.part.model_scale ?? 1); }
         const stays = k > 0;
@@ -121,7 +123,7 @@ export class Rocket {
         if (!stays) this.outsides.push(m);
       });
       // What throws the shadow: thin things themselves, everything else a plain outline.
-      if (['escape', 'fins', 'wings', 'legs'].includes(p.part.category)) got[i]!.forEach(castAll);
+      if (['escape', 'fins', 'wings', 'legs', 'brakes'].includes(p.part.category)) got[i]!.forEach(castAll);
       else { const o = outline(got[i]![0]!, p.part.length_m, this.shade); if (o) g.add(o); }
       if (p.part.category === 'escape') this.tower.push(g);
       const s = p.part.fins ? p.part.diameter_m / 2 + out + p.part.fins.span_m : p.part.diameter_m / 2;
@@ -238,7 +240,7 @@ export class Rocket {
       if (b) { s.position.set(b.position.x - origin.x, b.position.y - origin.y, b.position.z - origin.z); s.quaternion.set(b.attitude.x, b.attitude.y, b.attitude.z, b.attitude.w); }
       else { const p = this.layout?.stages[i]?.side, a = p?.at, q = p?.turn; s.position.set((a?.x ?? 0) - origin.x, (a?.y ?? 0) - origin.y, (a?.z ?? 0) - origin.z); if (q) s.quaternion.set(q.x, q.y, q.z, q.w); else s.quaternion.identity(); }
     });
-    this.swingLegs(bodies);
+    this.swingLegs(bodies); this.openPlates(bodies);
     this.spread(bodies, origin);
     // The top of a stage is in the open once what stood on it has gone.
     for (const h of this.hidden) h.m.visible = this.open || !!bodies?.some(b => b.stages[0] === h.stage || b.landing);
@@ -263,6 +265,12 @@ export class Rocket {
     for (const l of this.legs) {
       const b = bodies?.find(x => l.stage >= x.stages[0] && l.stage < x.stages[1]), out = !l.folds || !!b?.legs_out, k = l.k < 0 || !b || b.landing ? Number(out) : Math.min(1, Math.max(0, l.k + (out ? step : -step)));
       if (k !== l.k) { l.k = k; swing(l.m, k * k * (3 - 2 * k)); this.version++; if (!b?.landing) this.forget(l.i); }
+    }
+  }
+  private openPlates(bodies: BodyPose[] | null) {
+    for (const l of this.plates) {
+      const k = bodies?.find(x => l.stage >= x.stages[0] && l.stage < x.stages[1])?.brakes ?? 0;
+      if (Math.abs(k - l.k) > 0.004 || k !== l.k && (k === 0 || k === 1)) { l.k = k; open(l.m, k); this.version++; }
     }
   }
   /** A set that was cut apart is cut anew the next time. */
@@ -290,6 +298,11 @@ export class Rocket {
         const [low, high] = p.crushed_m, k = part.legs ? 1 : Math.max(0.1, 1 - (low + high) / part.length_m), at = sub(add(p.position, turn(p.attitude, v(0, base_m + (part.legs ? 0 : low), 0))), origin), g = fin ?? this.holders[i]!;
         g.position.set(at.x, at.y, at.z); g.quaternion.set(p.attitude.x, p.attitude.y, p.attitude.z, p.attitude.w); g.scale.set(1, k, 1); g.visible = true;
         if (fin) this.outer(i).visible = false; else if (p.folds?.length) this.dent(i, p.folds, base_m);
+      }
+      // Air brakes stay on the part they are screwed to.
+      for (const l of this.plates) if (l.stage >= b.stages[0] && l.stage < b.stages[1]) {
+        const all = this.layout!.parts, mine = all[l.i]!, on = all.findIndex(x => x.stage === mine.stage && !x.surface && x.base_m <= mine.base_m + 1e-6 && x.base_m + x.part.length_m > mine.base_m + 1e-6); if (on < 0) continue;
+        const host = this.holders[on]!, g = this.holders[l.i]!; g.quaternion.copy(host.quaternion); g.position.set(0, (mine.base_m - all[on]!.base_m) * host.scale.y, 0).applyQuaternion(host.quaternion).add(host.position);
       }
     }
   }

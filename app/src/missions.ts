@@ -23,6 +23,12 @@ const lander = (): Design => ({
   ...fromPreset('meridian'), name: 'Moon lander', limit_g: null, build: { loose: true, stages: [{ stack: ['capsule_lantern', 'tank_storable', 'engine_topaz'], surface: [] }] },
   program: program({ start: { at: 'moon_orbit', height_m: 50_000 } }),
 });
+const braked = (): Design => {
+  const d = fromPreset('first_flight'), first = d.build.stages[0]!, on = first.stack.indexOf('avionics_bay');
+  first.surface = [...(first.surface ?? []), { part: 'own_brakes', on, offset_y_m: 0.02 }];
+  const s = fresh('brakes', 0.3048, 'own_brakes'); s.wall_m = 0.003;
+  return { ...d, name: 'First Flight with air brakes', own: [...d.own, { ...s, name: 'Air brakes' }], program: program({ rules: [{ when: [{ what: 'time_s', above: true, value: 1 }], act: { type: 'top_at', m: 2000 } }] }) };
+};
 const hopper = (): Design => ({
   ...fromPreset('meridian'), name: 'Hopper', limit_g: null, own: [{ ...fresh('legs', 3.2, 'own_hopperlegs'), name: 'Hopper legs' }],
   build: { loose: true, stages: [{ stack: ['capsule_lantern', 'tank_storable', 'engine_jasper'], surface: [{ part: 'own_hopperlegs', on: 1, offset_y_m: 0.05 }] }] },
@@ -32,7 +38,7 @@ const soft = (o: Outcome, m_s: number) => !!o.landed && o.landed.whole && o.land
 
 export const missions: Mission[] = [
   { id: 'up_down', name: 'Up and down', text: 'Climb above 1 km and land in one piece, at 9 m/s or slower.', help: 'First Flight can do this as it is.', design: () => fromPreset('first_flight'), done: o => pad(o) && o.top_m > 1000 && soft(o, 9) },
-  { id: 'exact', name: 'On the mark', text: 'Turn round between 1,950 and 2,050 m, and land in one piece.', help: 'Too high? Add weight to a part, or a control rule that stops the engine.', design: () => fromPreset('first_flight'), done: o => pad(o) && Math.abs(o.top_m - 2000) <= 50 && !!o.landed?.whole },
+  { id: 'exact', name: 'On the mark', text: 'Turn round between 1,950 and 2,050 m, and land in one piece.', help: 'This First Flight has air brakes, and a control rule that turns it round at 2,000 m.', design: braked, done: o => pad(o) && Math.abs(o.top_m - 2000) <= 50 && !!o.landed?.whole },
   { id: 'home', name: 'Back home', text: 'Climb above 1 km and land within 100 m of the pad.', help: 'Lean the rail into the wind: about 85°, heading 240°.', design: () => fromPreset('first_flight'), done: o => pad(o) && o.top_m > 1000 && !!o.landed?.whole && o.landed.away_m <= 100 },
   { id: 'air', name: 'From an aircraft', text: 'Let go of a rocket in the air and climb above 20 km.', help: 'On the Path screen, choose where it starts from.', design: () => ({ ...fromPreset('first_flight'), name: 'Air launch', rail_elevation_deg: 86, program: program({ start: { at: 'air', height_m: 12_000, speed_m_s: 230 } }) }), done: o => o.start === 'air' && o.top_m > 20_000 },
   { id: 'space', name: 'Edge of space', text: 'Climb above 100 km from the ground.', help: 'Space Shot is made for this.', design: () => fromPreset('space_shot'), done: o => pad(o) && o.top_m > 100_000 },

@@ -51,6 +51,9 @@ pub(super) struct Orders {
     /// Spin wanted, rad/s, and how long each set of thrusters has pushed.
     spin: Option<f64>,
     pushed_s: Vec<f64>,
+    /// How far the air brakes should be open, and the height to turn round at.
+    pub(super) brakes: f64,
+    pub(super) top_at_m: Option<f64>,
     pub(super) ended: bool,
 }
 
@@ -145,6 +148,8 @@ impl World {
                 Act::Spin { deg_s } => self.orders.spin = Some(deg_s.to_radians()),
                 Act::Land => self.obey(Command::Land),
                 Act::Legs => self.obey(Command::Legs),
+                Act::Brakes { level } => self.obey(Command::Brakes { level }),
+                Act::TopAt { m } => self.orders.top_at_m = Some(m),
                 Act::End => self.orders.ended = true,
             }
         }

@@ -15,7 +15,7 @@ import { makeScreen } from './make.ts';
 import { exact, far, h, icon, iconButton, mass, num, short, volume, choice } from '../ui.ts';
 
 const kinds: [string, string][] = [['', 'All kinds'], ['own', 'Your own parts'], ['nose', 'Noses'], ['escape', 'Escape towers'], ['capsule', 'Capsules'], ['tank', 'Fuel tanks'], ['engine', 'Engines'],
-  ['fins', 'Fins'], ['wings', 'Wings'], ['legs', 'Landing legs'], ['structure', 'Joints and tubes'], ['avionics', 'Electronics'], ['payload', 'Payload'], ['recovery', 'Parachutes'], ['rcs', 'Thrusters']];
+  ['fins', 'Fins'], ['wings', 'Wings'], ['legs', 'Landing legs'], ['brakes', 'Air brakes'], ['structure', 'Joints and tubes'], ['avionics', 'Electronics'], ['payload', 'Payload'], ['recovery', 'Parachutes'], ['rcs', 'Thrusters']];
 const materialNames: Record<string, string> = {
   aluminum_2219: 'Aluminium 2219', aluminum_2014: 'Aluminium 2014', aluminum_7075: 'Aluminium 7075', aluminum_6061: 'Aluminium 6061', lox: 'Liquid oxygen', rp1: 'Kerosene', lh2: 'Liquid hydrogen',
 };

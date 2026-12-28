@@ -25,6 +25,7 @@ use serde::{Deserialize, Serialize};
 use std::ops::Range;
 
 mod beside;
+mod brake;
 use beside::{Dropped, SideBurn};
 mod orbit;
 pub use orbit::Heading;
@@ -97,6 +98,10 @@ pub enum Command {
     Land,
     /// Swing the landing legs out. They stay out.
     Legs,
+    /// Open the air brakes this far, 0 to 1.
+    Brakes {
+        level: f64,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -466,6 +471,7 @@ impl World {
         }
         self.follow_rules();
         self.roll();
+        self.brake();
         if self.flying_on {
             self.descend();
             self.hold();
@@ -529,6 +535,10 @@ impl World {
             }
             Command::Land => self.begin_landing(),
             Command::Legs => self.legs_out(),
+            Command::Brakes { level } => {
+                self.orders.top_at_m = None;
+                self.orders.brakes = level.clamp(0.0, 1.0);
+            }
         }
     }
 
@@ -1333,6 +1343,11 @@ impl World {
             throttle: b.throttle,
             swivel: b.swivel,
             legs_out: rocket.stages[b.stages.clone()].iter().any(|s| s.legs.iter().any(|l| l.out)),
+            brakes: rocket.stages[b.stages.clone()]
+                .iter()
+                .flat_map(|s| &s.brakes)
+                .map(|x| x.open)
+                .fold(0.0, f64::max),
             escape_tower: b.stages.start == 0 && rocket.escape_tower.is_some(),
             mass_kg: m.mass,
             propellant_kg: left[b.stages.end - 1],
@@ -1437,6 +1452,8 @@ pub struct BodyView {
     /// Sideways share of thrust in body x and z: tilt the exhaust by this.
     pub swivel: [f64; 2],
     pub legs_out: bool,
+    /// How far its air brakes are open, 0 to 1.
+    pub brakes: f64,
     pub escape_tower: bool,
     pub mass_kg: f64,
     pub propellant_kg: f64,

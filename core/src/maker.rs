@@ -4,6 +4,7 @@
 //! Virtual parts for a game. Engines are the presets made larger or smaller, or a solid motor whose measured
 //! thrust curve the player opened from a file.
 
+use crate::brakes::Brakes;
 use crate::drag;
 use crate::legs::Legs;
 use crate::propulsion::Class;
@@ -84,6 +85,8 @@ pub enum Kind {
     /// A thick, hollow pair in one plane.
     Wings,
     Legs,
+    /// Plates that open into the wind.
+    Brakes,
     Capsule,
     /// The tower that pulls a capsule clear.
     Escape,
@@ -99,7 +102,7 @@ impl Kind {
         matches!(self, Kind::Nose | Kind::Capsule | Kind::Escape)
     }
     fn on_side(self) -> bool {
-        matches!(self, Kind::Fins | Kind::Wings | Kind::Legs)
+        matches!(self, Kind::Fins | Kind::Wings | Kind::Legs | Kind::Brakes)
     }
 }
 
@@ -136,6 +139,8 @@ pub struct Sketch {
     pub fin_round: bool,
     #[serde(default)]
     pub legs: Option<Legs>,
+    #[serde(default)]
+    pub brakes: Option<Brakes>,
     /// Body width the fins or legs are for.
     #[serde(default)]
     pub fits_m: f64,
@@ -249,6 +254,10 @@ pub struct Facts {
     pub burns_s: Option<f64>,
     /// Push from below that one foot stands.
     pub foot_n: Option<f64>,
+    /// Drag of open air brakes at 100 m/s at sea level.
+    pub brakes_n: Option<f64>,
+    /// Speed at sea level at which the air bends their arms.
+    pub brakes_bend_m_s: Option<f64>,
     /// Heaviest rocket whose touchdown at 3 m/s its feet can soak up.
     pub soft_kg: Option<f64>,
     /// Heaviest load that still lands at 8 m/s.
@@ -410,6 +419,9 @@ impl Sketch {
         if self.kind == Kind::Legs {
             return self.check_legs();
         }
+        if self.kind == Kind::Brakes {
+            return self.check_brakes();
+        }
         if self.kind.on_side() {
             let f = self.fins.as_ref().ok_or("draw the fins first")?;
             if !(1..=8).contains(&f.count) || !good(f.root, 0.005, 20.0) || !good(f.tip, 0.0, 20.0) {
@@ -467,6 +479,9 @@ impl Sketch {
             |id: &str| m.densities.get(id).copied().ok_or_else(|| format!("unknown material: {id}"));
         let stiff = STIFFNESS.iter().find(|s| s.0 == self.material).ok_or("a wall cannot be made of that")?.1;
         let strength = *m.strengths.get(&self.material).ok_or("a wall cannot be made of that")?;
+        if self.kind == Kind::Brakes {
+            return self.make_brakes(density(&self.material)?, strength);
+        }
         if self.kind == Kind::Legs {
             return self.make_legs(density(&self.material)?, stiff, strength);
         }
@@ -497,7 +512,7 @@ impl Sketch {
             "id": self.id, "display": self.name.trim(), "family": "Your own parts",
             "category": match self.kind {
                 Kind::Nose => "nose", Kind::Tube => "structure", Kind::Tank => "tank", Kind::Engine => "engine",
-                Kind::Recovery => "recovery", Kind::Fins => "fins", Kind::Wings => "wings", Kind::Legs => "legs",
+                Kind::Recovery => "recovery", Kind::Fins => "fins", Kind::Wings => "wings", Kind::Legs => "legs", Kind::Brakes => "brakes",
                 Kind::Capsule => "capsule", Kind::Escape => "escape", Kind::Avionics => "avionics",
                 Kind::Payload => "payload", Kind::Rcs => "rcs",
             },
@@ -768,6 +783,60 @@ impl Sketch {
         facts.drag_n =
             push * drag::body_area(&outline, length.max(10.0 * widest), false, SHOWN_SPEED / 340.3);
         Ok(Made { part, facts, scale })
+    }
+
+    fn check_brakes(&self) -> Result<(), String> {
+        let b = self.brakes.as_ref().ok_or("draw the air brakes first")?;
+        let good = |x: f64, low: f64, high: f64| x.is_finite() && (low..=high).contains(&x);
+        if !(2..=12).contains(&b.count) {
+            return Err("a set of air brakes has 2 to 12 plates".into());
+        }
+        if !good(self.fits_m, 0.008, 20.0) || !good(b.wide_m, 0.003, 10.0) || !good(b.tall_m, 0.005, 10.0) {
+            return Err("these air brakes are too large or too small".into());
+        }
+        if b.wide_m * f64::from(b.count) > PI * self.fits_m {
+            return Err("these plates do not fit around the body. Use fewer, or narrower ones".into());
+        }
+        Ok(())
+    }
+
+    fn make_brakes(&self, density: f64, strength: f64) -> Result<Made, String> {
+        let b = *self.brakes.as_ref().ok_or("draw the air brakes first")?;
+        let (n, t) = (f64::from(b.count), self.wall_m);
+        // Behind every plate two ribs run from the hinge to the lower edge, a wall thick and a twelfth of the plate deep.
+        let deep = b.tall_m / 12.0;
+        let plates = n * b.wide_m * b.tall_m * t;
+        let ribs = n * 2.0 * b.tall_m * deep * t;
+        // The push of the air spreads evenly over a plate and bends the ribs most at the hinge, where half of it is held
+        // by an arm in the middle.
+        let push = |v: f64| 0.5 * AIR * v * v * b.drag_m2(1.0, v / 340.3) / n;
+        let holds = 2.0 * t * deep * deep / 6.0 * strength;
+        let bends = |v: f64| push(v) * b.tall_m / 8.0 > holds;
+        let (mut slow, mut fast) = (0.0, 3000.0);
+        for _ in 0..40 {
+            let v = 0.5 * (slow + fast);
+            if bends(v) { fast = v } else { slow = v }
+        }
+        let volume = plates + ribs;
+        let facts = Facts {
+            weight_kg: volume * density,
+            balance_m: b.tall_m / 2.0,
+            material_m3: volume,
+            area_m2: n * b.wide_m * b.tall_m,
+            brakes_n: Some(push(SHOWN_SPEED) * n),
+            brakes_bend_m_s: Some(slow),
+            ..Facts::default()
+        };
+        let part = json!({
+            "id": self.id, "display": self.name.trim(), "family": "Your own parts", "category": "brakes",
+            "length_m": tidy(b.tall_m), "diameter_m": tidy(self.fits_m), "fits": tidy(self.fits_m),
+            "model": format!("own/{}", self.id), "provenance": "Made by you. Weights are volume times density.",
+            "made_of": [{ "what": "plates", "material": self.material, "volume_m3": plates, "at_m": b.tall_m / 2.0 },
+                { "what": "ribs", "material": self.material, "volume_m3": ribs, "at_m": b.tall_m / 2.0 }],
+            "attach_nodes": [{ "id": "surface", "position_m": [self.fits_m / 2.0, 0, 0], "direction": [-1, 0, 0], "size_m": 0 }],
+            "brakes": b,
+        });
+        Ok(Made { part, facts, scale: 1.0 })
     }
 
     fn check_legs(&self) -> Result<(), String> {

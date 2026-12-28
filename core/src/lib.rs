@@ -14,6 +14,7 @@
 pub mod aero;
 pub mod atmosphere;
 pub mod body;
+pub mod brakes;
 pub mod breakup;
 pub mod drag;
 pub mod drone;
