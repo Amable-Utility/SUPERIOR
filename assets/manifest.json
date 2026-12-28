@@ -102,8 +102,8 @@
   {
    "path": "environment/sites.json",
    "kind": "data",
-   "bytes": 1486,
-   "sha256": "276cdeae500d1b8f73f9e581d5c94df10ae2cb98f375bf4018d962c9657b306e"
+   "bytes": 1810,
+   "sha256": "6d852abf57a406ad6e498e7132aa5c9d2526f951760fc34372fce987993e2c1b"
   },
   {
    "path": "environment/surfaces.json",
