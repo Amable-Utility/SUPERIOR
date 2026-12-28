@@ -5,6 +5,7 @@ import type { V3 } from '../contract.ts';
 import { assetUrl } from '../kit.ts';
 import { SUN } from './light.ts';
 import { add, cross, len, scale, unit } from './math.ts';
+import { Regolith } from './regolith.ts';
 import { EARTH_R, type Sky } from './sky.ts';
 
 /** Equator and spring point to the middle and the pole of the Milky Way, IAU 1958 for J2000. Rows. */
@@ -107,10 +108,11 @@ export class Space {
   private moonAt = new THREE.Vector3(1, 0, 0);
   private far = 3.8e8;
   private sky: Sky;
+  private near: Regolith;
   constructor(sky: Sky) {
-    this.sky = sky; const s = sky.u;
+    this.sky = sky; const s = sky.u; this.near = new Regolith(s.uSun);
     this.u = { uSky_: { value: new THREE.Matrix3() }, uUp: s.uUp, uSun: s.uSun, uH: s.uH, uTime: s.uTime, uEye: s.uEye, uDots: { value: 1 }, uPicture: { value: sky.picture }, uMoon: { value: new THREE.Vector3(0, 1, 0) }, uMoonH: { value: 200 }, uMoonX: { value: new THREE.Vector3(1, 0, 0) }, uMoonY: { value: new THREE.Vector3(0, 1, 0) }, uMoonZ: { value: new THREE.Vector3(0, 0, 1) }, uFace: { value: null as THREE.Texture | null } };
-    this.group.visible = false;
+    this.group.add(this.near.group); this.group.visible = false;
   }
   /** Loaded when a rocket first gets high enough. */
   private async load(redraw: () => void) {
@@ -168,6 +170,7 @@ void main() {
     // It always turns the same side to the Earth. Its north is that of the Earth's path round the Sun, to within a degree and a half.
     const z = unit(scale(add(to, up, EARTH_R + height), -1)), pole = new THREE.Vector3(0, -.3978, .9175).applyMatrix3(m), x = unit(cross(pole, z)), y = cross(z, x);
     u.uMoonX.value.copy(x); u.uMoonY.value.copy(y); u.uMoonZ.value.copy(z);
+    this.near.update(to, x, y, z, this.group.parent);
     if (height > 4000 && !this.asked) { this.asked = true; this.load(redraw).catch(() => { this.asked = false; }); }
     this.group.visible = height > 9000;
   }

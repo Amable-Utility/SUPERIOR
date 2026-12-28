@@ -265,7 +265,7 @@ void main() {
       vec3 g = uGal * d; float mid = .5 + .5 * g.x / max(length(g.xy), .01), knots = fbm(g * 7.0, uOct), fine = fbm(g * 26.0 + 3.0, 4);
       float band = exp(-pow(g.z / (mix(.10, .20, mid * mid) * (1.0 + .45 * out_)), 2.0)) * (.25 + 1.1 * mid * mid * mid) * (.45 + 1.1 * knots);
       float dust = smoothstep(.42, .7, fbm(g * vec3(5.0, 5.0, 11.0) + 9.0, uOct) + .22 * exp(-pow((g.z - .015) / .045, 2.0)) + (fine - .5) * .3) * exp(-pow(g.z / .11, 2.0));
-      milky = mix(mix(vec3(.66, .76, 1.0), vec3(1.0, .90, .78), mid * mid), vec3(1.0, .86, .72) * (.75 + .5 * knots), out_) * mix(band * band, band * (.55 + .45 * band), out_) * 1.3 * (1.0 - .88 * dust) * (.35 + 1.3 * smoothstep(.3, .75, fine)) * mix(.042, .085, out_) * dark / uEye;
+      milky = mix(mix(vec3(.66, .76, 1.0), vec3(1.0, .90, .78), mid * mid), vec3(1.0, .86, .72) * (.75 + .5 * knots), out_) * mix(band * band, band * (.55 + .45 * band), out_) * 1.3 * (1.0 - .88 * dust) * (.35 + 1.3 * smoothstep(.3, .75, fine)) * mix(.042, .085 * mix(.67, 1.0, smoothstep(.22, 1.0, uEye)), out_) * dark / uEye;
     }
     col = milky + (uAll ? vec3(0.0) : vec3(1.0, .95, .85) * T * (smoothstep(.99995, .99997, cs) * 300.0 + pow(max(cs, 0.0), 1800.0) * 4.0));
   }
