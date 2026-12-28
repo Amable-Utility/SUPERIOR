@@ -61,6 +61,9 @@ pub fn effects(r: &Rocket, mach: f64) -> Vec<Effect> {
             let (slope, arm) = aero::roll_slope(f, area, mach);
             e.holds_spin = slope * arm * arm / (wide * wide);
             e.spins = libm::sin(f.cant_deg.to_radians()) / arm / core::f64::consts::TAU;
+        } else if let Some((legs, _)) = &c.legs {
+            let (force, _) = legs.air(2.0, crate::math::vec3(0.0, 1.0, 0.0), crate::math::Vec3::ZERO, 0.0);
+            e.cd = -force.y / area;
         } else {
             for l in r.stages[c.stage].loads.iter().filter(|l| here(l.full.station)) {
                 let m = e.mass_kg + l.full.mass;

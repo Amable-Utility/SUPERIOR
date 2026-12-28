@@ -4587,6 +4587,123 @@
    "interior": "models/interior/engine_topaz.glb"
   },
   {
+   "id": "engine_jasper",
+   "display": "Jasper landing engine",
+   "family": "Tandem and upper stages",
+   "category": "engine",
+   "length_m": 0.5,
+   "diameter_m": 3.2,
+   "made_of": [
+    {
+     "what": "mount",
+     "material": "aluminum_7075",
+     "volume_m3": 0.0052276,
+     "at_m": 0.25
+    },
+    {
+     "what": "thrust cone",
+     "material": "aluminum_7075",
+     "volume_m3": 0.01028,
+     "at_m": 0.25
+    },
+    {
+     "what": "engine chamber",
+     "material": "stainless_304",
+     "volume_m3": 0.00015663,
+     "at_m": -0.2
+    },
+    {
+     "what": "engine nozzle",
+     "material": "stainless_304",
+     "volume_m3": 0.00070494,
+     "at_m": -0.51
+    },
+    {
+     "what": "engine injector",
+     "material": "stainless_304",
+     "volume_m3": 5.8045e-05,
+     "at_m": -0.065
+    },
+    {
+     "what": "engine injector dome",
+     "material": "stainless_304",
+     "volume_m3": 2.9269e-05,
+     "at_m": -0.065
+    },
+    {
+     "what": "engine gimbal and thrust mount",
+     "material": "carbon_steel",
+     "volume_m3": 4.6667e-05,
+     "at_m": 0.07
+    },
+    {
+     "what": "engine pipes",
+     "material": "stainless_304",
+     "volume_m3": 0.00012289,
+     "at_m": -0.2
+    },
+    {
+     "what": "engine valves",
+     "material": "aluminum_7075",
+     "volume_m3": 8.8137e-05,
+     "at_m": -0.2
+    },
+    {
+     "what": "engine pipes",
+     "material": "stainless_304",
+     "volume_m3": 0.00012289,
+     "at_m": -0.2
+    },
+    {
+     "what": "engine valves",
+     "material": "aluminum_7075",
+     "volume_m3": 8.8137e-05,
+     "at_m": -0.2
+    },
+    {
+     "what": "engine turbopump",
+     "material": "nickel_alloy",
+     "volume_m3": 0.0014854,
+     "at_m": -0.2
+    },
+    {
+     "what": "engine wiring and sensors",
+     "material": "wiring",
+     "volume_m3": 0.0003408,
+     "at_m": -0.2
+    },
+    {
+     "what": "engine fittings: frame, manifolds, actuators",
+     "material": "nickel_alloy",
+     "volume_m3": 0.0086547,
+     "at_m": -0.2
+    }
+   ],
+   "model": "models/parts/engine_jasper.glb",
+   "attach_nodes": [
+    {
+     "id": "top",
+     "position_m": [0, 0.5, 0],
+     "direction": [0, 1, 0],
+     "size_m": 3.2
+    }
+   ],
+   "provenance": "SUPERIOR's own design",
+   "engine": "jasper",
+   "overhang_m": 0.95,
+   "engine_check": {
+    "mass_kg": 95,
+    "shapes_alone_kg": 24.1,
+    "source": "SUPERIOR's own design"
+   },
+   "clear_m": [-0.95, 0.0],
+   "outline_m": [
+    [0.0, 1.6],
+    [0.5, 1.6]
+   ],
+   "interior": "models/interior/engine_jasper.glb"
+  },
+  {
    "id": "engine_opal",
    "display": "Opal orbital engine",
    "family": "Tandem and upper stages",

@@ -185,7 +185,9 @@ export type Command =
   | { type: 'point'; to: Heading }
   | { type: 'boost'; by_m_s: number }
   /** Near the Moon: come down on the engine. */
-  | { type: 'land' };
+  | { type: 'land' }
+  /** Swing the landing legs out. */
+  | { type: 'legs' };
 export type Heading = 'forward' | 'backward' | 'north' | 'south' | 'outward' | 'inward';
 
 export interface Telemetry {
@@ -241,6 +243,7 @@ export interface BodyView {
   throttle: number;
   /** Sideways share of thrust along body x and z. */
   swivel: [number, number];
+  legs_out: boolean;
   escape_tower: boolean;
   mass_kg: number;
   propellant_kg: number;
@@ -275,6 +278,9 @@ export type FlightEvent = { time_s: number; body: number } & (
   | { type: 'apogee'; height_m: number }
   | { type: 'parachute'; index: number }
   | { type: 'touchdown'; speed_m_s: number }
+  | { type: 'legs_out' }
+  /** Landing on the engine is not possible here and now. */
+  | { type: 'no_landing' }
   | { type: 'moon_landing'; speed_m_s: number }
   | { type: 'rule'; index: number }
   | { type: 'broke'; joint: number }
@@ -326,7 +332,7 @@ export interface LaunchRequest {
 
 export type Watch = 'time_s' | 'height_m' | 'climb_m_s' | 'speed_m_s' | 'mach' | 'pressure_pa' | 'felt_g' | 'propellant' | 'since_burnout_s' | 'since_staging_s' | 'since_top_s';
 export interface When { what: Watch; above: boolean; value: number }
-export type Act = { type: 'ignite' | 'shutdown' | 'stage' | 'deploy_parachute' | 'end' } | { type: 'throttle'; level: number } | { type: 'hold_speed'; m_s: number } | { type: 'spin'; deg_s: number };
+export type Act = { type: 'ignite' | 'shutdown' | 'stage' | 'deploy_parachute' | 'land' | 'legs' | 'end' } | { type: 'throttle'; level: number } | { type: 'hold_speed'; m_s: number } | { type: 'spin'; deg_s: number };
 export interface Rule { when: When[]; act: Act }
 /** Another beginning than on the pad. In the air: only rockets without steering. */
 export type Start = { at: 'air'; height_m: number; speed_m_s: number } | { at: 'earth_orbit' | 'moon_orbit'; height_m: number };
@@ -371,7 +377,7 @@ export interface Core {
 
 export type Category =
   | 'nose' | 'escape' | 'capsule' | 'tank' | 'engine' | 'structure' | 'avionics'
-  | 'payload' | 'recovery' | 'rcs' | 'fins' | 'wings';
+  | 'payload' | 'recovery' | 'rcs' | 'fins' | 'wings' | 'legs';
 
 export interface Part {
   id: string;
@@ -412,7 +418,8 @@ export interface Part {
   crew?: number;
   crew_limit_g?: number;
   fins?: { count: number; root_chord_m: number; tip_chord_m: number; span_m: number; sweep_length_m?: number; thickness_m?: number; planar?: boolean; cant_deg?: number; edge?: 'square' | 'rounded' | 'airfoil'; tube?: boolean };
-  /** Body width that fins or wings are made for. */
+  legs?: Legs;
+  /** Body width that fins, wings or legs are made for. */
   fits?: number;
   published?: { mass_kg: number; note?: string; source: string };
 }
@@ -480,7 +487,7 @@ export interface Layout {
 
 // ---- parts the player makes ----
 
-export type OwnKind = 'nose' | 'tube' | 'tank' | 'engine' | 'recovery' | 'fins' | 'wings' | 'capsule' | 'escape' | 'avionics' | 'payload' | 'rcs';
+export type OwnKind = 'nose' | 'tube' | 'tank' | 'engine' | 'recovery' | 'fins' | 'wings' | 'legs' | 'capsule' | 'escape' | 'avionics' | 'payload' | 'rcs';
 /** What the player draws and picks. The flight core works out everything else. */
 /** A solid motor with its measured thrust curve. */
 export interface Motor {
@@ -493,6 +500,8 @@ export interface Motor {
 /** `at_m` above the ground on the way down, or at the top of the flight without it. */
 /** `strip_m`: a streamer, length and width. */
 export interface Canopy { diameter_m: number; cd: number; strip_m?: [number, number] | null; at_m?: number | null; kg?: number }
+/** Two lower tubes and a brace to each foot. */
+export interface Legs { count: number; reach_m: number; /** Feet below the lower end of the set. */ drop_m: number; /** Between the upper ends of brace and lower tubes. */ brace_m: number; tube_m: number; pad_m: number; stroke_m: number; folds: boolean }
 export interface Sketch {
   id: string;
   name: string;
@@ -510,6 +519,7 @@ export interface Sketch {
   fin_outline_m?: [number, number][];
   /** Half an ellipse. */
   fin_round?: boolean;
+  legs?: Legs;
   fits_m?: number;
   chute_m?: number;
   /** Each parachute by itself, in place of a main one and a small one. */
@@ -531,6 +541,8 @@ export interface MadeFacts {
   /** At 100 m/s at sea level. */
   drag_n: number; lift_n: number | null;
   propellant_kg: number | null; thrust_vacuum_n: number | null; thrust_ground_n: number | null; nozzle_area_m2: number | null; burns_s: number | null; lands_kg: number | null;
+  /** What one foot stands from below, and the heaviest rocket the feet catch at 3 m/s. */
+  foot_n: number | null; soft_kg: number | null;
 }
 export interface Made { part: Part; facts: MadeFacts; /** Nozzle area against the engine it copies. */ scale: number }
 
@@ -585,6 +597,7 @@ export interface BodyPose {
   throttle: number;
   swivel: [number, number];
   parachute: number | null;
+  legs_out: boolean;
   escape_tower: boolean;
   down: boolean;
   /** m/s, in pad axes. */

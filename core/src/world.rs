@@ -30,6 +30,7 @@ mod orbit;
 pub use orbit::Heading;
 mod program;
 pub use program::{Program, Start};
+mod home;
 mod touchdown;
 
 /// Length of one step. Fixed, so a flight always repeats exactly.
@@ -92,8 +93,10 @@ pub enum Command {
     Boost {
         by_m_s: f64,
     },
-    /// Near the Moon: come down and land on the engine.
+    /// Come down and land on the engine.
     Land,
+    /// Swing the landing legs out. They stay out.
+    Legs,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -152,6 +155,9 @@ pub enum EventKind {
     BoostEnd,
     /// Out of orbit and into the air.
     Entry,
+    LegsOut,
+    /// This rocket cannot come down on its engine here and now.
+    NoLanding,
     /// It touched the Moon, this fast.
     MoonLanding {
         speed_m_s: f64,
@@ -314,6 +320,8 @@ pub struct World {
     orders: program::Orders,
     /// A landing on the Moon that is under way.
     descent: Option<touchdown::Descent>,
+    /// Coming down on Earth on the engine.
+    home: bool,
     tick: u64,
 }
 
@@ -374,6 +382,7 @@ impl World {
             boost_left: None,
             orders: program::Orders::default(),
             descent: None,
+            home: false,
             tick: 0,
         };
         world.bodies[0].state = world.on_rail(0.0, 0.0, 0.0);
@@ -519,6 +528,7 @@ impl World {
                 self.boost(by_m_s);
             }
             Command::Land => self.begin_landing(),
+            Command::Legs => self.legs_out(),
         }
     }
 
@@ -676,6 +686,9 @@ impl World {
                 self.bodies[0].throttle = level.clamp(e.throttle[0], e.throttle[1]);
             }
         }
+        if self.home {
+            return self.steer_home(&here, &m);
+        }
         let b = &self.bodies[0];
         let Some(mut guide) = self.guide.take() else { return };
         if guide.in_orbit(b.state.position, b.state.velocity, here.gravity.norm())
@@ -790,6 +803,7 @@ impl World {
         };
         if empty {
             let time = self.time() + DT;
+            self.home &= i != 0;
             self.bodies[i].ignition = Ignition::Spent;
             self.bodies[i].burnout_at = Some(time);
             self.emit(i, EventKind::Burnout { stage });
@@ -988,7 +1002,7 @@ impl World {
         };
         let time = self.time() + DT;
         let m = moon.seen(b.state.position, b.state.velocity, time);
-        let near = m.height_m < self.ship(b).length && self.gap(i, time).is_some_and(|g| g <= 0.0);
+        let near = m.height_m < self.ship(b).length + 20.0 && self.gap(i, time).is_some_and(|g| g <= 0.0);
         if !near {
             return false;
         }
@@ -1060,7 +1074,11 @@ impl World {
             self.bodies[i].past_apogee = true;
             self.emit(i, EventKind::Apogee { height_m: height });
         }
-        if (i == 0 || b.dropped.is_some()) && self.autopilot.parachutes && self.bodies[i].past_apogee {
+        if (i == 0 || b.dropped.is_some())
+            && self.autopilot.parachutes
+            && self.bodies[i].past_apogee
+            && !(i == 0 && self.home)
+        {
             let due = self.ship(&b).parachutes.get(b.released).is_some_and(|p| match p.deploy {
                 // From orbit there is no top of the flight. It waits until the fall is slower than sound.
                 Deploy::Apogee => {
@@ -1133,7 +1151,7 @@ impl World {
         let holds = |&(s, _): &(usize, usize)| {
             let c = &rocket.sections[s];
             let at = rocket.parachute_station;
-            c.fins.is_none() && at >= c.front && at < c.front + c.length
+            !c.surface && at >= c.front && at < c.front + c.length
         };
         if let Some(piece) = r.from.iter().position(holds).filter(|_| canopy > 0.0) {
             let at = vec3(0.0, rocket.length - rocket.parachute_station, 0.0);
@@ -1235,9 +1253,11 @@ impl World {
         let sides = rocket.sides_on(&b.stages).flat_map(|(_, s)| {
             (0..s.count).flat_map(|n| [s.front, s.front + s.rocket.length].map(|x| (s.out(n), x)))
         });
+        let feet = rocket.stages[b.stages.clone()].iter().flat_map(|s| &s.legs).flat_map(|l| l.feet());
         ends.map(|station| (Vec3::ZERO, station))
             .into_iter()
             .chain(sides)
+            .chain(feet)
             .map(|(out, station)| {
                 let arm = out + vec3(0.0, m.station - station, 0.0);
                 let p = b.state.position + b.state.attitude.rotate(arm);
@@ -1312,6 +1332,7 @@ impl World {
             engines: b.engines,
             throttle: b.throttle,
             swivel: b.swivel,
+            legs_out: rocket.stages[b.stages.clone()].iter().any(|s| s.legs.iter().any(|l| l.out)),
             escape_tower: b.stages.start == 0 && rocket.escape_tower.is_some(),
             mass_kg: m.mass,
             propellant_kg: left[b.stages.end - 1],
@@ -1415,6 +1436,7 @@ pub struct BodyView {
     pub throttle: f64,
     /// Sideways share of thrust in body x and z: tilt the exhaust by this.
     pub swivel: [f64; 2],
+    pub legs_out: bool,
     pub escape_tower: bool,
     pub mass_kg: f64,
     pub propellant_kg: f64,

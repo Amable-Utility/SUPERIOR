@@ -9,13 +9,13 @@ import { spreadWindow } from './spread.ts';
 import { airWindow } from './tables.ts';
 import { drawingWindow } from './drawing.ts';
 import { fileName, saveFile, stlFile } from '../save.ts';
-import { cleanSet, finishes, ownShapes, setOf, fitsAt, goodWeight, isSurface, isOwn, partList, parts, placeFor, sideItems, toBuild, toItems, toSide, type Item } from '../kit.ts';
+import { cleanSet, finishes, ownShapes, setOf, fitsAt, footOf, goodWeight, isSurface, isOwn, partList, parts, placeFor, sideItems, toBuild, toItems, toSide, type Item } from '../kit.ts';
 import { force } from '../flight.ts';
 import { makeScreen } from './make.ts';
 import { exact, far, h, icon, iconButton, mass, num, short, volume, choice } from '../ui.ts';
 
 const kinds: [string, string][] = [['', 'All kinds'], ['own', 'Your own parts'], ['nose', 'Noses'], ['escape', 'Escape towers'], ['capsule', 'Capsules'], ['tank', 'Fuel tanks'], ['engine', 'Engines'],
-  ['fins', 'Fins'], ['wings', 'Wings'], ['structure', 'Joints and tubes'], ['avionics', 'Electronics'], ['payload', 'Payload'], ['recovery', 'Parachutes'], ['rcs', 'Thrusters']];
+  ['fins', 'Fins'], ['wings', 'Wings'], ['legs', 'Landing legs'], ['structure', 'Joints and tubes'], ['avionics', 'Electronics'], ['payload', 'Payload'], ['recovery', 'Parachutes'], ['rcs', 'Thrusters']];
 const materialNames: Record<string, string> = {
   aluminum_2219: 'Aluminium 2219', aluminum_2014: 'Aluminium 2014', aluminum_7075: 'Aluminium 7075', aluminum_6061: 'Aluminium 6061', lox: 'Liquid oxygen', rp1: 'Kerosene', lh2: 'Liquid hydrogen',
 };
@@ -137,7 +137,7 @@ export function buildScreen(app: App, root: HTMLElement) {
     if (!fits && picked === null && parts.get(all.at(-1)?.part ?? '')?.category === 'engine' && !p.separates) at = Math.max(1, all.length - 1);
     if (at < 0) { app.say(`No part in this rocket is the right width for ${p.display}.`); return; }
     void restack(`adding ${p.display}`, it => {
-      if (isSurface(p)) { it[at]!.surface = it[at]!.surface.filter(s => parts.get(s.part)!.category !== p.category); it[at]!.surface.push({ part: p.id, offset_y_m: Math.min(0.03, parts.get(it[at]!.part)!.length_m - p.length_m) }); }
+      if (isSurface(p)) { it[at]!.surface = it[at]!.surface.filter(s => parts.get(s.part)!.category !== p.category); it[at]!.surface.push({ part: p.id, offset_y_m: Math.min(0.03, parts.get(it[at]!.part)!.length_m - footOf(p)) }); }
       else it.splice(at, 0, { part: p.id, surface: [] });
     }).then(() => select(at));
     if (!fits) app.say('Added, but it does not fit its neighbours yet. See the note at the top left.');
@@ -151,7 +151,7 @@ export function buildScreen(app: App, root: HTMLElement) {
     const at = picked!, old = parts.get(items()[at]!.part)!;
     void restack(`replacing ${old.display}`, it => {
       // Fins stay on if the new part can carry them.
-      const keep = it[at]!.surface.filter(s => { const f = parts.get(s.part)!; return (loose() || (f.fits ?? f.diameter_m) === p.diameter_m) && f.length_m <= p.length_m; }).map(s => ({ ...s, offset_y_m: Math.min(s.offset_y_m, p.length_m - parts.get(s.part)!.length_m) }));
+      const keep = it[at]!.surface.filter(s => { const f = parts.get(s.part)!; return (loose() || (f.fits ?? f.diameter_m) === p.diameter_m) && footOf(f) <= p.length_m; }).map(s => ({ ...s, offset_y_m: Math.min(s.offset_y_m, p.length_m - footOf(parts.get(s.part)!)) }));
       it.splice(at, 1, { part: p.id, surface: keep });
     }).then(() => { select(at); app.say(`${old.display} replaced.`); });
   }
@@ -217,7 +217,7 @@ export function buildScreen(app: App, root: HTMLElement) {
         iconButton('up', 'Move up', () => move(i, -1), i === 0 ? { disabled: true } : {}), iconButton('down', 'Move down', () => move(i, 1), i === all.length - 1 ? { disabled: true } : {}),
         iconButton('zoom', 'Look closer', () => select(i, true)), iconButton('bin', 'Remove', () => { void restack(`removing ${p.display}`, x => { x.splice(i, 1); }).then(() => select(null)); })),
       ...it.surface.map((s, k) => {
-        const f = parts.get(s.part)!, room = p.length_m - f.length_m;
+        const f = parts.get(s.part)!, room = p.length_m - footOf(f);
         return h('div', { class: 'fin' }, h('span', {}, f.display),
           weightField(`weight-${i}-${k}`, f.display, w[f.id]?.[0] ?? 0, s.dry_kg, (d, kg) => reweigh(d, i, x => { const y = x.surface[k]!; if (kg === undefined) delete y.dry_kg; else y.dry_kg = kg; })),
           more(`${i}-${k}`, f.display, s, f.length_m, w[f.id]?.[1] ?? 0, x => x.surface[k]!, i),

@@ -83,7 +83,7 @@ export function between(a: Look, b: Look, k: number): Moment {
     const y = b.bodies[i], same = y && !x.down;
     return {
       stages: x.stages, position: same ? mix(x.position_scene_m, y.position_scene_m, k) : x.position_scene_m, attitude: same ? blend(x.attitude_scene, y.attitude_scene, k) : x.attitude_scene,
-      engine_on: x.engine_on, engines: x.engines, throttle: x.throttle, swivel: x.swivel, parachute: x.parachute, escape_tower: x.escape_tower, down: x.down,
+      engine_on: x.engine_on, engines: x.engines, throttle: x.throttle, swivel: x.swivel, parachute: x.parachute, legs_out: x.legs_out, escape_tower: x.escape_tower, down: x.down,
       velocity: y ? scale(sub(y.position_scene_m, x.position_scene_m), 1 / dt) : { x: 0, y: 0, z: 0 }, sides: x.sides, landing: landing(x, y, k),
     };
   });
@@ -102,6 +102,8 @@ export function headline(e: FlightEvent): string | null {
     case 'engine_out': return 'Middle engine stopped, to go easy on the crew';
     case 'separation': return e.body ? null : 'Stage separation';
     case 'escape_tower_away': return 'Escape tower away';
+    case 'legs_out': return 'Landing legs out';
+    case 'no_landing': return 'This engine cannot set it down here';
     case 'orbit': return 'In orbit';
     case 'boost_end': return 'Burn complete';
     case 'entry': return 'Back into the air';

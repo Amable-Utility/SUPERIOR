@@ -5,6 +5,7 @@
 //! thrust curve the player opened from a file.
 
 use crate::drag;
+use crate::legs::Legs;
 use crate::propulsion::Class;
 use crate::rocket::{Edge, Fins};
 use core::f64::consts::PI;
@@ -82,6 +83,7 @@ pub enum Kind {
     Fins,
     /// A thick, hollow pair in one plane.
     Wings,
+    Legs,
     Capsule,
     /// The tower that pulls a capsule clear.
     Escape,
@@ -97,7 +99,7 @@ impl Kind {
         matches!(self, Kind::Nose | Kind::Capsule | Kind::Escape)
     }
     fn on_side(self) -> bool {
-        matches!(self, Kind::Fins | Kind::Wings)
+        matches!(self, Kind::Fins | Kind::Wings | Kind::Legs)
     }
 }
 
@@ -132,7 +134,9 @@ pub struct Sketch {
     /// Half an ellipse as deep as the foot and as high as the span.
     #[serde(default)]
     pub fin_round: bool,
-    /// Body width the fins are for.
+    #[serde(default)]
+    pub legs: Option<Legs>,
+    /// Body width the fins or legs are for.
     #[serde(default)]
     pub fits_m: f64,
     #[serde(default)]
@@ -243,6 +247,10 @@ pub struct Facts {
     /// All nozzles together.
     pub nozzle_area_m2: Option<f64>,
     pub burns_s: Option<f64>,
+    /// Push from below that one foot stands.
+    pub foot_n: Option<f64>,
+    /// Heaviest rocket whose touchdown at 3 m/s its feet can soak up.
+    pub soft_kg: Option<f64>,
     /// Heaviest load that still lands at 8 m/s.
     pub lands_kg: Option<f64>,
 }
@@ -399,6 +407,9 @@ impl Sketch {
         if !good(self.wall_m, 0.0002, 0.5) {
             return Err("a wall must be between 0.2 mm and 50 cm thick".into());
         }
+        if self.kind == Kind::Legs {
+            return self.check_legs();
+        }
         if self.kind.on_side() {
             let f = self.fins.as_ref().ok_or("draw the fins first")?;
             if !(1..=8).contains(&f.count) || !good(f.root, 0.005, 20.0) || !good(f.tip, 0.0, 20.0) {
@@ -456,6 +467,9 @@ impl Sketch {
             |id: &str| m.densities.get(id).copied().ok_or_else(|| format!("unknown material: {id}"));
         let stiff = STIFFNESS.iter().find(|s| s.0 == self.material).ok_or("a wall cannot be made of that")?.1;
         let strength = *m.strengths.get(&self.material).ok_or("a wall cannot be made of that")?;
+        if self.kind == Kind::Legs {
+            return self.make_legs(density(&self.material)?, stiff, strength);
+        }
         if self.kind.on_side() {
             return self.make_fins(density(&self.material)?, stiff);
         }
@@ -483,7 +497,7 @@ impl Sketch {
             "id": self.id, "display": self.name.trim(), "family": "Your own parts",
             "category": match self.kind {
                 Kind::Nose => "nose", Kind::Tube => "structure", Kind::Tank => "tank", Kind::Engine => "engine",
-                Kind::Recovery => "recovery", Kind::Fins => "fins", Kind::Wings => "wings",
+                Kind::Recovery => "recovery", Kind::Fins => "fins", Kind::Wings => "wings", Kind::Legs => "legs",
                 Kind::Capsule => "capsule", Kind::Escape => "escape", Kind::Avionics => "avionics",
                 Kind::Payload => "payload", Kind::Rcs => "rcs",
             },
@@ -754,6 +768,72 @@ impl Sketch {
         facts.drag_n =
             push * drag::body_area(&outline, length.max(10.0 * widest), false, SHOWN_SPEED / 340.3);
         Ok(Made { part, facts, scale })
+    }
+
+    fn check_legs(&self) -> Result<(), String> {
+        let l = self.legs.as_ref().ok_or("draw the legs first")?;
+        let good = |x: f64, low: f64, high: f64| x.is_finite() && (low..=high).contains(&x);
+        if !(3..=8).contains(&l.count) {
+            return Err("a rocket stands on 3 to 8 legs".into());
+        }
+        if !good(self.fits_m, 0.008, 20.0)
+            || !good(l.reach_m, 0.01, 20.0)
+            || !good(l.drop_m, 0.0, 20.0)
+            || !good(l.brace_m, 0.01, 20.0)
+        {
+            return Err("these legs are too large or too small".into());
+        }
+        if !good(l.tube_m, 0.002, 1.0) || self.wall_m * 2.0 > l.tube_m {
+            return Err("the wall is thicker than the tube".into());
+        }
+        if !good(l.pad_m, l.tube_m, 5.0) {
+            return Err("a foot must be at least as wide as its tube".into());
+        }
+        if !good(l.stroke_m, 0.0, 2.0) {
+            return Err("a foot can give way by up to 2 m".into());
+        }
+        Ok(())
+    }
+
+    fn make_legs(&self, density: f64, stiff: f64, strength: f64) -> Result<Made, String> {
+        let mut l = *self.legs.as_ref().ok_or("draw the legs first")?;
+        l.body_radius = self.fits_m / 2.0;
+        [l.holds_n, l.side_n] = l.strength(self.wall_m, strength, stiff);
+        let (n, length, [a, b]) = (f64::from(l.count), l.length(), l.tubes());
+        let area = crate::legs::tube(l.tube_m, self.wall_m).0;
+        // The cartridge is a tube like the others, long enough to fold up by its stroke. The plate is three walls thick.
+        let tubes = n * area * (2.0 * a + b + 1.4 * l.stroke_m);
+        let plates = n * PI / 4.0 * l.pad_m * l.pad_m * 3.0 * self.wall_m;
+        // Folded, everything stands up along the body with the feet on top.
+        let at = |up: f64, out: f64| if l.folds { up } else { out };
+        let made = [
+            ("leg tubes", tubes, at(length / 2.0, (l.brace_m / 2.0 - l.drop_m) / 2.0)),
+            ("foot plates", plates, at(length, -l.drop_m)),
+        ];
+        let volume = tubes + plates;
+        let balance = made.iter().map(|m| m.1 * m.2).sum::<f64>() / volume;
+        let one = crate::math::vec3(0.0, SHOWN_SPEED, 0.0);
+        let work = n * l.gives_n() * l.stroke_m;
+        let facts = Facts {
+            weight_kg: volume * density,
+            balance_m: balance,
+            material_m3: volume,
+            area_m2: n * l.tube_m * (2.0 * a + b),
+            drag_n: -l.air(AIR, one, crate::math::Vec3::ZERO, 0.0).0.y,
+            foot_n: Some(l.holds_n),
+            // The feet also carry its weight while they give way.
+            soft_kg: Some(work / (4.5 + 9.81 * l.stroke_m)),
+            ..Facts::default()
+        };
+        let part = json!({
+            "id": self.id, "display": self.name.trim(), "family": "Your own parts", "category": "legs",
+            "length_m": tidy(length), "diameter_m": tidy(self.fits_m), "fits": tidy(self.fits_m),
+            "model": format!("own/{}", self.id), "provenance": "Made by you. Weights are volume times density.",
+            "made_of": made.map(|(what, m3, at)| json!({ "what": what, "material": self.material, "volume_m3": m3, "at_m": at })),
+            "attach_nodes": [{ "id": "surface", "position_m": [self.fits_m / 2.0, 0, 0], "direction": [-1, 0, 0], "size_m": 0 }],
+            "legs": l,
+        });
+        Ok(Made { part, facts, scale: 1.0 })
     }
 
     fn make_fins(&self, density: f64, stiff: f64) -> Result<Made, String> {

@@ -502,6 +502,18 @@
    "bounds_max": [0.6785, 0.5585, 0.35]
   },
   {
+   "path": "models/interior/engine_jasper.glb",
+   "kind": "model",
+   "bytes": 7656,
+   "sha256": "525efc493ade4c47547917c654c278f3dbd2c6a2868b55a636680451cd407ad9",
+   "triangles": 336,
+   "nodes": [
+    "feed lines"
+   ],
+   "bounds_min": [-0.38, 0.0238, -0.03],
+   "bounds_max": [0.38, 0.5, 0.03]
+  },
+  {
    "path": "models/interior/engine_liquid.glb",
    "kind": "model",
    "bytes": 7384,
@@ -1263,6 +1275,18 @@
    "bounds_max": [0.1542, 1.4, 0.1542]
   },
   {
+   "path": "models/parts/engine_jasper.glb",
+   "kind": "model",
+   "bytes": 120792,
+   "sha256": "bf6bb3f366e9f9e1793eaee0e85c2409095aa95b4d7a267a417c111a66c18b13",
+   "triangles": 4712,
+   "nodes": [
+    "engine_jasper"
+   ],
+   "bounds_min": [-1.6064, -0.95, -1.6064],
+   "bounds_max": [1.6064, 0.5, 1.6064]
+  },
+  {
    "path": "models/parts/engine_liquid.glb",
    "kind": "model",
    "bytes": 121800,
@@ -1916,14 +1940,14 @@
   {
    "path": "parts/catalogue.json",
    "kind": "data",
-   "bytes": 111868,
-   "sha256": "6c9e9334bea9b2ce4ad4edba8a69ec6db08a99a45353ad58b079e2f3b38cc334"
+   "bytes": 114387,
+   "sha256": "e557281b0460e264034fd72d17055029242a5b2d1191b2f8c7f286e2a9e2bc86"
   },
   {
    "path": "propulsion/engines.json",
    "kind": "data",
-   "bytes": 11480,
-   "sha256": "c6e75119003317c4b925da1e200b4afdd49fd2bda596c58b09a98b0376520a84"
+   "bytes": 12078,
+   "sha256": "dfdde9a52da0794732e4d3a82e53bafe4e1495eb7a7cee2734fcff98ad63c4c8"
   },
   {
    "path": "propulsion/propellants.json",

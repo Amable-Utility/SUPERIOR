@@ -47,7 +47,7 @@ pub(super) struct Since {
 pub(super) struct Orders {
     rules: Rules,
     since: Since,
-    hold_speed: Option<f64>,
+    pub(super) hold_speed: Option<f64>,
     /// Spin wanted, rad/s, and how long each set of thrusters has pushed.
     spin: Option<f64>,
     pushed_s: Vec<f64>,
@@ -143,6 +143,8 @@ impl World {
                 Act::Stage => self.obey(Command::Stage),
                 Act::DeployParachute => self.obey(Command::DeployParachute),
                 Act::Spin { deg_s } => self.orders.spin = Some(deg_s.to_radians()),
+                Act::Land => self.obey(Command::Land),
+                Act::Legs => self.obey(Command::Legs),
                 Act::End => self.orders.ended = true,
             }
         }

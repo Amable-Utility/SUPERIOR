@@ -24,6 +24,7 @@ pub mod fold;
 pub mod guidance;
 pub mod joints;
 pub mod land;
+pub mod legs;
 pub mod maker;
 pub mod math;
 pub mod moon;

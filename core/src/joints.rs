@@ -2,6 +2,7 @@
 //! with: their volume and length give the metal in a cut through them, and its strength gives the rest.
 
 use crate::breakup::{Contact, Joint, Piece, Rig, Strength};
+use crate::legs::Legs;
 use crate::math::{Vec3, vec3};
 use crate::rocket::{Fins, Lump, Rocket};
 use core::f64::consts::PI;
@@ -96,6 +97,8 @@ pub struct Section {
     pub tower: bool,
     /// The section these fins stand on.
     pub fins: Option<(Fins, usize)>,
+    /// Legs, and the section they stand on.
+    pub legs: Option<(Legs, usize)>,
 }
 
 /// A joint of a build, for the builder screen.
@@ -137,7 +140,7 @@ impl Rocket {
         let (mut rig, mut from) = (Rig::default(), vec![]);
         let height = |station: f64| self.length - station;
         // The stack from nose to tail, then what stands on its sides.
-        for (i, c) in self.sections.iter().enumerate().filter(|(_, c)| c.fins.is_none() && here(c)) {
+        for (i, c) in self.sections.iter().enumerate().filter(|(_, c)| !c.surface && here(c)) {
             let stage = &self.stages[c.stage];
             let share = if stage.propellant() > 0.0 { left[c.stage] / stage.propellant() } else { 0.0 };
             let holds = |x: f64| x >= c.front && x < c.front + c.length;
@@ -190,6 +193,20 @@ impl Rocket {
                 rig.pieces.push(piece);
                 rig.joints.push(joint);
                 from.push((i, k));
+            }
+        }
+        for (i, c) in self.sections.iter().enumerate().filter(|(_, c)| here(c)) {
+            let Some((legs, on)) = &c.legs else { continue };
+            let Some(host) = from.iter().position(|x| x.0 == *on) else { continue };
+            let out = self.stages[c.stage].legs.iter().any(|l| l.out && l.bottom == legs.bottom);
+            for k in 0..legs.count {
+                let mass = c.lump.mass / f64::from(legs.count);
+                let (piece, mut joint) = Legs { out, ..*legs }.piece(k, mass, self.length, SOIL);
+                (joint.parent, joint.child) = (host, from.len());
+                joint.name = format!("{} {} to {}", c.name, k + 1, self.sections[*on].name);
+                rig.pieces.push(piece);
+                rig.joints.push(joint);
+                from.push((i, k as usize));
             }
         }
         RocketRig { rig, from }

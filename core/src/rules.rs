@@ -51,6 +51,10 @@ pub enum Act {
     Spin {
         deg_s: f64,
     },
+    /// Down on the engine, by itself.
+    Land,
+    /// Swing the landing legs out.
+    Legs,
     /// The flight is over, wherever it is.
     End,
 }

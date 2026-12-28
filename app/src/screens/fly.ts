@@ -78,8 +78,9 @@ export function flyScreen(app: App, root: HTMLElement) {
   const pause = iconButton('pause', 'Pause', () => setPause(!paused));
   const mute = iconButton('sound', 'Sound off', () => { sound.on = ambience.on = !sound.on; hear(0, false); mute.replaceChildren(icon(sound.on ? 'sound' : 'mute') as unknown as Node); mute.setAttribute('aria-label', sound.on ? 'Sound off' : 'Sound on'); mute.title = sound.on ? 'Sound off' : 'Sound on'; });
   const go = h('button', { type: 'button', class: 'primary', onclick: () => launch() }, 'Launch');
-  const act = (label: string, type: 'stage' | 'shutdown' | 'deploy_parachute' | 'ignite', done: string) => h('button', { type: 'button', onclick: () => { if (state === 'fly') void core.command('live', { type }).then(() => app.say(done)); } }, label);
-  const hands = h('details', { class: 'hands' }, h('summary', {}, 'Take over by hand'), h('div', {}, act('Drop this stage', 'stage', 'Stage dropped.'), act('Stop engine', 'shutdown', 'Engine told to stop. Solid motors cannot stop.'), act('Relight engine', 'ignite', 'Engine told to light.'), act('Open parachute', 'deploy_parachute', 'Parachute told to open.')));
+  const act = (label: string, type: 'stage' | 'shutdown' | 'deploy_parachute' | 'ignite' | 'land' | 'legs', done: string) => h('button', { type: 'button', onclick: () => { if (state === 'fly') void core.command('live', { type }).then(() => app.say(done)); } }, label);
+  const legs = act('Legs out', 'legs', 'Legs told to swing out.');
+  const hands = h('details', { class: 'hands' }, h('summary', {}, 'Take over by hand'), h('div', {}, act('Drop this stage', 'stage', 'Stage dropped.'), act('Stop engine', 'shutdown', 'Engine told to stop. Solid motors cannot stop.'), act('Relight engine', 'ignite', 'Engine told to light.'), act('Open parachute', 'deploy_parachute', 'Parachute told to open.'), act('Land on the engine', 'land', 'It tries to land by itself.'), legs));
   const crash = h('input', { type: 'checkbox', id: 'crash-test', onchange: () => void ready() }), crashRow = h('label', { class: 'check', for: 'crash-test' }, crash, 'Crash test: parachutes stay packed');
   const seek = h('input', { type: 'range', id: 'replay', min: 0, max: 1, step: 0.1, value: 0, 'aria-label': 'Replay: time in the flight', oninput: () => { shown = Number(seek.value); setPause(true); view.fire.clear(); view.redraw(); } });
   const seekRow = h('label', { class: 'seek', for: 'replay' }, 'Replay', seek);
@@ -89,7 +90,7 @@ export function flyScreen(app: App, root: HTMLElement) {
   cams.set('chase'); speeds.set(1);
 
   const setPause = (p: boolean) => { paused = p; pause.replaceChildren(icon(p ? 'play' : 'pause') as unknown as Node); pause.setAttribute('aria-label', p ? 'Go on' : 'Pause'); pause.title = p ? 'Go on' : 'Pause'; };
-  const show = () => { root.dataset.state = state; go.hidden = state !== 'wait'; pause.hidden = speeds.el.hidden = state === 'wait' || state === 'count'; hands.hidden = state !== 'fly'; roam.hidden = !roaming || state !== 'fly'; map.el.hidden = roam.hidden || mapButton.getAttribute('aria-pressed') !== 'true'; mini.hidden = !roam.hidden; for (const b of [...speeds.el.children].slice(5)) (b as HTMLElement).hidden = !roaming; crashRow.hidden = state !== 'wait' || !store.facts?.layout.parts.some(p => p.part.recovery?.length); seekRow.hidden = state !== 'done'; card.hidden = state !== 'done'; read.hidden = state === 'done'; };
+  const show = () => { root.dataset.state = state; go.hidden = state !== 'wait'; pause.hidden = speeds.el.hidden = state === 'wait' || state === 'count'; hands.hidden = state !== 'fly'; legs.hidden = !store.facts?.layout.parts.some(p => p.part.legs?.folds); roam.hidden = !roaming || state !== 'fly'; map.el.hidden = roam.hidden || mapButton.getAttribute('aria-pressed') !== 'true'; mini.hidden = !roam.hidden; for (const b of [...speeds.el.children].slice(5)) (b as HTMLElement).hidden = !roaming; crashRow.hidden = state !== 'wait' || !store.facts?.layout.parts.some(p => p.part.recovery?.length); seekRow.hidden = state !== 'done'; card.hidden = state !== 'done'; read.hidden = state === 'done'; };
 
   async function ready() {
     const mine = ++visit;

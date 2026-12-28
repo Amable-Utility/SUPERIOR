@@ -506,7 +506,7 @@ INSIDE = {
     "engine_flint": lantern_tail, "boreas_tank_fuel": boreas_hydrogen, "boreas_tank_oxidizer": boreas_oxygen, "boreas_intertank": boreas_between,
     "engine_glacier_cluster": glacier_bay, "booster_onyx": solid_booster, "tandem_tank_fuel": tandem_hydrogen,
     "tandem_tank_oxidizer": lambda: shared_ox_tank("tandem_ox", 0.03), "engine_quartz": quartz_bay,
-    "tank_storable": storable_tanks, "engine_topaz": small_mount, "engine_opal": small_mount, "engine_halo": ion_bay, "stage_garnet": garnet,
+    "tank_storable": storable_tanks, "engine_topaz": small_mount, "engine_jasper": small_mount, "engine_opal": small_mount, "engine_halo": ion_bay, "stage_garnet": garnet,
 }
 HOLLOW = {"interstage_meridian2": hollow(6, 0.2), "interstage_meridian3": hollow(6, 0.16), "adapter_meridian": hollow(7, 0.09)}
 

@@ -56,6 +56,7 @@ def engines():
         liquid("amber", "Amber", "storable", 98e3, 315, None, 1.15, 7.0, restarts=40),
         liquid("opal", "Opal", "storable", 30e3, 314, None, 0.55, 6.0, restarts=80),
         liquid("topaz", "Topaz", "storable", 52e3, 309, None, 0.78, 6.0, (0.12, 1.0), 12),
+        liquid("jasper", "Jasper", "storable", 80e3, 285, 80e3 * 250 / 285, 0.176, 8.0, (0.2, 1.0), 8),
         onyx,
         {"id": "halo", "type": "electric", "display": "Halo ion engine", "propellant": "xenon",
          "provenance": ENGINE, "thrust_vacuum_N": 0.110, "isp_s": 3000, "input_power_w": 2650,
@@ -76,6 +77,7 @@ SHAPES = {
     "amber": (0.8e6, 0.150, 1.15, 2.6, {"hot": "titanium", "bell": "niobium", "pump": False}, 300),
     "opal": (0.9e6, 0.078, 0.55, 1.25, {"hot": "stainless_304", "bell": "niobium", "pump": False}, 122),
     "topaz": (0.75e6, 0.108, 0.78, 1.9, {"hot": "titanium", "bell": "niobium", "pump": False}, 190),
+    "jasper": (6.0e6, 0.050, 0.176, 0.62, {"hot": "stainless_304", "bell": "stainless_304"}, 95),
 }
 LIQUIDS = {"lox_kerosene": ("liquid_oxygen", "kerosene"), "lox_hydrogen": ("liquid_oxygen", "liquid_hydrogen"),
            "lox_alcohol": ("liquid_oxygen", "alcohol"), "storable": ("nitrogen_tetroxide", "hydrazine_fuel")}
@@ -560,6 +562,7 @@ def add(part, save_model):
       tanks=[{"holds": "oxidizer", "material": "nitrogen_tetroxide", "volume_m3": round(store * FILL, 4), "base_m": 0.2, "length_m": 1.2, "radius_m": 1.2},
              {"holds": "fuel", "material": "hydrazine_fuel", "volume_m3": round(store * FILL, 4), "base_m": 0.2, "length_m": 1.2, "radius_m": 1.2}])
     for eid, pid, name, throat, exit_r, length in (("topaz", "engine_topaz", "Topaz lander engine", .108, .78, 2.2),
+                                                   ("jasper", "engine_jasper", "Jasper landing engine", .050, .176, 0.95),
                                                    ("opal", "engine_opal", "Opal orbital engine", .078, .55, 1.85)):
         b = Bill(0.5)
         b.structure("mount", "aluminum_7075", r, r, 0.5, 12000, 5).cone("thrust cone", "aluminum_7075", r * .9, .25, .5, 1.5e-3)

@@ -354,6 +354,25 @@
    "restarts": 12
   },
   {
+   "id": "jasper",
+   "type": "liquid",
+   "display": "Jasper",
+   "propellant": "storable",
+   "provenance": "SUPERIOR's own design; performance inside the range of real engines that burn the same kind of propellant",
+   "thrust_vacuum_N": 80000.0,
+   "isp_vacuum_s": 285,
+   "mass_flow_kg_s": 28.62361,
+   "exhaust_velocity_m_s": 2794.8953,
+   "exit_pressure_pa": 0.0,
+   "exit_area_m2": 0.09696,
+   "efficiency": 1.0,
+   "thrust_model": "F = efficiency * (mdot * ve + pe * Ae) - pa * Ae",
+   "residual_fraction": 0.005,
+   "gimbal_deg": 8.0,
+   "throttle": [0.2, 1.0],
+   "restarts": 8
+  },
+  {
    "id": "onyx",
    "type": "solid",
    "display": "Onyx solid booster",

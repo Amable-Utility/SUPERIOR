@@ -1,6 +1,7 @@
 // Goals to fly for, from a first soft landing to the Moon. Any rocket may be used: only what the flight did counts.
 import type { Design, FlightEvent, Look, Program } from './contract.ts';
 import { fromPreset } from './store.ts';
+import { fresh } from './screens/make.ts';
 
 /** What a flight came to. */
 export interface Outcome {
@@ -10,7 +11,7 @@ export interface Outcome {
   felt_g: number;
   orbit: { low_m: number; high_m: number } | null;
   /** Touchdown on Earth. */
-  landed: { speed_m_s: number; away_m: number; whole: boolean } | null;
+  landed: { speed_m_s: number; away_m: number; whole: boolean; /** Upright, without a parachute. */ stands: boolean } | null;
   /** Been in a closed path round the Moon that clears its ground. */
   round_moon: boolean;
   moon_m_s: number | null;
@@ -22,6 +23,11 @@ const lander = (): Design => ({
   ...fromPreset('meridian'), name: 'Moon lander', limit_g: null, build: { loose: true, stages: [{ stack: ['capsule_lantern', 'tank_storable', 'engine_topaz'], surface: [] }] },
   program: program({ start: { at: 'moon_orbit', height_m: 50_000 } }),
 });
+const hopper = (): Design => ({
+  ...fromPreset('meridian'), name: 'Hopper', limit_g: null, own: [{ ...fresh('legs', 3.2, 'own_hopperlegs'), name: 'Hopper legs' }],
+  build: { loose: true, stages: [{ stack: ['capsule_lantern', 'tank_storable', 'engine_jasper'], surface: [{ part: 'own_hopperlegs', on: 1, offset_y_m: 0.05 }] }] },
+  program: program({ rules: [{ when: [{ what: 'height_m', above: true, value: 500 }], act: { type: 'land' } }] }),
+});
 const soft = (o: Outcome, m_s: number) => !!o.landed && o.landed.whole && o.landed.speed_m_s <= m_s, pad = (o: Outcome) => o.start === 'pad';
 
 export const missions: Mission[] = [
@@ -31,18 +37,21 @@ export const missions: Mission[] = [
   { id: 'air', name: 'From an aircraft', text: 'Let go of a rocket in the air and climb above 20 km.', help: 'On the Path screen, choose where it starts from.', design: () => ({ ...fromPreset('first_flight'), name: 'Air launch', rail_elevation_deg: 86, program: program({ start: { at: 'air', height_m: 12_000, speed_m_s: 230 } }) }), done: o => o.start === 'air' && o.top_m > 20_000 },
   { id: 'space', name: 'Edge of space', text: 'Climb above 100 km from the ground.', help: 'Space Shot is made for this.', design: () => fromPreset('space_shot'), done: o => pad(o) && o.top_m > 100_000 },
   { id: 'crew', name: 'A crew in space', text: 'Take someone above 100 km and bring them down in one piece, at 12 m/s or slower.', help: 'Lantern carries one person.', design: () => fromPreset('lantern'), done: o => pad(o) && o.crew > 0 && o.top_m > 100_000 && soft(o, 12) },
+  { id: 'hop', name: 'Hop', text: 'Climb above 500 m and stand on the ground again, on the engine alone, at 3 m/s or slower.', help: 'Hopper has a control rule for it. The engine has to swivel, and push with less than the rocket weighs.', design: hopper, done: o => pad(o) && o.top_m > 500 && !!o.landed?.stands && soft(o, 3) },
   { id: 'orbit', name: 'Into orbit', text: 'Reach an orbit that stays above 150 km.', help: 'Tandem gets two people there.', design: () => fromPreset('tandem'), done: o => pad(o) && !!o.orbit && o.orbit.low_m >= 150_000 },
   { id: 'lander', name: 'Moon landing', text: 'From an orbit round the Moon, touch down at 4 m/s or slower.', help: 'Press Land here, or try it by hand.', design: lander, done: o => o.moon_m_s !== null && o.moon_m_s <= 4 },
   { id: 'round_moon', name: 'Round the Moon', text: 'Leave from Earth and enter an orbit round the Moon.', help: 'With Meridian: set the heading to the Moon on the Path screen. In orbit, choose Fly on, then To the Moon. When close, Stay at the Moon.', design: () => fromPreset('meridian'), done: o => pad(o) && o.round_moon },
   { id: 'all_the_way', name: 'All the way', text: 'Leave from Earth and touch down on the Moon at 4 m/s or slower.', help: 'You need a rocket with a lander on top that still has propellant at the Moon.', design: () => fromPreset('meridian'), done: o => pad(o) && o.moon_m_s !== null && o.moon_m_s <= 4 },
 ];
 
+const upright = (q: Look['bodies'][0]['attitude_scene']) => 1 - 2 * (q.x * q.x + q.z * q.z) > 0.95;
+
 export function outcome(d: Design, crew: number, looks: Look[], events: FlightEvent[], away_m: number): Outcome {
   const last = looks.at(-1)!, start = d.program?.start?.at ?? 'pad', orbit = events.find(e => e.type === 'orbit'), down = events.find(e => e.type === 'touchdown' && !e.body), moon = events.find(e => e.type === 'moon_landing' && !e.body);
   return {
     start, crew, top_m: last.summary.apogee_m, felt_g: last.summary.max_felt_acceleration_m_s2 / 9.80665,
     orbit: orbit?.type === 'orbit' ? { low_m: orbit.low_m, high_m: orbit.high_m } : null,
-    landed: down?.type === 'touchdown' ? { speed_m_s: down.speed_m_s, away_m, whole: !events.some(e => e.type === 'broke' && !e.body) && !last.bodies[0]!.landing?.joints.some(j => j.broke) } : null,
+    landed: down?.type === 'touchdown' ? { speed_m_s: down.speed_m_s, away_m, whole: !events.some(e => e.type === 'broke' && !e.body) && !last.bodies[0]!.landing?.joints.some(j => j.broke), stands: last.bodies[0]!.parachute === null && upright(last.bodies[0]!.attitude_scene) } : null,
     round_moon: looks.some(l => { const o = l.bodies[0]!.telemetry?.moon?.orbit_m; return !!o && o[0] > 0 && o[1] > 0; }),
     moon_m_s: moon?.type === 'moon_landing' ? moon.speed_m_s : null,
   };

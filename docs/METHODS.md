@@ -94,3 +94,19 @@ Hard ground, water, buildings and trees do not count as such yet: everything lan
 
 ## Limits we know of
 See "Known errors" in `TRACKING.md`. Drag near and above the speed of sound can be 10 to 35 % off.
+
+## Landing on the engine, on Earth
+
+The speed to come down at follows from the height left: v = 0.8 m/s + sqrt(2 a h), where a is 55% of the push to spare over the weight. It is also held
+low enough that the swivelling engine can keep the rocket tail first against its fins. The push asked for is the weight, plus a, plus 1.5 times the
+error in speed; sideways speed is taken away by leaning. Below 1.8 m/s for the last drop, the engine stops. The engine cannot stop and light
+again on the way: with it off, nothing would hold the rocket tail first.
+
+## Landing legs
+
+Each leg is two lower tubes side by side and a brace above, meeting at the foot. Statics of that triangle give the load a foot stands from below: the
+brace bows out at Euler's load, pi^2 E I / b^2, or the metal gives in. Under the foot a cartridge gives way first, at 80% of what the tubes
+stand while the foot also slides (friction 0.7). "Catches at 3 m/s" is the rocket whose energy, and weight on the way, all cartridges
+together can take. In the air every tube feels the flow across it, with a drag coefficient of 1.1. Left out: the balance point does not move
+when legs swing out, the ground is level, and legs do not touch the launch pad.
+

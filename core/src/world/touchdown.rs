@@ -42,6 +42,9 @@ struct Over {
 impl World {
     /// The player asks for a landing. Only near the Moon, and with an engine that can be stopped.
     pub(super) fn begin_landing(&mut self) {
+        if self.over_moon(0).is_none_or(|o| o.r.norm() > REACH) {
+            return self.begin_home();
+        }
         let b = &self.bodies[0];
         let e = &self.rocket.stages[b.stages.end - 1].engine;
         let usable = !matches!(e.kind, Kind::Solid { .. } | Kind::None);
@@ -49,6 +52,7 @@ impl World {
             return;
         };
         self.boost_left = None;
+        self.legs_out();
         self.descent = Some(if lowest(&o) < 0.0 { Descent::Fall } else { Descent::Lower });
     }
 
@@ -73,7 +77,12 @@ impl World {
             let p = b.state.position + b.state.attitude.rotate(vec3(0.0, m.station - station, 0.0));
             (p - centre).norm() - RADIUS
         });
-        Some(high[0].min(high[1]))
+        let feet = rocket.stages[b.stages.clone()].iter().flat_map(|s| &s.legs).flat_map(|l| l.feet());
+        let low = feet.map(|(out, station)| {
+            let arm = out + vec3(0.0, m.station - station, 0.0);
+            (b.state.position + b.state.attitude.rotate(arm) - centre).norm() - RADIUS
+        });
+        Some(low.fold(high[0].min(high[1]), f64::min))
     }
 
     /// Against the way it moves, and upright for the last metres.
@@ -119,7 +128,9 @@ impl World {
         let engines = f64::from(b.engines);
         let push = e.thrust(b.burn_time.max(5.0), level, 0.0) * engines / m.mass;
         let burns = e.flow(level) * engines / m.mass;
-        let below = self.rocket.stages[b.stages.end - 1].back - m.station;
+        let feet = self.rocket.stages[b.stages.clone()].iter().flat_map(|s| &s.legs).flat_map(|l| l.feet());
+        let back = feet.map(|f| f.1).fold(self.rocket.stages[b.stages.end - 1].back, f64::max);
+        let below = back - m.station;
         let (mut s, mut t) = (*o, 0.0);
         for _ in 0..4000 {
             if s.v.dot(s.r) >= 0.0 || s.v.norm() < 0.3 {

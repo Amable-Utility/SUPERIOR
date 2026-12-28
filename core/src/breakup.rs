@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 const G: Vec3 = vec3(0.0, -9.80665, 0.0);
 /// Rubbing against soil, grass or bark.
-const GRIP: f64 = 0.7;
+pub const GRIP: f64 = 0.7;
 /// Push needed to keep something rolling, as a share of its weight: wheels on loose ground take 0.05 to 0.3.
 const ROLLS: f64 = 0.1;
 /// What very stiff clay carries before it gives way, Pa: 2 + pi times its strength of 200 kPa (Prandtl).

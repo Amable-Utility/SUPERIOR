@@ -2,6 +2,7 @@
 //! Stations run from the nose tip towards the tail, as in the asset files.
 
 use crate::joints::{JointReport, Section, Strengths, Wall, is_wall};
+use crate::legs::Legs;
 use crate::maker::{Made, Materials, Preset, Sketch};
 use crate::math::interp;
 use crate::propulsion::{Class, Engine, EngineFile, Kind};
@@ -169,6 +170,7 @@ pub struct Stage {
     pub dry: Vec<Lump>,
     pub loads: Vec<Load>,
     pub fins: Vec<Fins>,
+    pub legs: Vec<Legs>,
     pub front: f64,
     pub back: f64,
     /// Widest body radius of this stage.
@@ -993,10 +995,10 @@ impl Catalog {
                 let p = part(&s.part);
                 match host {
                     None => errors.push(format!("{} is attached to a part that does not exist", p.id)),
-                    Some(h) if s.offset_y_m < 0.0 || s.offset_y_m + p.length_m > h.length_m + 1e-9 => {
+                    Some(h) if s.offset_y_m < 0.0 || s.offset_y_m + p.foot() > h.length_m + 1e-9 => {
                         errors.push(format!("{} hangs off {}", p.id, h.id));
                     }
-                    Some(_) if p.fins.is_none() => {
+                    Some(_) if p.fins.is_none() && p.legs.is_none() => {
                         errors.push(format!("{} cannot be attached to a side", p.id));
                     }
                     Some(h) if !build.loose && p.fits.unwrap_or(p.diameter_m) != h.diameter_m => {
@@ -1044,6 +1046,7 @@ impl Catalog {
         for (si, bs) in build.stages.iter().enumerate() {
             let first = sections.len();
             let (mut dry, mut loads, mut fins, mut fronts) = (vec![], vec![], vec![], vec![]);
+            let mut feet = vec![];
             let front = station;
             let mut engine = Engine::none();
             for id in &bs.stack {
@@ -1096,6 +1099,7 @@ impl Catalog {
                     wall: self.wall(p, length),
                     tower: p.category == "escape",
                     fins: None,
+                    legs: None,
                 });
                 if p.category == "escape" {
                     escape_tower = Some(lump);
@@ -1171,7 +1175,33 @@ impl Catalog {
                 let (mass, _) = self.put_in(p, weight(s.set, p), &mut volume);
                 let on = usize::try_from(s.on).map_err(|e| e.to_string())?;
                 let host = part(&bs.stack[on])?;
-                let mut f = p.fins.ok_or("only fins can be attached to a side")?;
+                if let Some(shape) = p.legs {
+                    let legs = Legs {
+                        body_radius: host.diameter_m / 2.0,
+                        bottom: fronts[on] + host.length_m - s.offset_y_m,
+                        out: !shape.folds,
+                        ..shape
+                    };
+                    let lump = legs.lump(mass, s.set.balance_m.unwrap_or(self.weigh_part(p).1));
+                    sections.push(Section {
+                        stage: si,
+                        index,
+                        surface: true,
+                        name: p.display.clone(),
+                        front: legs.bottom - p.length_m,
+                        length: p.length_m,
+                        radius: legs.body_radius,
+                        lump,
+                        wall: Wall::default(),
+                        tower: false,
+                        fins: None,
+                        legs: Some((legs, first + on)),
+                    });
+                    dry.push(lump);
+                    feet.push(legs);
+                    continue;
+                }
+                let mut f = p.fins.ok_or("only fins and legs can be attached to a side")?;
                 f.leading_edge = fronts[on] + host.length_m - s.offset_y_m - p.length_m;
                 if f.body_radius == 0.0 {
                     f.body_radius = p.diameter_m / 2.0;
@@ -1199,6 +1229,7 @@ impl Catalog {
                     wall: self.wall(p, p.length_m),
                     tower: false,
                     fins: Some((f, first + on)),
+                    legs: None,
                 });
                 dry.push(lump);
                 fins.push(f);
@@ -1212,7 +1243,7 @@ impl Catalog {
             if let Some(cd) = bs.set_stage.cd {
                 set_drag.push((front, station, cd * PI * widest * widest));
             }
-            stages.push(Stage { engine, dry, loads, fins, front, back: station, radius: widest });
+            stages.push(Stage { engine, dry, loads, fins, legs: feet, front, back: station, radius: widest });
         }
         let (parachute_station, parachutes) = recovery.unwrap_or_default();
         let radius = stages.iter().map(|s| s.radius).fold(0.0, f64::max);
@@ -1358,6 +1389,7 @@ impl Catalog {
                 dry,
                 loads,
                 fins: vec![fins],
+                legs: vec![],
                 front: 0.0,
                 back: v.length_m,
                 radius,
@@ -1456,6 +1488,7 @@ struct Part {
     #[serde(default = "one")]
     count: u32,
     fins: Option<Fins>,
+    legs: Option<Legs>,
     /// Body diameter these fins are made for, if not their own.
     fits: Option<f64>,
     #[serde(default)]
@@ -1464,6 +1497,13 @@ struct Part {
     clear_m: Option<[f64; 2]>,
     #[serde(default)]
     recovery: Vec<Parachute>,
+}
+
+impl Part {
+    /// How much of a body's length it is fixed to. Folded legs may reach further up.
+    fn foot(&self) -> f64 {
+        self.legs.map_or(self.length_m, |l| l.brace_m)
+    }
 }
 
 /// One entry of a part's bill of materials.

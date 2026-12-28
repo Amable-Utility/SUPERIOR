@@ -163,7 +163,7 @@ The 436 km between plan and flight come from the plan: it flies the rocket as a 
 8. The Moon is a smooth ball for landings, its far side is a mirror picture of the near side, and small craters are made up.
 
 ## To do
-Landing on the engine on Earth, landing legs, choice of time step, better search for steered rockets, thrust by height for imported motors, helicopter and gliding recovery, water landings, folding in the air, collisions with buildings and cliffs.
+Landing a dropped booster on its engine (only the part with the nose can do it now), legs on side boosters, folded legs moving the balance point, choice of time step, better search for steered rockets, thrust by height for imported motors, helicopter and gliding recovery, water landings, folding in the air, collisions with buildings and cliffs.
 
 ## Log
 - **2026-12-27** Assets, atmosphere, flight core, part kit, path planning, interiors, weights, playable app, drone, joints that break,
@@ -183,3 +183,8 @@ Landing on the engine on Earth, landing legs, choice of time step, better search
 - **2026-12-28** Crashes by force direction: walls fold where the force vectors of the blows meet. Fixes to the world on the way: fins square to
   the wind have drag, soil pushes back harder the faster it is hit, rolling parts slow down, loose parts hit each other. Buried parts leave
   a pit. Calisto still reaches 3,308.6 m, as before.
+- **2026-12-28** Landing on the engine on Earth, and landing legs as a part kind to make. The engine burns all the way down: it has to swivel and to
+  push with less than the rocket weighs. New engine Jasper for it. The mission "Hop" is proven in `app/test`; ten landings between 60 m and
+  3 km up, with and without legs and wind, touch down at 1.8 m/s and upright (`core/tests/home.rs`). First tries as they came: 5.4 m/s, because the
+  plan for braking left out the push that braking itself takes; then legs that broke because they were too weak for the rocket, as the
+  part maker's own number had said.

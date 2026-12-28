@@ -253,7 +253,7 @@ test('a design with a part that cannot be is opened without it', async () => {
 
 test('every first shape of a part is one the core accepts, small and large', async () => {
   const { fresh } = await vite.ssrLoadModule('/src/screens/make.ts') as typeof import('../src/screens/make.ts');
-  for (const wide of [0.1, 0.3048, 1, 3.7, 10.06]) for (const k of ['nose', 'tube', 'tank', 'engine', 'recovery', 'fins', 'wings', 'capsule', 'escape', 'avionics', 'payload', 'rcs'] as const) await core.sketch(fresh(k, wide, 'own_x')).catch(e => assert.fail(`${k} ${wide}: ${e.message}`));
+  for (const wide of [0.1, 0.3048, 1, 3.7, 10.06]) for (const k of ['nose', 'tube', 'tank', 'engine', 'recovery', 'fins', 'wings', 'legs', 'capsule', 'escape', 'avionics', 'payload', 'rcs'] as const) await core.sketch(fresh(k, wide, 'own_x')).catch(e => assert.fail(`${k} ${wide}: ${e.message}`));
 });
 
 test('values the player sets survive the list of parts, and change the rocket', async () => {
@@ -532,7 +532,7 @@ test('missions: the suggested rockets can do them, and not by standing still', a
     return outcome(s.design, s.facts.layout.parts.reduce((n, p) => n + (p.part.crew ?? 0), 0), looks, events, Math.abs(flight.place(l)[0]));
   };
   const lean = (deg: number, azimuth: number) => (d: import('../src/contract.ts').Design) => ({ ...d, rail_elevation_deg: deg, azimuth_deg: azimuth });
-  for (const [id, change] of [['up_down', null], ['air', null], ['space', null], ['crew', null], ['orbit', null], ['home', lean(85, 240)]] as const) {
+  for (const [id, change] of [['up_down', null], ['air', null], ['space', null], ['crew', null], ['orbit', null], ['home', lean(85, 240)], ['hop', null]] as const) {
     const m = missions.find(x => x.id === id)!, o = await fly((change ?? (d => d))(m.design()));
     assert.ok(m.done(o), `${id} ${JSON.stringify(o)}`);
   }

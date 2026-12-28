@@ -30,8 +30,9 @@ export function forSharing(d: Design): Design {
 }
 const isLine = (l: unknown) => Array.isArray(l) && l.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite));
 /** Only the outer form is looked at here. The flight core judges the rest. */
-const isSketch = (o: Sketch) => !!o && /^own_[a-z0-9]{1,30}$/.test(o.id) && typeof o.name === 'string' && ['nose', 'tube', 'tank', 'engine', 'recovery', 'fins', 'wings', 'capsule', 'escape', 'avionics', 'payload', 'rcs'].includes(o.kind)
+const isSketch = (o: Sketch) => !!o && /^own_[a-z0-9]{1,30}$/.test(o.id) && typeof o.name === 'string' && ['nose', 'tube', 'tank', 'engine', 'recovery', 'fins', 'wings', 'legs', 'capsule', 'escape', 'avionics', 'payload', 'rcs'].includes(o.kind)
   && isLine(o.outline_m)
+  && (o.kind !== 'legs' || !!o.legs && [o.legs.count, o.legs.reach_m, o.legs.drop_m, o.legs.brace_m, o.legs.tube_m, o.legs.pad_m, o.legs.stroke_m, o.fits_m].every(Number.isFinite))
   && (!o.chutes || Array.isArray(o.chutes) && o.chutes.length > 0 && o.chutes.length <= 6 && o.chutes.every(c => c && Number.isFinite(c.diameter_m) && Number.isFinite(c.cd) && (!c.strip_m || c.strip_m.length === 2 && c.strip_m.every(Number.isFinite))))
   && (!o.engine?.motor || typeof o.engine.motor.name === 'string' && Array.isArray(o.engine.motor.curve) && o.engine.motor.curve.length > 1 && isLine(o.engine.motor.curve));
 

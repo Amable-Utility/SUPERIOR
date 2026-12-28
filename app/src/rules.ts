@@ -10,7 +10,7 @@ export const watches: Record<Watch, { name: string; unit: string; times: number;
 type Kind = Act['type'];
 export const acts: Record<Kind, { name: string; unit?: string; times?: number; min?: number; max?: number; value?: number; key?: string }> = {
   throttle: { name: 'throttle to', unit: '%', times: 100, min: 0, max: 100, value: 0.6, key: 'level' }, hold_speed: { name: 'keep the speed at', unit: 'm/s', times: 1, min: 0, max: 12_000, value: 200, key: 'm_s' }, shutdown: { name: 'stop the engine' }, ignite: { name: 'light the engine' }, stage: { name: 'drop the stage' },
-  deploy_parachute: { name: 'open the next parachute' }, spin: { name: 'spin it at', unit: '° a second', times: 1, min: -720, max: 720, value: 0, key: 'deg_s' }, end: { name: 'end the flight' },
+  deploy_parachute: { name: 'open the next parachute' }, land: { name: 'land on the engine' }, legs: { name: 'swing the legs out' }, spin: { name: 'spin it at', unit: '° a second', times: 1, min: -720, max: 720, value: 0, key: 'deg_s' }, end: { name: 'end the flight' },
 };
 export const amount = (a: Act): number | null => { const k = acts[a.type].key; return k ? (a as unknown as Record<string, number>)[k]! : null; };
 export const makeAct = (type: Kind, value?: number): Act => { const a = acts[type]; return { type, ...(a.key && { [a.key]: value ?? a.value }) } as Act; };
@@ -21,6 +21,7 @@ export const examples: { name: string; hint: string; program: Partial<Program> }
   { name: 'Easy through the thick air', hint: 'Less thrust while the air pushes hardest', program: { rules: [{ when: [{ what: 'pressure_pa', above: true, value: 25_000 }], act: { type: 'throttle', level: 0.6 } }, { when: [{ what: 'pressure_pa', above: false, value: 15_000 }, { what: 'mach', above: true, value: 1.3 }], act: { type: 'throttle', level: 1 } }] } },
   { name: 'Coast before the next stage', hint: 'Drop the empty stage 5 seconds late', program: { stages_by_rule: true, rules: [{ when: [{ what: 'since_burnout_s', above: true, value: 5 }], act: { type: 'stage' } }] } },
   { name: 'Steady climb', hint: 'Keep 200 m/s with the throttle', program: { rules: [{ when: [{ what: 'speed_m_s', above: true, value: 200 }], act: { type: 'hold_speed', m_s: 200 } }] } },
+  { name: 'Hop and land', hint: 'Needs an engine that swivels and can push with less than the rocket weighs', program: { rules: [{ when: [{ what: 'height_m', above: true, value: 500 }], act: { type: 'land' } }] } },
   { name: 'Stop the spin', hint: 'Needs a part with thrusters', program: { rules: [{ when: [{ what: 'since_burnout_s', above: true, value: 1 }], act: { type: 'spin', deg_s: 0 } }] } },
 ];
 

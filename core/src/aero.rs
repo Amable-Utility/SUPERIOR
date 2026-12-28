@@ -266,6 +266,12 @@ fn own_load(r: &Rocket, stages: Range<usize>, cg: f64, air: &Air, through_air: V
         out.force.y -= push * sin(lean);
     }
 
+    for legs in r.stages[stages.clone()].iter().flat_map(|s| &s.legs) {
+        let (force, torque) = legs.air(air.density_kg_m3, through_air, spin, cg);
+        out.force += force;
+        out.torque += torque;
+    }
+
     let blunt = if stages.start == 0 { 0.0 } else { BLUNT_FRONT_CD };
     let cd = r.drag_coefficient(&stages, mach) + blunt;
     out.force.y -= half_rho * r.frontal_area(stages) * cd * speed * through_air.y;

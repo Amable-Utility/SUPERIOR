@@ -1,5 +1,6 @@
 // The look of parts the player makes: turned bodies, engine bells and flat fins, made from the sketch.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Part, Sketch } from '../contract.ts';
 
 const ROUND = 48;
@@ -35,6 +36,17 @@ function turned(pts: [number, number][]): THREE.BufferGeometry[] {
 /** [radius, height], from the tail up. */
 const rising = (p: Part): [number, number][] => [...p.outline_m!].reverse().map(([x, r]) => [r, p.length_m - x]);
 
+/** Landing legs between folded up (0) and standing out (1). */
+export function swing(root: THREE.Object3D, k: number) {
+  root.traverse(leg => {
+    if (leg.name !== 'leg') return;
+    const u = leg.userData as { r: number; reach: number; drop: number; brace: number; turn: number; wide: number }, a = (1 - k) * u.turn, [pivot, brace] = leg.children, r = u.r + u.wide * 0.4;
+    pivot!.position.set(r, 0, 0); pivot!.rotation.z = a;
+    const x = u.reach * Math.cos(a) + u.drop * Math.sin(a), y = u.reach * Math.sin(a) - u.drop * Math.cos(a) - u.brace, long = Math.hypot(x, y);
+    brace!.position.set(r + x / 2, u.brace + y / 2, 0); brace!.rotation.z = Math.atan2(y, x) + Math.PI / 2; brace!.scale.y = Math.max(long, 1e-3);
+  });
+}
+
 /** Corners of a fin, [from the front, outwards], front to back. For tubes, the outline of one from the side. */
 export function finPoints(s: Sketch): [number, number][] {
   const f = s.fins!, root = f.root_chord_m;
@@ -60,6 +72,20 @@ export function shapeOf(s: Sketch, p: Part): THREE.Group {
     const deep = r - Math.sqrt(Math.max(r * r - s.wall_m * s.wall_m / 4, 0)) + s.wall_m * 0.2;
     const plate = new THREE.Shape([new THREE.Vector2(r - deep, root), new THREE.Vector2(r - deep, 0), ...[...finPoints(s)].reverse().map(([x, y]) => new THREE.Vector2(r + y, root - x))]);
     for (let i = 0; i < count; i++) put(stand(new THREE.ExtrudeGeometry(plate, { depth: s.wall_m, bevelEnabled: false }).translate(0, 0, -s.wall_m / 2), i), outside(s));
+    return g;
+  }
+  if (s.legs) {
+    const l = s.legs, r = (s.fits_m ?? 1) / 2, apart = Math.min(0.3 * (l.reach_m + l.drop_m), 0.6 * r), step = Math.PI * 2 / l.count, m = outside(s);
+    const rod = (a: THREE.Vector3, b: THREE.Vector3, wide: number) => new THREE.CylinderGeometry(wide / 2, wide / 2, a.distanceTo(b), 14).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    const foot = new THREE.Vector3(l.reach_m, -l.drop_m, 0), t = Math.max(3 * s.wall_m, l.pad_m * 0.05), ankle = foot.clone().add(new THREE.Vector3(0, l.tube_m / 2 + t, 0));
+    // Everything below the hinge turns as one. The brace slides out by itself.
+    const low = mergeGeometries([...[-1, 1].map(k => rod(new THREE.Vector3(0, 0, k * apart), ankle, l.tube_m)), rod(new THREE.Vector3(0, 0, -apart), new THREE.Vector3(0, 0, apart), l.tube_m * 0.8), new THREE.CylinderGeometry(l.pad_m * 0.32, l.pad_m / 2, t * 2, 28).translate(foot.x, foot.y + t, 0), new THREE.SphereGeometry(l.tube_m * 0.62, 14, 10).translate(ankle.x, ankle.y, 0)]);
+    for (let i = 0; i < l.count; i++) {
+      const leg = new THREE.Group(), pivot = new THREE.Mesh(low, m), brace = new THREE.Mesh(new THREE.CylinderGeometry(l.tube_m * 0.42, l.tube_m / 2, 1, 14), m);
+      leg.name = 'leg'; leg.rotation.y = -(step / 2 + i * step); leg.userData = { r, reach: ankle.x, drop: -ankle.y, brace: l.brace_m, turn: Math.PI / 2 - Math.atan2(ankle.y, ankle.x), wide: l.tube_m };
+      leg.add(pivot, brace); g.add(leg);
+    }
+    swing(g, 1);
     return g;
   }
   const up = rising(p), low = up[0]!, high = up.at(-1)!;

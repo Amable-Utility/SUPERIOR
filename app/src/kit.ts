@@ -112,7 +112,9 @@ export function cleanSet(x: SetValues | undefined): SetValues {
 /** How high the bumps on a surface are, m, from table 4-1 in Barrowman 1967, but for ordinary paint. The first one is what we count with unless told otherwise. */
 export const finishes: [number, string][] = [[60e-6, 'Ordinary paint'], [0.5e-6, 'Polished'], [2e-6, 'Smooth sheet metal'], [5e-6, 'Best spray paint'], [20e-6, 'Factory paint'], [50e-6, 'Bare steel plate'], [150e-6, 'Dipped in zinc'], [200e-6, 'Bad paint job'], [500e-6, 'Raw wood']];
 
-export const isSurface = (p: Part) => p.category === 'fins' || p.category === 'wings';
+export const isSurface = (p: Part) => p.category === 'fins' || p.category === 'wings' || p.category === 'legs';
+/** How much of a body's length it is fixed to. Folded legs may reach further up. */
+export const footOf = (p: Part) => p.legs?.brace_m ?? p.length_m;
 
 const isFront = (p: Part) => ['nose', 'escape', 'capsule'].includes(p.category);
 
@@ -120,7 +122,7 @@ const isFront = (p: Part) => ['nose', 'escape', 'capsule'].includes(p.category);
 export function fitsAt(p: Part, items: Item[], at: number, loose = false): boolean {
   if (isSurface(p)) {
     const host = parts.get(items[at]?.part ?? '');
-    return !!host && (loose || (p.fits ?? p.diameter_m) === host.diameter_m) && p.length_m <= host.length_m;
+    return !!host && (loose || (p.fits ?? p.diameter_m) === host.diameter_m) && footOf(p) <= host.length_m;
   }
   const up = parts.get(items[at - 1]?.part ?? ''), down = parts.get(items[at]?.part ?? '');
   // A rocket that already has its front keeps it. Until then it can grow upwards too.
