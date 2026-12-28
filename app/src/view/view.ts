@@ -369,7 +369,7 @@ export class View {
       eye = add(eye, v(Math.sin(t * 1.1), Math.sin(t * 1.7 + 1), Math.sin(t * 1.3 + 2)), shake);
     }
     const lowest = Math.min(1.5, this.dist * 0.1 + 0.4);
-    if (atMoon) { const d = len(sub(eye, toMoon!)) - 1_737_400; if (d < lowest) eye = add(eye, over, lowest - d); }
+    if (atMoon) { const from = sub(eye, toMoon!), d = len(from) - 1_737_400 - this.space.ground(from); if (d < lowest) eye = add(eye, over, lowest - d); }
     const [e] = this.shoot(eye, target, camUp, up, centre, lowest, fov, near, groundY, m ? m.time_s : this.clock, toMoon);
     const o = this.origin; eye = add(o, e);
 
@@ -377,7 +377,7 @@ export class View {
     this.rocket.pose(m?.bodies ?? null, o);
     this.place.aloft(!!m && m.time_s >= 0.5);
     this.holes.set(m?.bodies ?? null, l ?? null, o);
-    const under = b?.landing?.ground; this.shadowed.visible = !!under;
+    const under = b?.landing?.ground; this.shadowed.visible = !!under && !atMoon;
     if (under) { this.shadowed.position.set(under.x - o.x, under.y - o.y, under.z - o.z); this.shadowed.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(up.x, up.y, up.z)); this.shadowed.scale.setScalar((l?.length_m || 20) * 12); }
     this.place.group.position.set(-o.x, -o.y, -o.z);
     this.shown?.group.position.set(-o.x, this.shown.base_m - o.y, -o.z);
@@ -418,7 +418,7 @@ export class View {
     this.relight(H, r);
     // Behind the Moon there is no Sun.
     const toMoon = moon && sub(moon, eye); if (toMoon && dot(toMoon, s) > 0 && len(cross(toMoon, s)) < 1_737_400) this.sun.intensity = 0;
-    this.space.update(this.north(), s, r, this.flyer ? 0 : H, moon && sub(moon, eye), this.renderer.toneMappingExposure, this.renderer.getPixelRatio(), () => this.redraw());
+    this.space.update(this.north(), s, r, this.flyer ? 0 : H, moon && sub(moon, eye), this.renderer.toneMappingExposure, this.renderer.getPixelRatio(), () => this.redraw(), this.moment?.bodies[0] && !this.flyer ? sub(this.moment.bodies[0].position, eye) : null);
     // The air in between, for models and hills.
     const mu = dot(r, s); air.uAirAt.value.copy(u.uPad.value); air.uAirAt.value.y = H; air.uDrift.value.set(8, 5).multiplyScalar(this.clock); air.uMist.value = this.quality ? mist(this.time, this.surface) : 0; air.uAirH.value = H; air.uAirUp.value.set(r.x, r.y, r.z); air.uAirTo.value.set(s.x, s.y, s.z); air.uAirSun.value.set(...sunlight(H, mu)).multiplyScalar(SUN); air.uAirDim.value = SUN * 0.045 * smooth(-0.1, 0.2, mu);
     const wide = this.rocket.layout?.diameter_m ?? 1, soot = !this.flyer && this.place.ground_y ? this.moment ? smooth(-1, 4, this.moment.time_s) * 0.3 + 0.7 : 0.7 : 0;

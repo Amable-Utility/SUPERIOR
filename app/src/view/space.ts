@@ -159,21 +159,25 @@ void main() {
     p.frustumCulled = false; p.renderOrder = -99; this.group.add(p);
   }
   /** Once a frame. `north` is the Earth's axis seen from the pad, `moon` the way from the camera to the Moon if the flight knows it. */
-  update(north: V3, sun: V3, up: V3, height: number, moon: V3 | null, exposure: number, ratio: number, redraw: () => void) {
+  update(north: V3, sun: V3, up: V3, height: number, moon: V3 | null, exposure: number, ratio: number, redraw: () => void, craft: V3 | null = null) {
     this.sky.u.uEye.value = exposure; this.u.uDots.value = ratio;
     const east = cross(north, sun), m = this.u.uSky_.value;
     // On the day of the equinox the Sun marks the spring point, from which all places in the sky are counted.
     m.set(sun.x, east.x, north.x, sun.y, east.y, north.y, sun.z, east.z, north.z);
     this.sky.u.uGal.value.set(...GALAXY).multiply(m.clone().transpose());
     const to = moon ?? this.toMoon(), d = len(to), u = this.u;
-    u.uMoon.value.set(to.x / d, to.y / d, to.z / d); u.uMoonH.value = Math.max(d - MOON_R, 1) / MOON_R;
+    u.uMoon.value.set(to.x / d, to.y / d, to.z / d); 
     // It always turns the same side to the Earth. Its north is that of the Earth's path round the Sun, to within a degree and a half.
     const z = unit(scale(add(to, up, EARTH_R + height), -1)), pole = new THREE.Vector3(0, -.3978, .9175).applyMatrix3(m), x = unit(cross(pole, z)), y = cross(z, x);
     u.uMoonX.value.copy(x); u.uMoonY.value.copy(y); u.uMoonZ.value.copy(z);
-    this.near.update(to, x, y, z, this.group.parent);
+    this.near.update(to, x, y, z, this.group.parent, craft, u.uFace.value);
+    // While the ground close by is drawn, the round Moon behind it lies lower, so that none of it shows through.
+    const round = MOON_R - this.near.sink; u.uMoonH.value = Math.max(d - round, 1) / round;
     if (height > 4000 && !this.asked) { this.asked = true; this.load(redraw).catch(() => { this.asked = false; }); }
     this.group.visible = height > 9000;
   }
+  /** How far the Moon's ground stands over its smooth ball, m, in this direction from its middle. */
+  ground(from: V3): number { return this.near.height(from); }
   /** The Moon from the Earth on the day of the flight, pad axes, m. */
   private toMoon(): V3 { const p = this.moonAt.clone().applyMatrix3(this.u.uSky_.value).multiplyScalar(this.far); return { x: p.x, y: p.y, z: p.z }; }
 }

@@ -1,112 +1,167 @@
-// The Moon's ground from close by: a disc of dust under the camera with small craters and grain, loose stones, the
-// shadow of what stands on it, and the sunlight it throws back up. The ground is as round as the one the Moon is
-// drawn with further off (moonAt in space.ts) and gives back light by the same law. Its craters and stones are made up.
+// The Moon's ground, from 120 km up down to touchdown: a mesh of squares within squares round the camera, each ring
+// twice as coarse as the one inside it, pushed up and down on the graphics card by one height function (see
+// moonmaps.ts). It gives back light by the same law as the whole Moon seen from afar, casts its own shadows by
+// looking towards the Sun, carries loose stones and takes the shadow of what stands on it. The flight core knows a
+// smooth ball, so the land is shifted to lie at the ball's height right under the craft, and flattened round the spot
+// in the last hundred metres. All of its relief is made up.
 import * as THREE from 'three';
 import type { V3 } from '../contract.ts';
 import { dice } from '../field.ts';
 import { SUN } from './light.ts';
-import { cross, len, scale, unit } from './math.ts';
+import { cross, dot, len, scale, sub, unit } from './math.ts';
+import { heightAt, moonMaps, type HeightMap } from './moonmaps.ts';
+import { skin } from './surface.ts';
 
-const MOON_R = 1_737_400, WIDE = 3200, TOP = 2500;
-/** Gentle hills, m: none within 150 m of the camera, so that what lands stands on flat ground, and none at the rim. */
-const hills = /* glsl */`
-float lump_(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + 1.0, vec2(127.1, 311.7)))) * 43758.5453);
-  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
-float hill_(vec2 p) { return (lump_(p / 620.0) - .38) * 72.0 + (lump_(p / 230.0 + 9.0) - .45) * 20.0; }
+const MOON_R = 1_737_400, TOP = 120_000, CELLS = 48, HOLE = 10, RINGS = 13, FINEST = 0.75;
+/** The sizes at which the two maps are laid down, m to a tile, and how strong each is. The last one only shades. */
+const SIZE = [163_840, 38_000, 8_600, 1_950, 440, 99, 23, 5.2, 1.15, 0.27], GAIN = [0.55, 0.62, 0.62, 0.55, 0.46, 0.36, 0.28, 1.0, 1.0, 0.8], CRATERED = 7, BANDS = SIZE.length;
+/** Each size is turned its own way, so that no two repeats line up. Also used on the CPU. */
+const TURNS = SIZE.map((_, k) => new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.7 + k * 2.39996, 0.4 + k * 1.3, k * 0.9))));
+/** A measured height map, if one has been put there: equirectangular, north up, black -9.1 km to white +10.8 km. */
+const measured = Object.values(import.meta.glob<string>('@assets/sky/moon_height.png', { eager: true, query: '?url', import: 'default' }))[0];
+const LOW = -9100, SPAN = 19_900;
+
+const land = /* glsl */`
+uniform sampler2D uCraters, uSoil, uMeasured; uniform mat3 uTurn[${BANDS}]; uniform vec3 uOff[${BANDS}]; uniform float uSize[${BANDS}], uGain[${BANDS}];
+uniform vec3 uAnchor, uEast, uNorth; uniform float uShift, uFlat, uKnown; uniform vec2 uSub;
+/** The way from the Moon's middle to the point this far along the ground from the anchor, and that point less the anchor. */
+vec3 ball_(vec2 p, out vec3 from) {
+  float far = length(p), a = min(far / ${MOON_R}.0, 2.4), s = sin(a * .5); vec3 way = far > 1e-6 ? (uEast * p.x + uNorth * p.y) / far : uEast;
+  from = (way * sin(a) - uAnchor * 2.0 * s * s) * ${MOON_R}.0;
+  return uAnchor * cos(a) + way * sin(a);
+}
+/** Planes of the three axes that a turned map is laid on, and how much each counts here. */
+vec3 planes_(int k, vec3 dir) { vec3 w = abs(uTurn[k] * dir); w *= w; w *= w; w *= w; return w / (w.x + w.y + w.z); }
+vec4 map_(int k, vec2 q, float lod) { return k < ${CRATERED} ? textureLod(uCraters, q, lod) : textureLod(uSoil, q, lod); }
+float wide_(int k) { return k < ${CRATERED} ? 1024.0 : 512.0; }
+/** The height of one size, m. \`spacing\`: how far apart the points are that will show it. */
+float band_(int k, vec3 from, vec3 w, float spacing) {
+  vec3 q = uOff[k] + uTurn[k] * from / uSize[k]; float lod = log2(max(spacing * wide_(k) / uSize[k], 1.0)), h = 0.0;
+  if (w.x > .01) h += w.x * map_(k, q.yz, lod).r;
+  if (w.y > .01) h += w.y * map_(k, q.zx, lod).r;
+  if (w.z > .01) h += w.z * map_(k, q.xy, lod).r;
+  return h * uSize[k] * uGain[k];
+}
+float measured_(vec3 dir) { return uKnown > .5 ? ${LOW}.0 + ${SPAN}.0 * textureLod(uMeasured, vec2(atan(dir.x, dir.z) / 6.2831853 + .5, asin(clamp(dir.y, -1.0, 1.0)) / 3.1415927 + .5), 0.0).r : 0.0; }
+/** Height over the smooth ball, after shifting and flattening it for the craft. */
+float ground_(vec2 p, vec3 dir, vec3 from, float spacing) {
+  float h = measured_(dir);
+  for (int k = 0; k < ${BANDS - 1}; k++) { if (spacing > uSize[k] * .12) break; h += band_(k, from, planes_(k, dir), spacing); }
+  return (h - uShift) * (1.0 - uFlat * (1.0 - smoothstep(14.0, 42.0, length(p - uSub))));
+}
 `;
-const vertex = hills + /* glsl */`
-uniform vec2 uAt; varying vec2 vUv; varying vec3 vWay, vNormal_;
-#include <common>
-void main() {
-  vec3 p = position;
-#ifdef USE_INSTANCING
-  p = (instanceMatrix * vec4(p, 1.0)).xyz; vNormal_ = mat3(instanceMatrix) * normal;
-#else
-  float away_ = length(p.xz), rise_ = smoothstep(150.0, 700.0, away_) * smoothstep(${WIDE * 0.95}.0, ${WIDE * 0.45}.0, away_);
-  vec2 q_ = uAt + p.xz; float h_ = hill_(q_); p.y = h_ * rise_ - dot(p.xz, p.xz) / ${2 * MOON_R}.0;
-  vNormal_ = vec3((h_ - hill_(q_ + vec2(12.0, 0.0))) / 12.0 * rise_, 1.0, (h_ - hill_(q_ + vec2(0.0, 12.0))) / 12.0 * rise_);
-#endif
-  vec4 w = modelMatrix * vec4(p, 1.0); vUv = uAt + p.xz; vWay = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w;
+/** Far things are pressed in front of the far plane, which only changes what hides what, not where it is seen. */
+const depth = /* glsl */`
+  { float A_ = projectionMatrix[2][2], B_ = projectionMatrix[3][2], half_ = .5 * B_ / (A_ + 1.0), w_ = gl_Position.w;
+    if (w_ > half_) { float z_ = (-A_ * half_ + B_) / half_; gl_Position.z = w_ * min(z_ + (1.0 - z_) * (1.0 - half_ / w_), .999998); } }`;
+/** Where a point of the mesh is. */
+const place = land + /* glsl */`
+uniform mat3 uBody; uniform vec3 uCamRel; uniform vec2 uCam; uniform float uCell; attribute float aLevel;
+vec3 place_(vec3 g, out vec3 from, out vec3 dir, out vec2 p, out float high) {
+  float cell = uCell * exp2(aLevel); vec2 snap = floor(uCam / (2.0 * cell)) * 2.0 * cell; p = snap + g.xz * cell;
+  // Towards the edge of its ring every other point slides onto the next, so that it meets the coarser ring without a step.
+  float far = max(abs(p.x - uCam.x), abs(p.y - uCam.y)) / cell, slide = clamp((far - ${2 * HOLE - 7}.0) / 5.0, 0.0, 1.0);
+  p -= mod(g.xz, 2.0) * cell * slide;
+  dir = ball_(p, from); high = ground_(p, dir, from, cell * (1.0 + slide));
+  return cameraPosition + uBody * (from + dir * high - uCamRel);
 }`;
-/** The light of Moon dust: the same Lommel-Seeliger law and measured curve of brightness as for the whole Moon. */
-const fragment = /* glsl */`
-uniform vec2 uAt; uniform vec3 uSun, uE, uU, uF; uniform float uShow, uTone; varying vec2 vUv; varying vec3 vWay, vNormal_;
-vec3 rnd(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
-float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(rnd(i).x, rnd(i + vec2(1, 0)).x, f.x), mix(rnd(i + vec2(0, 1)).x, rnd(i + 1.0).x, f.x), f.y); }
-// Craters, at most one to a cell, of every age: most are old and worn soft and wide, some sharp, a few fresh and pale.
-// Gives their slopes, and in z what that does to the brightness of the dust.
-vec3 craters(vec2 p) {
-  vec2 cell = floor(p - .5); vec3 sum = vec3(0.0);
-  for (int i = 0; i < 4; i++) {
-    vec2 c = cell + vec2(i & 1, i >> 1); vec3 h = rnd(c); vec2 q = p - c - .25 - .5 * h.xy;
-    float age = fract(h.x * 13.0 + h.y * 7.0), size = .08 + .36 * h.z * h.z, r = length(q) / size;
-    if (r < 1.8) {
-      // No rim is a true circle.
-      r *= 1.0 + (noise(q / size * 2.3 + h.xy * 40.0) - .5) * (.18 + .2 * age);
-      float old = smoothstep(.3, .8, age), fresh = 1.0 - smoothstep(.05, .16, age);
-      // Down into the bowl, up to the rim and gently down outside it. Old ones are only a shallow dish.
-      float sharp = r < 1.0 ? r * r * r * 1.3 - r * .25 : -1.05 * max(1.8 - r, 0.0) / .8 * smoothstep(1.8, 1.0, r);
-      float worn = r < 1.0 ? r * (1.0 - r * r) * 1.1 : 0.0;
-      float deep = mix(.25 + .5 * fract(h.x * 7.0), .9, fresh);
-      sum += vec3(q / max(length(q), 1e-4) * mix(sharp, worn, old) * smoothstep(0.0, .25, r) * deep, (1.8 - r) * mix((fract(h.y * 9.0) - .6) * .3 * (1.0 - old), .34, fresh) + .05 * old * step(r, .7));
-    }
-  }
-  return sum;
+const vertex = place + /* glsl */`
+varying vec3 vFrom, vWay; varying float vHigh; varying vec2 vAt;
+void main() {
+  vec3 dir; vec2 p; vec3 w = place_(position, vFrom, dir, p, vHigh); vWay = w - cameraPosition; vAt = p;
+  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+  ${depth}
+}`;
+/** Stones lie on the ground wherever they are strewn: across and along in the matrix, their size about them. */
+const stoneVertex = place.replace('attribute float aLevel;', 'const float aLevel = 0.0;') + /* glsl */`
+varying vec3 vFrom, vWay, vNormal_; varying float vHigh; varying vec2 vAt;
+void main() {
+  vec3 at = instanceMatrix[3].xyz, q = mat3(instanceMatrix) * position, n = normalize(mat3(instanceMatrix) * normal);
+  vec2 p = at.xz; vec3 dir = ball_(p, vFrom); vHigh = ground_(p, dir, vFrom, 0.0); vAt = p;
+  vec3 local = vFrom + dir * (vHigh + at.y + q.y) + uEast * q.x + uNorth * q.z, w = cameraPosition + uBody * (local - uCamRel);
+  vNormal_ = uEast * n.x + dir * n.y + uNorth * n.z; vWay = w - cameraPosition;
+  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+  ${depth}
+}`;
+/** The light of Moon dust: the Lommel-Seeliger law and the measured curve of brightness, as for the whole Moon. */
+const fragment = land + /* glsl */`
+uniform sampler2D uFace; uniform mat3 uBody; uniform vec3 uSun; uniform float uShow; uniform int uMarch;
+varying vec3 vFrom, vWay; varying float vHigh; varying vec2 vAt;
+#ifdef STONE
+varying vec3 vNormal_;
+#endif
+/** The slopes of one size at this point, and in w its dust. */
+vec4 slopes_(int k, vec3 from, vec3 w, vec3 dx, vec3 dy) {
+  mat3 T = uTurn[k]; vec3 q = uOff[k] + T * from / uSize[k], a = T * dx / uSize[k], b = T * dy / uSize[k]; vec3 g = vec3(0.0); float pale = 0.0;
+  if (w.x > .01) { vec4 t = k < ${CRATERED} ? textureGrad(uCraters, q.yz, a.yz, b.yz) : textureGrad(uSoil, q.yz, a.yz, b.yz); g.yz += w.x * t.gb; pale += w.x * t.a; }
+  if (w.y > .01) { vec4 t = k < ${CRATERED} ? textureGrad(uCraters, q.zx, a.zx, b.zx) : textureGrad(uSoil, q.zx, a.zx, b.zx); g.zx += w.y * t.gb; pale += w.y * t.a; }
+  if (w.z > .01) { vec4 t = k < ${CRATERED} ? textureGrad(uCraters, q.xy, a.xy, b.xy) : textureGrad(uSoil, q.xy, a.xy, b.xy); g.xy += w.z * t.gb; pale += w.z * t.a; }
+  return vec4(g * T * uGain[k], pale);
 }
-// Young strikes: a sharp bowl, a pale collar, and rays of thrown out dust running far.
-vec3 struck(vec2 p) {
-  vec2 cell = floor(p - .5); vec3 sum = vec3(0.0);
-  for (int i = 0; i < 4; i++) {
-    vec2 c = cell + vec2(i & 1, i >> 1); vec3 h = rnd(c + 31.0); if (h.z < .55) continue;
-    vec2 q = p - c - .4 - .2 * h.xy; float big = .028 + .045 * fract(h.z * 17.0), d = length(q), r = d / big;
-    if (d > .65) continue;
-    float a = atan(q.y, q.x), ray = smoothstep(.52, .82, noise(vec2(a * 6.0 + h.x * 40.0, d * 3.0))) * .7 + smoothstep(.55, .85, noise(vec2(a * 17.0 + h.y * 40.0, d * 9.0))) * .45;
-    // The angle jumps from one side to the other due west: fade the rays there.
-    ray *= smoothstep(3.14159, 2.7, abs(a));
-    sum.z += (exp(-r * r / 6.0) * .8 + ray * exp(-r / 6.0) * 1.7 * smoothstep(.65, .4, d)) * smoothstep(.8, 1.3, r);
-    if (r < 1.8) sum.xy += q / max(d, 1e-4) * (r < 1.0 ? r * r * r * 1.3 - r * .25 : -1.05 * (1.8 - r) / .8) * smoothstep(0.0, .25, r) * .8;
+/** Whether the Sun is seen from here: walk towards it over the ground, in steps that grow. Soft edges. */
+float sunlit_(vec3 from, vec3 dir, vec3 sun, float sinSun, float first, float pixel) {
+  if (uMarch == 0) return 1.0;
+  float open = 1.0, ratio = pow(24000.0 / first, 1.0 / float(uMarch - 1)), t = first; vec3 flat_ = sun - dir * sinSun;
+  for (int i = 0; i < 12; i++) {
+    if (i >= uMarch || open <= 0.0) break;
+    vec3 at = from + flat_ * t; float over = sinSun * t + dot(flat_, flat_) * t * t / ${2 * MOON_R}.0, rise = 0.0;
+    // Only what is about as large as the step can matter: finer is lost in it, coarser is level ground here.
+    for (int k = 0; k < ${BANDS - 1}; k++) {
+      if (uSize[k] > t * 90.0) continue; if (uSize[k] < t * 2.5 || uSize[k] < pixel * 4.0) break;
+      vec3 w = planes_(k, dir); rise += band_(k, at, w, t * .2) - band_(k, from, w, t * .2);
+    }
+    open = min(open, clamp((over - rise) / (t * .025) + .5, 0.0, 1.0)); t *= ratio;
   }
-  return sum;
+  return open;
 }
 void main() {
-  float foot = max(length(fwidth(vUv)), 1e-4), far = length(vWay); vec3 d = vWay / far, slope = vec3(0.0); float tone = uTone;
-#ifndef STONE
-  float cell = 70.0;
-  for (int i = 0; i < 5; i++) { float seen = smoothstep(.22, .05, foot / cell); if (seen > 0.0) slope += craters(vUv / cell + float(i) * 37.1) * seen; cell *= .27; }
-  for (int i = 0; i < 2; i++) { float big = i == 0 ? 190.0 : 1100.0, seen = smoothstep(.06, .012, foot / big); if (seen > 0.0) slope += struck(vUv / big + float(i) * 5.7) * seen; }
-  // The ground rolls gently.
-  for (int i = 0; i < 2; i++) { float wide = i == 0 ? 130.0 : 41.0; vec2 p = vUv / wide + float(i) * 3.3; float a = noise(p); slope.xy -= vec2(noise(p + vec2(.2, 0.0)) - a, noise(p + vec2(0.0, .2)) - a) * (i == 0 ? 1.1 : .55) * smoothstep(wide * .2, wide * .05, foot); }
-  // Grain: clods and pebbles down to a finger's width.
-  float size = .9;
-  for (int i = 0; i < 4; i++) {
-    float seen = smoothstep(.7, .2, foot / size); if (seen <= 0.0) break;
-    vec2 p = vUv / size + float(i) * 11.7; float a = noise(p); slope.xy -= vec2(noise(p + vec2(.35, 0.0)) - a, noise(p + vec2(0.0, .35)) - a) * 1.3 * seen; tone *= 1.0 + (a - .5) * .28 * seen; size *= .33;
+  vec3 dx = dFdx(vFrom), dy = dFdy(vFrom), from = vFrom, d = normalize(vWay), dBody = d * uBody, sun = uSun * uBody;
+  vec3 dir = normalize(uAnchor + vFrom / ${MOON_R}.0);
+  float pixel = max(min(length(dx), length(dy)), 1e-4), far = length(vWay), flat_ = 1.0 - uFlat * (1.0 - smoothstep(14.0, 42.0, length(vAt - uSub)));
+  // Clods stand out of the dust: what is seen at a slant lies a little off from where the flat surface is met.
+  if (uMarch > 6 && far < 60.0) {
+    for (int i = 0; i < 2; i++) { vec3 w = planes_(7, dir); float h = band_(7, from, w, pixel) + band_(8, from, planes_(8, dir), pixel);
+      from = vFrom + (dBody - dir * dot(dBody, dir)) / max(-dot(dBody, dir), .25) * -h * (1.0 - smoothstep(30.0, 60.0, far)); }
   }
-  tone *= (.86 + .28 * noise(vUv / 23.0)) * clamp(1.0 + slope.z, .7, 1.75);
-  vec3 n = normalize(uE * (vNormal_.x - slope.x) + uU + uF * (vNormal_.z - slope.y));
-#else
-  vec3 n = normalize(mat3(uE, uU, uF) * vNormal_); tone *= .8 + .5 * noise(vUv * 19.0);
+  vec3 slope = vec3(0.0); float pale = 0.0;
+  for (int k = 0; k < ${BANDS}; k++) {
+    // Sizes too fine for this pixel fade out before they would shimmer.
+    float seen = 1.0 - smoothstep(.035, .12, pixel / uSize[k]); if (seen <= 0.0) break;
+    vec4 s = slopes_(k, from, planes_(k, dir), dx, dy) * seen; slope += s.xyz * (k < ${CRATERED} ? 1.0 : .8); pale += s.w * (k < ${CRATERED} ? (k < 2 ? .35 : .55) : .3);
+  }
+  vec3 n = normalize(dir - (slope - dir * dot(slope, dir)) * flat_);
+  // How light or dark the ground is here, from the picture of the Moon. It is taken blurred: its own painted
+  // shadows are not wanted, and near the rim of the picture it says nothing.
+  vec2 face = dir.xy * .498 + .5; float tone = dot(textureLod(uFace, face, 1.5).rgb, vec3(.3333)) / .109;
+  tone = mix(1.05, clamp(tone, .45, 2.0), smoothstep(.12, .45, abs(dir.z)));
+  tone *= clamp(1.0 + pale * .55, .7, 1.8);
+#ifdef STONE
+  n = normalize(vNormal_); tone *= 1.08;
 #endif
-  float mu0 = max(dot(n, uSun), 0.0) * smoothstep(-.02, .03, dot(uU, uSun)), mu = max(-dot(n, d), .05);
-  float a = degrees(acos(clamp(-dot(d, uSun), -1.0, 1.0))), h = radians(a) * .5, whole = a < .5 ? 1.0 : max(1.0 - sin(h) * tan(h) * log(1.0 / tan(h * .5)), .004);
-  float back = 2.0 * .12 * mu0 / (mu0 + mu) * min(pow(10.0, -.4 * (.026 * a + 4e-9 * a * a * a * a)) / whole, 1.0) * tone;
+  float sinSun = dot(dir, sun), day = smoothstep(-.02, .03, sinSun);
+  float mu0 = max(dot(n, sun), 0.0) * day, mu = max(-dot(n, dBody), .06);
+  if (mu0 > 0.0) mu0 *= sunlit_(from, dir, sun, sinSun, max(pixel * 2.0, .08), pixel);
+  float a = degrees(acos(clamp(-dot(dBody, sun), -1.0, 1.0))), h = radians(a) * .5, whole = a < .5 ? 1.0 : max(1.0 - sin(h) * tan(h) * log(1.0 / tan(h * .5)), .004);
+  // Around the point right opposite the Sun no grain's shadow is seen, and the ground flares a little.
+  float back = 2.0 * .12 * mu0 / (mu0 + mu) * min(pow(10.0, -.4 * (.026 * a + 4e-9 * a * a * a * a)) / whole, 1.0) * tone * (1.0 + .3 * exp(-a / 3.5));
   // What the lit ground round about and the Earth give to its shaded sides.
-  back += .004 * tone * max(dot(uU, uSun), 0.0);
+  back += (.004 * max(dot(uAnchor, sun), 0.0) + .00002) * tone * (.6 + .4 * dot(n, dir));
   gl_FragColor = vec4(vec3(1.0, .96, .90) * back * ${(SUN / Math.PI).toFixed(3)}, uShow);
-#ifndef STONE
-  gl_FragColor.a *= smoothstep(${WIDE}.0, ${WIDE * 0.4}.0, length(vUv - uAt));
-#endif
-#include <tonemapping_fragment>
-#include <colorspace_fragment>
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
 }`;
 
-/** A disc with rings close together in the middle and far apart at the rim. */
-function disc(): THREE.BufferGeometry {
-  const rings = 30, round = 64, pos: number[] = [], ix: number[] = [];
-  for (let i = 0; i <= rings; i++) for (let j = 0; j < round; j++) { const r = WIDE * (i / rings) ** 3, a = j / round * Math.PI * 2; pos.push(Math.cos(a) * r, 0, Math.sin(a) * r); }
-  for (let i = 0; i < rings; i++) for (let j = 0; j < round; j++) { const a = i * round + j, b = i * round + (j + 1) % round; ix.push(a, b, a + round, b, b + round, a + round); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); return g;
+/** A square of `CELLS` cells a side, as points of whole numbers; the rings leave out their middle. */
+function grid(hole: number, levels: number[]): THREE.InstancedBufferGeometry {
+  const half = CELLS / 2, side = CELLS + 1, pos: number[] = [], ix: number[] = [];
+  for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) pos.push(i - half, 0, j - half);
+  for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) {
+    if (Math.max(Math.abs(i + 0.5 - half), Math.abs(j + 0.5 - half)) < hole) continue;
+    const a = j * side + i; ix.push(a, a + side, a + 1, a + 1, a + side, a + side + 1);
+  }
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix);
+  g.setAttribute('aLevel', new THREE.InstancedBufferAttribute(Float32Array.from(levels), 1)); g.instanceCount = levels.length;
+  return g;
 }
 function stoneShape(): THREE.BufferGeometry {
   const g = new THREE.IcosahedronGeometry(1, 0), p = g.attributes.position!, v = new THREE.Vector3();
@@ -115,62 +170,129 @@ function stoneShape(): THREE.BufferGeometry {
   g.computeVertexNormals(); return g;
 }
 
-const STONES = 500, CELL = 6, AROUND = 14;
+const STONES = 420, PATCH = 7, AROUND = 13;
 export class Regolith {
   readonly group = new THREE.Group();
+  /** How far under the ball the plain round Moon behind has to lie so as not to show through, m. */
+  sink = 0;
   /** Sunlight off the ground, on whatever stands on it or flies low over it. */
   private glow = new THREE.HemisphereLight(0x000000, 0xfff2e2, 0);
   private lamp: THREE.DirectionalLight | null = null;
-  private u; private ground: THREE.Mesh; private shade: THREE.Mesh; private stones: THREE.InstancedMesh;
-  /** The landing place in the Moon's own axes, and the two ways along the ground there. */
+  private u: Record<string, THREE.IUniform>;
+  private maps: [HeightMap, HeightMap] | null = null;
+  private stones: THREE.InstancedMesh | null = null;
+  private known: { data: Uint8ClampedArray; w: number; h: number } | null = null;
+  /** A spot of the ground near the camera, in the Moon's own axes, that places are measured from. */
   private site: { n: V3; e: V3; f: V3 } | null = null; private cell = '';
+  private sun: { value: THREE.Vector3 };
   constructor(sun: { value: THREE.Vector3 }) {
-    this.u = { uSun: sun, uE: { value: new THREE.Vector3(1, 0, 0) }, uU: { value: new THREE.Vector3(0, 1, 0) }, uF: { value: new THREE.Vector3(0, 0, 1) }, uAt: { value: new THREE.Vector2() }, uShow: { value: 1 }, uTone: { value: 1 } };
-    const look = (stone: boolean) => new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: vertex, fragmentShader: fragment, defines: stone ? { STONE: '' } : {}, transparent: true });
-    this.ground = new THREE.Mesh(disc(), look(false)); this.stones = new THREE.InstancedMesh(stoneShape(), look(true), STONES);
-    this.shade = new THREE.Mesh(this.ground.geometry, new THREE.ShadowMaterial({ opacity: 0.66, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
-    this.shade.receiveShadow = true; this.stones.castShadow = true;
-    for (const [i, m] of [this.ground, this.stones, this.shade].entries()) { m.frustumCulled = false; m.renderOrder = -97 + i; this.group.add(m); }
-    this.group.visible = false;
+    this.sun = sun; this.group.visible = false;
+    const vec = () => ({ value: new THREE.Vector3() });
+    this.u = { uSun: sun, uCraters: { value: null }, uSoil: { value: null }, uMeasured: { value: null }, uKnown: { value: 0 }, uFace: { value: null }, uTurn: { value: TURNS }, uOff: { value: SIZE.map(() => new THREE.Vector3()) }, uSize: { value: SIZE }, uGain: { value: GAIN },
+      uAnchor: vec(), uEast: vec(), uNorth: vec(), uShift: { value: 0 }, uFlat: { value: 0 }, uSub: { value: new THREE.Vector2() }, uBody: { value: new THREE.Matrix3() }, uCamRel: vec(), uCam: { value: new THREE.Vector2() }, uCell: { value: FINEST }, uShow: { value: 1 }, uMarch: { value: 12 } };
   }
-  /** Once a frame. `moon`: the way from the camera to the Moon's middle; `x, y, z`: the Moon's own axes; all in pad axes. */
-  update(moon: V3, x: V3, y: V3, z: V3, scene: THREE.Object3D | null) {
-    const d = len(moon), high = d - MOON_R, up = scale(moon, -1 / d), sun = this.u.uSun.value;
+  /** The maps and meshes, made when the Moon is first near. */
+  private build() {
+    this.maps = moonMaps(); this.u.uCraters!.value = this.maps[0].texture; this.u.uSoil!.value = this.maps[1].texture;
+    if (measured) this.load(measured);
+    const look = (vertexShader: string, stone = false) => new THREE.ShaderMaterial({ uniforms: this.u, vertexShader, fragmentShader: fragment, defines: stone ? { STONE: '' } : {}, transparent: true });
+    const ground = look(vertex), rings = Array.from({ length: RINGS }, (_, i) => i + 1);
+    const centre = new THREE.Mesh(grid(0, [0]), ground), around_ = new THREE.Mesh(grid(HOLE, rings), ground);
+    this.stones = new THREE.InstancedMesh(stoneShape(), look(stoneVertex, true), STONES);
+    // The shadow of what stands on it, taken by the same ground drawn once more, close by only.
+    const shadow = new THREE.ShadowMaterial({ opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+    shadow.onBeforeCompile = s => {
+      Object.assign(s.uniforms, this.u);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + place)
+        .replace('#include <begin_vertex>', 'vec3 from_, dir_; vec2 p_; float high_; vec3 transformed = place_(position, from_, dir_, p_, high_) - (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;')
+        .replace('#include <project_vertex>', `#include <project_vertex>\n${depth}`);
+    };
+    const shades = [new THREE.Mesh(grid(0, [0]), shadow), new THREE.Mesh(grid(HOLE, [1, 2]), shadow)];
+    for (const [order, m] of [[-97, centre], [-97, around_], [-96, this.stones], [-95, shades[0]!], [-95, shades[1]!]] as const) { m.frustumCulled = false; m.renderOrder = order; this.group.add(m); }
+    for (const s of shades) s.receiveShadow = true;
+  }
+  private load(url: string) {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(img, 0, 0);
+      this.known = { data: x.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height };
+      const t = new THREE.Texture(img); t.wrapS = THREE.RepeatWrapping; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
+      this.u.uMeasured!.value = t; this.u.uKnown!.value = 1;
+    };
+    img.src = url;
+  }
+  /** The height function without shifting or flattening, m over the ball, for a direction in the Moon's own axes. */
+  private raw(dir: V3): number {
+    const maps = this.maps!, s = this.site!; let h = 0;
+    const k0 = this.known;
+    if (k0) { const x = (Math.atan2(dir.x, dir.z) / (2 * Math.PI) + 0.5) * k0.w, y = (0.5 - Math.asin(Math.max(-1, Math.min(1, dir.y))) / Math.PI) * k0.h; h = LOW + SPAN * k0.data[(Math.min(k0.h - 1, Math.floor(y)) * k0.w + Math.floor(x) % k0.w) * 4]! / 255; }
+    const from = new THREE.Vector3(dir.x - s.n.x, dir.y - s.n.y, dir.z - s.n.z).multiplyScalar(MOON_R), m = new THREE.Vector3(), q = new THREE.Vector3(), off = this.u.uOff!.value as THREE.Vector3[];
+    for (let k = 0; k < BANDS - 1; k++) {
+      const map = maps[k < CRATERED ? 0 : 1];
+      m.set(dir.x, dir.y, dir.z).applyMatrix3(TURNS[k]!); q.copy(from).applyMatrix3(TURNS[k]!).divideScalar(SIZE[k]!).add(off[k]!);
+      const wx = m.x ** 8, wy = m.y ** 8, wz = m.z ** 8, all = wx + wy + wz;
+      h += (wx * heightAt(map, q.y, q.z) + wy * heightAt(map, q.z, q.x) + wz * heightAt(map, q.x, q.y)) / all * SIZE[k]! * GAIN[k]!;
+    }
+    return h;
+  }
+  /** How far the drawn ground stands over the ball in this direction from the Moon's middle (pad axes), m. */
+  height(from: V3): number {
+    if (!this.site || !this.maps || !this.group.visible) return 0;
+    const B = this.u.uBody!.value as THREE.Matrix3, d = new THREE.Vector3(from.x, from.y, from.z).applyMatrix3(B.clone().transpose()).normalize(), dir = { x: d.x, y: d.y, z: d.z };
+    const flat = this.u.uFlat!.value as number, p = this.place(dir), mid = this.u.uSub!.value as THREE.Vector2;
+    const k = Math.max(0, Math.min(1, (Math.hypot(p.u - mid.x, p.v - mid.y) - 14) / 28));
+    return (this.raw(dir) - (this.u.uShift!.value as number)) * (1 - flat * (1 - k * k * (3 - 2 * k)));
+  }
+  /** Metres east and north of the anchor, along the ground. */
+  private place(d: V3): { u: number; v: number } {
+    const s = this.site!, c = dot(d, s.n), x = dot(d, s.e), y = dot(d, s.f), side = Math.hypot(x, y), k = side > 1e-12 ? Math.atan2(side, c) / side * MOON_R : MOON_R;
+    return { u: x * k, v: y * k };
+  }
+  /** Once a frame. `moon`: the way from the camera to the Moon's middle; `x, y, z`: the Moon's own axes; `craft`: the
+   *  way from the camera to the craft, if one flies; all in pad axes. */
+  update(moon: V3, x: V3, y: V3, z: V3, scene: THREE.Object3D | null, craft: V3 | null, face: THREE.Texture | null) {
+    const d = len(moon), high = d - MOON_R, up = scale(moon, -1 / d), sun = this.sun.value;
     if (scene && !this.glow.parent) { scene.add(this.glow); this.lamp = scene.children.find(o => o instanceof THREE.DirectionalLight) as THREE.DirectionalLight ?? null; }
     // Half of what a down-facing side sees is lit ground, less as it climbs; nothing on the night side.
-    const above = Math.max(up.x * sun.x + up.y * sun.y + up.z * sun.z, 0);
+    const above = Math.max(dot(up, sun), 0);
     this.glow.intensity = high < 4e6 ? (this.lamp?.intensity ?? 3) * 0.3 * above * (MOON_R / (MOON_R + Math.max(high, 0))) ** 2 : 0; this.glow.position.set(up.x, up.y, up.z);
-    this.group.visible = high < TOP; if (!this.group.visible) return;
-    const own = (v: V3) => ({ x: v.x * x.x + v.y * x.y + v.z * x.z, y: v.x * y.x + v.y * y.y + v.z * y.z, z: v.x * z.x + v.y * z.y + v.z * z.z });
-    const world = (v: V3) => ({ x: v.x * x.x + v.y * y.x + v.z * z.x, y: v.x * x.y + v.y * y.y + v.z * z.y, z: v.x * x.z + v.y * y.z + v.z * z.z });
-    const n = own(up);
-    if (!this.site || Math.hypot(n.x - this.site.n.x, n.y - this.site.n.y, n.z - this.site.n.z) * MOON_R > 30_000) { const e = unit(cross(n, Math.abs(n.y) < 0.9 ? { x: 0, y: 1, z: 0 } : { x: 1, y: 0, z: 0 })); this.site = { n, e, f: cross(e, n) }; this.cell = ''; }
-    const s = this.site, off = { x: n.x - s.n.x, y: n.y - s.n.y, z: n.z - s.n.z }, au = (off.x * s.e.x + off.y * s.e.y + off.z * s.e.z) * MOON_R, av = (off.x * s.f.x + off.y * s.f.y + off.z * s.f.z) * MOON_R;
-    // The ways along the ground, kept square to the up of this spot.
-    const e0 = world(s.e), k = e0.x * up.x + e0.y * up.y + e0.z * up.z, e = unit({ x: e0.x - up.x * k, y: e0.y - up.y * k, z: e0.z - up.z * k }), f = cross(e, up);
-    this.u.uE.value.set(e.x, e.y, e.z); this.u.uU.value.set(up.x, up.y, up.z); this.u.uF.value.set(f.x, f.y, f.z); this.u.uAt.value.set(au, av);
-    this.u.uShow.value = Math.min(1, (TOP - high) / (TOP * 0.4));
-    this.stones.visible = high < 400;
-    const ci = Math.round(au / CELL), cj = Math.round(av / CELL); if (this.stones.visible) this.strew(ci, cj);
-    // Under the camera wherever it stands. The stones are laid about their own square, which keeps them in place.
-    const basis = new THREE.Matrix4().makeBasis(this.u.uE.value, this.u.uU.value, this.u.uF.value), du = ci * CELL - au, dv = cj * CELL - av;
-    this.ground.onBeforeRender = this.shade.onBeforeRender = this.stones.onBeforeRender = (_r, _s, camera) => {
-      for (const m of [this.ground, this.shade, this.stones]) {
-        const on = m === this.stones, at = m.position.copy(camera.position).addScaledVector(this.u.uU.value, -high);
-        if (on) at.addScaledVector(this.u.uE.value, du).addScaledVector(this.u.uF.value, dv);
-        m.matrixAutoUpdate = false; m.matrix.copy(basis).setPosition(at); m.matrixWorld.copy(m.matrix);
-      }
-    };
+    this.group.visible = high < TOP && !!face; this.sink = 0; if (!this.group.visible) return;
+    if (!this.maps) this.build();
+    const own = (v: V3) => ({ x: dot(v, x), y: dot(v, y), z: dot(v, z) });
+    const cam = scale(own(moon), -1), camDir = unit(cam), camHigh = Math.max(high, 0);
+    const at = craft ? own(sub(craft, moon)) : cam, under = unit(at), alt = Math.max(len(at) - MOON_R, 0);
+    // A new anchor only when the camera has gone far from the old one, as all the ground jumps a little then.
+    if (!this.site || len(sub(camDir, this.site.n)) * MOON_R > Math.max(2500, camHigh * 1.5)) {
+      const n = camDir, e = unit(cross(n, Math.abs(n.y) < 0.9 ? { x: 0, y: 1, z: 0 } : { x: 1, y: 0, z: 0 })); this.site = { n, e, f: cross(e, n) }; this.cell = '';
+      const off = this.u.uOff!.value as THREE.Vector3[];
+      SIZE.forEach((size, k) => { off[k]!.set(n.x, n.y, n.z).multiplyScalar(MOON_R).applyMatrix3(TURNS[k]!).divideScalar(size); off[k]!.set(off[k]!.x % 1, off[k]!.y % 1, off[k]!.z % 1); });
+      this.u.uAnchor!.value.set(n.x, n.y, n.z); this.u.uEast!.value.set(e.x, e.y, e.z); this.u.uNorth!.value.set(this.site.f.x, this.site.f.y, this.site.f.z);
+    }
+    const s = this.site, rel = sub(cam, scale(s.n, MOON_R)), here = this.place(camDir), sub_ = this.place(under);
+    this.u.uCamRel!.value.set(rel.x, rel.y, rel.z); this.u.uCam!.value.set(here.u, here.v); this.u.uSub!.value.set(sub_.u, sub_.v);
+    (this.u.uBody!.value as THREE.Matrix3).set(x.x, y.x, z.x, x.y, y.y, z.y, x.z, y.z, z.z);
+    this.u.uFace!.value = face;
+    // Under the craft the drawn ground is at the height the flight knows. From high up it may as well lie where it lies.
+    const low = 1 - Math.max(0, Math.min(1, (alt - 20_000) / 40_000));
+    this.u.uShift!.value = this.raw(under) * low; this.u.uFlat!.value = 1 - Math.max(0, Math.min(1, (alt - 30) / 90));
+    // The finest squares are under a metre near the ground, and larger ones from higher up.
+    this.u.uCell!.value = FINEST * 2 ** Math.max(0, Math.floor(Math.log2(Math.max(camHigh, 1) / 60)));
+    this.u.uShow!.value = Math.min(1, (TOP - high) / (TOP * 0.3));
+    this.sink = 9000 * this.u.uShow!.value;
+    this.u.uMarch!.value = [0, 6, 12][skin.uDetail.value] ?? 12;
+    this.stones!.visible = high < 600;
+    if (this.stones!.visible) this.strew(Math.round(here.u / PATCH), Math.round(here.v / PATCH));
   }
   /** Stones round a square of the ground. Each square always holds the same ones. */
   private strew(ci: number, cj: number) {
     const key = `${ci},${cj}`; if (key === this.cell) return; this.cell = key;
     const q = new THREE.Quaternion(), m = new THREE.Matrix4(), at = new THREE.Vector3(), size = new THREE.Vector3(), axis = new THREE.Vector3(0, 1, 0); let k = 0;
     for (let i = -AROUND; i <= AROUND && k < STONES; i++) for (let j = -AROUND; j <= AROUND && k < STONES; j++) {
-      const rnd = dice(1 + (((ci + i) * 7919 + (cj + j) * 104729) % 100_003 + 100_003) % 100_003); rnd(); rnd(); if (rnd() > 0.55 || i * i + j * j > AROUND * AROUND) continue;
-      const s = 0.04 + rnd() ** 4 * 0.55, u = (i + rnd() - 0.5) * CELL, v = (j + rnd() - 0.5) * CELL;
-      m.compose(at.set(u, s * 0.2 - (u * u + v * v) / (2 * MOON_R), v), q.setFromAxisAngle(axis, rnd() * 6.3), size.set(s, s * (0.7 + rnd() * 0.6), s * (0.7 + rnd() * 0.6))); this.stones.setMatrixAt(k++, m);
+      const rnd = dice(1 + (((ci + i) * 7919 + (cj + j) * 104729) % 100_003 + 100_003) % 100_003); rnd(); rnd(); if (rnd() > 0.62 || i * i + j * j > AROUND * AROUND) continue;
+      const s = 0.035 + rnd() ** 5 * 0.7, u = (ci + i + rnd() - 0.5) * PATCH, v = (cj + j + rnd() - 0.5) * PATCH;
+      // Sunk to about half.
+      m.compose(at.set(u, s * 0.05, v), q.setFromAxisAngle(axis, rnd() * 6.3), size.set(s, s * (0.6 + rnd() * 0.6), s * (0.7 + rnd() * 0.6))); this.stones!.setMatrixAt(k++, m);
     }
-    this.stones.count = k; this.stones.instanceMatrix.needsUpdate = true;
+    this.stones!.count = k; this.stones!.instanceMatrix.needsUpdate = true;
   }
 }

@@ -1,0 +1,102 @@
+// Height maps of Moon ground, made from numbers: one of craters (used from 160 km to 23 m across a tile) and one of
+// clods and pebbles (5 m and less). Both repeat without a seam. Each point holds its height, its two slopes and how
+// much paler or darker its dust is; the graphics card and this file read the same numbers.
+import * as THREE from 'three';
+import { dice } from '../field.ts';
+
+export interface HeightMap { size: number; /** Heights in tile widths. */ high: Float32Array; texture: THREE.DataTexture }
+
+/** Smooth random numbers that repeat over the tile, `n` to a side. */
+function noise(size: number, n: number, rnd: () => number, add: (i: number, v: number) => void) {
+  const g = Float32Array.from({ length: n * n }, () => rnd() * 2 - 1);
+  for (let y = 0; y < size; y++) {
+    const fy = y / size * n, j = Math.floor(fy), v = (fy - j) * (fy - j) * (3 - 2 * (fy - j)), a = j % n * n, b = (j + 1) % n * n;
+    for (let x = 0; x < size; x++) {
+      const fx = x / size * n, i = Math.floor(fx), u = (fx - i) * (fx - i) * (3 - 2 * (fx - i)), k = (i + 1) % n;
+      add(y * size + x, (g[a + i % n]! * (1 - u) + g[a + k]! * u) * (1 - v) + (g[b + i % n]! * (1 - u) + g[b + k]! * u) * v);
+    }
+  }
+}
+
+/** Every point within `reach` of a middle, repeating at the edges: its index and how far off it is, in units of `r`. */
+function around(size: number, cx: number, cy: number, r: number, reach: number, each: (i: number, q: number, way: number) => void) {
+  const R = r * reach, y0 = Math.floor(cy - R), y1 = Math.ceil(cy + R);
+  for (let y = y0; y <= y1; y++) for (let x = Math.floor(cx - R); x <= Math.ceil(cx + R); x++) {
+    const q = Math.hypot(x - cx, y - cy) / r; if (q < reach) each(((y % size + size) % size) * size + (x % size + size) % size, q, Math.atan2(y - cy, x - cx));
+  }
+}
+const step = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/** Craters by the power law of the real ones (twice as small, four times as many), old ones first and worn flat. */
+function craters(size: number): [Float32Array, Float32Array] {
+  const h = new Float32Array(size * size), pale = new Float32Array(size * size), rnd = dice(7741);
+  // Low ground and high, and wrinkles.
+  for (const [n, a] of [[3, 0.006], [7, 0.003], [17, 0.0011], [41, 0.0005], [113, 0.00018], [271, 0.00007]] as const) noise(size, n, rnd, (i, v) => { h[i]! += v * a; });
+  noise(size, 9, rnd, (i, v) => { h[i]! += 0.0016 * (1 - Math.abs(v)) ** 6; });
+  const low = 5 / size, big = 0.22, count = Math.round(0.13 / (low * low));
+  // Sizes from the law, ages at random; the oldest are stamped first.
+  const all = Array.from({ length: count }, () => ({ D: Math.min(big, low / Math.sqrt(1 - rnd() * (1 - (low / big) ** 2))), age: rnd() ** 0.55, x: rnd() * size, y: rnd() * size, turn: rnd() * 6.283, lumps: rnd() }));
+  for (let i = 0; i < 5; i++) all.push({ D: big * (0.55 + rnd() * 0.5), age: 0.55 + rnd() * 0.4, x: rnd() * size, y: rnd() * size, turn: rnd() * 6.283, lumps: rnd() });
+  all.sort((a, b) => b.age - a.age);
+  for (const c of all) {
+    const r = c.D * size / 2, fresh = 1 - step(0.04, 0.2, c.age), deep = c.D * 0.2 * (1 - 0.82 * c.age), rim = c.D * 0.042 * (1 - 0.75 * c.age), large = c.D > 0.07;
+    let ground = 0, n = 0; around(size, c.x, c.y, r, 0.8, i => { ground += h[i]!; n++; }); ground = n ? ground / n : h[Math.floor(c.y) * size + Math.floor(c.x)]!;
+    around(size, c.x, c.y, r, 2.4, (i, q0, way) => {
+      // No rim is a true circle.
+      const q = q0 * (1 + 0.05 * Math.sin(way * 3 + c.turn) + 0.035 * Math.sin(way * 7 + c.turn * 4) + 0.02 * Math.sin(way * 17 + c.lumps * 40));
+      let z: number;
+      if (q < 1) {
+        const bowl = large ? step(0.55, 1, q) : q * q * (0.6 + 0.4 * q);
+        z = -deep * (large ? 0.72 : 1) + (deep * (large ? 0.72 : 1) + rim) * bowl;
+        // Big ones have a flat floor, a peak in the middle and walls that slid down in steps.
+        if (large) { if (q > 0.55) z += deep * 0.11 * Math.sin((q - 0.55) * 31 + Math.sin(way * 5 + c.turn) * 1.5) * step(0.55, 0.68, q) * step(1, 0.9, q) * (1 - c.age); z += deep * 0.5 * Math.exp(-((q / 0.17) ** 2)) * (0.7 + 0.3 * Math.sin(way * 4 + c.turn)) * (1 - 0.7 * c.age); }
+      } else z = rim * q ** -3.2 * step(2.4, 1.5, q) * (1 + 0.35 * fresh * Math.sin(way * 23 + q * 9 + c.turn));
+      // Inside, what was there before is gone.
+      const wipe = step(1.35, 0.85, q);
+      h[i] = h[i]! + (ground - h[i]!) * wipe * 0.85 + z;
+      if (fresh > 0) {
+        const ray = 0.5 + 0.5 * Math.sin(way * 11 + c.turn * 3) * Math.sin(way * 5 + c.turn);
+        pale[i] = pale[i]! + fresh * (q < 1 ? 0.35 * step(0.3, 0.95, q) + 0.1 : 0.55 * Math.exp(-(q - 1) * 2.2) + 0.3 * ray * ray * step(2.4, 1.2, q));
+      } else pale[i] = pale[i]! * (1 - wipe * 0.5) + (q < 0.7 ? -0.04 * c.age : 0);
+    });
+  }
+  return [h, pale];
+}
+
+/** Soil: clods and pebbles half sunk in dust, and pits of the smallest strikes. */
+function soil(size: number): [Float32Array, Float32Array] {
+  const h = new Float32Array(size * size), pale = new Float32Array(size * size), rnd = dice(1009);
+  for (const [n, a] of [[6, 0.006], [15, 0.003], [37, 0.0017], [89, 0.0008], [211, 0.0004]] as const) noise(size, n, rnd, (i, v) => { h[i]! += v * a; });
+  const low = 3 / size, big = 0.1, pick = () => Math.min(big, low / Math.sqrt(1 - rnd() * (1 - (low / big) ** 2)));
+  for (let k = 0; k < 420; k++) { const D = pick() * 1.6, r = D * size / 2; around(size, rnd() * size, rnd() * size, r, 1.6, (i, q) => { h[i]! += D * 0.09 * (q < 1 ? -1 + 1.3 * q * q : 0.3 * step(1.6, 1, q)); }); }
+  for (let k = 0; k < Math.round(0.05 / (low * low)); k++) {
+    const D = pick(), r = D * size / 2, tall = D * (0.16 + 0.22 * rnd()), tone = (rnd() - 0.4) * 0.5, turn = rnd() * 6.283, long = 0.75 + rnd() * 0.5;
+    around(size, rnd() * size, rnd() * size, r, 1.4, (i, q0, way) => {
+      const q = q0 * (1 + 0.22 * Math.sin(way * 2 + turn) * (long - 0.75) * 2 + 0.12 * Math.sin(way * 5 + turn * 3)); if (q >= 1) return;
+      h[i] = Math.max(h[i]!, h[i]! * 0.4 + tall * Math.sqrt(1 - q * q) * (1 + 0.18 * Math.sin(way * 3 + q * 7 + turn)));
+      pale[i] = tone * (1 - q * q);
+    });
+  }
+  return [h, pale];
+}
+
+function pack(size: number, [h, pale]: [Float32Array, Float32Array]): HeightMap {
+  let mean = 0; for (const v of h) mean += v; mean /= h.length; for (let i = 0; i < h.length; i++) h[i]! -= mean;
+  const data = new Uint16Array(size * size * 4), half = THREE.DataUtils.toHalfFloat;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const i = y * size + x, l = y * size + (x + size - 1) % size, r = y * size + (x + 1) % size, d = (y + size - 1) % size * size + x, u = (y + 1) % size * size + x;
+    data[i * 4] = half(h[i]!); data[i * 4 + 1] = half((h[r]! - h[l]!) * size / 2); data[i * 4 + 2] = half((h[u]! - h[d]!) * size / 2); data[i * 4 + 3] = half(Math.max(-0.5, Math.min(1, pale[i]!)));
+  }
+  const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.HalfFloatType);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.magFilter = THREE.LinearFilter; texture.minFilter = THREE.LinearMipmapLinearFilter; texture.generateMipmaps = true; texture.anisotropy = 4; texture.needsUpdate = true;
+  return { size, high: h, texture };
+}
+
+/** The two maps, made when the Moon first comes near. */
+export function moonMaps(): [HeightMap, HeightMap] { return [pack(1024, craters(1024)), pack(512, soil(512))]; }
+
+/** The height at a point of the tile (in tiles), as the graphics card reads it at the finest level. */
+export function heightAt(m: HeightMap, u: number, v: number): number {
+  const n = m.size, x = u * n - 0.5, y = v * n - 0.5, i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, a = (i % n + n) % n, b = (a + 1) % n, c = (j % n + n) % n * n, d = ((j + 1) % n + n) % n * n, h = m.high;
+  return (h[c + a]! * (1 - fx) + h[c + b]! * fx) * (1 - fy) + (h[d + a]! * (1 - fx) + h[d + b]! * fx) * fy;
+}
