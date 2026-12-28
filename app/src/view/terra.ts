@@ -260,13 +260,15 @@ void main() {
     // Edges that no ruler drew.
     float rough_ = mix(.5, noise(at / 3.1), 1.0 - smoothstep(.6, 3.0, foot)), coarse = noise(at / 17.0);
     float mown = clamp(1.0 - abs(k.a - .5) * 2.2, 0.0, 1.0), road = smoothstep(.08, .62, k.r + (rough_ - .5) * .35 * step(.02, k.r)), earth_ = smoothstep(.08, .7, k.g * (.55 + .9 * coarse) + (rough_ - .5) * .3 * step(.02, k.g)), soot = k.b * (.6 + .8 * noise(at / 6.0));
-    pond = smoothstep(.66, .9, k.a);
+    pond = smoothstep(.62, .97, k.a + (rough_ - .5) * .07);
     float stripe = sin(at.x * 1.9) * (1.0 - smoothstep(.25, 1.0, foot)) + sin(at.z * .23 + noise(at / 40.0) * 4.0) * .6;
     c = mix(c, mix(vec3(.040, .068, .017), vec3(.085, .10, .034), coarse) * (1.0 + .07 * stripe) * (.85 + .3 * rough_), mown);
     vec3 bare_ = uPlace == 0 ? vec3(.17, .10, .052) : uPlace == 1 ? vec3(.17, .125, .075) : vec3(.42, .25, .14), stone = uPlace == 0 ? vec3(.36, .31, .23) : uPlace == 1 ? vec3(.36, .32, .25) : vec3(.36, .24, .155);
     c = mix(c, bare_ * (.78 + .44 * rough_), earth_);
     c = mix(c, stone * (.68 + .3 * rough_ + .16 * coarse + .2 * (mix(.5, noise(at / .45), 1.0 - smoothstep(.08, .4, foot)) - .5)), road);
     c *= 1.0 - .82 * clamp(soot, 0.0, 1.0);
+    float mud = smoothstep(.54, .70, k.a + (rough_ - .5) * .05 + (coarse - .5) * .04);
+    c = mix(c, vec3(.060, .048, .028) * (.7 + .6 * rough_) * (1.0 - .4 * smoothstep(.64, .76, k.a)), mud * (.65 + .35 * coarse));
     bump *= 1.0 - .8 * max(max(road, earth_), mown * .6);
   }
   n = normalize(n + bump);
@@ -276,37 +278,30 @@ void main() {
   vec3 col;
   if (sea > .5) {
     vec3 d = way / t;
-    // Clear water over the reef shows the bottom; further out the deep takes its place.
-    float deep = smoothstep(30.0, 650.0, shore + (noise(at / 61.0) - .5) * 160.0);
-    vec3 body = mix(mix(c * vec3(.7, 1.15, 1.2), vec3(.03, .19, .17), .45 * (1.0 - smoothstep(0.0, 260.0, shore))), vec3(.004, .024, .052), deep);
-    float k = 1.0 - smoothstep(.5, 9.0, foot), k2 = 1.0 - smoothstep(.05, .7, foot);
-    vec3 wave = vec3(0.0);
-    if (k > 0.0) { vec3 q = vec3(at.xz / 11.0, uTime * .32); wave += vec3(noise(q) - noise(q + vec3(.5, 0, 0)), 0.0, noise(q) - noise(q + vec3(0, .5, 0))) * .22 * k; }
-    if (k2 > 0.0) { vec3 q = vec3(at.zx / 1.9, uTime * .9); wave += vec3(noise(q) - noise(q + vec3(.4, 0, 0)), 0.0, noise(q) - noise(q + vec3(0, .4, 0))) * .2 * k2; }
-    vec3 nn = normalize(up + wave);
-    float graze = .02 + .98 * pow(1.0 - max(dot(-d, nn), 0.0), 5.0);
-    vec3 back = reflect(d, nn);
-    // The same shine as the sky's water, which this goes over into.
-    col = body * (sunny * max(mu, 0.0) * lit + blue) / 3.1416 + blue / 3.1416 * (1.0 + 1.4 * graze) * graze + sunny * lit * .55 * graze * pow(max(dot(back, uSun), 0.0), 90.0);
+    float k2 = 1.0 - smoothstep(.05, .7, foot);
     // Surf: a line at the sand, and a few crests that run in and break over the reef.
     float run = noise(vec3(at.xz / 60.0, uTime * .05)), crest = fract(shore / 42.0 + uTime * .075 + run * .8);
     float lace = smoothstep(.35, .7, noise(vec3(at.xz / 2.6, uTime * .6)) * .6 + noise(vec3(at.xz / .8, uTime * .9)) * .4);
-    float foam = max((1.0 - smoothstep(2.0, 9.0 + foot, shore + 3.0 * sin(uTime * .5 + noise(at / 40.0) * 7.0))) * mix(.6, lace, k2),
+    float foam = max((1.0 - smoothstep(.5, 6.0 + foot, shore + 3.0 * sin(uTime * .5 + noise(at / 40.0) * 7.0))) * mix(.4, lace * smoothstep(.35, .65, noise(vec3(at.xz / 9.0, uTime * .2))), k2),
       smoothstep(.02, .1, crest) * smoothstep(.32, .1, crest) * smoothstep(230.0, 90.0, shore) * smoothstep(.45, .65, run) * mix(.5, lace, k2));
-    col = mix(col, vec3(.55, .57, .57) * (sunny * max(mu, 0.0) * lit + blue) / 3.1416, clamp(foam, 0.0, 1.0));
+    // Depth by the distance from shore (invented). The picture's light and dark stand for those of the bed.
+    float tone = mix(1.0, clamp(.65 + luma * 4.0, .6, 1.35), 1.0 - smoothstep(200.0, 500.0, shore));
+    // The hills' shadow is let go before the sky's water takes over, or the join would show.
+    col = sea_(at, up, d, t, 0, shelf_(shore, at.xz), tone, clamp(foam, 0.0, 1.0), 6.5, sunny * mix(lit, 1.0, smoothstep(300.0, 880.0, shore)), blue, 0.0);
   } else {
     float sky = mix(1.0, m.z, flat_);
     col = c * (sunny * max(dot(n, uSun), 0.0) * lit + blue * (.55 + .45 * n.y) * sky + sunny * c * .12 * (1.0 - n.y)) / 3.1416;
     if (pond > 0.0) {
-      vec3 d = way / t, nn = normalize(up + vec3(noise(vec3(at.xz / 2.0, uTime * .4)) - .5, 0.0, noise(vec3(at.zx / 2.0, uTime * .4)) - .5) * .05);
-      float graze = .02 + .98 * pow(1.0 - max(dot(-d, nn), 0.0), 5.0);
-      col = mix(col, vec3(.005, .016, .012) * (sunny * max(mu, 0.0) * lit + blue) / 3.1416 + blue / 3.1416 * (1.0 + 1.4 * graze) * graze * 2.0 + sunny * lit * .5 * graze * pow(max(dot(reflect(d, nn), uSun), 0.0), 200.0), pond);
+      vec3 wet_ = pond_(at, up, way / t, t, 1.3 * pond * pond, sunny * lit, blue);
+      col = mix(col, wet_, smoothstep(0.0, .25, pond));
     }
   }
   // The air of each place: moist on the island, clear and dry over the dry lake, warm with dust in the red valley.
   // Towards the edge of the square it is the sky's air again, or the edge would show from high up.
   float mine = 1.0 - smoothstep(uSpan * .2, uSpan * .48, max(abs(at.x), abs(at.z)));
-  vec3 seen = haze_(col, way * (1.0 - mine * (uPlace == 1 ? .5 : uPlace == 2 ? .45 : 0.0)));
+  // The sea lies under the same air as the sky's water: as far along the ray as that one meets it.
+  float level_ = sea > .5 ? shell(dot(way, uUp) / t * (1.0 + uH / R), 0.0, false) : -1.0;
+  vec3 seen = haze_(col, (level_ > 0.0 ? way * (level_ / t) : way) * (1.0 - mine * (uPlace == 1 ? .5 : uPlace == 2 ? .45 : 0.0)));
   if (uPlace == 2) seen *= mix(vec3(1.0), vec3(1.09, .98, .85), (1.0 - exp(-t / 9000.0)) * mine);
   gl_FragColor = vec4(seen, 1.0);
   #include <tonemapping_fragment>

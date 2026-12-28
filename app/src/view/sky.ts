@@ -6,6 +6,7 @@ import { drawPuffs } from './clouds.ts';
 import { SEA, coastGlsl } from './coastline.ts';
 import { air, hazeGlsl } from './light.ts';
 import { skin } from './surface.ts';
+import { waterGlsl } from './water.ts';
 
 export const EARTH_R = 6_371_000;
 
@@ -77,10 +78,11 @@ vec3 bare(vec2 p, float kind, float foot) {
 }
 
 ${hazeGlsl}
+${waterGlsl}
 // How far the ground leans out of level here.
 vec3 tilt_ = vec3(0.0);
-// How shallow the sea is here, 0 to 1, and foam on it.
-float shoal_ = 0.0, foam_ = 0.0;
+// How deep the sea is here, m, and foam on it.
+float depth_ = 1000.0, foam_ = 0.0;
 vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   float lat = asin(clamp(n.z, -1.0, 1.0)), lon = atan(n.y, n.x);
   float away = length(p.xz), foot = t * uPix;
@@ -120,7 +122,8 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
       c = mix(c, vec3(.48, .41, .30), smoothstep(-150.0, -20.0, out_ + (mid - .5) * 130.0));
       c = mix(c, vec3(.23, .185, .13), smoothstep(-16.0, -7.0, out_ - tide * .6) * .85);
       c = mix(c, vec3(.17, .145, .09), smoothstep(.545, .57, wet) * .8);
-      shoal_ = near * exp(-max(out_, 0.0) / 90.0);
+      // Invented: a gentle sandy shelf.
+      if (near > .5) depth_ = max(out_, 0.0) * .025;
       if (out_ > -30.0 && out_ < 130.0) { float wave_ = fract(out_ / 34.0 + uTime * .055 + noise(vec3(p.z / 45.0, out_ / 60.0, 4.0)) * .9); foam_ = near * smoothstep(.45, .7, noise(vec3(p.xz / 3.1, uTime * .25)) * .6 + smoothstep(.0, .08, wave_) * smoothstep(.45, .08, wave_) * .62) * smoothstep(130.0, 20.0, out_); foam_ = max(foam_, near * (1.0 - smoothstep(1.5, 5.0, abs(out_ - tide))) * .8); }
       float track = (1.0 - smoothstep(22.0, 28.0, abs(p.z) + (mid - .5) * 9.0 + (fine - .5) * 7.0)) * smoothstep(-22.0, -34.0, p.x + (mid - .5) * 12.0) * step(-5200.0, p.x);
       c = mix(c, vec3(.36, .31, .24), track * .9);
@@ -136,7 +139,8 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
       // Only well inland: nearer the edge the mesh has cliffs, and sea below them.
       here = 1.0 - smoothstep(-58.0, -48.0, inland_(p.xz));
       c = mix(vec3(.024, .046, .016), vec3(.078, .092, .033), big * .7 + mid * .3);
-      shoal_ = near * exp(-max(out_, 0.0) / 38.0);
+      // Invented: the bed falls away fast under the cliffs.
+      if (near > .5) depth_ = 1.5 + max(out_, 0.0) * .22;
       // Surf: a broken wash against the rocks, and fine lace drifting out, thinner the further from them.
       if (out_ > -4.0 && out_ < 140.0) {
         float swell_ = sin(uTime * .8 + noise(vec3(p.xz / 40.0, 3.0)) * 6.0);
@@ -153,7 +157,7 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
       float lod = log2(max(foot / sqrt(max(-dot(d, up), .05)) / 10.0, 1.0));
       c = textureLod(uTerra, m, lod).rgb * .5;
       float s_ = (textureLod(uTerraN, m, max(lod - 1.7, 0.0)).a - .5) * 2.0;
-      if (s_ > 0.0) { here = 0.0; shoal_ = near * exp(-s_ * s_ * 1000.0 / 160.0); }
+      if (s_ > 0.0) { here = 0.0; if (near > .5) depth_ = shelf_(s_ * s_ * 1000.0, p.xz); }
     } else { here = 0.0; c = vec3(.3); }
     if (uDetail > 0.0 && foot < .35 && uLand < 3) {
       // Close by, real soil, sand, cracked mud or turf.
@@ -170,45 +174,21 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   }
   water = 1.0 - land;
   float mu = dot(up, uSun); vec3 sunny = sunlight(0.0, mu) * SUN * (uVol > .5 && uH < 30000.0 && !uAll ? mix(1.0, gaps_(p, uSun), smoothstep(500.0, 1800.0, away) * smoothstep(60000.0, 30000.0, away)) : 1.0), blue = uBlue * smoothstep(-.12, .1, mu);
-  vec3 deep_ = mix(vec3(.004, .018, .036), vec3(.007, .030, .046), rough), shallow = vec3(.05, .13, .12);
-  if (uLand == 5) { deep_ = vec3(.004, .024, .052); shallow = vec3(.012, .085, .095); }
-  if (uLand == 4) { deep_ = mix(vec3(.005, .034, .048), vec3(.010, .058, .066), noise(vec3(p.xz / 260.0, 1.0)) * .7 + rough * .3); shallow = vec3(.030, .175, .150); }
-  if (uLand == 4) { float patch_ = fbm(vec3(p.xz / 1900.0 + 17.0, 0.0), 3); deep_ *= .55 + .9 * smoothstep(.3, .7, patch_); foam_ *= .25 + 1.3 * smoothstep(.32, .68, noise(vec3(p.xz / 83.0, uTime * .02))); float windy = smoothstep(.55, .72, noise(vec3(p.xz / 230.0, uTime * .02))) * (1.0 - smoothstep(1.0, 5.0, foot));
-    if (windy > 0.0) { vec2 q = mat2(.8, -.6, .6, .8) * p.xz; q += (vec2(noise(vec3(q / 3.7, 3.0)), noise(vec3(q / 3.7, 8.0))) - .5) * 5.0;
-      float crest = noise(vec3(q.x / 3.2, q.y / 11.0, uTime * .35)) * .66 + noise(vec3(q / 1.3, uTime * .6)) * .34; foam_ = max(foam_, smoothstep(.70, .86, crest) * windy * .55); } }
-  vec3 sea = mix(mix(deep_, shallow, shoal_), vec3(.62, .64, .64), foam_) * (sunny * max(mu, 0.0) + blue) / 3.1416;
-  // Small waves near by, a broad shine from afar.
-  vec3 wave = vec3(noise(vec3(p.xz / 5.0, uTime * .6)) - .5, 0.0, noise(vec3(p.zx / 5.0, uTime * .5 + 9.0)) - .5) * .35 / (1.0 + foot * .5);
-  // A long swell from the open sea.
-  if (uLand == 4 && foot < 12.0) { float k = 1.0 - smoothstep(2.0, 12.0, foot); vec2 q = vec2(p.x * .9 + p.z * .44, p.z * .9 - p.x * .44) / vec2(13.0, 34.0); float a = noise(vec3(q.x + uTime * .22, q.y, 2.0)); wave += vec3(a - noise(vec3(q.x + uTime * .22 + .35, q.y, 2.0)), 0.0, a - noise(vec3(q.x + uTime * .22, q.y + .35, 2.0))) * .55 * k; }
-  if (uLand == 4) {
-    // Gusts darken and roughen the water in long patches, and nowhere do two waves repeat.
-    float gust = fbm(vec3(p.xz / 830.0, uTime * .006), 3), k = 1.0 - smoothstep(10.0, 70.0, foot);
-    wave *= .2 + 2.6 * smoothstep(.32, .68, gust);
-    wave += vec3(noise(vec3(p.xz / 47.0 + 3.0, uTime * .12)) - .5, 0.0, noise(vec3(p.zx / 61.0, uTime * .1)) - .5) * .16 * k;
-  }
-  // Ripples close by, so that the water is never smooth glass.
-  if (uLand == 4 && foot < .25) { float k = 1.0 - smoothstep(.03, .25, foot); vec3 q = vec3(p.xz / 1.3, uTime * 1.3), r_ = vec3(p.zx / .47, uTime * 1.9); wave += vec3(noise(q) - noise(q + vec3(.4, .0, .0)) + (noise(r_) - .5) * .5, 0.0, noise(q) - noise(q + vec3(.0, .4, .0)) + (noise(r_ + 7.0) - .5) * .5) * .22 * k; }
-  vec3 nn = normalize(up + wave);
-  float graze = pow(1.0 - max(dot(-d, nn), 0.0), 5.0);
-  vec3 shine = blue / 3.1416 * (1.0 + 1.4 * graze) * (.02 + .98 * graze) + sunny * .55 * (.02 + .98 * graze) * pow(max(dot(reflect(d, nn), uSun), 0.0), 90.0);
-  if (high_ > 0.0 && water > .01) {
-    // The glint seen from far up is the sum of all the little waves: their slopes spread with the wind (Cox and Munk
-    // 1954), here gentle to fresh from place to place, so that it has calm streaks and rough patches.
-    float s2 = .003 + .00512 * (1.0 + 11.0 * smoothstep(.3, .7, fbm(n * 55.0 + 4.0, uOct - 2)));
-    vec3 h = normalize(uSun - d); float c = max(dot(h, up), .05), D = exp((c * c - 1.0) / (c * c * s2)) / (3.1416 * s2 * c * c * c * c);
-    vec3 glint = sunny * (.02 + .98 * pow(1.0 - max(dot(h, uSun), 0.0), 5.0)) * D / (4.0 * max(dot(-d, up), .15));
-    shine = mix(shine, blue / 3.1416 * (.02 + .98 * graze) + glint, high_);
+  vec3 sea = vec3(0.0);
+  if (water > .002) {
+    // Wind over the sea, m/s. Seen from far up it is calm in some streaks and fresh in others.
+    float speed = uLand == 4 ? 8.0 : uLand == 0 ? 5.0 : 6.5;
+    if (high_ > 0.0) speed = mix(speed, 1.0 + 11.0 * smoothstep(.3, .7, fbm(n * 55.0 + 4.0, uOct - 2)), high_);
+    sea = sea_(p, up, d, t, uLand == 4 ? 1 : uLand == 0 ? 2 : 0, depth_, 1.0, foam_, speed, sunny, blue, high_);
   }
   col *= (sunny * max(dot(normalize(up + slope * near + tilt_), uSun), 0.0) + blue) / 3.1416;
-  sea *= 1.0 - .28 * high_;
   // Towns light up after sunset.
   if (mu < .05 && !uAll && more_.r > .02) {
     // The picture's dots are 20 km wide: gather the light into towns and villages, with roads in between.
     float k = 1.0 - smoothstep(2500.0, 14000.0, foot), town = pow(noise(n * 520.0), 3.0) * 4.0, lamp = pow(noise(n * 2900.0), 5.0) * 5.0 * (.3 + 1.4 * noise(n * 9000.0));
     col += mix(vec3(1.0, .60, .26), vec3(1.0, .82, .58), rough) * more_.r * more_.r * mix(1.0, town * lamp * 2.2 + .015, k) * 1.1 * smoothstep(.03, -.12, mu) * (1.0 - near);
   }
-  return mix(sea + shine, col, land);
+  return mix(sea, col, land);
 }
 `;
 
