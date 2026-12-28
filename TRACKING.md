@@ -183,6 +183,9 @@ Landing a dropped booster on its engine (only the part with the nose can do it n
 - **2026-12-28** Crashes by force direction: walls fold where the force vectors of the blows meet. Fixes to the world on the way: fins square to
   the wind have drag, soil pushes back harder the faster it is hit, rolling parts slow down, loose parts hit each other. Buried parts leave
   a pit. Calisto still reaches 3,308.6 m, as before.
+- **2026-12-28** **Trees look full from above**: closed leafy crowns made in code in place of crossed pictures, rounder painted woods,
+  tree shade on the ground. **The Moon's ground** close by has craters, grain, stones and shadows, and lights the rocket from below.
+  **Weather** from orbit has cyclones and separate heaps; a disc on the night side is gone. Weak points in `docs/GRAPHICS.md`.
 - **2026-12-28** Landing on the engine on Earth, and landing legs as a part kind to make. The engine burns all the way down: it has to swivel and to
   push with less than the rocket weighs. New engine Jasper for it. The mission "Hop" is proven in `app/test`; ten landings between 60 m and
   3 km up, with and without legs and wind, touch down at 1.8 m/s and upright (`core/tests/home.rs`). First tries as they came: 5.4 m/s, because the
