@@ -68,7 +68,7 @@ KEEP YOUR DESIGNS
   clear the browser's data, and a private window does not keep it.
   It keeps one rocket at a time, so save a good one before you open another:
   1. Press Rockets, then Copy this design.
-     If it says "Copy the selected text to keep it", press Ctrl+C.
+     The text is now selected. Press Ctrl+C too, to be sure it is copied.
   2. Paste the text into a text file or a message, and keep it.
   On another computer: press Rockets, paste the text into the box, then press
   Open pasted design. Parts you made and used in that rocket come with it.
