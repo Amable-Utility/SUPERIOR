@@ -319,3 +319,7 @@ Weights are ours, paths are planned by the core and flown in calm air.
   joined reach 2,617.06 m, one alone 2,617.03 m; the speed they can add is the one worked out by hand (391.5 m/s). First try of the
   test had boosters without fins and tumbled: the physics was right and the test rocket wrong. OpenRocket files carry them both ways,
   tested by reading back our own, since none of our 37 samples has any. What is not counted stands in `docs/METHODS.md`.
+- **2026-12-28** A fourth kind of launch site: **a cliff coast, invented**, after a picture the owner gave for guidance (not stored here): raised pad,
+  sea, cliffs and rock stacks, woods, hangars, tank yard, roads with signs, dishes, solar panels, ship and platform, birds, falls and mist.
+  Only drawn: physics, core and bridge are untouched. Large pad at most 187,840 triangles and 182 draws, under 0.1 ms of scene code per frame,
+  about 22 kB more to download (packed). Details and weak points in `docs/GRAPHICS.md`. It is not photographic: see the weak points.

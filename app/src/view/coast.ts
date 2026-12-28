@@ -125,12 +125,12 @@ void main() {
   float path = (1.0 - smoothstep(.004, .016, abs(noise(at / 170.0 + 5.0) + .08 * noise(at / 19.0) - .54))) * step(.42, noise(at / 260.0)) * smoothstep(150.0, 260.0, r) * k3_;
   grass = mix(grass, vec3(.19, .125, .070) * (.75 + .5 * mix(.5, noise(at / 1.7), k2_)), max(earth * .8, path));
   // Woods further off than the trees themselves are drawn: a closed roof of crowns, lit on one side, dark between.
-  float wood = woodland_(at.xz) + (mid - .5) * 3.0, inland = smoothstep(12.0, 60.0, -offshore_(at.xz));
-  float woods = smoothstep(-.25, .15, wood) * smoothstep(230.0, 420.0, r) * inland * (1.0 - rock);
+  float wood = woodland_(at.xz) + (mid - .5) * 3.0 + (mix(.5, noise(at / 7.0), k3_) - .5) * 1.6, inland = smoothstep(12.0, 60.0, -offshore_(at.xz));
+  float woods = smoothstep(-.3, .25, wood) * smoothstep(230.0, 420.0, r) * inland * (1.0 - rock);
   if (uSun.y > .0) {
     // Their shadow falls on the meadow beside them.
     vec2 to = at.xz + uSun.xz / max(uSun.y, .15) * 11.0;
-    grass *= 1.0 - .55 * smoothstep(-.25, .15, woodland_(to) + (mid - .5) * 3.0) * smoothstep(230.0, 420.0, r) * inland * (1.0 - woods);
+    grass *= 1.0 - .3 * smoothstep(-.25, .15, woodland_(to) + (mid - .5) * 3.0) * smoothstep(230.0, 420.0, r) * inland * (1.0 - woods);
   }
   if (woods > 0.0) {
     float k = 1.0 - smoothstep(3.0, 20.0, foot);
@@ -138,7 +138,7 @@ void main() {
     vec3 leaf = mix(vec3(.006, .019, .007), vec3(.040, .072, .018), smoothstep(.3, .75, crown * .65 + small * .2 + mid * .25));
     leaf = mix(leaf, vec3(.085, .080, .024), smoothstep(.62, .8, noise(at / 47.0)) * .5);
     grass = mix(grass, leaf, woods);
-    if (k > 0.0) n = normalize(n + (vec3(noise(at / 6.5 + vec3(.45, 0, 0)), crown, noise(at / 6.5 + vec3(0, 0, .45))) - crown) * 4.0 * k * woods);
+    if (k > 0.0) n = normalize(n + (vec3(noise(at / 6.5 + vec3(.45, 0, 0)), crown, noise(at / 6.5 + vec3(0, 0, .45))) - crown) * 2.2 * k * woods);
   }
   // Round the foot of the pad: gravel, then trodden earth, then turf.
   float out_ = max(abs(at.x) - uMound.x, abs(at.z) - uMound.y) - uMound.z + (noise(at / 2.6) - .5) * 3.0;

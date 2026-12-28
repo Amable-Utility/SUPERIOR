@@ -119,3 +119,34 @@ ratios mean something. Repeated runs differ by up to a third. It has not been me
 ## Also in this round
 - The rivets that float beside the Mercury capsule: removed, along with doubled ones (`tools/nasa/tidy.mjs`).
 - Real speed can only be judged on a real graphics card. Checks here run without one, so frame rates need the owner's machine.
+
+## The cliff coast (2026-12-28)
+
+A second kind of place beside the three flat ones: an invented launch site on a cliff coast, chosen in the site list ("Cliff coast (invented)").
+It is not a real place. The flight core knows only level ground there, so the land is level for 500 m round the pad and everything else is only drawn.
+
+- Code: `coast.ts` (land, cliffs, stacks, far woods), `coastline.ts` (the shape, shared with the sea), `scenery.ts` (pad, buildings, roads, signs,
+  far things, birds, falls, mist), `paving.ts` (pictures painted in code: concrete, asphalt, leaves). Nothing was added to download but code.
+- Light: the site's "Morning" is 7:30 instead of 9:00, a low sun over the sea. The other times are as elsewhere. Sea haze thickens with distance.
+- Woods: one formula says where they stand, both for the trees near by and for the painted crowns further off.
+- To keep within the limits: real trees only near the pad, crossed pictures beyond; fine details are left out beyond 390 m and after liftoff;
+  the land is cut into tiles so that what is out of view is not drawn.
+- Changed for all sites and checked: nothing to be seen at LC-39A (99 draws and 125,374 triangles before and after, pictures the same).
+
+Measured on a software renderer at quality 2, 1280 x 800, without the new grass and undergrowth that replace the bunches later.
+Frame rates were not measured. Worst of build view, launch, ground camera and climb:
+
+| Pad (rocket) | Triangles | Draw calls | Scene code per frame |
+| --- | --- | --- | --- |
+| Small (First Flight) | 96,661 | 90 | 0.05 ms |
+| Middle (Mercury-Redstone) | 139,633 | 94 | 0.07 ms |
+| Large (Saturn V) | 187,840 | 182 | 0.09 ms |
+
+Download: the script grew from 1,160 to about 1,217 kB (329 to 350 kB packed). No new files.
+Cost per pixel, counted from the code and not timed: a ground pixel works out about 50 noise values (more on rock), a sea pixel 10 to 20 more than
+before. On an ordinary graphics card this is the part to watch; lower quality steps do not yet remove it.
+
+Known weak points: rock and concrete look coarse from a few metres; painted woods can look blotchy from above; the sea by the cliffs is smooth
+with soft foam; the waterfall is thin. Landing: see `app/src/view/view.ts` (`sunk`). A rocket that comes down off the cliffs is drawn on the sea or
+the hill below or above the flight core's level ground, but the core treats it as solid ground, so one that lands "safely" in the sea floats.
+Rock stacks, buildings and trees cannot be hit.
