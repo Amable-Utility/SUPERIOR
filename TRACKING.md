@@ -251,3 +251,4 @@ Folded legs moving the balance point, choice of time step, better search for ste
   new splash (`view/post.ts`, docs/GRAPHICS.md). **Known faults:** kit casts no shadow on the measured ground, the apron is plain at eye level, boulders are smooth
   close up, tower legs stand partly in the big mound, and the cliff coast needs 216 draws from the ground (limit 200).
 - **2026-12-28** **Known fault:** the g the crew feels reads 0 on the pad and near 0 under a parachute; at rest it should read 1.
+- **2026-12-28** Textures are filtered 4x along the way they lean from the camera by default (`view/sharp.ts`); less where a graphics card cannot.

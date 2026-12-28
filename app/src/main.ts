@@ -1,5 +1,6 @@
 // Starts everything and moves between the main menu, the rocket's three screens and the drone.
 import './style.css';
+import './view/sharp.ts';
 import type { Estimate, Motor, Sketch } from './contract.ts';
 import { Core } from './core.ts';
 import { caseOf, presets } from './kit.ts';
