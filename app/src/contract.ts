@@ -349,10 +349,10 @@ export interface Part {
   engine_check?: { mass_kg: number; shapes_alone_kg: number; source: string };
   /** A new stage begins at this part. */
   separates?: boolean;
-  recovery?: { id: string; count?: number; diameter_m: number; cd: number }[];
+  recovery?: { id: string; count?: number; diameter_m: number; cd: number; deploy?: { event: string; altitude_m?: number } }[];
   crew?: number;
   crew_limit_g?: number;
-  fins?: { count: number; root_chord_m: number; tip_chord_m: number; span_m: number; sweep_length_m?: number; thickness_m?: number; planar?: boolean };
+  fins?: { count: number; root_chord_m: number; tip_chord_m: number; span_m: number; sweep_length_m?: number; thickness_m?: number; planar?: boolean; cant_deg?: number; edge?: 'square' | 'rounded' | 'airfoil'; tube?: boolean };
   /** Body width that fins or wings are made for. */
   fits?: number;
   published?: { mass_kg: number; note?: string; source: string };
@@ -373,6 +373,10 @@ export interface Engine {
   burn_time_s?: number;
   /** Case of a motor. */
   diameter_m?: number; length_m?: number;
+  propellant_mass_kg?: number;
+  loaded_mass_kg?: number;
+  mass_flow_kg_s?: number;
+  thrust_curve_s_N?: [number, number][];
 }
 
 // ---- a build, laid out ----
@@ -414,6 +418,16 @@ export interface Layout {
 
 export type OwnKind = 'nose' | 'tube' | 'tank' | 'engine' | 'recovery' | 'fins' | 'wings' | 'capsule' | 'escape' | 'avionics' | 'payload' | 'rcs';
 /** What the player draws and picks. The flight core works out everything else. */
+/** A solid motor with its measured thrust curve. */
+export interface Motor {
+  name: string; maker: string; diameter_m: number; length_m: number; propellant_kg: number; loaded_kg: number;
+  /** [seconds, newtons] */
+  curve: [number, number][];
+  /** Made up from the name of the motor until its file is opened. */
+  guessed?: boolean;
+}
+/** `at_m` above the ground on the way down, or at the top of the flight without it. */
+export interface Canopy { diameter_m: number; cd: number; at_m?: number | null; kg?: number }
 export interface Sketch {
   id: string;
   name: string;
@@ -425,7 +439,7 @@ export interface Sketch {
   material: string;
   finish: string;
   holds?: string;
-  engine?: { like: string; exit_diameter_m: number; count: number };
+  engine?: { like: string; exit_diameter_m: number; count: number; /** A real motor from a file. It keeps its size. */ motor?: Motor };
   fins?: { count: number; root_chord_m: number; tip_chord_m: number; span_m: number; sweep_length_m: number; cant_deg?: number; edge?: 'square' | 'rounded' | 'airfoil'; tube?: boolean };
   /** Any outline for a fin, [from the front, outwards], in place of its four corners. */
   fin_outline_m?: [number, number][];
@@ -433,6 +447,8 @@ export interface Sketch {
   fin_round?: boolean;
   fits_m?: number;
   chute_m?: number;
+  /** Each parachute by itself, in place of a main one and a small one. */
+  chutes?: Canopy[];
   /** What it carries: instruments, an experiment, gas, or an escape rocket's propellant. */
   load_kg?: number;
   crew?: number;

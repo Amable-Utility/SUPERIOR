@@ -132,8 +132,8 @@
   {
    "path": "materials/densities.json",
    "kind": "data",
-   "bytes": 1398,
-   "sha256": "10d103d6c969ce0050466e37a4bcdef0603e2b53776aacd98af9246c3233b0b2"
+   "bytes": 1528,
+   "sha256": "5d4512ea2d2e9c097bb45cd0bafd574d69ecaa98eac832eb5e9e8578901f8bcc"
   },
   {
    "path": "materials/materials.json",
@@ -144,8 +144,8 @@
   {
    "path": "materials/strengths.json",
    "kind": "data",
-   "bytes": 1176,
-   "sha256": "9cbef364fb29b4f695cb4a2a7f148fcc94d470bb4b1eef316d5151658b9b15f3"
+   "bytes": 1382,
+   "sha256": "939094406274a542dc5f0eea62eed95614b885a16e389132acbb7da3e896f29a"
   },
   {
    "path": "models/interior/adapter_152_178.glb",

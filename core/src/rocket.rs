@@ -560,7 +560,11 @@ impl Catalog {
                 let made = self.make(s)?;
                 let part: Part = serde_json::from_value(made.part.clone()).map_err(|e| e.to_string())?;
                 if let Some(t) = &s.engine {
-                    self.engines.push(self.engine(&t.like)?.scaled(&s.id, made.scale));
+                    let like = self.engine(&t.like)?;
+                    self.engines.push(match &t.motor {
+                        Some(m) => like.measured(&s.id, m.propellant_kg, &m.curve),
+                        None => like.scaled(&s.id, made.scale),
+                    });
                 }
                 self.parts.push(part);
                 Ok(made)

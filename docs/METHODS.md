@@ -28,6 +28,14 @@ players need, never for code.
 A table a player brings counts for the complete rocket. Once a stage has dropped, our own values take over, because the table says
 nothing about what is left.
 
+## Files from other programs
+| What | Method | Source |
+|---|---|---|
+| Nose shapes by name | Cone, ogive, ellipse, power, parabola, Haack | Crowell 1996, "The Descriptive Geometry of Nose Cones" |
+| Thrust curves (.eng) | Straight lines between the points; push is the area under them | The RASP text format, public |
+| Folded parachute | Takes 2.5 times the room of its fibres | Our choice |
+| Wood, cardboard, plastic | Density and strength from handbooks, named in `tools/assetgen/weights.py` | Wood Handbook 2010 (US Forest Service) and others |
+
 ## Many flights
 | What | Method | Source |
 |---|---|---|

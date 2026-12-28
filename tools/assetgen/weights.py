@@ -40,6 +40,13 @@ NYLON = 1140.0
 KEVLAR = 1440.0
 GLASS = 2500.0
 RUBBER = 1100.0
+CARBON_FIBRE = 1600.0          # woven laminate. Estimated: they run from about 1500 to 1780
+# Woods with 12% moisture: 1000 x specific gravity x 1.12. Wood Handbook (US Forest Products Laboratory, 2010).
+BALSA = 179.0
+BASSWOOD = 414.0
+BIRCH = 694.0
+CARDBOARD = 680.0              # wound paper tubes. Estimated: typical
+ABS_PLASTIC = 1050.0
 WIRING = 4500.0                # copper with its insulation
 ELECTRONICS = 800.0            # boxes, batteries and life support, as packed
 PEOPLE = 985.0
@@ -64,7 +71,8 @@ DENSITY = {
     "copper": COPPER, "niobium": NIOBIUM, "graphite": GRAPHITE, "carbon_nomex_panel": CARBON_NOMEX_PANEL,
     "fiberglass_panel": FIBERGLASS, "carbon_phenolic": CARBON_PHENOLIC, "ablator": HEAT_SHIELD_ABLATOR,
     "cork": CORK, "foam": FOAM, "ripstop_nylon": NYLON, "kevlar_cord": KEVLAR, "glass": GLASS,
-    "rubber": RUBBER, "wiring": WIRING, "electronics": ELECTRONICS, "people": PEOPLE,
+    "rubber": RUBBER, "carbon_fibre": CARBON_FIBRE, "balsa": BALSA, "basswood": BASSWOOD,
+    "birch": BIRCH, "cardboard": CARDBOARD, "abs_plastic": ABS_PLASTIC, "wiring": WIRING, "electronics": ELECTRONICS, "people": PEOPLE,
     "liquid_oxygen": LIQUID_OXYGEN, "liquid_hydrogen": LIQUID_HYDROGEN, "kerosene": KEROSENE,
     "alcohol": ALCOHOL, "hydrazine_fuel": HYDRAZINE_FUEL, "udmh": UDMH,
     "nitrogen_tetroxide": NITROGEN_TETROXIDE, "nitric_acid": NITRIC_ACID,
@@ -83,6 +91,9 @@ STRENGTH = {"aluminum_2014": 483e6, "aluminum_2219": 455e6, "aluminum_5052": 262
 # are 18% of its thickness by weight; the blade is nylon with some glass in it.
 STRENGTH_OF_JOINED = {"carbon_fibre": 400e6, "carbon_nomex_panel": 70e6, "fiberglass_panel": 260e6,
                       "nylon_blade": 120e6, "rubber": 15e6, "beryllium": 370e6,
+                      # Woods along the grain, when bent: Wood Handbook, tables 5-3a and 5-5a. The next two are
+                      # estimates.
+                      "balsa": 21.6e6, "basswood": 60e6, "birch": 114e6, "cardboard": 30e6, "abs_plastic": 40e6,
                       "steel_screw": 800e6,           # class 8.8 in ISO 898-1: 4,020 N for an M3
                       "hook_and_loop": 0.152e6}       # sliding, 3M data sheet SJ3533N: 15.2 N per cm2
 RIVETED = 0.7          # a riveted seam keeps this much of the plate's strength: tests give 0.56 to 0.85

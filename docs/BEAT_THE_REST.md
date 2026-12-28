@@ -65,7 +65,7 @@ code for all of it: theirs is under the GPL.
 | Weight from material and shape | OpenRocket | Have, own parts too |
 | Own nose, tube and fin shapes | OpenRocket | Have, straight or rounded outlines; fins four-sided, elliptical, free or tubes |
 | Drag worked out from the shape | OpenRocket | Have, 10 to 35% off near the speed of sound |
-| Thrust curves and a motor database | OpenRocket | **Partly**: presets only |
+| Thrust curves and a motor database | OpenRocket | Have: opens and saves the usual motor files (.eng, .rse). No large collection built in |
 | Side boosters and clusters | OpenRocket | **Partly**: clusters yes, side boosters no |
 | Gusts and turbulence | OpenRocket, RocketPy | Have (Dryden) |
 | Real weather of a day and place | RocketPy | Have from a file or pasted rows, balloon soundings too. Not fetched by itself |
@@ -76,11 +76,29 @@ code for all of it: theirs is under the GPL.
 | Graphs of any value, export as a table | All | Have |
 | Automatic improvement of a design (highest, most stable) | OpenRocket | Have, not for steered rockets |
 | Compare two designs or flights side by side | OpenRocket | Have, for flights of the same visit |
-| Open and save OpenRocket files | OpenRocket | **Missing** |
+| Open and save OpenRocket files | OpenRocket | Have, see below. Saved files are tested by reading them again here, not yet in OpenRocket itself |
+| Open RockSim and RASAero designs | OpenRocket | **Missing**: no public description of either file and no sample to check against. A sample from a player would help |
 | Running from code or the command line | RocketPy, openMotor | **Missing** as a public feature; the core is a separate library already |
 | Bending of fins and body in flight, fin flutter | Mostly add-ons | **Missing**; fits with the folding work |
 | Orbits, transfers, Moon | GMAT, Orekit, Tudat | **Partly**: reaching orbit, not flying on |
 | Inside of solid motors | openMotor | **Not planned, see below** |
+
+## OpenRocket files
+
+Rockets > Open a file. We read the file by its published description with our own code (`app/src/ork.ts`). Taken over: noses, tubes, narrower
+and wider pieces, fins, inner parts, set weights and balance points, parachutes, motors, stages, and a flight stored in the file, which
+can be laid over ours in the graphs. Not taken over: launch site, wind, side boosters and pods, streamers. The game lists what it left
+out each time. A file names its motor but does not hold its thrust. If the file has a stored flight, the thrust comes from there. If not,
+we make up an even thrust from the motor's name and say so, until the player opens the real motor file.
+
+First try with two real designs from a student team (calm air here, 2 m/s wind there, the same height, rail and thrust curve):
+
+| Design | Highest point, OpenRocket | Ours | Difference |
+|---|---|---|---|
+| LV3.1, Launch 14 | 4,727 m | 4,554 m | -3.7 % |
+| LV3.1, simulation 2026 | 4,458 m | 4,372 m | -1.9 % |
+
+Nothing was changed to bring them closer. All 37 sample files open without an error; 25 are ready to fly as opened. The other 12 hold no motor we know: 9 are lists of parts, 3 are designs.
 
 ## Where we can already be ahead
 

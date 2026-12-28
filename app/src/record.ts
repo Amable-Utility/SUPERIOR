@@ -57,9 +57,12 @@ export class Flight {
   }
 }
 
+/** Flights from files, kept for this visit. */
+export const opened: Flight[] = [];
+
 /** What the names of columns in other people's files mean. The first that fits counts. */
 const meanings: [string, RegExp, RegExp?][] = [['time', /^time|^t\b|elapsed|seconds/, /apogee|optimum/], ['height', /altitude|height|\bagl\b|\basl\b/, /apogee/], ['climb', /(vertical|climb).*(velocity|speed)|climb/], ['sideways', /(lateral|horizontal).*(velocity|speed)/], ['speed', /velocity|speed/, /wind|vertical|lateral|horizontal|sound|angular|roll/],
-  ['distance', /distance|range/], ['mach', /mach/], ['thrust', /thrust/, /ratio|weight/], ['drag', /drag/, /coeff|area/], ['mass', /mass|^weight/, /propellant|motor/], ['propellant', /propellant|motor mass/], ['angle', /angle of attack|^aoa/], ['margin', /stability margin|calib/], ['latitude', /^lat/], ['longitude', /^lon/], ['felt', /accel/]];
+  ['distance', /distance|range/], ['mach', /mach/], ['thrust', /thrust/, /ratio|weight/], ['drag', /drag/, /coeff|area/], ['mass', /mass|^weight/, /propellant|motor/], ['propellant', /propellant|motor mass/], ['angle', /angle of attack|^aoa/], ['margin', /stability margin|calib/], ['latitude', /^latitude|^lat\b/], ['longitude', /^longitude|^lon\b/], ['felt', /accel/]];
 /** A flight measured by a real rocket, or flown in another program. Heights count from the first row. */
 export function readFlight(name: string, text: string): { flight: Flight; found: string[] } {
   const t = readTable(text), f = new Flight(name), use = new Map<string, { at: number; k: number }>(), heads = t.heads.map(x => x.trim());

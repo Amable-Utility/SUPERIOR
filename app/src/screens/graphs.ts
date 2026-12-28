@@ -1,7 +1,7 @@
 // Graphs of a flight, next to an earlier one if wanted, and the same numbers as a table.
 import { formula, loadOwn, saveOwn, words, type Own, type Series } from '../formula.ts';
 import type { App } from '../main.ts';
-import { columnAt, columns, readFlight, thin, ticks, type Flight } from '../record.ts';
+import { columnAt, columns, opened, readFlight, thin, ticks, type Flight } from '../record.ts';
 import { fileName, saveFile } from '../save.ts';
 import { choice, h, iconButton, num } from '../ui.ts';
 
@@ -12,8 +12,7 @@ const fine = (x: number) => num(x, Math.abs(x) >= 1000 ? 0 : Math.abs(x) >= 100 
 
 export function graphWindow(app: App) {
   let set: Set = 'climb', own = ['height'], against = 'time', flights: Flight[] = [], other: Flight | null = null, table = false, mine: Own[] = loadOwn();
-  /** Flights from files, kept for this visit. */
-  const opened: Flight[] = [], done = new WeakMap<Flight, Map<string, Series>>();
+  const done = new WeakMap<Flight, Map<string, Series>>();
   const info = (id: string) => columns[columnAt.get(id) ?? -1] ?? mine.find(o => o.id === id)!;
   /** One value through the whole flight, from the table or by the player's formula. */
   function series(f: Flight, id: string): Series {
@@ -93,7 +92,7 @@ export function graphWindow(app: App) {
       const xt = ticks(x0, x1, W / 90);
       for (const v of xt) out.push(el('text', { x: X(v), y: H - 6, 'text-anchor': X(v) > W - 34 ? 'end' : 'middle' }, place(v, xt) + (v === xt.at(-1) && a.unit ? ` ${a.unit}` : '')));
       if (against === 'time') { let free = -1e9; for (const m of now.marks) { const x = X(m.time_s); out.push(el('line', { class: 'mark', x1: x, x2: x, y1: T, y2: H - B })); const wide = m.name.length * 6.2 + 8, left = x + wide > W - R; if ((left ? x - wide : x) > free) { out.push(el('text', { class: 'mark', x: left ? x - 4 : x + 4, y: T + 9, 'text-anchor': left ? 'end' : 'start' }, m.name)); free = left ? x : x + wide; } } }
-      lines.forEach((l, i) => out.unshift(el('path', { class: i ? 'then' : 'now', d: 'M' + thin(l, W).map(p => `${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join('L') })));
+      lines.forEach((l, i) => l.length && out.unshift(el('path', { class: i ? 'then' : 'now', d: 'M' + thin(l, W).map(p => `${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join('L') })));
       cross.setAttribute('y2', String(H - B)); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.replaceChildren(...out, cross, ...dots); point(null);
     }
     /** The value under the pointer, or the largest one. */

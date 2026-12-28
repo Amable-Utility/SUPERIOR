@@ -575,11 +575,19 @@ def strengths():
         "schema": "superior/strengths@1", "unit": "Pa",
         "note": "Set in tools/assetgen/weights.py. Breaking strength when pulled. Joints and crumpling use these.",
         "provenance": "Metals: handbook values at room temperature, the same ones that size the walls. "
-                      "Screws: ISO 898-1 class 8.8. Hook and loop tape: 3M data sheet SJ3533N. "
-                      "Carbon fibre, sandwich panel, glass fibre, blade nylon and rubber: estimates.",
+                      "Screws: ISO 898-1 class 8.8. Woods: bending strength along the grain, Wood Handbook 2010. "
+                      "Hook and loop tape: 3M data sheet SJ3533N. "
+                      "Carbon fibre, sandwich panel, glass fibre, blade nylon, rubber, cardboard and ABS: estimates.",
         "strength_pa": {**wt.STRENGTH, **wt.STRENGTH_OF_JOINED},
         "buckling_share": wt.BUCKLING, "riveted_share": wt.RIVETED, "shear_share": wt.SHEAR,
     })
+
+
+def densities():
+    save_json("materials/densities.json", {
+        "schema": "superior/densities@1", "unit": "kg per cubic metre",
+        "note": "Set in tools/assetgen/weights.py. Every weight in the game is volume x one of these.",
+        "density_kg_m3": wt.DENSITY, "propellants_and_gases": list(wt.FLUIDS)})
 
 
 def main():
@@ -591,10 +599,7 @@ def main():
     save_json("materials/materials.json", {"schema": "superior/materials@1", "colour_space": "linear",
                                            "materials": ph.MATERIALS})
     strengths()
-    save_json("materials/densities.json", {
-        "schema": "superior/densities@1", "unit": "kg per cubic metre",
-        "note": "Set in tools/assetgen/weights.py. Every weight in the game is volume x one of these.",
-        "density_kg_m3": wt.DENSITY, "propellants_and_gases": list(wt.FLUIDS)})
+    densities()
     save_json("propulsion/engines.json", ph.engines())
     save_json("propulsion/propellants.json", ph.propellants())
     save_json("aero/drag.json", ph.aero())

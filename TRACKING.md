@@ -299,3 +299,7 @@ Weights are ours, paths are planned by the core and flown in calm air.
 - **2026-12-28** Graphs: 11 more values, own formulas (own small parser, `app/src/formula.ts`), flights read from a file, saved as SVG. A drawing with
   sizes, a picture of the view, shapes as STL. The private page lets only some kinds of files through, OBJ not among them:
   saving a shape failed there until now. Files of other kinds get `.txt` or `.zip` added, and the message says so.
+- **2026-12-28** Opens and saves OpenRocket designs (.ork) and motor files (.eng, .rse), own reader and writer (`app/src/ork.ts`, `motor.ts`, `files.ts`).
+  Engines of own make can carry a measured motor; recovery bays up to six parachutes with own opening heights. New wall materials: carbon fibre,
+  birch, basswood, balsa, cardboard, ABS plastic. Parts may now be as small as model rockets. First try against two stored OpenRocket flights:
+  3.7 % and 1.9 % lower than theirs, untouched. RockSim and RASAero designs are left out for lack of a public description or a sample.

@@ -1,8 +1,8 @@
 // Starts everything and moves between the main menu, the rocket's three screens and the drone.
 import './style.css';
-import type { Estimate } from './contract.ts';
+import type { Estimate, Motor, Sketch } from './contract.ts';
 import { Core } from './core.ts';
-import { presets } from './kit.ts';
+import { caseOf, presets } from './kit.ts';
 import { request } from './flight.ts';
 import { buildScreen } from './screens/build.ts';
 import { droneScreen } from './screens/drone.ts';
@@ -10,6 +10,9 @@ import { flyScreen } from './screens/fly.ts';
 import { menuScreen } from './screens/menu.ts';
 import { pathScreen } from './screens/path.ts';
 import { Store, emptyDesign, forSharing, fromPreset, readDesign, withOwn } from './store.ts';
+import { fitsName, readMotors, shelf, stock, writeEng } from './motor.ts';
+import { readOrk, writeOrk, type Opened } from './ork.ts';
+import { opened, readFlight } from './record.ts';
 import { fileName, objText, saveFile, stlFile } from './save.ts';
 import { h, iconButton, mass, short, toClipboard } from './ui.ts';
 import { blow, padWind } from './view/site.ts';
@@ -81,13 +84,53 @@ async function start(given: unknown) {
   const undo = iconButton('undo', 'Undo', () => store.undo()), redo = iconButton('redo', 'Redo', () => store.redo());
   const menu = at('menu') as HTMLDialogElement, code = h('textarea', { id: 'design-code', rows: 4, spellcheck: false, 'aria-label': 'Design as text' });
   const objSize = h('select', { id: 'obj-size' }, [[1, 'Life size'], [10, '1 to 10'], [24, '1 to 24'], [48, '1 to 48'], [100, '1 to 100'], [200, '1 to 200']].map(([v, t]) => h('option', { value: v, selected: v === 100 }, t)));
+  /** What became of a file, line by line. */
+  function report(title: string, lines: string[]) {
+    const d = h('dialog', { class: 'told', 'aria-label': title, onclose: () => d.remove() }, h('h2', {}, title), h('ul', {}, lines.map(t => h('li', {}, t))), h('div', { class: 'row ends' }, h('button', { type: 'button', class: 'primary', onclick: () => d.close() }, 'Good'))); document.body.append(d); d.showModal();
+  }
+  const opener = h('input', { type: 'file', multiple: true, accept: '.ork,.eng,.rse,.gz,.zip,.xml,.txt', hidden: true, onchange: async () => {
+    const files = [...opener.files ?? []].filter(f => f.size < 50_000_000); opener.value = ''; if (!files.length) return; menu.close();
+    const lines: string[] = [], motors: Motor[] = []; let ork: Opened | null = null;
+    // Motors first, so that a design opened with them finds them.
+    for (const f of files.filter(f => /\.(eng|rse)(\.txt)?$/i.test(f.name))) try { motors.push(...readMotors(await f.text())); } catch (e) { lines.push(`${f.name}: ${(e as Error).message}`); }
+    if (motors.length) stock(motors);
+    for (const f of files.filter(f => !/\.(eng|rse)(\.txt)?$/i.test(f.name))) try { ork = await readOrk(new Uint8Array(await f.arrayBuffer()), [...motors, ...shelf()]); } catch (e) { lines.push(`${f.name}: ${(e as Error).message}`); }
+    if (ork) {
+      const o = ork, bad = (await core.ownParts(o.own)).flatMap((m, i) => 'part' in m ? [] : [`${o.own[i]!.name} cannot be made here: ${m.error}.`]);
+      load({ ...emptyDesign(), name: o.name, build: o.build, own: o.own, rail_elevation_deg: o.elevation ?? 86, azimuth_deg: o.azimuth ?? 90, goal: { aim: 'height', height_m: o.height ?? 1000 } });
+      lines.push(`${o.name} is on the base. Weights and balance points are those of the file.`, ...bad, ...o.said);
+      if (o.csv) try { const got = readFlight(`${o.name}, OpenRocket`.slice(0, 40), o.csv).flight; opened.push(got); lines.push(`The file holds a flight worked out by OpenRocket${o.height ? `, up to ${short(o.height)} m` : ''}. After your own flight you can lay it over yours: Graphs, Compare with.`); } catch { /* no flight in it */ }
+    } else if (motors.length) {
+      // A made-up curve gives way to the real one.
+      let put = 0; const fits = (o: Sketch) => motors.find(m => o.engine?.motor && fitsName(m, o.engine.motor.name, o.engine.motor.diameter_m) && m.length_m <= o.outline_m.at(-1)![0]);
+      if (store.design.own.some(o => o.engine?.motor?.guessed && fits(o))) await store.edit('putting in the real motor', d => {
+        for (const o of d.own) {
+          const old = o.engine?.motor, m = old?.guessed ? fits(o) : null; if (!m || !old) continue;
+          // Its empty case has another weight than the guess, which counts in the weight that was set.
+          const more = (m.loaded_kg - m.propellant_kg - old.loaded_kg + old.propellant_kg) * o.engine!.count;
+          for (const s of d.build.stages) for (const w of s.set_weights ?? []) if (s.stack[w.on] === o.id && w.dry_kg !== undefined) w.dry_kg = Math.max(0.001, w.dry_kg + more);
+          o.engine!.motor = m; o.engine!.exit_diameter_m = m.diameter_m; put++;
+        }
+      });
+      lines.push(`${motors.length === 1 ? `The motor ${motors[0]!.name} is` : `${motors.length} motors are`} ready. When you make an engine, choose it under Works like, From motor files.`); if (put) lines.push('The real thrust curve is now in your rocket, in place of the made-up one.');
+    }
+    report(ork ? 'Design opened' : motors.length ? 'Motors opened' : 'This did not work', lines);
+  } });
   const load = (d: ReturnType<typeof fromPreset>) => { menu.close(); void store.edit('opening another rocket', x => { Object.assign(x, withOwn(d, x.own)); }).then(() => { view.frame(); if (mode !== 'build') void app.go(mode); }); };
   menu.append(h('h2', {}, 'Open a rocket'), h('div', { class: 'presets' }, h('button', { type: 'button', onclick: () => load(emptyDesign()) }, h('b', {}, 'Empty base'), h('span', {}, 'Start with nothing and build your own, with ready parts or parts you make.')), presets.map(p => h('button', { type: 'button', onclick: () => load(fromPreset(p.id)) }, h('b', {}, p.name), h('span', {}, p.description)))),
+    h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => opener.click() }, 'Open a file'), opener, h('span', { class: 'hint' }, 'OpenRocket designs (.ork) and thrust curves of motors (.eng, .rse).')),
     h('h2', {}, 'Save or share a design'), h('p', { class: 'hint' }, 'Your design is kept in this browser. To keep it elsewhere or send it to someone, copy its text. To open one, paste its text here.'), code,
     h('div', { class: 'row' }, h('button', { type: 'button', onclick: async () => { code.value = JSON.stringify({ schema: 'superior/build@1', ...forSharing(store.design) }); code.select(); app.say(await toClipboard(code.value) ? 'Design copied.' : 'Copy the selected text to keep it.'); } }, 'Copy this design'),
       h('button', { type: 'button', onclick: () => { const d = readDesign(code.value); if (d) load(d); else app.say('That text is not a rocket design.'); } }, 'Open pasted design'), h('button', { type: 'button', onclick: () => menu.close() }, 'Close')),
     h('h2', {}, 'Save files'), h('p', { class: 'hint' }, 'The outer shape of the whole rocket, for 3D printing and drawing programs. In millimetres.'),
-    h('div', { class: 'row' }, h('label', { class: 'inline', for: 'obj-size' }, 'Size', objSize), (['STL', 'OBJ'] as const).map(kind => h('button', { type: 'button', onclick: async () => { if (!store.items.length) { app.say('Nothing on the base yet.'); return; } const text = await saveFile(fileName(store.design.name, kind.toLowerCase()), (kind === 'STL' ? stlFile : objText)(view.rocket.bodies(), Number(objSize.value), view.rocket.group)); menu.close(); app.say(text); } }, `Save the shape (${kind})`))));
+    h('div', { class: 'row' }, h('label', { class: 'inline', for: 'obj-size' }, 'Size', objSize), (['STL', 'OBJ'] as const).map(kind => h('button', { type: 'button', onclick: async () => { if (!store.items.length) { app.say('Nothing on the base yet.'); return; } const text = await saveFile(fileName(store.design.name, kind.toLowerCase()), (kind === 'STL' ? stlFile : objText)(view.rocket.bodies(), Number(objSize.value), view.rocket.group)); menu.close(); app.say(text); } }, `Save the shape (${kind})`))),
+    h('div', { class: 'row' }, h('button', { type: 'button', onclick: async () => {
+      if (!store.items.length) { app.say('Nothing on the base yet.'); return; }
+      const w = await writeOrk(store.design, store.facts.layout, store.facts.weights), text = await saveFile(fileName(store.design.name, 'ork'), w.blob); menu.close(); report('For OpenRocket', [text, ...w.said]);
+    } }, 'Save for OpenRocket (.ork)'), h('button', { type: 'button', onclick: async () => {
+      const list = store.facts.layout?.engines.flatMap(e => { const x = e.engine, own = store.design.own.find(o => o.id === x.id)?.engine?.motor, [wide, long] = caseOf(x.id); return own ? [own] : x.thrust_curve_s_N && x.propellant_mass_kg ? [{ name: x.display, maker: 'Superior', diameter_m: wide, length_m: long, propellant_kg: x.propellant_mass_kg, loaded_kg: x.loaded_mass_kg ?? x.propellant_mass_kg * 1.2, curve: x.thrust_curve_s_N }] : []; }) ?? [];
+      if (!list.length) { app.say('This rocket has no solid motor.'); return; } const text = await saveFile(fileName(`${store.design.name} motors`, 'eng'), writeEng(list)); menu.close(); app.say(text);
+    } }, 'Save its motors (.eng)')));
   menu.addEventListener('click', e => { if (e.target === menu) menu.close(); });
   at('bar').append(h('button', { type: 'button', class: 'rockets', onclick: () => { code.value = ''; menu.showModal(); } }, 'Rockets'), undo, redo);
   const plainName = h('span', { hidden: true }, 'Drone test'), sub = at('sub'); at('bar-name').append(name, plainName);

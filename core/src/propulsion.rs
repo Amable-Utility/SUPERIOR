@@ -115,6 +115,24 @@ impl Engine {
         out
     }
 
+    /// A solid motor with the thrust curve measured on a test stand.
+    pub fn measured(&self, id: &str, propellant_kg: f64, curve: &[(f64, f64)]) -> Self {
+        let mut curve = curve.to_vec();
+        if curve[0].0 > 0.0 {
+            curve.insert(0, (0.0, 0.0));
+        }
+        let impulse = add_up(&curve);
+        Self {
+            id: id.into(),
+            propellant_kg,
+            residual: 0.0,
+            gimbal_deg: 0.0,
+            case: None,
+            kind: Kind::Solid { curve, impulse },
+            ..self.clone()
+        }
+    }
+
     /// Thrust of one engine of the cluster.
     pub fn thrust(&self, burn_time_s: f64, throttle: f64, ambient_pa: f64) -> f64 {
         match &self.kind {
@@ -208,6 +226,17 @@ pub(crate) struct Record {
     thrust_vacuum_n: f64,
 }
 
+/// Push delivered up to each point of a thrust curve, N s.
+fn add_up(curve: &[(f64, f64)]) -> Vec<f64> {
+    let mut sum = 0.0;
+    let mut out = vec![0.0];
+    for w in curve.windows(2) {
+        sum += (w[1].0 - w[0].0) * (w[0].1 + w[1].1) / 2.0;
+        out.push(sum);
+    }
+    out
+}
+
 impl TryFrom<Record> for Engine {
     type Error = String;
 
@@ -223,12 +252,7 @@ impl TryFrom<Record> for Engine {
                 if r.curve.len() < 2 || !r.curve.windows(2).all(|w| w[0].0 < w[1].0) {
                     return Err(format!("engine {} has a bad thrust curve", r.id));
                 }
-                let mut sum = 0.0;
-                let mut impulse = vec![0.0];
-                for w in r.curve.windows(2) {
-                    sum += (w[1].0 - w[0].0) * (w[0].1 + w[1].1) / 2.0;
-                    impulse.push(sum);
-                }
+                let impulse = add_up(&r.curve);
                 Kind::Solid { curve: r.curve, impulse }
             }
             Class::Liquid | Class::Hybrid => Kind::Fluid {

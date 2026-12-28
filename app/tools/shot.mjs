@@ -1,6 +1,6 @@
 // Opens the built app in a browser and photographs its screens. `node tools/shot.mjs <out folder> [width height] step...`
 // Starts on the Build screen, unless the first step is `menu` or `go:drone`.
-// Steps: drone:<s>,<throttle>,<yaw>,<pitch>,<roll> (keeps the sticks there and flies on), preset:<id>, go:<screen>, click:<text>, wait:<s>, fly:<s of flight>, cam:<chase|ground|onboard>, shot:<name>, eval:<js>
+// Steps: drone:<s>,<throttle>,<yaw>,<pitch>,<roll> (keeps the sticks there and flies on), preset:<id>, go:<screen>, click:<text>, wait:<s>, fly:<s of flight>, cam:<chase|ground|onboard>, shot:<name>, open:<design or motor file>, eval:<js>
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
@@ -55,6 +55,7 @@ for (const s of rest) {
     await page.mouse.up();
   }
   if (k === 'dark') await page.emulateMedia({ colorScheme: 'dark' });
+  if (k === 'open') { await page.locator('#menu input[type=file], dialog input[accept*=ork]').first().setInputFiles(x.split('|')); await page.waitForTimeout(1500); }
   if (k === 'eval') console.log(await page.evaluate(x));
   if (k === 'shot') { await page.evaluate(() => { const v = app.view; v.dist = v.wantDist; v.look = v.wantLook; v.arrange(); v.renderer.toneMappingExposure = v.light.exposure; v.arrange(); app.view.paint(); }); await page.screenshot({ path: join(out, x + '.png') }); console.log('shot', x); }
 }

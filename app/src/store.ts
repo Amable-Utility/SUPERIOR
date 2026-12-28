@@ -26,9 +26,12 @@ export function forSharing(d: Design): Design {
   const used = new Set(toItems(d.build).flatMap(i => [i.part, ...i.surface.map(s => s.part)]));
   return { ...d, own: d.own.filter(o => used.has(o.id)) };
 }
+const isLine = (l: unknown) => Array.isArray(l) && l.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite));
 /** Only the outer form is looked at here. The flight core judges the rest. */
 const isSketch = (o: Sketch) => !!o && /^own_[a-z0-9]{1,30}$/.test(o.id) && typeof o.name === 'string' && ['nose', 'tube', 'tank', 'engine', 'recovery', 'fins', 'wings', 'capsule', 'escape', 'avionics', 'payload', 'rcs'].includes(o.kind)
-  && Array.isArray(o.outline_m) && o.outline_m.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite));
+  && isLine(o.outline_m)
+  && (!o.chutes || Array.isArray(o.chutes) && o.chutes.length > 0 && o.chutes.length <= 6 && o.chutes.every(c => c && Number.isFinite(c.diameter_m) && Number.isFinite(c.cd)))
+  && (!o.engine?.motor || typeof o.engine.motor.name === 'string' && Array.isArray(o.engine.motor.curve) && o.engine.motor.curve.length > 1 && isLine(o.engine.motor.curve));
 
 /** Saved or pasted designs may be old or damaged. Null if this is not one. */
 export function readDesign(raw: unknown): Design | null {

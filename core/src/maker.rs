@@ -1,7 +1,8 @@
 //! Parts a player makes: a sketch goes in, a part like those of the catalogue comes out, with every weight and
 //! property worked out from its shape and material.
 //!
-//! Virtual parts for a game. Engines are the presets made larger or smaller, never new ones.
+//! Virtual parts for a game. Engines are the presets made larger or smaller, or a solid motor whose measured
+//! thrust curve the player opened from a file.
 
 use crate::drag;
 use crate::propulsion::Class;
@@ -27,7 +28,7 @@ const PACKED: f64 = 2.5;
 const SMOOTH: usize = 8;
 
 /// Handbook stiffness (Young's modulus), Pa. These are the materials a wall can be made of.
-pub const STIFFNESS: [(&str, f64); 14] = [
+pub const STIFFNESS: [(&str, f64); 20] = [
     ("aluminum_6061_t6", 68.9e9),
     ("aluminum_2014", 73.1e9),
     ("aluminum_2219", 73.1e9),
@@ -42,6 +43,14 @@ pub const STIFFNESS: [(&str, f64); 14] = [
     ("copper", 117.0e9),
     ("carbon_nomex_panel", 45.0e9),
     ("fiberglass_panel", 22.0e9),
+    ("carbon_fibre", 60.0e9),
+    // Along the grain: Wood Handbook (US Forest Products Laboratory, 2010), tables 5-3a and 5-5a.
+    ("balsa", 3.4e9),
+    ("basswood", 10.1e9),
+    ("birch", 13.9e9),
+    // Estimated: typical values.
+    ("cardboard", 4.0e9),
+    ("abs_plastic", 2.3e9),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -110,6 +119,9 @@ pub struct Sketch {
     pub fits_m: f64,
     #[serde(default)]
     pub chute_m: f64,
+    /// Each parachute by itself, in place of a main one and a small one to go with it.
+    #[serde(default)]
+    pub chutes: Vec<Canopy>,
     /// What it carries: instruments, an experiment, gas for its thrusters, or an escape rocket's propellant.
     #[serde(default)]
     pub load_kg: f64,
@@ -133,6 +145,53 @@ pub struct Thruster {
     /// Mouth of the nozzle for a liquid engine, width of the case for any other.
     pub exit_diameter_m: f64,
     pub count: u32,
+    /// A real motor, as measured on a test stand. It keeps its own size, and `like` only lends its looks.
+    #[serde(default)]
+    pub motor: Option<Motor>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct Motor {
+    pub diameter_m: f64,
+    pub length_m: f64,
+    pub propellant_kg: f64,
+    pub loaded_kg: f64,
+    /// (seconds, newtons)
+    pub curve: Vec<(f64, f64)>,
+}
+
+impl Motor {
+    fn check(&self) -> Result<(), String> {
+        let c = &self.curve;
+        let steps = (2..=2000).contains(&c.len())
+            && c[0].0 >= 0.0
+            && c.windows(2).all(|w| w[0].0 < w[1].0)
+            && c.iter().all(|p| p.0 <= 1000.0 && (0.0..=1e8).contains(&p.1))
+            && c.iter().any(|p| p.1 > 0.0);
+        if !steps {
+            return Err("this motor has no usable thrust curve".into());
+        }
+        let sizes = (0.004..=12.0).contains(&self.diameter_m) && (0.01..=60.0).contains(&self.length_m);
+        if !sizes
+            || !(self.propellant_kg > 0.0 && self.loaded_kg > self.propellant_kg && self.loaded_kg < 1e7)
+        {
+            return Err("this motor's size or weight cannot be right".into());
+        }
+        Ok(())
+    }
+}
+
+/// One of several parachutes in a bay.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+pub struct Canopy {
+    pub diameter_m: f64,
+    pub cd: f64,
+    /// Opens on the way down at this height above the ground. At the top of the flight if there is none.
+    #[serde(default)]
+    pub at_m: Option<f64>,
+    /// Weight of its cloth and lines, if known.
+    #[serde(default)]
+    pub kg: Option<f64>,
 }
 
 /// The properties shown while modelling.
@@ -320,8 +379,8 @@ impl Sketch {
         }
         if self.kind.on_side() {
             let f = self.fins.as_ref().ok_or("draw the fins first")?;
-            if !(1..=8).contains(&f.count) || !good(f.root, 0.02, 20.0) || !good(f.tip, 0.0, 20.0) {
-                return Err("fins need a base between 2 cm and 20 m, and at most 8 of them".into());
+            if !(1..=8).contains(&f.count) || !good(f.root, 0.005, 20.0) || !good(f.tip, 0.0, 20.0) {
+                return Err("fins need a base between 5 mm and 20 m, and at most 8 of them".into());
             }
             if self.kind == Kind::Wings
                 && !(good(self.thick_m, 0.001, 5.0) && self.wall_m * 2.0 < self.thick_m)
@@ -343,7 +402,7 @@ impl Sketch {
             if !self.fin_outline_m.is_empty() {
                 check_fin(&self.fin_outline_m)?;
             }
-            if !good(f.span, 0.01, 15.0) || !good(f.sweep, -20.0, 20.0) || !good(self.fits_m, 0.02, 20.0) {
+            if !good(f.span, 0.003, 15.0) || !good(f.sweep, -20.0, 20.0) || !good(self.fits_m, 0.008, 20.0) {
                 return Err("these fins are too large or too small".into());
             }
             return Ok(());
@@ -352,12 +411,12 @@ impl Sketch {
         if !(2..=24).contains(&p.len()) || !p.iter().all(|p| good(p.0, 0.0, 60.0) && good(p.1, 0.0, 10.0)) {
             return Err("a part can be up to 60 m long and 20 m wide".into());
         }
-        if p[0].0 != 0.0 || p.windows(2).any(|w| w[1].0 < w[0].0) || p[p.len() - 1].0 < 0.02 {
+        if p[0].0 != 0.0 || p.windows(2).any(|w| w[1].0 < w[0].0) || p[p.len() - 1].0 < 0.005 {
             return Err("the outline must run from front to back".into());
         }
         let widest = p.iter().map(|p| p.1).fold(0.0, f64::max);
-        if widest < 0.01 || p[p.len() - 1].1 < 0.01 || (!self.kind.leads() && p[0].1 < 0.01) {
-            return Err("the ends must be at least 2 cm wide, to join the next part".into());
+        if widest < 0.004 || p[p.len() - 1].1 < 0.004 || (!self.kind.leads() && p[0].1 < 0.004) {
+            return Err("the ends must be at least 8 mm wide, to join the next part".into());
         }
         if self.wall_m >= widest {
             return Err("the wall is thicker than the part".into());
@@ -439,7 +498,26 @@ impl Sketch {
             }
             Kind::Engine => {
                 let t = self.engine.as_ref().ok_or("choose an engine")?;
-                let e = preset(&t.like).ok_or("choose an engine")?;
+                let mut e = preset(&t.like).ok_or("choose an engine")?;
+                let real = t.motor.is_some();
+                if let Some(m) = &t.motor {
+                    m.check()?;
+                    if e.class != Class::Solid || (t.exit_diameter_m - m.diameter_m).abs() > 1e-9 {
+                        return Err("a measured motor keeps its own width".into());
+                    }
+                    let hardware = (m.loaded_kg - m.propellant_kg) / density("aluminum_6061_t6")?;
+                    let most = m.curve.iter().map(|p| p.1).fold(0.0, f64::max);
+                    e = Preset {
+                        class: Class::Solid,
+                        area_m2: PI * m.diameter_m * m.diameter_m / 4.0,
+                        length_m: m.length_m,
+                        propellant_kg: m.propellant_kg,
+                        burns_s: m.curve[m.curve.len() - 1].0,
+                        thrust_vacuum_n: most,
+                        thrust_ground_n: most,
+                        made_of: vec![("motor hardware".into(), "aluminum_6061_t6".into(), hardware)],
+                    };
+                }
                 let area = PI * t.exit_diameter_m * t.exit_diameter_m / 4.0;
                 scale = area / e.area_m2;
                 if !(0.02..=9.0).contains(&scale) {
@@ -469,7 +547,8 @@ impl Sketch {
                 let liquid = e.class == Class::Liquid;
                 // The nozzle of a motor is narrower than its case.
                 let mouth = tidy(t.exit_diameter_m * if e.class == Class::Solid { 0.7 } else { 1.0 });
-                let below = tidy(mouth * if liquid { 0.6 } else { 0.3 });
+                // The files say nothing about a nozzle that sticks out.
+                let below = if real { 0.0 } else { tidy(mouth * if liquid { 0.6 } else { 0.3 }) };
                 if liquid {
                     facts.nozzle_area_m2 = Some(area * n);
                 } else {
@@ -494,26 +573,58 @@ impl Sketch {
                 part["clear_m"] = json!([-below, 0.0]);
             }
             Kind::Recovery => {
-                if !(0.2..=60.0).contains(&self.chute_m) {
-                    return Err("a parachute can be 20 cm to 60 m wide".into());
-                }
                 let small = tidy(self.chute_m / 2.0);
-                let cloth = PI / 4.0 * (self.chute_m * self.chute_m + small * small);
-                if cloth * (CLOTH_M + LINES_M) * PACKED > inside {
+                let mut chutes = self.chutes.clone();
+                if chutes.is_empty() {
+                    if !(0.2..=60.0).contains(&self.chute_m) {
+                        return Err("a parachute can be 20 cm to 60 m wide".into());
+                    }
+                    chutes = vec![
+                        Canopy { diameter_m: small, cd: 0.785, at_m: None, kg: None },
+                        Canopy { diameter_m: self.chute_m, cd: 2.2, at_m: Some(500.0), kg: None },
+                    ];
+                }
+                let good = |c: &Canopy| {
+                    (0.03..=60.0).contains(&c.diameter_m)
+                        && (0.01..=5.0).contains(&c.cd)
+                        && c.at_m.is_none_or(|m| (1.0..=100_000.0).contains(&m))
+                };
+                if chutes.len() > 6 || !chutes.iter().all(good) {
+                    return Err("up to 6 parachutes, each 3 cm to 60 m wide".into());
+                }
+                // They open in this order: at the top first, then the highest.
+                let height = |c: &Canopy| c.at_m.unwrap_or(f64::MAX);
+                chutes.sort_by(|a, b| height(b).total_cmp(&height(a)));
+                let round = |c: &Canopy| PI / 4.0 * c.diameter_m * c.diameter_m;
+                let nylon = density("ripstop_nylon")?;
+                let known: f64 =
+                    chutes.iter().filter_map(|c| c.kg).map(|kg| kg.clamp(0.0, 1e4) / nylon).sum();
+                let cloth: f64 = chutes.iter().filter(|c| c.kg.is_none()).map(round).sum();
+                if (cloth * (CLOTH_M + LINES_M) + known) * PACKED > inside {
                     return Err(
                         "the parachutes do not fit inside. Make the part larger, or the parachute smaller"
                             .into(),
                     );
                 }
-                put("parachutes", "ripstop_nylon", cloth * CLOTH_M, length / 2.0);
+                put("parachutes", "ripstop_nylon", cloth * CLOTH_M + known, length / 2.0);
                 put("lines", "kevlar_cord", cloth * LINES_M, length / 2.0);
-                let pull = 2.2 * PI / 4.0 * self.chute_m * self.chute_m;
-                facts.lands_kg = Some(0.5 * AIR * 64.0 * (pull + 0.785 * PI / 4.0 * small * small) / G0);
-                part["recovery"] = json!([
-                    { "id": "drogue", "diameter_m": small, "cd": 0.785, "deploy": { "event": "apogee" } },
-                    { "id": "main", "diameter_m": self.chute_m, "cd": 2.2,
-                      "deploy": { "event": "descent_below_agl", "altitude_m": 500.0 } },
-                ]);
+                let pull: f64 = chutes.iter().map(|c| c.cd * round(c)).sum();
+                facts.lands_kg = Some(0.5 * AIR * 64.0 * pull / G0);
+                let last = chutes.len() - 1;
+                part["recovery"] = json!(
+                    chutes
+                        .iter()
+                        .enumerate()
+                        .map(|(i, c)| {
+                            let deploy = match c.at_m {
+                                None => json!({ "event": "apogee" }),
+                                Some(m) => json!({ "event": "descent_below_agl", "altitude_m": m }),
+                            };
+                            json!({ "id": if i == last { "main" } else { "drogue" }, "diameter_m": c.diameter_m,
+                                "cd": c.cd, "deploy": deploy })
+                        })
+                        .collect::<Vec<_>>()
+                );
             }
             Kind::Capsule => {
                 let people = f64::from(self.crew);
@@ -574,7 +685,7 @@ impl Sketch {
             nodes.push(json!({ "id": "bottom", "position_m": [0, 0, 0], "direction": [0, -1, 0], "size_m": tidy(2.0 * back) }));
         }
         part["attach_nodes"] = json!(nodes);
-        if self.separates && self.kind == Kind::Tube {
+        if self.separates && !self.kind.leads() {
             part["separates"] = json!(true);
         }
         let (mut mass, mut moment, mut volume) = (0.0, 0.0, 0.0);
@@ -675,7 +786,7 @@ fn check_fin(p: &[(f64, f64)]) -> Result<(), String> {
     if !(3..=24).contains(&n) || !p.iter().all(|p| p.0.abs() <= 20.0 && (0.0..=15.0).contains(&p.1)) {
         return Err("a fin can have 3 to 24 corners, all of them outside the body".into());
     }
-    if p[0] != (0.0, 0.0) || p[n - 1].1 != 0.0 || p[n - 1].0 < 0.02 {
+    if p[0] != (0.0, 0.0) || p[n - 1].1 != 0.0 || p[n - 1].0 < 0.005 {
         return Err("a fin must start and end on the body, front to back".into());
     }
     // No two sides may cross.

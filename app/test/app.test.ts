@@ -398,3 +398,36 @@ test('formulas over a flight, flights read from a file, and shapes as STL', asyn
   let v = 0; for (let i = 0; i < n; i++) { const p = Array.from({ length: 9 }, (_, j) => d.getFloat32(84 + 50 * i + 12 + 4 * j, true)) as number[]; const [a, b, c, e, h, k, x, y, z] = p as [number, number, number, number, number, number, number, number, number]; v += (a * (h * z - k * y) - b * (e * z - k * x) + c * (e * y - h * x)) / 6; }
   assert.ok(Math.abs(v / 1e9 - 7) < 1e-4, String(v));
 });
+
+test('OpenRocket designs and motor files, read and written', async () => {
+  const ork = await vite.ssrLoadModule('/src/ork.ts') as typeof import('../src/ork.ts'), motor = await vite.ssrLoadModule('/src/motor.ts') as typeof import('../src/motor.ts'), files = await vite.ssrLoadModule('/src/files.ts') as typeof import('../src/files.ts');
+  const [m] = motor.readMotors('; a remark\nK100 54 300 0 0.8 1.5 Us\n 0.1 150\n 4 100\n 5 0\n;\n'); assert.ok(m && m.name === 'K100' && m.maker === 'Us' && m.diameter_m === 0.054 && m.curve.length === 4);
+  for (const text of [motor.writeEng([m!]), motor.writeRse(m!)]) { const [n] = motor.readMotors(text); assert.deepEqual(n, m); }
+  for (const bad of ['', 'x', 'K100 54 300 0 0.8 1.5 Us\n1 5', 'K100 54 300 0 2 1.5 Us\n1 5\n2 0', '<engine-database/>', '<a><b></a>']) assert.throws(() => motor.readMotors(bad), Error, bad);
+  // The nose shapes meet their two ends, and the tangent ogive has its known radius halfway.
+  for (const s of ['conical', 'ogive', 'ellipsoid', 'power', 'parabolic', 'haack']) for (const k of [0.3, 1]) { if (s === 'haack' && k > 0.4) continue; assert.ok(Math.abs(ork.noseAt(s, k, 2, 0.5, 2) - 0.5) < 1e-9 && ork.noseAt(s, k, 2, 0.5, 0) < 1e-9, s); }
+  const rho = (4 + 0.25) / 1; assert.ok(Math.abs(ork.noseAt('ogive', 1, 2, 0.5, 1) - (Math.sqrt(rho * rho - 1) + 0.5 - rho)) < 1e-9);
+
+  const xml = `<?xml version='1.0' encoding='utf-8'?><openrocket version="1.8" creator="test"><rocket><name>A &amp; B</name><motorconfiguration configid="c" default="true"/><subcomponents>
+    <stage><name>Top</name><subcomponents>
+      <nosecone><name>Nose</name><material type="bulk" density="1000">Plastic</material><length>0.3</length><thickness>0.002</thickness><shape>ogive</shape><shapeparameter>1</shapeparameter><aftradius>0.04</aftradius></nosecone>
+      <bodytube><name>Tube</name><material type="bulk" density="700">Cardboard</material><length>1</length><thickness>0.002</thickness><radius>auto</radius><subcomponents>
+        <masscomponent><name>Ballast</name><axialoffset method="top">0.1</axialoffset><packedlength>0.1</packedlength><mass>0.5</mass></masscomponent>
+        <parachute><name>Chute</name><axialoffset method="top">0.2</axialoffset><packedlength>0.1</packedlength><cd>auto</cd><material type="surface" density="0.067">Nylon</material><deployevent>altitude</deployevent><deployaltitude>150</deployaltitude><diameter>1</diameter><linecount>0</linecount></parachute>
+        <trapezoidfinset><name>Fins</name><axialoffset method="bottom">-0.05</axialoffset><material type="bulk" density="600">Birch</material><fincount>3</fincount><thickness>0.004</thickness><crosssection>airfoil</crosssection><rootchord>0.2</rootchord><tipchord>0.1</tipchord><sweeplength>0.08</sweeplength><height>0.1</height></trapezoidfinset>
+        <innertube><name>Mount</name><axialoffset method="bottom">0</axialoffset><material type="bulk" density="700">Cardboard</material><length>0.3</length><outerradius>0.028</outerradius><thickness>0.0005</thickness><motormount><motor configid="c"><manufacturer>Us</manufacturer><designation>K100</designation><diameter>0.054</diameter><length>0.3</length></motor></motormount></innertube>
+      </subcomponents></bodytube></subcomponents></stage></subcomponents></rocket></openrocket>`;
+  const bytes = new TextEncoder().encode(xml), o = await ork.readOrk(bytes, [m!]), d = { ...shop.emptyDesign(), build: o.build, own: o.own }, s = new shop.Store(core, d); await s.refresh();
+  assert.equal(o.name, 'A & B'); assert.deepEqual(s.facts.problems, []); assert.deepEqual(o.own.map(k => k.kind), ['nose', 'recovery', 'engine', 'fins']); assert.ok(Math.abs(s.facts.layout.length_m - 1.3) < 1e-9);
+  // Weighed by hand: tube, ballast, cloth, fins, mount and motor. The nose is the rest.
+  const ring = (r: number, t: number) => Math.PI * (r * r - (r - t) ** 2), hand = 700 * ring(0.04, 0.002) + 0.5 + 0.067 * Math.PI / 4 + 600 * 3 * 0.004 * 0.015 + 700 * 0.3 * ring(0.028, 0.0005) + 1.5, nose = o.build.stages[0]!.set_weights![0]!.dry_kg!;
+  assert.ok(Math.abs(s.facts.report!.volume!.total_kg - hand - nose) < 1e-6); assert.ok(nose > 0.08 && nose < 0.12, String(nose));
+  assert.equal(o.own[1]!.chutes![0]!.at_m, 150); const fin = o.build.stages[0]!.surface![0]!; assert.ok(fin.on === 2 && Math.abs(fin.offset_y_m - 0.05) < 1e-9);
+  // Written for OpenRocket and read again, this rocket and a ready-made one with two stages are the same.
+  for (const [now, know] of [[s, 1e-6], [new shop.Store(core, shop.fromPreset('two_step')), 0.01]] as const) {
+    await now.refresh(); const w = await ork.writeOrk(now.design, now.facts.layout, now.facts.weights), b = new Uint8Array(await w.blob.arrayBuffer()); assert.ok((await files.unzip(b)).has('thrustcurves/superior1.rse'));
+    const back = await ork.readOrk(b, []), t = new shop.Store(core, { ...shop.emptyDesign(), build: back.build, own: back.own }); await t.refresh();
+    assert.deepEqual(t.facts.problems, []); assert.ok(Math.abs(t.facts.report!.volume!.total_kg / now.facts.report!.volume!.total_kg - 1) < know, `${t.facts.report!.volume!.total_kg}`); assert.ok(Math.abs(t.facts.layout.length_m - now.facts.layout.length_m) < 1e-6);
+  }
+  await assert.rejects(() => ork.readOrk(new TextEncoder().encode('<a/>'), [])); await assert.rejects(() => ork.readOrk(new Uint8Array([0x50, 0x4b, 1, 2]), []));
+});

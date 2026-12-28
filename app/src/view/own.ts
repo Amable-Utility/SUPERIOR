@@ -9,7 +9,7 @@ const finishes: Record<string, [string, number[], number, number]> = {
   foam: ['foam_orange', [0.48, 0.145, 0.032], 0, 0.92], green: ['primer_green', [0.22, 0.27, 0.09], 0.1, 0.6],
 };
 const bare: [RegExp, [string, number[], number, number]][] = [
-  [/carbon_nomex/, ['carbon_nomex_panel', [0.022, 0.024, 0.028], 0.1, 0.42]], [/fiberglass/, ['fiberglass_panel', [0.78, 0.77, 0.7], 0, 0.5]], [/titanium/, ['titanium_grey', [0.34, 0.33, 0.32], 0.9, 0.4]],
+  [/carbon_nomex|carbon_fibre/, ['carbon_nomex_panel', [0.022, 0.024, 0.028], 0.1, 0.42]], [/fiberglass/, ['fiberglass_panel', [0.78, 0.77, 0.7], 0, 0.5]], [/balsa|basswood/, ['wood', [0.62, 0.45, 0.27], 0, 0.8]], [/birch/, ['birch', [0.55, 0.36, 0.19], 0, 0.7]], [/cardboard/, ['cardboard', [0.4, 0.26, 0.14], 0, 0.9]], [/abs_plastic/, ['plastic', [0.8, 0.8, 0.78], 0, 0.45]], [/titanium/, ['titanium_grey', [0.34, 0.33, 0.32], 0.9, 0.4]],
   [/copper/, ['copper', [0.72, 0.29, 0.14], 1, 0.35]], [/nickel/, ['nickel_alloy', [0.2, 0.16, 0.13], 0.9, 0.45]], [/steel|stainless/, ['stainless_304', [0.5, 0.49, 0.47], 1, 0.3]], [/./, ['aluminum_6061_t6', [0.62, 0.64, 0.66], 0.95, 0.38]],
 ];
 const made = new Map<string, THREE.MeshStandardMaterial>();

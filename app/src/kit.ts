@@ -8,6 +8,11 @@ export const partList = (cat as { parts: Part[] }).parts;
 export const parts = new Map(partList.map(p => [p.id, p]));
 export const engines = new Map((eng as { engines: Engine[] }).engines.map(e => [e.id, e]));
 
+/** Width and length of motors that the file of engines does not give. The same as in the flight core. */
+const cases: Record<string, [number, number]> = { srb: [3.71, 40.23], hybrid_5kn: [0.14, 1.3], electric_hall_1350w: [0.1, 0.1], nstar: [0.3, 0.1] };
+/** Width and length of a motor's case. */
+export const caseOf = (id: string): [number, number] => { const e = engines.get(id); return [e?.diameter_m ?? cases[id]?.[0] ?? 1, e?.length_m ?? cases[id]?.[1] ?? 0]; };
+
 /** The player's own parts by the path of their model, which changes with their shape. */
 export const ownShapes = new Map<string, { sketch: Sketch; part: Part }>();
 export const isOwn = (p: Part) => p.id.startsWith('own_');
@@ -16,8 +21,8 @@ export function keepOwn(all: { sketch: Sketch; made: Made }[]) {
   for (const p of partList.filter(isOwn)) { partList.splice(partList.indexOf(p), 1); parts.delete(p.id); engines.delete(p.id); }
   for (const { sketch, made } of [...all].reverse()) {
     const part = finished(sketch, made); parts.set(part.id, part); partList.unshift(part);
-    const like = engines.get(sketch.engine?.like ?? '');
-    if (part.engine && like) engines.set(part.id, { ...like, id: part.id, display: part.display, exit_area_m2: part.mouth_m ? Math.PI / 4 * part.mouth_m ** 2 : (like.exit_area_m2 ?? 0) * made.scale, thrust_vacuum_N: (like.thrust_vacuum_N ?? 0) * made.scale });
+    const like = engines.get(sketch.engine?.like ?? ''), m = sketch.engine?.motor;
+    if (part.engine && like) engines.set(part.id, { ...like, id: part.id, display: part.display, exit_area_m2: part.mouth_m ? Math.PI / 4 * part.mouth_m ** 2 : (like.exit_area_m2 ?? 0) * made.scale, thrust_vacuum_N: (like.thrust_vacuum_N ?? 0) * made.scale, ...(m && { diameter_m: m.diameter_m, length_m: m.length_m, propellant_mass_kg: m.propellant_kg, thrust_curve_s_N: m.curve, burn_time_s: m.curve.at(-1)![0] }) });
   }
 }
 function finished(sketch: Sketch, made: Made): Part {
