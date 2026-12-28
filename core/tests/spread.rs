@@ -51,7 +51,9 @@ const ALL: [Quantity; 17] = [
 
 #[test]
 fn bell_curve_matches_printed_tables() {
-    for (share, x) in [(0.5, 0.0), (0.841_344_746, 1.0), (0.975, 1.959_964), (0.995, 2.575_829), (0.001, -3.090_232)] {
+    for (share, x) in
+        [(0.5, 0.0), (0.841_344_746, 1.0), (0.975, 1.959_964), (0.995, 2.575_829), (0.001, -3.090_232)]
+    {
         assert!((bell(share) - x).abs() < 1e-6, "{share}: {}", bell(share));
     }
 }

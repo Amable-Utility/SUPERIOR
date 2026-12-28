@@ -13,6 +13,7 @@ use superior_core::maker::{Made, Sketch};
 use superior_core::path::{Goal, Path, estimate};
 use superior_core::rocket::{Build, Catalog};
 use superior_core::spread::{Spread, draw, fly};
+use superior_core::weather::Measured;
 use superior_core::world::{Command, LaunchPad, World};
 
 /// Longest slice of flight one question may ask for, s.
@@ -26,6 +27,8 @@ enum Slot {
     Live,
     /// A quick run in the background that shows where an edited path really leads.
     Test,
+    /// The same for a rocket that is still being built. It has its own place, or the two would end each other.
+    Draft,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -43,6 +46,9 @@ struct Site {
     /// Another number, another day.
     #[serde(default)]
     gust_seed: u32,
+    /// Measured weather, in place of the average day.
+    #[serde(default)]
+    weather: Option<Measured>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -184,6 +190,9 @@ fn environment(s: &Site) -> Result<Environment, String> {
     }
     let mut e = Environment::earth(&s.wind, s.altitude_m)?;
     e.land = Land::around(&e.planet, s.latitude_deg, s.longitude_deg, s.altitude_m, &s.surface);
+    if let Some(m) = &s.weather {
+        e.measure(m)?;
+    }
     e.stir(&s.gusts, s.gust_seed, s.latitude_deg, s.longitude_deg)?;
     Ok(e)
 }
@@ -317,7 +326,7 @@ impl Bridge {
             }
             Question::DroneReport { loading, site } => {
                 let env = environment(&site)?;
-                to_json(Drone::new(&loading)?.report(env.atmosphere.at(env.ground_m).density_kg_m3))
+                to_json(Drone::new(&loading)?.report(env.air(env.ground_m).density_kg_m3))
             }
             Question::DroneReady { loading, site, solids } => {
                 let mut flight = Flight::new(

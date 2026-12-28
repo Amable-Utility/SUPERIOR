@@ -43,6 +43,19 @@ impl Wind {
         Ok(Self { height_m: p.altitude_m, velocity, boundary: file.boundary_layer })
     }
 
+    /// Rows of height above the ground, speed, and where it blows from, lowest first. Below the first row the wind
+    /// dies down towards the ground as it does under the bundled profiles.
+    pub fn measured(rows: &[[f64; 3]]) -> Self {
+        let file: File = serde_json::from_str(JSON).expect("bundled wind is valid");
+        let towards = |r: &[f64; 3]| [-r[1] * sin(r[2].to_radians()), -r[1] * cos(r[2].to_radians())];
+        Self {
+            height_m: rows.iter().map(|r| r[0]).collect(),
+            velocity: rows.iter().map(towards).collect(),
+            // Wind is measured 10 m above the ground, even where a list says 0.
+            boundary: BoundaryLayer { top_m: rows[0][0].max(10.0), ..file.boundary_layer },
+        }
+    }
+
     /// Air velocity [east, north, up] in m/s, relative to the ground. Subtract it from the
     /// rocket's ground-relative velocity to get airspeed.
     pub fn at(&self, height_above_ground_m: f64) -> [f64; 3] {

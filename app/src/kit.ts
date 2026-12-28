@@ -56,7 +56,7 @@ export function assetUrl(path: string): string {
 
 /** The set values are what the player typed in. `stage` is kept on the first part of a stage. */
 export interface Item extends SetValues { part: string; surface: ({ part: string; offset_y_m: number } & SetValues)[]; stage?: { fill?: number; set?: SetValues } }
-export const setKeys = ['dry_kg', 'balance_m', 'cd'] as const;
+export const setKeys = ['dry_kg', 'balance_m', 'cd', 'rough_m'] as const;
 /** Only the values that are set. */
 export const setOf = (x: SetValues | undefined): SetValues => Object.fromEntries(setKeys.filter(k => x?.[k] !== undefined).map(k => [k, x![k]]));
 
@@ -94,9 +94,12 @@ export const goodWeight = (kg: unknown): kg is number => typeof kg === 'number' 
 export function cleanSet(x: SetValues | undefined): SetValues {
   const out = setOf(x);
   if (!goodWeight(out.dry_kg)) delete out.dry_kg;
-  for (const k of ['balance_m', 'cd'] as const) if (!(Number.isFinite(out[k]) && out[k]! >= 0)) delete out[k];
+  for (const k of ['balance_m', 'cd', 'rough_m'] as const) if (!(Number.isFinite(out[k]) && out[k]! >= 0)) delete out[k];
   return out;
 }
+
+/** How high the bumps on a surface are, m, from table 4-1 in Barrowman 1967, but for ordinary paint. The first one is what we count with unless told otherwise. */
+export const finishes: [number, string][] = [[60e-6, 'Ordinary paint'], [0.5e-6, 'Polished'], [2e-6, 'Smooth sheet metal'], [5e-6, 'Best spray paint'], [20e-6, 'Factory paint'], [50e-6, 'Bare steel plate'], [150e-6, 'Dipped in zinc'], [200e-6, 'Bad paint job'], [500e-6, 'Raw wood']];
 
 export const isSurface = (p: Part) => p.category === 'fins' || p.category === 'wings';
 

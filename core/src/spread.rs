@@ -246,7 +246,8 @@ impl Trial {
                     curve.iter_mut().for_each(|p| *p = (p.0 / k, p.1 * k * self.impulse));
                     impulse.iter_mut().for_each(|i| *i *= self.impulse);
                 }
-                Kind::Fluid { gross_n: push, flow_kg_s, .. } | Kind::Electric { thrust_n: push, flow_kg_s } => {
+                Kind::Fluid { gross_n: push, flow_kg_s, .. }
+                | Kind::Electric { thrust_n: push, flow_kg_s } => {
                     *push *= self.thrust * self.impulse;
                     *flow_kg_s *= self.thrust;
                 }

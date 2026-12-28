@@ -2,7 +2,7 @@
 import { GROUND } from './outline.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { Layout, Site, Wind } from '../contract.ts';
+import type { Layout, Site, Weather, Wind } from '../contract.ts';
 import { FIELD } from '../field.ts';
 import { model } from './models.ts';
 import { Grove } from './plants.ts';
@@ -88,7 +88,9 @@ const SOCK: Record<Wind, [number, number]> = { calm: [45, 1.4], light: [45, 0.75
 /** How hard it blows near the ground, 0 to 1. */
 export const WIND: Record<Wind, number> = { calm: 0.12, light: 0.45, jet_stream: 1 };
 /** Lean plants with the wind at the pad. */
-export const blow = (wind: Wind) => blowing(SOCK[wind][0], WIND[wind]);
+export const blow = (wind: Wind, pad: { to: number; hard: number } | null = null) => blowing(pad?.to ?? SOCK[wind][0], pad?.hard ?? WIND[wind]);
+/** Measured wind near the ground: where it goes, and how hard it blows. */
+export function padWind(w: Weather | null, ground_m: number) { const low = w?.winds.find(r => r[0] >= ground_m); return low ? { to: (low[2] + 180) % 360, hard: Math.min(1, 0.05 + low[1] / 12) } : null; }
 
 /** An open field to fly the drone in. Heights are from the ground. */
 export class Field {

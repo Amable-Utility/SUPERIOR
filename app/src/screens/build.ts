@@ -6,8 +6,9 @@ import { request } from '../flight.ts';
 import { climb, type Climb } from '../improve.ts';
 import { improveWindow } from './improve.ts';
 import { spreadWindow } from './spread.ts';
+import { airWindow } from './tables.ts';
 import { fileName, objText, saveFile } from '../save.ts';
-import { cleanSet, ownShapes, setOf, fitsAt, goodWeight, isSurface, isOwn, partList, parts, placeFor, toBuild, toItems, type Item } from '../kit.ts';
+import { cleanSet, finishes, ownShapes, setOf, fitsAt, goodWeight, isSurface, isOwn, partList, parts, placeFor, toBuild, toItems, type Item } from '../kit.ts';
 import { force } from '../flight.ts';
 import { makeScreen } from './make.ts';
 import { exact, far, h, icon, iconButton, mass, num, short, volume, choice } from '../ui.ts';
@@ -154,12 +155,17 @@ export function buildScreen(app: App, root: HTMLElement) {
       const i = e.target as HTMLInputElement, x = i.valueAsNumber; if (i.value !== '' && !(x >= 0 && x <= most)) { app.say(`Choose a number from 0 to ${short(most)}, or leave it empty.`); i.value = String(now ?? ''); return; }
       save(i.value === '' ? undefined : x);
     } }));
+  /** How smooth it is. Empty means as the stage, or ordinary paint. */
+  const finishField = (id: string, now: number | undefined, first: string, save: (x: number | undefined) => void) => {
+    const e = h('select', { id, onchange: () => save(e.value === '' ? undefined : Number(e.value)) }, h('option', { value: '', selected: now === undefined }, first), finishes.map(([v, t]) => h('option', { value: v, selected: now === v }, `${t}, ${v * 1e6} µm`)), now !== undefined && !finishes.some(f => f[0] === now) && h('option', { value: now, selected: true }, `${short(now * 1e6)} µm`));
+    return h('label', { for: id }, 'Surface ', e);
+  };
   let moreOpen = false;
   /** Balance point and drag, for those who know better than our formulas. */
   const more = (id: string, name: string, set: SetValues, long: number, height: number, change: (it: Item) => SetValues, i: number) => {
-    const put = (k: 'balance_m' | 'cd') => (x: number | undefined) => void store.edit(`the values of ${name}`, d => { reweigh(d, i, it => { const v = change(it); if (x === undefined) delete v[k]; else v[k] = x; }); d.path = null; });
-    return h('details', { class: 'more weigh', open: moreOpen, ontoggle: (e: Event) => { moreOpen = (e.target as HTMLDetailsElement).open; } }, h('summary', {}, set.balance_m !== undefined || set.cd !== undefined ? 'Balance and drag (set)' : 'Balance and drag'),
-      setField(`balance-${id}`, 'Balance point from its foot, m ', set.balance_m, short(height), long, put('balance_m')), setField(`cd-${id}`, 'Drag coefficient ', set.cd, 'from shape', 20, put('cd')));
+    const put = (k: 'balance_m' | 'cd' | 'rough_m') => (x: number | undefined) => void store.edit(`the values of ${name}`, d => { reweigh(d, i, it => { const v = change(it); if (x === undefined) delete v[k]; else v[k] = x; }); d.path = null; });
+    return h('details', { class: 'more weigh', open: moreOpen, ontoggle: (e: Event) => { moreOpen = (e.target as HTMLDetailsElement).open; } }, h('summary', {}, set.balance_m !== undefined || set.cd !== undefined || set.rough_m !== undefined ? 'Balance, drag, surface (set)' : 'Balance, drag, surface'),
+      setField(`balance-${id}`, 'Balance point from its foot, m ', set.balance_m, short(height), long, put('balance_m')), setField(`cd-${id}`, 'Drag coefficient ', set.cd, 'from shape', 20, put('cd')), finishField(`finish-${id}`, set.rough_m, 'As the stage', put('rough_m')));
   };
   /** Change one item of the list inside the design. */
   const reweigh = (d: Design, i: number, fn: (it: Item) => void) => { const it = toItems(d.build); fn(it[i]!); d.build = { ...d.build, ...toBuild(it) }; };
@@ -238,7 +244,7 @@ export function buildScreen(app: App, root: HTMLElement) {
   let flown: Climb | 'going' | null = null, flyTurn = 0, flyKey = '', flyTimer = 0;
   function flyAhead() {
     const d = store.design, f = store.facts, ready = !!f.report?.firing_order.length && !f.problems.length && (!f.steers || !!d.path) && !!items().length;
-    const key = ready ? JSON.stringify([d.build, d.own, d.densities, d.site, d.wind, d.gusts, d.gust_seed, d.rail_elevation_deg, d.azimuth_deg, d.path, d.limit_g]) : '';
+    const key = ready ? JSON.stringify([d.build, d.own, d.densities, d.site, d.wind, d.gusts, d.gust_seed, d.weather, d.rail_elevation_deg, d.azimuth_deg, d.path, d.limit_g]) : '';
     if (key === flyKey) return; flyKey = key; const mine = ++flyTurn; clearTimeout(flyTimer); flown = ready ? 'going' : null;
     if (!ready) return;
     flyTimer = window.setTimeout(async () => {
@@ -248,7 +254,7 @@ export function buildScreen(app: App, root: HTMLElement) {
       drawFacts();
     }, 350);
   }
-  const many = spreadWindow(app);
+  const many = spreadWindow(app), airTable = airWindow(app);
   const improver = improveWindow(app, () => { flyTurn++; flyKey = ''; }, () => { flyAhead(); drawFacts(); });
 
   function drawStuff() {
@@ -293,9 +299,9 @@ export function buildScreen(app: App, root: HTMLElement) {
       h('details', { open: !!store.items.find(i => i.stage?.set && Object.keys(i.stage.set).length) }, h('summary', {}, 'Set the values of a whole stage'), ...store.design.build.stages.map((s, n) => {
         const put = (k: keyof SetValues) => (x: number | undefined) => void store.edit(`the values of stage ${n + 1}`, d => { const st = d.build.stages[n]!, set = setOf(st.set_stage); if (x === undefined) delete set[k]; else set[k] = x; if (Object.keys(set).length) st.set_stage = cleanSet(set); else delete st.set_stage; d.path = null; });
         const long = s.stack.reduce((a, id) => a + parts.get(id)!.length_m, 0), set = s.set_stage ?? {}, own = all.filter(e => e.stage === n);
-        return h('div', {}, h('b', {}, `Stage ${store.design.build.stages.length - n}`), h('div', { class: 'setrow' }, setField(`stage-kg-${n}`, 'Empty weight, kg', set.dry_kg, 'added up', 1e7, put('dry_kg')), setField(`stage-balance-${n}`, 'Balance from its foot, m', set.balance_m, 'worked out', long, put('balance_m')), setField(`stage-cd-${n}`, 'Drag coefficient', set.cd, short(own.reduce((a, e) => a + e.cd, 0)), 20, put('cd'))));
+        return h('div', {}, h('b', {}, `Stage ${store.design.build.stages.length - n}`), h('div', { class: 'setrow' }, setField(`stage-kg-${n}`, 'Empty weight, kg', set.dry_kg, 'added up', 1e7, put('dry_kg')), setField(`stage-balance-${n}`, 'Balance from its foot, m', set.balance_m, 'worked out', long, put('balance_m')), setField(`stage-cd-${n}`, 'Drag coefficient', set.cd, short(own.reduce((a, e) => a + e.cd, 0)), 20, put('cd')), finishField(`stage-finish-${n}`, set.rough_m, 'Ordinary paint', put('rough_m'))));
       }))),
-      h('div', { class: 'shares' }, speedPick.el, h('table', {}, h('thead', {}, h('tr', {}, head.map(t => h('th', { scope: 'col' }, t)))), h('tbody', {}, ...all.map(e => h('tr', {}, h('td', {}, called(e)), h('td', {}, mass(e.mass_kg)), h('td', {}, `${short(e.balance_m)} m`), h('td', {}, `${num(100 * e.cd / cd)}%`),
+      h('div', { class: 'shares' }, h('div', { class: 'row' }, speedPick.el, h('button', { type: 'button', class: 'better', onclick: () => airTable.open() }, store.design.build.air ? 'Air table in use' : 'Use an air table')), store.design.build.air && h('p', { class: 'hint' }, 'The rocket flies with your table. The shares below are still our own.'), h('table', {}, h('thead', {}, h('tr', {}, head.map(t => h('th', { scope: 'col' }, t)))), h('tbody', {}, ...all.map(e => h('tr', {}, h('td', {}, called(e)), h('td', {}, mass(e.mass_kg)), h('td', {}, `${short(e.balance_m)} m`), h('td', {}, `${num(100 * e.cd / cd)}%`),
         h('td', {}, Math.abs(e.lift) < 1e-6 ? '–' : `${e.lift * (e.pressure_m! - cg) >= 0 ? '+' : '−'}${short(Math.abs(e.lift * (e.pressure_m! - cg) / lift / wide))}`), turns && h('td', {}, e.spins ? short(Math.abs(e.spins) * 100) : '–'))),
         h('tr', {}, h('td', {}, 'Whole rocket'), h('td', {}, mass(kg)), h('td', {}, `${short(cg)} m`), h('td', {}, `Cd ${short(cd)}`), h('td', {}, short((cp - cg) / wide)), turns && h('td', {}, short(Math.abs(spin) * 100)))))));
   }

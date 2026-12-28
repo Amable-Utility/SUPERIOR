@@ -24,13 +24,14 @@ async function rest() { if (performance.now() - rested > 12) { await new Promise
 
 /** Fly to the highest point, or with `short` only until it turns over. Null when no longer wanted. */
 export async function climb(core: Core, q: LaunchRequest, steers: boolean, wanted: () => boolean = () => true, short = false): Promise<Climb | null> {
-  let l = await core.launch('test', q); if (!wanted()) return null;
-  await core.command('test', { type: 'ignite' });
+  if (!wanted()) return null;
+  let l = await core.launch('draft', q); if (!wanted()) return null;
+  await core.command('draft', { type: 'ignite' });
   let lifted = false, orbit = false, turned: number | null = null, over = false, least: Climb['least'] = null;
   const look = (t: Telemetry | null) => { if (steers || turned !== null || !lifted || !t || t.dynamic_pressure_pa < matters || t.speed_m_s < 50 || t.climb_m_s < 0) return; if (t.angle_of_attack_deg > round) turned = l.time_s; else if ((!least || t.static_margin_cal < least.widths)) least = { widths: t.static_margin_cal, mach: t.mach, time_s: l.time_s }; };
   for (let i = 0; i < 900 && !over; i++) {
     await rest(); if (!wanted()) return null;
-    l = await core.run('test', l.time_s < 60 ? 0.25 : l.time_s < 600 ? 1 : 5);
+    l = await core.run('draft', l.time_s < 60 ? 0.25 : l.time_s < 600 ? 1 : 5);
     for (const e of l.events) {
       if (e.type === 'liftoff') lifted = true;
       if (e.type === 'orbit') orbit = over = true;

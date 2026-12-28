@@ -8,7 +8,7 @@ use superior_core::drag;
 use superior_core::environment::Environment;
 use superior_core::math::interp;
 use superior_core::propulsion::{Engine, Kind};
-use superior_core::rocket::{Deploy, Fins, Load, Lump, Parachute, Rocket, Shoulder, Stage};
+use superior_core::rocket::{Deploy, Edge, Fins, Load, Lump, Parachute, Rocket, Shoulder, Stage};
 use superior_core::world::{Command, LaunchPad, World};
 
 const RADIUS: f64 = 0.0635;
@@ -66,6 +66,8 @@ fn calisto(fin_thickness_m: f64) -> Rocket {
         cant_deg: 0.0,
         tube: false,
         set_drag_m2: None,
+        edge: Edge::Rounded,
+        rough_m: None,
     };
     let (nose, boat, boat_long, end) = (0.55829, NOSE_TIP + 1.194656, 0.060, 0.0435);
     // Von Karman nose.
@@ -102,6 +104,8 @@ fn calisto(fin_thickness_m: f64) -> Rocket {
         drag,
         shape_drag: vec![],
         set_drag: vec![],
+        rough: vec![],
+        set_lift: [vec![], vec![]],
         stages: vec![Stage {
             engine: Engine {
                 id: "cesaroni_m1670".into(),

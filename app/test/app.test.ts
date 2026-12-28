@@ -310,6 +310,12 @@ test('the search for a better rocket finds the top of a hill, and keeps a rocket
   assert.equal(JSON.stringify(s.design), was);
 });
 
+test('a test flight on the Path screen and one on the Build screen do not end each other', async () => {
+  const better = await vite.ssrLoadModule('/src/improve.ts') as typeof import('../src/improve.ts'), s = new shop.Store(core, shop.fromPreset('first_flight')); await s.refresh();
+  const app = { core, store: s } as never, [a, b] = await Promise.all([flight.flyTest(app, () => true), better.climb(core, flight.request(app), false)]);
+  assert.ok(a!.landed && a!.lifted); assert.ok(b!.lifted && Math.abs(b!.height_m - a!.end.apogee_m) < 1);
+});
+
 test('with precision fitting off, any widths join, and the choice is saved with the rocket', async () => {
   const s = new shop.Store(core, shop.emptyDesign()); await s.refresh();
   const p = (id: string) => kit.parts.get(id)!;
@@ -341,4 +347,31 @@ test('many flights: shared out in any way they come out the same, and the number
   // Printed in textbooks: 0 of 10 means at most 27.8 %.
   assert.ok(Math.abs(m.sure(0, 10)[1] - 0.2775) < 1e-3);
   await assert.rejects(core.spread({ ...q, spreads, seed: 3, total: 0, from: 0, count: 0 }));
+});
+
+test('tables: measured weather, air tables, finish and fin edges', async () => {
+  const t = await vite.ssrLoadModule('/src/tables.ts') as typeof import('../src/tables.ts');
+  assert.deepEqual(t.readWeather('height, speed (knots), direction, temp (F)\n1000, 10, 90, 32\n0, 5, 80, 50').winds, [[0, 2.57222, 80], [1000, 5.14444, 90]]);
+  assert.deepEqual(t.readWeather('0;1,5;200;12,5\n100;2;210;11', 50), { winds: [[50, 1.5, 200], [150, 2, 210]], temperatures: [[50, 12.5], [150, 11]] });
+  const row = (...x: (string | number)[]) => x.map(v => String(v).padStart(7)).join('');
+  const balloon = ['72364 Some place', '-----', row('PRES', 'HGHT', 'TEMP', 'DWPT', 'RELH', 'MIXR', 'DRCT', 'SKNT'), row('hPa', 'm', 'C', 'C', '%', 'g/kg', 'deg', 'knot'), '-----', row('880.0', 1252, '15.0', '1.0', 38, '4.7', 350, 10), row('850.0', 1540, '13.2', '', '', '', '', ''), 'Station information', 'height: 5'].join('\n');
+  assert.deepEqual(t.readWeather(balloon), { winds: [[1252, 5.14444, 350]], temperatures: [[1252, 15], [1540, 13.2]] });
+  assert.throws(() => t.readWeather('nothing here')); assert.throws(() => t.readWeather('a,b\n1,2'));
+  const air = t.readAir('# Mach, CD, CNalpha (per radian), CP (in)\n0.5,0.4,12,100\n2,0.5,9,110');
+  assert.deepEqual(air.drag, [[0.5, 0.4], [2, 0.5]]); assert.ok(Math.abs(air.lift![0]![2] - 2.54) < 1e-12);
+
+  const s = new shop.Store(core, shop.fromPreset('first_flight')); await s.refresh();
+  const cd = async () => (await core.effects(s.design.build, 0.3)).reduce((a, e) => a + e.cd, 0), plain = await cd();
+  // Our own values, handed back as a table, leave the stability as it was.
+  const before = s.facts.report!.firing_order[0]!.static_margin_cal, mine = t.readAir(t.airText(t.ours(await Promise.all(t.MACHS.map(async m => [m, await core.effects(s.design.build, m)] as [number, Awaited<ReturnType<typeof core.effects>>])))));
+  await s.edit('test', d => { d.build.air = mine; }); assert.deepEqual(s.facts.problems, []);
+  assert.ok(Math.abs(s.facts.report!.firing_order[0]!.static_margin_cal - before) < 0.05);
+  assert.deepEqual(shop.readDesign(JSON.stringify(s.design))!.build.air, mine);
+  await s.edit('test', d => { d.build.air = { drag: [[1, 1], [0.5, 1]] }; }); assert.match(s.facts.problems.join(), /air table/);
+  await s.edit('test', d => { delete d.build.air; d.build.stages[0]!.set_stage = { rough_m: 0.5e-6 }; }); assert.ok(await cd() < plain);
+  assert.equal(shop.readDesign(JSON.stringify(s.design))!.build.stages[0]!.set_stage!.rough_m, 0.5e-6);
+  const weather = { winds: [[1400, 5, 90]] as [number, number, number][], temperatures: [], ground_c: 30, ground_hpa: null };
+  assert.deepEqual(shop.readDesign(JSON.stringify({ ...s.design, weather }))!.weather, weather);
+  const place = { latitude_deg: 33, longitude_deg: -107, altitude_m: 1400, wind: 'calm' as const };
+  await core.land({ ...place, weather }, []); await assert.rejects(core.land({ ...place, weather: { ...weather, ground_c: 200 } }, []), /temperatures/);
 });

@@ -321,7 +321,7 @@ impl Planner<'_> {
                 };
                 let mut felt = 0.0;
                 let mut pull = |s: &Flat, time: f64| -> [f64; 2] {
-                    let air = self.env.atmosphere.at(s.radius - self.ground_r + self.env.ground_m);
+                    let air = self.env.air(s.radius - self.ground_r + self.env.ground_m);
                     let a = s.across - self.ground_speed * s.radius / self.ground_r;
                     let speed = sqrt(a * a + s.up * s.up);
                     let push = if lit { engines * e.thrust(burn, 1.0, air.pressure_pa) } else { 0.0 };

@@ -6,7 +6,7 @@
 //! or for the reference rockets from their published table.
 
 use crate::atmosphere::Air;
-use crate::math::{Vec3, smoothstep, vec3};
+use crate::math::{Vec3, interp, smoothstep, vec3};
 use crate::rocket::{Fins, MassProperties, Rocket};
 use libm::{cos, sin, sqrt};
 use std::ops::Range;
@@ -106,7 +106,24 @@ pub fn roll_slope(f: &Fins, area: f64, mach: f64) -> (f64, f64) {
     (2.0 * all / both, f.body_radius + 0.42 * f.span)
 }
 
+/// All that lifts. Where the player brought measured values for the complete rocket, ours are scaled and moved as a
+/// whole until they agree: its parts keep their shares, so the air still damps turning.
 fn surfaces(r: &Rocket, stages: Range<usize>, mach: f64) -> impl Iterator<Item = Surface> {
+    let (mut k, mut shift) = (r.lift, 0.0);
+    if !r.set_lift[0].is_empty() && stages == (0..r.stages.len()) {
+        let sum = |(c, m): (f64, f64), s: Surface| (c + s.slope, m + s.slope * s.station);
+        let (slope, moment) = own_surfaces(r, stages.clone(), mach).fold((0.0, 0.0), sum);
+        k *= interp(&r.set_lift[0], mach) / slope;
+        shift = interp(&r.set_lift[1], mach) - moment / slope;
+    }
+    own_surfaces(r, stages, mach).map(move |s| Surface {
+        slope: s.slope * k,
+        station: s.station + shift,
+        ..s
+    })
+}
+
+fn own_surfaces(r: &Rocket, stages: Range<usize>, mach: f64) -> impl Iterator<Item = Surface> {
     let r2 = r.radius * r.radius;
     let body = r.shoulders.iter().filter({
         let stages = stages.clone();
@@ -120,7 +137,6 @@ fn surfaces(r: &Rocket, stages: Range<usize>, mach: f64) -> impl Iterator<Item =
     });
     let fins = r.stages[stages].iter().flat_map(move |s| &s.fins);
     body.chain(fins.map(move |f| fin_surface(f, r.area, mach)))
-        .map(move |s| Surface { slope: s.slope * r.lift, ..s })
 }
 
 /// Lift of a set of fins per radian, as an area: multiply by the dynamic pressure to get N.

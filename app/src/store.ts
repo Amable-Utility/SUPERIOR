@@ -1,6 +1,7 @@
 // The player's design, its undo history, and what follows from it.
 import type { Core } from './core.ts';
 import type { Design, Facts, Made, Path, Sketch } from './contract.ts';
+import { cleanAir, cleanWeather } from './tables.ts';
 import { cleanSet, engines, inWords, keepOwn, layOut, parts, presets, sites, toBuild, toItems, type Item } from './kit.ts';
 
 const KEY = 'superior.design.v1';
@@ -10,7 +11,7 @@ export function fromPreset(id: string): Design {
   const p = presets.find(x => x.id === id) ?? presets[0]!;
   const f = p.flight;
   return {
-    name: p.name, from: p.id, build: copy({ stages: p.stages }), site: f?.site ?? 'spaceport_america', wind: 'light', gusts: 'none', gust_seed: 1,
+    name: p.name, from: p.id, build: copy({ stages: p.stages }), site: f?.site ?? 'spaceport_america', wind: 'light', gusts: 'none', gust_seed: 1, weather: null,
     goal: f ? (f.aim === 'orbit' ? { aim: 'orbit', height_m: f.height_m } : { aim: 'height', height_m: f.height_m, stop_speed_m_s: f.stop_speed_m_s ?? null })
       : { aim: 'height', height_m: 100_000 },
     azimuth_deg: f?.azimuth_deg ?? 90, limit_g: f?.limit_g ?? null, path: null, rail_elevation_deg: 86, densities: {}, own: [],
@@ -43,12 +44,13 @@ export function readDesign(raw: unknown): Design | null {
       if (s.set_stage) s.set_stage = cleanSet(s.set_stage);
       s.surface = (s.surface ?? []).map(f => ({ part: f.part, on: f.on, offset_y_m: f.offset_y_m, ...cleanSet(f) }));
     }
-    const base = fromPreset(typeof d.from === 'string' ? d.from : 'saturn_v');
-    const out = { ...base, ...d, name: String(d.name ?? base.name).slice(0, 60), build: { stages, ...(d.build?.loose === true && { loose: true }) }, own } as Design & { stages?: unknown };
+    const air = cleanAir(d.build?.air), base = fromPreset(typeof d.from === 'string' ? d.from : 'saturn_v');
+    const out = { ...base, ...d, name: String(d.name ?? base.name).slice(0, 60), build: { stages, ...(d.build?.loose === true && { loose: true }), ...(air && { air }) }, own } as Design & { stages?: unknown };
     delete out.stages;
     if (!sites.some(s => s.id === out.site)) out.site = base.site;
     if (!['calm', 'light', 'jet_stream'].includes(out.wind)) out.wind = base.wind;
     if (!['none', 'light', 'moderate', 'severe'].includes(out.gusts)) out.gusts = 'none';
+    out.weather = cleanWeather(out.weather);
     if (!Number.isInteger(out.gust_seed) || out.gust_seed < 0 || out.gust_seed > 1e9) out.gust_seed = 1;
     if (!['orbit', 'height'].includes(out.goal?.aim) || !Number.isFinite(out.goal.height_m)) out.goal = base.goal;
     for (const k of ['azimuth_deg', 'rail_elevation_deg'] as const) if (!Number.isFinite(out[k])) out[k] = base[k];

@@ -7,7 +7,7 @@ import { blend, mix, scale, sub } from './view/math.ts';
 export function request(app: App): LaunchRequest {
   const { design: d, site, facts } = app.store, steers = facts.steers;
   return {
-    build: d.build, site: { latitude_deg: site.latitude_deg, longitude_deg: site.longitude_deg, altitude_m: site.altitude_m, wind: d.wind, surface: site.surface, gusts: d.gusts, gust_seed: d.gust_seed },
+    build: d.build, site: { latitude_deg: site.latitude_deg, longitude_deg: site.longitude_deg, altitude_m: site.altitude_m, wind: d.wind, surface: site.surface, gusts: d.gusts, gust_seed: d.gust_seed, weather: d.weather },
     path: steers ? d.path : null, limit_g: d.limit_g, rail_length_m: steers ? 1 : Math.max(site.rail_length_m, facts.layout.length_m * 0.9),
     elevation_deg: steers ? 90 : d.rail_elevation_deg, azimuth_deg: steers ? 0 : d.azimuth_deg,
   };

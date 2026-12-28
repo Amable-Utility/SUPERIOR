@@ -1,4 +1,5 @@
 // Path: say where to go, let the core estimate the curve, then shape it by hand. Every change is test-flown.
+import { weatherWindow } from './tables.ts';
 import type { Gusts, Estimate, Path, Wind } from '../contract.ts';
 import type { App } from '../main.ts';
 import { timePick } from './time.ts';
@@ -45,13 +46,14 @@ export function pathScreen(app: App, root: HTMLElement) {
   const site = h('select', { id: 'site', onchange: () => void store.edit('the launch site', d => { d.site = site.value; }).then(guess) }, sites.map(s => h('option', { value: s.id }, s.name)));
   const wind = h('select', { id: 'wind', onchange: () => void store.edit('the wind', d => { d.wind = wind.value as Wind; }).then(guess) }, ([['calm', 'No wind'], ['light', 'Light wind'], ['jet_stream', 'Strong wind up high']] as const).map(([v, t]) => h('option', { value: v }, t)));
   const gusts = h('select', { id: 'gusts', onchange: () => void store.edit('the gusts', d => { d.gusts = gusts.value as Gusts; }).then(fly) }, ([['none', 'None'], ['light', 'Light'], ['moderate', 'Moderate'], ['severe', 'Severe']] as const).map(([v, t]) => h('option', { value: v }, t)));
+  const weather = weatherWindow(app, () => void guess()), realDay = h('button', { type: 'button', onclick: () => weather.open() }, 'Real weather');
   const otherDay = h('button', { type: 'button', onclick: () => void store.edit('the gusts', d => { d.gust_seed = 1 + Math.floor(Math.random() * 1e6); }).then(fly) }, 'Another day');
   const day = timePick(app.view);
   const again = h('button', { type: 'button', class: 'wide', onclick: () => void guess() }, 'Estimate the path again');
   const steerOnly = h('div', { class: 'group' }, goal.el, height.el, limit.el, h('label', { class: 'check', for: 'no-limit' }, noLimit, 'No limit'), again);
   const result = h('div', { class: 'result', role: 'status' });
   const settings = h('div', { class: 'plan' }, result, steerOnly, h('div', { class: 'group' }, rail.el, head.el,
-    h('label', { class: 'field', for: 'site' }, h('span', {}, 'Launch from'), site), h('label', { class: 'field', for: 'wind' }, h('span', {}, 'Wind'), wind), h('div', { class: 'field gusts' }, h('span', {}, 'Gusts'), gusts, otherDay), h('label', { class: 'field', for: day.id }, h('span', {}, 'Time of day'), day)));
+    h('label', { class: 'field', for: 'site' }, h('span', {}, 'Launch from'), site), h('div', { class: 'field gusts' }, h('span', {}, 'Wind'), wind, realDay), h('div', { class: 'field gusts' }, h('span', {}, 'Gusts'), gusts, otherDay), h('label', { class: 'field', for: day.id }, h('span', {}, 'Time of day'), day)));
 
   // ---- the chart ----
   const canvas = h('canvas', { tabindex: 0, 'aria-label': 'Flight path: distance across, height up. Drag the points to shape it.' });
@@ -209,7 +211,7 @@ export function pathScreen(app: App, root: HTMLElement) {
     steerOnly.hidden = !st; rail.el.hidden = st; tools.el.hidden = bin.hidden = !st;
     goal.set(d.goal.aim); height.i.value = String(Math.round(d.goal.height_m / 100) / 10); head.i.value = String(d.azimuth_deg);
     limit.i.value = d.limit_g === null ? '' : String(d.limit_g); limit.i.disabled = d.limit_g === null; noLimit.checked = d.limit_g === null; rail.i.value = String(d.rail_elevation_deg);
-    site.value = d.site; wind.value = d.wind; gusts.value = d.gusts; otherDay.hidden = d.gusts === 'none'; day.value = app.view.time; say();
+    site.value = d.site; wind.value = d.wind; wind.disabled = !!d.weather?.winds.length; wind.title = wind.disabled ? 'The measured wind is in use' : ''; realDay.textContent = d.weather ? 'Weather is set' : 'Real weather'; gusts.value = d.gusts; otherDay.hidden = d.gusts === 'none'; day.value = app.view.time; say();
     curve = st && d.path ? await core.curve(d.path).catch(() => []) : [];
     if (!ownView) fit();
     tell(); draw();

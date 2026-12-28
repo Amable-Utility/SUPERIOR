@@ -5,7 +5,23 @@
 export interface V3 { x: number; y: number; z: number }
 export interface Quat { w: number; x: number; y: number; z: number }
 
-export interface Build { stages: BuildStage[]; /** Parts of any width join. */ loose?: boolean }
+export interface Build { stages: BuildStage[]; /** Parts of any width join. */ loose?: boolean; /** Measured elsewhere, in place of our own values. */ air?: AirTables }
+/** For the complete rocket, on its widest cross-section. */
+export interface AirTables {
+  /** Mach, drag coefficient. */
+  drag?: [number, number][];
+  /** Mach, lift slope per radian, metres from the nose tip to where it acts. */
+  lift?: [number, number, number][];
+}
+/** Weather of a real day. Heights are above the sea. */
+export interface Weather {
+  /** Height, speed in m/s, where it blows from in degrees. */
+  winds: [number, number, number][];
+  /** Height, degrees Celsius. */
+  temperatures: [number, number][];
+  /** At the pad. */
+  ground_c: number | null; ground_hpa: number | null;
+}
 export interface BuildStage {
   /** Part ids, nose to tail. */
   stack: string[];
@@ -25,6 +41,8 @@ export interface SetValues {
   balance_m?: number;
   /** Drag coefficient on its own widest cross-section, or for fins, on that of the body. */
   cd?: number;
+  /** Height of the bumps on its surface. */
+  rough_m?: number;
 }
 /** What one part does to the whole rocket. */
 export interface Effect {
@@ -249,7 +267,7 @@ export interface Look {
 
 export interface LaunchRequest {
   build: Build;
-  site: Pick<Site, 'latitude_deg' | 'longitude_deg' | 'altitude_m'> & { wind: Wind; surface?: string; gusts?: Gusts; gust_seed?: number };
+  site: Pick<Site, 'latitude_deg' | 'longitude_deg' | 'altitude_m'> & { wind: Wind; surface?: string; gusts?: Gusts; gust_seed?: number; weather?: Weather | null };
   /** Null flies without steering, straight off the rail. */
   path: Path | null;
   limit_g: number | null;
@@ -273,8 +291,8 @@ export interface Outcome {
   apogee_m: number; apogee_time_s: number; time_s: number; max_speed_m_s: number; max_mach: number; max_pressure_pa: number; max_felt_g: number; rail_exit_m_s: number; max_angle_deg: number;
 }
 
-/** 'live' is the flight on screen. 'test' is a quick run that shows where an edited path leads. */
-export type Slot = 'live' | 'test';
+/** 'live' is the flight on screen. 'test' is a quick run that shows where an edited path leads, 'draft' the same for a rocket that is being built. */
+export type Slot = 'live' | 'test' | 'draft';
 
 /** The flight core, running in its own thread. A refusal rejects with an Error in plain words. */
 export interface Core {
@@ -408,7 +426,7 @@ export interface Sketch {
   finish: string;
   holds?: string;
   engine?: { like: string; exit_diameter_m: number; count: number };
-  fins?: { count: number; root_chord_m: number; tip_chord_m: number; span_m: number; sweep_length_m: number; cant_deg?: number; tube?: boolean };
+  fins?: { count: number; root_chord_m: number; tip_chord_m: number; span_m: number; sweep_length_m: number; cant_deg?: number; edge?: 'square' | 'rounded' | 'airfoil'; tube?: boolean };
   /** Any outline for a fin, [from the front, outwards], in place of its four corners. */
   fin_outline_m?: [number, number][];
   /** Half an ellipse. */
@@ -445,6 +463,8 @@ export interface Design {
   gusts: Gusts;
   /** Another number, other gusts. */
   gust_seed: number;
+  /** Null is the average day. */
+  weather: Weather | null;
   goal: Goal;
   azimuth_deg: number;
   limit_g: number | null;

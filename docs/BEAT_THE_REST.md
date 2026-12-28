@@ -15,7 +15,7 @@ code for all of it: theirs is under the GPL.
 |---|---|
 | Runs on every system | Have, in a browser |
 | Open source | Have, Apache 2.0 |
-| Documented simulation methods | **Partly**: sources in `TRACKING.md` and code, no single document |
+| Documented simulation methods | Have: `docs/METHODS.md` |
 | Easy interface | Have |
 | Balance point and centre of pressure, live | Have, in the tab "Air and balance" |
 | Height, speed, acceleration from a flight in the background while designing | Have, with a warning when a rocket becomes unstable on the way up. Steered rockets need a path first |
@@ -68,8 +68,10 @@ code for all of it: theirs is under the GPL.
 | Thrust curves and a motor database | OpenRocket | **Partly**: presets only |
 | Side boosters and clusters | OpenRocket | **Partly**: clusters yes, side boosters no |
 | Gusts and turbulence | OpenRocket, RocketPy | Have (Dryden) |
-| Real weather of a day and place | RocketPy | **Missing** |
-| Many flights with small changes, landing area on a map | RocketPy, Cambridge | **Missing** |
+| Real weather of a day and place | RocketPy | Have from a file or pasted rows, balloon soundings too. Not fetched by itself |
+| Many flights with small changes, landing area on a map | RocketPy, Cambridge | Have: 17 things may differ, dropped stages too, and what decides the result |
+| Drag and lift from a table | OpenRocket, RocketPy | Have, by Mach number. Not by angle |
+| Surface finish and fin edges | OpenRocket | Have, per part or stage |
 | Air brakes and own control rules | RocketPy | **Partly**: path following only |
 | Graphs of any value, export as a table | All | Have |
 | Automatic improvement of a design (highest, most stable) | OpenRocket | Have, not for steered rockets |
@@ -100,8 +102,8 @@ with nothing to install. Next: folding wrecks.
 1. Drag from shape (also needed by the part maker). **Done.**
 2. Graphs, export as a table, compare two flights. **Done.**
 3. More preset motors, side boosters.
-4. Gusts (**done**), then real weather.
-5. Many flights and the landing area.
+4. Gusts (**done**), then real weather (**done**, from files).
+5. Many flights and the landing area. **Done.**
 6. Automatic improvement. **Done.**
 7. OpenRocket files in and out.
 8. Flying on in orbit, transfers.

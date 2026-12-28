@@ -5,7 +5,7 @@
 
 use crate::drag;
 use crate::propulsion::Class;
-use crate::rocket::Fins;
+use crate::rocket::{Edge, Fins};
 use core::f64::consts::PI;
 use libm::{pow, sqrt};
 use serde::{Deserialize, Serialize};
@@ -655,7 +655,7 @@ impl Sketch {
             "made_of": [{ "what": if wings { "skins and spars" } else { "plates" }, "material": self.material, "volume_m3": volume, "at_m": foot - middle }],
             "attach_nodes": [{ "id": "surface", "position_m": [self.fits_m / 2.0, 0, 0], "direction": [-1, 0, 0], "size_m": 0 }],
             "fins": { "count": f.count, "root_chord_m": f.root, "tip_chord_m": f.tip, "span_m": f.span,
-                "sweep_length_m": f.sweep, "thickness_m": f.thickness, "cant_deg": f.cant_deg, "tube": f.tube, "planar": f.planar },
+                "sweep_length_m": f.sweep, "thickness_m": f.thickness, "cant_deg": f.cant_deg, "edge": f.edge, "tube": f.tube, "planar": f.planar },
         });
         Ok(Made { part, facts, scale: 1.0 })
     }
@@ -732,6 +732,8 @@ fn same_as(p: &[(f64, f64)]) -> Fins {
         cant_deg: 0.0,
         tube: false,
         set_drag_m2: None,
+        edge: Edge::Rounded,
+        rough_m: None,
     }
 }
 

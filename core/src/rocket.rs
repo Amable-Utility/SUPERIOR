@@ -89,6 +89,22 @@ pub struct Fins {
     /// Drag area set by the player, m2.
     #[serde(skip)]
     pub set_drag_m2: Option<f64>,
+    #[serde(default)]
+    pub edge: Edge,
+    /// Height of the bumps on its surface, m. None is ordinary paint.
+    #[serde(skip)]
+    pub rough_m: Option<f64>,
+}
+
+/// How the front and rear edges of fins are shaped.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Edge {
+    Square,
+    #[default]
+    Rounded,
+    /// Round in front, and sharp behind.
+    Airfoil,
 }
 
 /// A place where the body widens or narrows. That is where a body makes lift.
@@ -164,6 +180,11 @@ pub struct Rocket {
     pub shape_drag: Vec<(Range<usize>, Vec<(f64, f64)>)>,
     /// Stretches whose drag the player set: first and last station, and drag area, m2.
     pub set_drag: Vec<(f64, f64, f64)>,
+    /// Stretches with another surface than ordinary paint: first and last station, and height of the bumps, m.
+    pub rough: Vec<(f64, f64, f64)>,
+    /// Lift of the complete rocket as measured elsewhere, in place of ours: (Mach, slope per radian on the widest
+    /// cross-section), and (Mach, station it acts at). Empty: worked out.
+    pub set_lift: [Vec<(f64, f64)>; 2],
     pub stages: Vec<Stage>,
     pub parachutes: Vec<Parachute>,
     /// Where the parachute lines are attached.
@@ -381,6 +402,8 @@ pub struct Build {
     /// Parts of any width join. Steps between them stay, and the air feels them.
     #[serde(default)]
     pub loose: bool,
+    #[serde(default)]
+    pub air: AirTables,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -420,6 +443,39 @@ pub struct Set {
     /// Drag coefficient on its own widest cross-section, or for fins, on that of the body they stand on.
     #[serde(default)]
     pub cd: Option<f64>,
+    /// Height of the bumps on its surface, m.
+    #[serde(default)]
+    pub rough_m: Option<f64>,
+}
+
+/// What a wind tunnel or another program says about the complete rocket.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct AirTables {
+    /// (Mach, drag coefficient) on the widest cross-section.
+    #[serde(default)]
+    pub drag: Vec<(f64, f64)>,
+    /// (Mach, lift slope per radian on the same area, metres from the nose tip to where it acts).
+    #[serde(default)]
+    pub lift: Vec<(f64, f64, f64)>,
+}
+
+impl AirTables {
+    fn problems(&self) -> Option<String> {
+        let rising =
+            |v: Vec<f64>| v.windows(2).all(|w| w[0] < w[1]) && v.iter().all(|m| (0.0..=50.0).contains(m));
+        if !rising(self.drag.iter().map(|r| r.0).collect())
+            || !rising(self.lift.iter().map(|r| r.0).collect())
+        {
+            return Some("the Mach numbers of an air table must rise from row to row".into());
+        }
+        if !self.drag.iter().all(|r| CD_LIMITS.contains(&r.1)) {
+            return Some("drag coefficients in an air table must be between 0 and 20".into());
+        }
+        if !self.lift.iter().all(|r| (0.1..=1000.0).contains(&r.1) && (-10.0..=200.0).contains(&r.2)) {
+            return Some("an air table for lift needs a slope above 0.1 and a place on the rocket".into());
+        }
+        None
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -723,6 +779,9 @@ impl Catalog {
                 if set.balance_m.is_some_and(|m| !(0.0..=length).contains(&m)) {
                     errors.push(format!("the balance point of {id} must lie inside it"));
                 }
+                if set.rough_m.is_some_and(|r| !(0.0..=0.01).contains(&r)) {
+                    errors.push(format!("the bumps on {id} must be between 0 and 10 mm high"));
+                }
                 if set.cd.is_some_and(|cd| !CD_LIMITS.contains(&cd)) {
                     errors.push(format!("the drag coefficient of {id} must be between 0 and 20"));
                 }
@@ -751,6 +810,7 @@ impl Catalog {
                 }
             }
         }
+        errors.extend(build.air.problems());
         if !flat.iter().any(|p| !p.recovery.is_empty()) {
             errors.push("add a recovery bay, or the rocket cannot land".into());
         }
@@ -777,6 +837,7 @@ impl Catalog {
         let (mut volume, mut fin_m3) = (Volume::default(), 0.0);
         let mut sections: Vec<Section> = vec![];
         let mut set_drag = vec![];
+        let mut rough = vec![];
         for (si, bs) in build.stages.iter().enumerate() {
             let first = sections.len();
             let (mut dry, mut loads, mut fins, mut fronts) = (vec![], vec![], vec![], vec![]);
@@ -815,6 +876,9 @@ impl Catalog {
                 let height = set.balance_m.unwrap_or(height);
                 if let (Some(cd), None) = (set.cd, bs.set_stage.cd) {
                     set_drag.push((station, station + length, cd * PI * radius * radius));
+                }
+                if let Some(r) = set.rough_m.or(bs.set_stage.rough_m) {
+                    rough.push((station, station + length, r));
                 }
                 let lump = Lump { mass, station: station + length - height, length, radius, hollow: true };
                 sections.push(Section {
@@ -906,6 +970,7 @@ impl Catalog {
                 if build.loose && p.fits.unwrap_or(p.diameter_m) != host.diameter_m {
                     f.body_radius += (host.diameter_m - p.fits.unwrap_or(p.diameter_m)) / 2.0;
                 }
+                f.rough_m = s.set.rough_m.or(bs.set_stage.rough_m);
                 let own = s.set.cd.map(|cd| cd * PI * f.body_radius * f.body_radius);
                 f.set_drag_m2 = if bs.set_stage.cd.is_some() { Some(0.0) } else { own };
                 let mut lump = fin_lump(&f, mass);
@@ -961,6 +1026,11 @@ impl Catalog {
             drag: vec![],
             shape_drag: vec![],
             set_drag,
+            rough,
+            set_lift: [
+                build.air.lift.iter().map(|r| (r.0, r.1)).collect(),
+                build.air.lift.iter().map(|r| (r.0, r.2)).collect(),
+            ],
             stages,
             parachutes,
             parachute_station,
@@ -969,6 +1039,10 @@ impl Catalog {
         let n = rocket.stages.len();
         let runs = (1..=n).map(|end| 0..end).chain((1..n).map(|i| i..i + 1));
         rocket.shape_drag = runs.map(|run| (run.clone(), crate::drag::table(&rocket, run))).collect();
+        if !build.air.drag.is_empty() {
+            // The first entry for the complete rocket wins.
+            rocket.shape_drag.insert(0, (0..n, build.air.drag.clone()));
+        }
         Ok(rocket)
     }
 
@@ -1037,6 +1111,8 @@ impl Catalog {
             drag: self.drag(&v.aero_table)?,
             shape_drag: vec![],
             set_drag: vec![],
+            rough: vec![],
+            set_lift: [vec![], vec![]],
             stages: vec![Stage {
                 engine: self.engine(&v.engine)?.clone(),
                 dry,

@@ -43,6 +43,7 @@ export function improveWindow(app: App, starting: () => void, closed: () => void
     running: () => going,
     open() {
       if (store.facts.steers) { app.say('This works for rockets that fly straight off the rail. Yours steers itself along a path.'); return; }
+      if (store.design.build.air) { app.say('Your air table would not follow the changes. Take it out first, under Air and balance.'); return; }
       if (store.facts.problems.length || !store.facts.report) { app.say('Fix what the rocket still needs first.'); return; }
       starting(); found = null; use.hidden = true; said.replaceChildren();
       list = knobs(store.design, false).map(knob => {

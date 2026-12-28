@@ -7,7 +7,7 @@
 //!
 //! Left out: rivets, cable tunnels, and the exhaust filling the space behind a running engine.
 
-use crate::rocket::Rocket;
+use crate::rocket::{Edge, Rocket};
 use core::f64::consts::PI;
 use libm::{log, pow, sin, sqrt};
 use std::ops::Range;
@@ -16,7 +16,7 @@ use std::ops::Range;
 const SOUND: f64 = 340.3;
 const VISCOSITY: f64 = 1.461e-5;
 /// Height of the bumps in ordinary paint, m.
-const ROUGHNESS: f64 = 60e-6;
+pub const ROUGHNESS: f64 = 60e-6;
 /// Speeds a table is made for, as Mach numbers.
 const MACHS: [f64; 26] = [
     0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95, 1.0, 1.05, 1.1, 1.2, 1.3, 1.5, 1.75, 2.0,
@@ -24,8 +24,8 @@ const MACHS: [f64; 26] = [
 ];
 
 /// Friction per area of skin, for a surface this long.
-fn friction(mach: f64, length: f64) -> f64 {
-    rub(mach, (mach.max(0.03) * SOUND * length / VISCOSITY).max(1e4), ROUGHNESS / length)
+fn friction(mach: f64, length: f64, bumps: f64) -> f64 {
+    rub(mach, (mach.max(0.03) * SOUND * length / VISCOSITY).max(1e4), bumps / length)
 }
 
 /// The same from the Reynolds number and the height of the bumps as a share of the length.
@@ -94,22 +94,33 @@ fn edge(mach: f64) -> f64 {
 /// Drag of a turned body, as an area: multiply by the dynamic pressure to get N. `outline` holds (station,
 /// radius). `closed` adds the suction behind its last point.
 pub fn body_area(outline: &[(f64, f64)], whole_length: f64, closed: bool, mach: f64) -> f64 {
-    body_pieces(outline, whole_length, closed, mach).iter().map(|p| p.1).sum()
+    body_pieces(outline, whole_length, closed, mach, |_| ROUGHNESS).iter().map(|p| p.1).sum()
 }
 
-/// The same, as (station, area) for every stretch of the outline.
-pub fn body_pieces(outline: &[(f64, f64)], whole_length: f64, closed: bool, mach: f64) -> Vec<(f64, f64)> {
+/// The same, as (station, area) for every stretch of the outline. `bumps` gives the roughness at a station, m.
+pub fn body_pieces(
+    outline: &[(f64, f64)],
+    whole_length: f64,
+    closed: bool,
+    mach: f64,
+    bumps: impl Fn(f64) -> f64,
+) -> Vec<(f64, f64)> {
     let widest = outline.iter().map(|p| p.1).fold(0.0, f64::max);
     if outline.len() < 2 || widest <= 0.0 {
         return vec![];
     }
-    let rub = friction(mach, whole_length) * (1.0 + 0.5 * 2.0 * widest / whole_length);
+    let stout = 1.0 + 0.5 * 2.0 * widest / whole_length;
+    let (mut last, mut rub) = (0.0, 0.0);
     let mut all = vec![];
     for w in outline.windows(2) {
         let mut out = 0.0;
         let (dx, dr) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
         // A flat face across the wind has no friction worth the name.
         if dx > 1e-5 {
+            let now = bumps((w[0].0 + w[1].0) / 2.0);
+            if now != last {
+                (last, rub) = (now, friction(mach, whole_length, now) * stout);
+            }
             out += rub * PI * (w[0].1 + w[1].1) * sqrt(dx * dx + dr * dr);
         }
         let ring = PI * (w[1].1 * w[1].1 - w[0].1 * w[0].1);
@@ -130,23 +141,30 @@ pub fn body_pieces(outline: &[(f64, f64)], whole_length: f64, closed: bool, mach
     all
 }
 
-/// The same for a set of fins with rounded edges, or of open tubes.
+/// The same for a set of fins, or of open tubes.
 pub fn fin_area(f: &crate::rocket::Fins, body_length: f64, mach: f64) -> f64 {
     if let Some(area) = f.set_drag_m2 {
         return area;
     }
+    let bumps = f.rough_m.unwrap_or(ROUGHNESS);
+    // What a blunt front edge meets, and how much suction the rear edge leaves.
+    let (front, rear) = match f.edge {
+        Edge::Square => (0.85 * stagnation(mach), 1.0),
+        Edge::Rounded => (edge(mach), 0.5),
+        Edge::Airfoil => (edge(mach), 0.0),
+    };
     if f.tube {
         // Air rubs on the inside and the outside, and meets a ring-shaped edge.
         let round = PI * f.span;
-        let skin = friction(mach, body_length.max(f.root)) * 2.0 * round * f.root;
-        return f64::from(f.count) * (skin + f.thickness * round * (edge(mach) + base(mach) / 2.0));
+        let skin = friction(mach, body_length.max(f.root), bumps) * 2.0 * round * f.root;
+        return f64::from(f.count) * (skin + f.thickness * round * (front + base(mach) * rear));
     }
     let (n, plan) = (f64::from(f.count), f.span * (f.root + f.tip) / 2.0);
     let chord = (f.root + f.tip) / 2.0;
-    let skin = friction(mach, body_length.max(chord)) * (1.0 + 2.0 * f.thickness / chord) * 2.0 * plan;
+    let skin = friction(mach, body_length.max(chord), bumps) * (1.0 + 2.0 * f.thickness / chord) * 2.0 * plan;
     // An edge that leans back meets less of the wind.
     let lean = f.span * f.span / (f.span * f.span + f.sweep * f.sweep);
-    n * (skin + f.thickness * f.span * (edge(mach) * lean + base(mach) / 2.0))
+    n * (skin + f.thickness * f.span * (front * lean + base(mach) * rear))
 }
 
 /// Drag of the body of a run of stages as (station, area), with what the player set in place of our own.
@@ -155,7 +173,15 @@ pub fn stage_pieces(r: &Rocket, stages: Range<usize>, mach: f64) -> Vec<(f64, f6
     let mut outline = vec![(front, r.radius_at(front))];
     outline.extend(r.outline.iter().copied().filter(|p| p.0 > front && p.0 < back - 1e-5));
     outline.push((back, r.radius_at(back)));
-    let mut all = body_pieces(&outline, back - front, true, mach);
+    // A change of surface needs a point of its own.
+    for x in r.rough.iter().flat_map(|s| [s.0, s.1]).filter(|&x| x > front + 1e-6 && x < back - 1e-5) {
+        let i = outline.partition_point(|p| p.0 < x - 1e-9);
+        if (outline[i].0 - x).abs() > 1e-9 {
+            outline.insert(i, (x, r.radius_at(x)));
+        }
+    }
+    let bumps = |x: f64| r.rough.iter().rfind(|s| x >= s.0 && x <= s.1).map_or(ROUGHNESS, |s| s.2);
+    let mut all = body_pieces(&outline, back - front, true, mach, bumps);
     for &(a, b, area) in r.set_drag.iter().filter(|s| s.0 >= front - 1e-6 && s.1 <= back + 1e-6) {
         all.retain(|p| p.0 < a || p.0 > b);
         all.push(((a + b) / 2.0, area));
@@ -203,7 +229,7 @@ mod tests {
                 * (1.0 + 1.0 / 30.0 / long)
                 / front;
             // What is left of our own sum without its friction.
-            let game_skin = ours_skin * friction(mach, long) / rub(mach, 30e6, 0.0);
+            let game_skin = ours_skin * friction(mach, long, ROUGHNESS) / rub(mach, 30e6, 0.0);
             let ours_behind = PI * outline[400].1 * outline[400].1 * base(mach) / front;
             let ours_push = body_area(&outline, long, true, mach) / front - game_skin - ours_behind;
             let ours = ours_skin + ours_push + ours_behind;

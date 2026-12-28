@@ -7,6 +7,7 @@ use crate::atmosphere::{Air, Atmosphere};
 use crate::earth::{Compass, Planet};
 use crate::land::Land;
 use crate::math::{Quat, Vec3, vec3};
+use crate::weather::{Measured, Weather};
 use crate::wind::{Gusts, Wind};
 
 #[derive(Clone, Debug)]
@@ -23,6 +24,8 @@ pub struct Environment {
     pub clock_s: f64,
     /// Share of the usual density. 1 on an ordinary day.
     pub thicker: f64,
+    /// A real day's temperature and pressure. `None` is the average day.
+    pub weather: Option<Weather>,
 }
 
 /// Conditions at one place and time. Vectors are in the non-rotating frame.
@@ -50,6 +53,7 @@ impl Environment {
             gusts: None,
             clock_s: 0.0,
             thicker: 1.0,
+            weather: None,
         })
     }
 
@@ -69,6 +73,23 @@ impl Environment {
             g.along = compass.to_planet([e, n, 0.0]);
         }
         Ok(())
+    }
+
+    /// Put measured weather in place of the average day. Call it before `stir`: gusts follow the wind.
+    pub fn measure(&mut self, m: &Measured) -> Result<(), String> {
+        m.check()?;
+        if let Some(w) = m.wind(self.ground_m) {
+            self.wind = w;
+        }
+        self.weather = m.air(&self.atmosphere, self.ground_m);
+        Ok(())
+    }
+
+    /// The air at a height above sea level.
+    pub fn air(&self, altitude_m: f64) -> Air {
+        let usual = self.atmosphere.at(altitude_m);
+        let air = self.weather.as_ref().map_or(usual, |w| w.change(usual, altitude_m));
+        crate::spread::thicken(air, self.thicker)
     }
 
     /// How much higher the ground is than the launch site, below a place in the planet-fixed frame.
@@ -100,7 +121,7 @@ impl Environment {
         Surroundings {
             altitude_m,
             compass,
-            air: crate::spread::thicken(self.atmosphere.at(altitude_m), self.thicker),
+            air: self.air(altitude_m),
             air_velocity: ground_velocity + wind,
             ground_velocity,
             gravity: self.planet.gravity(position),

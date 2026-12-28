@@ -12,7 +12,7 @@ import { pathScreen } from './screens/path.ts';
 import { Store, emptyDesign, forSharing, fromPreset, readDesign, withOwn } from './store.ts';
 import { fileName, objText, saveFile } from './save.ts';
 import { h, iconButton, mass, short, toClipboard } from './ui.ts';
-import { blow } from './view/site.ts';
+import { blow, padWind } from './view/site.ts';
 import { View } from './view/view.ts';
 
 export type Mode = 'menu' | 'build' | 'path' | 'fly' | 'drone';
@@ -101,7 +101,7 @@ async function start(given: unknown) {
   const screens: Record<Mode, Screen> = { menu: menuScreen(app, roots.menu), drone: droneScreen(app, roots.drone), build: buildScreen(app, roots.build), path: pathScreen(app, roots.path), fly: flyScreen(app, roots.fly) };
   let drawn = '';
   const show = async () => {
-    blow(store.design.wind);
+    blow(store.design.wind, padWind(store.design.weather, store.site.altitude_m));
     const key = JSON.stringify([store.design.build, store.design.site]); if (key === drawn) return; drawn = key;
     try { await view.setRocket(store.facts.layout, store.site, (a, b) => { if (!boot.hidden) step('Loading the 3D parts', 0.3 + 0.7 * a / b); }); }
     catch (e) { drawn = ''; app.say(`A 3D model did not load. ${(e as Error).message}`); }

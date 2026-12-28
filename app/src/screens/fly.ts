@@ -7,7 +7,7 @@ import { choice, clock, far, h, icon, iconButton, num, short } from '../ui.ts';
 import { BEACH_M, Rumble, ambience } from '../sound.ts';
 import { Flight } from '../record.ts';
 import { graphWindow } from './graphs.ts';
-import { WIND } from '../view/site.ts';
+import { padWind, WIND } from '../view/site.ts';
 
 type State = 'wait' | 'count' | 'fly' | 'done';
 const COUNT_S = 5;
@@ -139,7 +139,7 @@ export function flyScreen(app: App, root: HTMLElement) {
 
   /** What the place sounds like from where the camera is. */
   function hear(speed_m_s: number, noisy: boolean) {
-    const e = view.ears; ambience.set({ surface: store.site.surface, time: view.time, wind: WIND[store.design.wind], height_m: e.y, speed_m_s: view.mode === 'onboard' ? speed_m_s : view.mode === 'chase' ? speed_m_s * 0.2 : 0, beach_m: BEACH_M - e.x, noisy });
+    const e = view.ears; ambience.set({ surface: store.site.surface, time: view.time, wind: padWind(store.design.weather, store.site.altitude_m)?.hard ?? WIND[store.design.wind], height_m: e.y, speed_m_s: view.mode === 'onboard' ? speed_m_s : view.mode === 'chase' ? speed_m_s * 0.2 : 0, beach_m: BEACH_M - e.x, noisy });
   }
 
   function finish() {

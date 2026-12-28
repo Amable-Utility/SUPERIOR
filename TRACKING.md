@@ -289,3 +289,10 @@ Weights are ours, paths are planned by the core and flown in calm air.
   notices at 12, 50, 100 and 420 km and higher. Nearly all of it runs on the graphics card (4 draw calls more).
 - **2026-12-28** Read OpenRocket's documentation (openrocket.readthedocs.io) for ideas, at the owner's wish. We take the published science it
   names, not its text or code.
+- **2026-12-28** Steps from OpenRocket's list. **Many flights**: the rocket flies up to 10,000 times with small chance differences; a map shows
+  where it and its dropped stages land, and a table what decides that. **Real weather** from a file: wind, temperature and pressure.
+  **Air tables**: drag and lift by Mach number in place of ours; ours can be saved in the same form. **Surface** for each part or stage and
+  **edges** for own fins. All methods and their sources now stand in `docs/METHODS.md`. Improving a rocket is refused while an air
+  table is in use, since the table would not follow the changes.
+- **2026-12-28** Fixed: after any change on the Path screen the test flight never ended, because the Build screen started its own in the same
+  place. Each has its own now, and a test guards it.

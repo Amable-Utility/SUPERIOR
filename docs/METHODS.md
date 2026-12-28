@@ -1,0 +1,45 @@
+# How the simulation works, and where each method comes from
+
+One place for every formula the flight uses. All of them are published science. The code is our own, and nothing is adjusted to
+match a result. What a source gives and what we estimated is said each time. Other programs were read for ideas about what
+players need, never for code.
+
+## Flight
+| What | Method | Source |
+|---|---|---|
+| Earth, gravity, rotation | WGS-84 ellipsoid with the terms J2 to J6 | NIMA TR8350.2 |
+| Motion | All six degrees of freedom, turning kept as a quaternion, 240 steps a second | Textbook mechanics |
+| Average air | US Standard Atmosphere 1976 up to 86 km, NRLMSISE-00 averages above | NOAA/NASA/USAF 1976; Picone et al. 2002 |
+| A real day | Measured temperature and pressure at the pad; pressure above it from the weight of the air below (hydrostatic equation) and the gas law. Fades to the average day within 10 km above the last row (our choice). Moisture is left out: up to about 1 % | Textbook meteorology |
+| Measured wind | Straight lines between the rows. Below the lowest row it dies down towards the ground | Our choice |
+| Gusts | Dryden turbulence, made of waves with chance phases | MIL-F-8785C, MIL-HDBK-1797 |
+
+## Air on the rocket
+| What | Method | Source |
+|---|---|---|
+| Lift and where it acts | Slender bodies and thin fins, with their help for each other | Barrowman 1967 (NASA NTRS 20010047838) |
+| Lift of the body when it flies sideways | Cross flow | Allen and Perkins, NACA 1048 (1951) |
+| Friction | Turbulent all along, never below the limit set by the roughness | Prandtl and Schlichting, as in Barrowman 1967 |
+| Height of the bumps | Table 4-1. "Ordinary paint", 60 µm, is what we count with unless told otherwise | Barrowman 1967; Niskanen 2009 for ordinary paint |
+| Noses, steps, blunt ends | Handbook curves by shape and speed | Hoerner 1965, collected in Niskanen 2009 |
+| Fin edges | Square: pushed by 85 % of the full stagnation pressure in front, full suction behind. Rounded: the handbook curve in front, half the suction behind. Sharp behind: none | Hoerner 1965, collected in Niskanen 2009 |
+| Table a player brings | Drag replaces ours. Lift: ours is scaled and moved as a whole until it agrees, so that turning is still damped. Straight lines between rows, the end values beyond them | Our own method |
+
+A table a player brings counts for the complete rocket. Once a stage has dropped, our own values take over, because the table says
+nothing about what is left.
+
+## Many flights
+| What | Method | Source |
+|---|---|---|
+| Drawing chance values | Latin hypercube: every slice of each bell curve is used once | McKay, Beckman, Conover 1979 |
+| The idea itself | Monte Carlo | Metropolis and Ulam 1949 |
+| Bell curve from an even number | Formula 26.2 | Abramowitz and Stegun 1964 |
+| Ellipses on the map | Main axes of the scatter | Pearson 1901 |
+| How sure a share is | Score interval | Wilson 1927 |
+| What decides a result | Correlation of ranks | Spearman 1904 |
+
+## Better rockets
+"Improve this rocket" uses a pattern search (Hooke and Jeeves 1961), with a penalty for rockets that are not stable enough.
+
+## Limits we know of
+See "Known errors" in `TRACKING.md`. Drag near and above the speed of sound can be 10 to 35 % off.
