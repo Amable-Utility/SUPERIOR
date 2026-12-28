@@ -7,6 +7,7 @@
     "check": "tsc --noEmit",
     "build": "vite build",
     "release": "node tools/release.mjs",
+    "motors": "node tools/motors.mjs",
     "test": "node --test \"test/*.test.ts\"",
     "shot": "node tools/shot.mjs"
   },

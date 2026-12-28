@@ -65,7 +65,7 @@ code for all of it: theirs is under the GPL.
 | Weight from material and shape | OpenRocket | Have, own parts too |
 | Own nose, tube and fin shapes | OpenRocket | Have, straight or rounded outlines; fins four-sided, elliptical, free or tubes |
 | Drag worked out from the shape | OpenRocket | Have, 10 to 35% off near the speed of sound |
-| Thrust curves and a motor database | OpenRocket | Have: opens and saves the usual motor files (.eng, .rse). No large collection built in: the curves belong to others. Any motor can be looked up at ThrustCurve.org from the game (not tried against the real site yet), or made up from its name |
+| Thrust curves and a motor database | OpenRocket | Have: opens and saves the usual motor files (.eng, .rse). No large collection built in: the curves belong to others. Any motor can be looked up at ThrustCurve.org from the game (1,157 motors on 28 December 2026), or made up from its name |
 | Side boosters and clusters | OpenRocket | Have, beside the lowest stage; each dropped booster flies and lands by itself |
 | Gusts and turbulence | OpenRocket, RocketPy | Have (Dryden) |
 | Real weather of a day and place | RocketPy | Have from a file or pasted rows, balloon soundings too. Not fetched by itself |

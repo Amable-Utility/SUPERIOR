@@ -648,16 +648,16 @@ test('air tables with the engines on, and with a row for each angle', async () =
 
 test('motors: looked up by name, or made up from it', async () => {
   const m = await vite.ssrLoadModule('/src/motor.ts') as typeof import('../src/motor.ts');
-  // Answers written after the public description of the collection's interface. The real one cannot be reached from the tests.
+  // Answers written after the public description of the collection's interface. The tests do not call the real one; `npm run motors` does.
   const asked: { url: string; q: Record<string, unknown> }[] = [];
   const ask = (async (url: string, init: RequestInit) => {
     const q = JSON.parse(String(init.body)); asked.push({ url, q });
-    const results = url.endsWith('search.json') ? [{ motorId: 'abc', manufacturerAbbrev: 'Maker', designation: 'K550W', commonName: 'K550', impulseClass: 'K', diameter: 54, length: 410, avgThrustN: 550, totImpulseNs: 1539, propWeightG: 890, totalWeightG: 1487 }, { motorId: 'bad' }]
+    const results = url.endsWith('search.json') ? [{ motorId: 'abc', manufacturerAbbrev: 'Maker', designation: 'K550W', commonName: 'K550', impulseClass: 'K', diameter: 54, length: 410, avgThrustN: 550, totImpulseNs: 1539, propWeightG: 890, totalWeightG: 1487, nozzleExitDiameter: 31.75 }, { motorId: 'bad' }]
       : [{ motorId: 'abc', source: 'user', samples: [{ time: 0.1, thrust: 1 }, { time: 1, thrust: 0 }] }, { motorId: 'abc', source: 'cert', samples: [{ time: 0.05, thrust: 600 }, { time: 2, thrust: 550 }, { time: 2.8, thrust: 0 }] }];
     return new Response(JSON.stringify({ results }));
   }) as never;
   const found = await m.searchMotors('k550', ask); assert.equal(found.length, 1); assert.equal(asked[0]!.q.commonName, 'K550');
-  const got = await m.fetchMotor(found[0]!, ask); assert.deepEqual(got.curve, [[0, 0], [0.05, 600], [2, 550], [2.8, 0]]); assert.deepEqual([got.diameter_m, got.propellant_kg], [0.054, 0.89]);
+  const got = await m.fetchMotor(found[0]!, ask); assert.deepEqual(got.curve, [[0, 0], [0.05, 600], [2, 550], [2.8, 0]]); assert.deepEqual([got.diameter_m, got.propellant_kg, got.exit_m], [0.054, 0.89, 0.03175]);
   await assert.rejects(m.searchMotors('K550', (async () => { throw new Error('no net'); }) as never), /cannot be reached/);
   for (const name of ['A8', 'D12', 'G80', 'J350', 'K550W', 'M1939', 'O8000']) { const x = m.fromName(name)!; assert.ok(x.guessed && x.length_m >= 2 * x.diameter_m && x.length_m < 25 * x.diameter_m, `${name} ${x.diameter_m} ${x.length_m}`); }
   assert.equal(m.fromName('big one'), null);

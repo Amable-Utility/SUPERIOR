@@ -242,3 +242,5 @@ Folded legs moving the balance point, choice of time step, better search for ste
 - **2026-12-28** **Fault mended: landing on the engine.** The speed to come down at was planned as if the engine pushed with the whole weight. In fast air most of it is carried by
   the air, the engine runs low and cannot hold the rocket against the wind; "Two ways home" turned over when its legs opened. The plan now counts with the real push, and the
   rocket may lean out of the wind only as far as the engine can hold.
+- **2026-12-28** The motor search was tried against the real ThrustCurve.org (`npm run motors`): 1,157 motors, asked one at a time and only when the player presses the button. Six motors from A to O
+  come back with curves whose push is within 6 % of their certificates. It works from the downloaded game file; the page on claude.ai may not ask other sites and says so.

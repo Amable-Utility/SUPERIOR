@@ -14,7 +14,7 @@ export function motorWindow(app: App) {
     said.textContent = 'Looking…';
     try {
       const found = await searchMotors(t); if (mine !== turn) return;
-      said.textContent = found.length ? `${found.length === 60 ? 'The first 60' : found.length} found.` : 'No motor of that name is in the collection.';
+      said.textContent = found.length ? `${found.length === 100 ? 'The first 100' : found.length} found.` : 'No motor of that name is in the collection.';
       list.replaceChildren(...found.map(m => h('li', {}, h('button', { type: 'button', onclick: async () => { said.textContent = `Getting ${m.name}…`; try { const got = await fetchMotor(m); if (mine === turn) take(got); } catch (e) { said.textContent = `${(e as Error).message}.`; } } },
         h('b', {}, m.name), h('span', {}, `${m.maker}, ${Number((m.diameter_m * 1000).toFixed(1))} × ${Math.round(m.length_m * 1000)} mm, ${short(m.push_ns)} N s, ${short(m.thrust_n)} N on average, ${mass(m.loaded_kg)}`)))));
     } catch (e) { if (mine === turn) said.textContent = `${(e as Error).message}.`; }

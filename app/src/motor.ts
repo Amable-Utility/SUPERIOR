@@ -74,7 +74,7 @@ export function fromName(text: string, diameter_m?: number): Motor | null {
 
 /** The open collection of certified motors, kept by volunteers. Asked only when the player presses the button. */
 const COLLECTION = 'https://www.thrustcurve.org/api/v1/';
-export interface Found { id: string; name: string; maker: string; diameter_m: number; length_m: number; push_ns: number; thrust_n: number; propellant_kg: number; loaded_kg: number; letter: string }
+export interface Found { id: string; name: string; maker: string; diameter_m: number; length_m: number; push_ns: number; thrust_n: number; propellant_kg: number; loaded_kg: number; letter: string; exit_m: number }
 type Ask = (url: string, init?: RequestInit) => Promise<Response>;
 async function collection(ask: Ask, what: string, q: Record<string, unknown>): Promise<Record<string, unknown>[]> {
   let r: Response; try { r = await ask(COLLECTION + what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(q), signal: AbortSignal.timeout(20_000) }); } catch { throw new Error('ThrustCurve.org cannot be reached from here. Get the motor’s .eng or .rse file from its page and open it instead'); }
@@ -85,8 +85,8 @@ async function collection(ask: Ask, what: string, q: Record<string, unknown>): P
 const text = (v: unknown) => typeof v === 'string' ? v.slice(0, 60) : '';
 export async function searchMotors(name: string, ask: Ask = fetch.bind(globalThis)): Promise<Found[]> {
   const t = name.trim(), common = t.toUpperCase().match(/[A-T]\d+/)?.[0], letter = /^[a-t]$/i.test(t) ? t.toUpperCase() : null;
-  const rows = await collection(ask, 'search.json', { ...(letter ? { impulseClass: letter } : common ? { commonName: common } : { designation: t }), maxResults: 60 });
-  return rows.map(r => ({ id: text(r.motorId), name: text(r.designation) || text(r.commonName), maker: text(r.manufacturerAbbrev) || text(r.manufacturer), letter: text(r.impulseClass), diameter_m: Number(r.diameter) / 1000, length_m: Number(r.length) / 1000, push_ns: Number(r.totImpulseNs), thrust_n: Number(r.avgThrustN), propellant_kg: Number(r.propWeightG) / 1000, loaded_kg: Number(r.totalWeightG) / 1000 }))
+  const rows = await collection(ask, 'search.json', { ...(letter ? { impulseClass: letter } : common ? { commonName: common } : { designation: t }), maxResults: 100 });
+  return rows.map(r => ({ id: text(r.motorId), name: text(r.designation) || text(r.commonName), maker: text(r.manufacturerAbbrev) || text(r.manufacturer), letter: text(r.impulseClass), diameter_m: Number(r.diameter) / 1000, length_m: Number(r.length) / 1000, push_ns: Number(r.totImpulseNs), thrust_n: Number(r.avgThrustN), propellant_kg: Number(r.propWeightG) / 1000, loaded_kg: Number(r.totalWeightG) / 1000, exit_m: (Number(r.nozzleExitDiameter) || 0) / 1000 }))
     .filter(m => m.id && m.name && m.diameter_m > 0 && m.length_m > 0);
 }
 /** Its thrust curve: the one from its certification, else the maker's, else a player's. */
@@ -94,7 +94,7 @@ export async function fetchMotor(m: Found, ask: Ask = fetch.bind(globalThis)): P
   const rows = await collection(ask, 'download.json', { motorIds: [m.id], data: 'samples', maxResults: 10 }), rank = (r: Record<string, unknown>) => ['cert', 'mfr', 'user'].indexOf(text(r.source)) >>> 0;
   for (const r of rows.sort((a, b) => rank(a) - rank(b))) {
     const curve = (Array.isArray(r.samples) ? r.samples : []).map((s): [number, number] => [Number(s?.time), Number(s?.thrust)]);
-    try { return tidy({ name: m.name, maker: m.maker, diameter_m: m.diameter_m, length_m: m.length_m, propellant_kg: m.propellant_kg, loaded_kg: m.loaded_kg, curve }); } catch { /* the next one */ }
+    try { return tidy({ name: m.name, maker: m.maker, diameter_m: m.diameter_m, length_m: m.length_m, propellant_kg: m.propellant_kg, loaded_kg: m.loaded_kg, curve, ...(m.exit_m > 0 && { exit_m: m.exit_m }) }); } catch { /* the next one */ }
   }
   throw new Error(`Nobody has put a usable thrust curve of ${m.name} there`);
 }
