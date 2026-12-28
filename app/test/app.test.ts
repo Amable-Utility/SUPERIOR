@@ -432,6 +432,28 @@ test('OpenRocket designs and motor files, read and written', async () => {
   await assert.rejects(() => ork.readOrk(new TextEncoder().encode('<a/>'), [])); await assert.rejects(() => ork.readOrk(new Uint8Array([0x50, 0x4b, 1, 2]), []));
 });
 
+test('side boosters are kept, laid out, flown and written for OpenRocket', async () => {
+  const kit = await vite.ssrLoadModule('/src/kit.ts') as typeof import('../src/kit.ts'), ork = await vite.ssrLoadModule('/src/ork.ts') as typeof import('../src/ork.ts');
+  const one = shop.fromPreset('first_flight'), alone = { stack: ['nose_von_karman', 'recovery_bay', 'engine_solid'], surface: [{ part: 'fins_small', on: 2, offset_y_m: 0.03 }] }, d = shop.readDesign(JSON.stringify({ ...one, build: { ...one.build, sides: [{ ...alone, count: 3, up_m: 0.1, turn_deg: 30, gap_m: 0.02 }] } }))!;
+  assert.equal(d.build.sides!.length, 1); assert.equal(shop.readDesign(JSON.stringify({ ...one, build: { ...one.build, sides: [{ stack: ['nope'], count: 2 }] } })), null);
+  // A list and back is the same set.
+  assert.deepEqual(kit.sideItems(kit.toSide(d.build.sides![0]!, kit.sideItems(d.build.sides![0]!))), kit.sideItems(d.build.sides![0]!));
+  const s = new shop.Store(core, d); await s.refresh(); assert.deepEqual(s.facts.problems, []);
+  const l = s.facts.layout, r = s.facts.report!.sides[0]!, all = kit.withSides(l);
+  for (const p of l.sides[0]!.places) assert.ok(Math.abs(Math.hypot(p.at.x, p.at.z) - r.off_m) < 1e-9, `${r.off_m}`); assert.ok(Math.abs(r.off_m - 0.3048 - 0.02) < 1e-9);
+  assert.equal(all.parts.length, l.parts.length + 3 * l.sides[0]!.layout.parts.length); assert.equal(all.stages.length, 4);
+  // Each dropped booster has a number of its own, the one its parts are drawn under.
+  await core.launch('test', { build: d.build, site: { latitude_deg: 33, longitude_deg: -107, altitude_m: 1400, wind: 'calm', surface: 'desert', gusts: 'none', gust_seed: 1, weather: null }, path: null, limit_g: null, rail_length_m: 9, elevation_deg: 86, azimuth_deg: 90 }); await core.command('test', { type: 'ignite' });
+  let look = await core.run('test', 1); assert.deepEqual(look.bodies.map(b => b.stages), [[0, 1]]); assert.equal(look.bodies[0]!.sides[0]!.on, true); const seen: string[] = [];
+  const attached = kit.withBoosters(look.bodies.map(b => ({ ...b, position: b.position_scene_m, attitude: b.attitude_scene, velocity: { x: 0, y: 0, z: 0 } })), all); assert.deepEqual(attached.map(b => b.stages), [[0, 1], [1, 2], [2, 3], [3, 4]]);
+  for (let i = 0; i < 12; i++) { look = await core.run('test', 1); seen.push(...look.events.map(e => e.type)); }
+  assert.ok(seen.includes('side_burnout') && seen.includes('sides_away')); assert.deepEqual(look.bodies.map(b => b.stages), [[0, 1], [1, 2], [2, 3], [3, 4]]); assert.deepEqual(look.bodies[0]!.sides, []);
+  // Written for OpenRocket and read again.
+  const w = await ork.writeOrk(d, l, s.facts.weights), back = await ork.readOrk(new Uint8Array(await w.blob.arrayBuffer()), []), side = back.build.sides![0]!; assert.equal(side.count, 3); assert.ok(Math.abs(side.up_m! - 0.1) < 1e-6 && Math.abs(side.gap_m! - 0.02) < 1e-9 && side.turn_deg === 30);
+  const t = new shop.Store(core, { ...shop.emptyDesign(), build: back.build, own: back.own }); await t.refresh(); assert.deepEqual(t.facts.problems, []);
+  const [a, b] = [s.facts.report!, t.facts.report!]; assert.ok(Math.abs(b.volume!.total_kg / a.volume!.total_kg - 1) < 0.01); assert.ok(Math.abs(b.sides[0]!.thrust_n / a.sides[0]!.thrust_n - 1) < 0.02, `${b.sides[0]!.thrust_n} ${a.sides[0]!.thrust_n}`);
+});
+
 test('the first rocket of the guide flies and lands gently', async () => {
   const { fresh } = await vite.ssrLoadModule('/src/screens/make.ts') as typeof import('../src/screens/make.ts');
   const nose = fresh('nose', 0.1, 'own_1'), bay = fresh('recovery', 0.1, 'own_2'), engine = fresh('engine', 0.1, 'own_3'), fins = fresh('fins', 0.1, 'own_4');

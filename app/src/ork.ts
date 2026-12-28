@@ -1,9 +1,9 @@
 // Designs of OpenRocket (.ork). Written from the published description of that format, not from the program's code:
 // https://openrocket.readthedocs.io/en/latest/dev_guide/file_specification.html
-import type { Build, Canopy, Design, Layout, Motor, Sketch, Weights } from './contract.ts';
+import type { Build, BuildStage, Canopy, Design, Layout, Motor, Sketch, Weights } from './contract.ts';
 import { kid, readXml, unzip, xmlText, zip, type Node } from './files.ts';
 import { fitsName, readRse, sameName, standIn, writeRse } from './motor.ts';
-import { caseOf, engines, ownShapes, toItems } from './kit.ts';
+import { caseOf, engines, ownShapes, sideItems, toItems, type Item } from './kit.ts';
 
 type Pt = [number, number];
 const num = (n: Node | undefined, tag: string, or = 0) => { const m = kid(n, tag)?.text.match(/-?[\d.]+(?:e[-+]?\d+)?/i), x = m ? Number(m[0]) : NaN; return Number.isFinite(x) ? x : or; };
@@ -45,9 +45,10 @@ interface Fin { x: number; root: number; kg: number; node: Node; name: string }
 interface Mount { x: number; end: number; count: number; motor: Node; over: number }
 interface Chute { x: number; canopy: Canopy; early: boolean }
 /** What a part and all inside it weighs, as small weights along it, from its front. */
-interface Load { lumps: { kg: number; x: number }[]; fins: Fin[]; chutes: Chute[]; mounts: Mount[] }
+interface Load { lumps: { kg: number; x: number }[]; fins: Fin[]; chutes: Chute[]; mounts: Mount[]; /** Boosters and pods beside it. */ sets: { x: number; node: Node }[] }
 interface Seg { name: string; nose: boolean; x0: number; x1: number; pts: Pt[]; wall: number; material: string; finish: string; rough: number }
 
+const sideKinds = ['parallelstage', 'podset'], noNose = 'This rocket does not begin with a nose. Add one to fly it.', noMotor = 'No motor is chosen in the file. Put an engine under it to fly.';
 const bodies = ['nosecone', 'bodytube', 'transition'], finKinds = ['trapezoidfinset', 'ellipticalfinset', 'freeformfinset', 'tubefinset'];
 const clusters: Record<string, number> = { single: 1, double: 2, '3-row': 3, '4-row': 4, '3-ring': 3, '4-ring': 4, '5-ring': 5, '6-ring': 6, '3-star': 4, '4-star': 5, '5-star': 6, '6-star': 7, '9-grid': 9, '9-star': 9 };
 const roughness: Record<string, number> = { rough: 500e-6, roughunfinished: 250e-6, unfinished: 150e-6, normal: 60e-6, smooth: 20e-6, optimum: 5e-6, polished: 2e-6, finishpolished: 0.5e-6, mirror: 0.5e-6 };
@@ -61,7 +62,7 @@ function colour(n: Node): string {
 }
 const points = (n: Node): Pt[] => kid(n, 'finpoints')?.kids.map((p): Pt => [Number(p.at.x), Number(p.at.y)]).filter(p => p.every(Number.isFinite)) ?? [];
 const rootOf = (n: Node) => n.tag === 'freeformfinset' ? points(n).at(-1)?.[0] ?? 0 : n.tag === 'tubefinset' ? num(n, 'length') : num(n, 'rootchord');
-const longOf = (n: Node) => finKinds.includes(n.tag) ? rootOf(n) : kid(n, 'length') ? num(n, 'length') : kid(n, 'packedlength') ? num(n, 'packedlength') : num(n, 'outerdiameter');
+const longOf = (n: Node): number => sideKinds.includes(n.tag) ? (kid(n, 'subcomponents')?.kids ?? []).reduce((a, k) => a + (bodies.includes(k.tag) ? num(k, 'length') : 0), 0) : finKinds.includes(n.tag) ? rootOf(n) : kid(n, 'length') ? num(n, 'length') : kid(n, 'packedlength') ? num(n, 'packedlength') : num(n, 'outerdiameter');
 /** Where a part inside another one begins, from the front of that one. */
 function placed(n: Node, host: number): number {
   const p = kid(n, 'axialoffset') ?? kid(n, 'position'), v = Number(p?.text) || 0, how = p?.at.method ?? p?.at.type ?? 'top', own = longOf(n);
@@ -75,8 +76,13 @@ export interface Opened { name: string; build: Build; own: Sketch[]; said: strin
 export async function readOrk(bytes: Uint8Array, known: Motor[]): Promise<Opened> {
   const files = await unzip(bytes), main = files.get('rocket.ork') ?? [...files].find(([n]) => n === '' || n.endsWith('.ork'))?.[1]; if (!main) throw new Error('There is no rocket in this file.');
   const doc = readXml(new TextDecoder().decode(main)), rocket = kid(doc, 'rocket'); if (doc.tag !== 'openrocket' || !rocket) throw new Error('This is not an OpenRocket design.');
+  return readRocket(doc, files, known);
+}
+/** `side` is set while reading one booster or pod as a rocket of its own. */
+function readRocket(doc: Node, files: Map<string, Uint8Array>, known: Motor[], side?: { setup: string | undefined; mark: string }): Opened {
+  const rocket = kid(doc, 'rocket')!;
   const said = new Set<string>(), sims = kid(doc, 'simulations')?.kids.filter(s => s.tag === 'simulation') ?? [], setups = rocket.kids.filter(k => k.tag === 'motorconfiguration');
-  const setup = (setups.find(s => s.at.default === 'true') ?? setups[0])?.at.configid ?? say(kid(sims[0], 'conditions'), 'configid'), sim = sims.find(s => say(kid(s, 'conditions'), 'configid') === setup && kid(s, 'flightdata')?.kids.some(k => k.tag === 'databranch')) ?? null;
+  const setup = side ? side.setup : (setups.find(s => s.at.default === 'true') ?? setups[0])?.at.configid ?? say(kid(sims[0], 'conditions'), 'configid'), sim = sims.find(s => say(kid(s, 'conditions'), 'configid') === setup && kid(s, 'flightdata')?.kids.some(k => k.tag === 'databranch')) ?? null;
   if (setups.length > 1) said.add(`The file has ${setups.length} sets of motors. This is the one it uses by default.`);
 
   const stageNodes = kid(rocket, 'subcomponents')?.kids.filter(k => k.tag === 'stage') ?? [], chain = stageNodes.flatMap(s => kid(s, 'subcomponents')?.kids.filter(k => bodies.includes(k.tag)) ?? []);
@@ -127,13 +133,13 @@ export async function readOrk(bytes: Uint8Array, known: Motor[]): Promise<Opened
   /** How a setting may differ for the set of motors in use. */
   const chosen = (n: Node, tag: string) => n.kids.find(k => k.tag === tag && k.at.configid === setup) ?? n;
   function load(n: Node, host: { r: number; long: number }, mates: Node[] = []): Load {
-    const long = longOf(n), out: Load = { lumps: own(n, host, mates), fins: [], chutes: [], mounts: [] }, kids = kid(n, 'subcomponents')?.kids ?? [], r = bodies.includes(n.tag) ? Math.max(...sizes.get(n)!) - (say(n, 'thickness') === 'filled' ? 0 : num(n, 'thickness')) : (given(n, 'outerradius') ?? host.r) - num(n, 'thickness');
+    const long = longOf(n), out: Load = { lumps: own(n, host, mates), fins: [], chutes: [], mounts: [], sets: [] }, kids = kid(n, 'subcomponents')?.kids ?? [], r = bodies.includes(n.tag) ? Math.max(...sizes.get(n)!) - (say(n, 'thickness') === 'filled' ? 0 : num(n, 'thickness')) : (given(n, 'outerradius') ?? host.r) - num(n, 'thickness');
     const mine = kid(n, 'overridemass') ? num(n, 'overridemass') : null, whole = yes(n, 'overridesubcomponentsmass') || yes(n, 'overridesubcomponents'), at = kid(n, 'overridecg') ? num(n, 'overridecg') : null, wholeAt = yes(n, 'overridesubcomponentscg') || yes(n, 'overridesubcomponents');
     const sum = (l: { kg: number }[]) => l.reduce((a, b) => a + b.kg, 0);
     const weigh = (kg: number) => { const all = [...out.lumps, ...out.fins], now = sum(all); if (now > 1e-9) for (const l of all) l.kg *= kg / now; else out.lumps = spreadOut(kg, 0, long); };
     const balance = (x: number) => { const all = [...out.lumps, ...out.fins.map(f => ({ kg: f.kg, x: f.x + f.root / 2 }))], now = sum(all), body = sum(out.lumps); if (body > 1e-9) { const by = (x - all.reduce((a, l) => a + l.kg * l.x, 0) / now) * now / body; out.lumps = moved(out.lumps, by); } };
     if (finKinds.includes(n.tag)) { out.lumps = []; out.fins = [{ x: 0, root: long, kg: mine ?? finKg(n), node: n, name: say(n, 'name') }]; return out; }
-    if (n.tag === 'podset' || n.tag === 'parallelstage') { said.add('Side boosters and pods are left out. They cannot be flown here yet.'); return { ...out, lumps: [] }; }
+    if (sideKinds.includes(n.tag)) return { ...out, lumps: [], sets: [{ x: 0, node: n }] };
     if (mine !== null && !whole) weigh(mine); if (at !== null && !wholeAt) balance(at);
     if (kid(n, 'overridecd')) said.add('Drag values that were typed in are left out. The drag here comes from the shape.');
     if (n.tag === 'parachute' || n.tag === 'streamer') {
@@ -149,7 +155,7 @@ export async function readOrk(bytes: Uint8Array, known: Motor[]): Promise<Opened
     if (motor) { const l = num(motor, 'length'), over = num(mount, 'overhang'); out.mounts.push({ x: long + over - l, end: long, over, count, motor }); }
     for (const k of kids) {
       if (k.tag === 'launchlug' || k.tag === 'railbutton') said.add('Launch lugs and rail buttons count for weight, not for drag.');
-      const l = load(k, { r, long }, kids), x = placed(k, long); out.lumps.push(...moved(l.lumps, x)); out.fins.push(...moved(l.fins, x)); out.chutes.push(...moved(l.chutes, x));
+      const l = load(k, { r, long }, kids), x = placed(k, long); out.lumps.push(...moved(l.lumps, x)); out.fins.push(...moved(l.fins, x)); out.chutes.push(...moved(l.chutes, x)); out.sets.push(...moved(l.sets, x));
       out.mounts.push(...l.mounts.map(m => ({ ...m, x: m.x + x, end: m.end + x, count: m.count * (clusters[say(n, 'clusterconfiguration')] ?? 1) })));
     }
     if (mine !== null && whole) weigh(mine); if (at !== null && wholeAt) balance(at);
@@ -160,28 +166,28 @@ export async function readOrk(bytes: Uint8Array, known: Motor[]): Promise<Opened
   interface Group extends Load { segs: Seg[]; long: number }
   const groups: Group[] = []; let open: Group | null = null;
   for (const s of stageNodes) {
-    const g: Group = open ?? { segs: [], long: 0, lumps: [], fins: [], chutes: [], mounts: [] }, from = g.long, here: Load = { lumps: [], fins: [], chutes: [], mounts: [] };
+    const g: Group = open ?? { segs: [], long: 0, lumps: [], fins: [], chutes: [], mounts: [], sets: [] }, from = g.long, here: Load = { lumps: [], fins: [], chutes: [], mounts: [], sets: [] };
     for (const n of kid(s, 'subcomponents')?.kids ?? []) {
       if (!bodies.includes(n.tag)) { load(n, { r: 0, long: 0 }); continue; }
       const pts = form(n), x0 = g.long, x1 = x0 + pts.at(-1)![0], l = load(n, { r: 0, long: 0 }); g.long = x1;
       g.segs.push({ name: say(n, 'name') || 'Body', nose: n.tag === 'nosecone' && !yes(n, 'isflipped') && !groups.length && !g.segs.length, x0, x1, pts: pts.map(([x, r]) => [x + x0, r]), wall: say(n, 'thickness') === 'filled' ? 1 : num(n, 'thickness'), material: material(n), finish: colour(n), rough: roughness[say(n, 'finish')] ?? 60e-6 });
-      here.lumps.push(...moved(l.lumps, x0)); here.fins.push(...moved(l.fins, x0)); here.chutes.push(...moved(l.chutes, x0)); here.mounts.push(...l.mounts.map(m => ({ ...m, x: m.x + x0, end: m.end + x0 })));
+      here.lumps.push(...moved(l.lumps, x0)); here.fins.push(...moved(l.fins, x0)); here.chutes.push(...moved(l.chutes, x0)); here.sets.push(...moved(l.sets, x0)); here.mounts.push(...l.mounts.map(m => ({ ...m, x: m.x + x0, end: m.end + x0 })));
     }
     if (kid(s, 'overridemass') && (yes(s, 'overridesubcomponentsmass') || yes(s, 'overridesubcomponents'))) { const every = [...here.lumps, ...here.fins], now = every.reduce((a, l) => a + l.kg, 0); if (now > 0) for (const l of every) l.kg *= num(s, 'overridemass') / now; }
     if (kid(s, 'overridecg') && (yes(s, 'overridesubcomponentscg') || yes(s, 'overridesubcomponents'))) { const body = here.lumps.reduce((a, l) => a + l.kg, 0), every = [...here.lumps, ...here.fins.map(f => ({ kg: f.kg, x: f.x + f.root / 2 }))], now = every.reduce((a, l) => a + l.kg, 0); if (body > 0) here.lumps = moved(here.lumps, (from + num(s, 'overridecg') - every.reduce((a, l) => a + l.kg * l.x, 0) / now) * now / body); }
-    g.lumps.push(...here.lumps); g.fins.push(...here.fins); g.chutes.push(...here.chutes); g.mounts.push(...here.mounts);
+    g.lumps.push(...here.lumps); g.fins.push(...here.fins); g.chutes.push(...here.chutes); g.sets.push(...here.sets); g.mounts.push(...here.mounts);
     if (g.mounts.length) { groups.push(g); open = null; } else open = g;
   }
-  if (open) { const last = groups.at(-1); if (!last) groups.push(open); else { const o = open; last.segs.push(...o.segs.map(s => ({ ...s, nose: false, x0: s.x0 + last.long, x1: s.x1 + last.long, pts: s.pts.map(([x, r]): Pt => [x + last.long, r]) }))); last.lumps.push(...moved(o.lumps, last.long)); last.fins.push(...moved(o.fins, last.long)); last.long += o.long; } }
+  if (open) { const last = groups.at(-1); if (!last) groups.push(open); else { const o = open; last.segs.push(...o.segs.map(s => ({ ...s, nose: false, x0: s.x0 + last.long, x1: s.x1 + last.long, pts: s.pts.map(([x, r]): Pt => [x + last.long, r]) }))); last.lumps.push(...moved(o.lumps, last.long)); last.fins.push(...moved(o.fins, last.long)); last.sets.push(...moved(o.sets, last.long)); last.long += o.long; } }
 
   // ---- motors ----
-  const mountsInAll = groups.reduce((a, g) => a + g.mounts.length, 0);
+  const mountsInAll = groups.reduce((a, g) => a + g.mounts.length, 0), alone = mountsInAll === 1 && !groups.some(g => g.sets.length);
   function find(m: Mount): Motor | null {
     const n = m.motor, name = say(n, 'designation') || 'Motor', maker = say(n, 'manufacturer'), dia = num(n, 'diameter'), long = num(n, 'length');
     const near = known.find(k => sameName(k.name, name)) ?? known.find(k => fitsName(k, name, dia)); if (near) return near;
     const packed = files.get(`thrustcurves/${say(n, 'digest')}.rse`); if (packed) try { const [k] = readRse(new TextDecoder().decode(packed)); if (k) return k; } catch { /* the next best */ }
     const branch = kid(sim ?? undefined, 'flightdata')?.kids.find(k => k.tag === 'databranch');
-    if (branch && mountsInAll === 1) {
+    if (branch && alone) {
       const heads = (branch.at.types ?? '').split(','), col = (t: string) => heads.indexOf(t), t = col('Time'), f = col('Thrust'), kg = col('Motor mass'), left = col('Propellant mass');
       const rows = branch.kids.filter(k => k.tag === 'datapoint').map(k => k.text.split(',').map(Number)), burn = rows.filter(r => r[f]! > 0), w = kg >= 0 ? kg : left;
       if (t >= 0 && f >= 0 && w >= 0 && burn.length > 5) {
@@ -193,7 +199,7 @@ export async function readOrk(bytes: Uint8Array, known: Motor[]): Promise<Opened
   }
 
   // ---- parts ----
-  const sketches: Sketch[] = [], stamp = Date.now().toString(36), build: Build = { stages: [] }, id = () => `own_${stamp}${sketches.length.toString(36)}`; let end: number | null = null, engineTop: number | null = null, loose = false;
+  const sketches: Sketch[] = [], stamp = Date.now().toString(36), build: Build = { stages: [] }, id = () => `own_${stamp}${side?.mark ?? ''}${sketches.length.toString(36)}`; let end: number | null = null, engineTop: number | null = null, loose = false;
   groups.forEach((g, gi) => {
     const mount = g.mounts.reduce<Mount | null>((a, b) => !a || b.end > a.end ? b : a, null), motor = mount && find(mount), noseEnd = gi === 0 && g.segs[0]?.nose ? g.segs[0].x1 : 0; if (g.mounts.length > 1) said.add('Only one motor mount for each stage is used, the rearmost.');
     let cut = motor ? Math.max(noseEnd, Math.min(mount!.x, g.long - motor.length_m - 0.001)) : g.long, real = motor;
@@ -238,9 +244,26 @@ export async function readOrk(bytes: Uint8Array, known: Motor[]): Promise<Opened
     }
     build.stages.push({ stack, surface, set_weights: set });
   });
+  // ---- boosters and pods beside the lowest stage, each read as a small rocket ----
+  groups.forEach((g, gi) => g.sets.forEach(({ x, node }) => {
+    const name = say(node, 'name') || 'A set of side boosters', long = longOf(node), low = g.long - x - long, pod = node.tag === 'podset';
+    if (gi < groups.length - 1 || side) { said.add(`${name} is left out. Boosters and pods can only stand beside the lowest stage here.`); return; }
+    if ((build.sides?.length ?? 0) >= 4 || !long) { said.add(`${name} is left out.`); return; }
+    const one: Node = { ...rocket, kids: [{ ...node, tag: 'subcomponents', kids: [{ ...node, tag: 'stage', kids: node.kids.filter(k => k.tag === 'name' || k.tag === 'subcomponents' || k.tag.startsWith('override')) }] }] };
+    const got = readRocket({ ...doc, kids: [one] }, files, known, { setup, mark: `s${(build.sides?.length ?? 0).toString(36)}x` }), many = num(node, 'instancecount', 2), count = Math.min(8, Math.max(2, Math.round(many)));
+    for (const s of got.said) if (s !== noNose && s !== noMotor) said.add(s);
+    if (count !== many) said.add(`${name}: there must be 2 to 8 of them, so ${count} are used.`);
+    if (low < -1e-6) said.add(`${name} reaches below the rocket in the file. Here it ends level with it.`);
+    if (pod && got.build.stages[0]?.stack.some(p => got.own.find(o => o.id === p)?.kind === 'engine')) said.add(`${name}: pods with motors drop off here when they are empty.`);
+    if (!pod && !['', 'burnout'].includes(say(chosen(node, 'separationconfiguration'), 'separationevent'))) said.add(`${name}: boosters always drop off here when they are empty.`);
+    const how = kid(node, 'radiusoffset')?.at.method ?? 'surface', given = num(node, 'radiusoffset'), wideOf = (l: Sketch[]) => Math.max(0, ...l.filter(o => o.kind !== 'fins').flatMap(o => o.outline_m.map(p => p[1])));
+    const beside = Math.max(0, ...g.segs.filter(s => s.x1 > x && s.x0 < x + long).flatMap(s => s.pts.map(p => p[1]))), gap = how === 'free' ? given - beside - wideOf(got.own) : how === 'surface' || how === 'relative' ? given : 0;
+    if (gap < -1e-6) said.add(`${name} reaches into the rocket in the file. Here it stands against it.`);
+    (build.sides ??= []).push({ ...got.build.stages[0]!, count, up_m: Math.max(0, low), turn_deg: num(node, 'angleoffset'), gap_m: Math.max(0, gap) }); sketches.push(...got.own); if (got.build.loose) build.loose = true;
+  }));
   if (loose) { build.loose = true; said.add('Two stages do not have the same width, so precision fitting is off.'); }
-  if (!groups[0]?.segs[0]?.nose) said.add('This rocket does not begin with a nose. Add one to fly it.');
-  if (!mountsInAll) said.add('No motor is chosen in the file. Put an engine under it to fly.');
+  if (!groups[0]?.segs[0]?.nose) said.add(noNose);
+  if (!mountsInAll) said.add(noMotor);
   const cond = kid(sim ?? sims[0], 'conditions'), branch = kid(sim ?? undefined, 'flightdata')?.kids.find(k => k.tag === 'databranch'), top = Number(kid(sim ?? undefined, 'flightdata')?.at.maxaltitude);
   if (cond) said.add('The launch site, wind and weather are not taken from the file.');
   return { name: say(rocket, 'name').slice(0, 60) || 'OpenRocket design', build, own: sketches, said: [...said], elevation: cond ? Math.min(90, Math.max(45, 90 - Math.abs(num(cond, 'launchrodangle')))) : null, azimuth: cond ? ((num(cond, 'launchroddirection', 90) % 360) + 360) % 360 : null, height: top > 0 ? top : null,
@@ -258,12 +281,13 @@ export function likeliest(p: Pt[]): { shape: string; k: number; off: number } {
 }
 const f = (x: number) => String(Number(x.toPrecision(10)));
 export async function writeOrk(d: Design, layout: Layout, weights: Weights, name = d.name): Promise<{ blob: Blob; said: string[] }> {
-  const said = new Set<string>(), set = 'superior-1', items = toItems(d.build), curves = new Map<string, string>(); let on = -1;
+  const said = new Set<string>(), set = 'superior-1', curves = new Map<string, string>();
   const el = (tag: string, v: unknown, at = '') => `<${tag}${at}>${typeof v === 'number' ? f(v) : xmlText(v)}</${tag}>`, stuff = (id: string) => el('material', names[id] ?? id.replace(/_/g, ' '), ` type="bulk" density="${f(weights.densities[id] ?? 1000)}"`), top = (x: number) => el('axialoffset', x, ' method="top"') + el('position', x, ' type="top"');
-  const stages = layout.stages.map((_, si) => {
-    const mine = layout.parts.filter(p => p.stage === si && !p.surface), engine = layout.engines.find(e => e.stage === si);
-    const liquid = engine?.engine.type === 'liquid', fuel = mine.reduce((a, p) => a + (p.part.tanks ?? []).reduce((b, t) => b + t.volume_m3 * (weights.densities[t.material] ?? 1000), 0), 0) * (d.build.stages[si]!.fill ?? 1);
-    return `<stage>${el('name', `Stage ${si + 1}`)}${si ? el('separationevent', 'burnout') + el('separationdelay', 0) : ''}<subcomponents>${mine.map((p, i) => {
+  /** The parts of one stage. The first straight tube of the lowest one carries the boosters. */
+  const stackOf = (layout: Layout, si: number, st: BuildStage, items: Item[], sides: ((tubeTop: number) => string) | null): string => {
+    let on = layout.parts.filter(p => p.stage < si && !p.surface).length - 1; const mine = layout.parts.filter(p => p.stage === si && !p.surface), engine = layout.engines.find(e => e.stage === si);
+    const liquid = engine?.engine.type === 'liquid', fuel = mine.reduce((a, p) => a + (p.part.tanks ?? []).reduce((b, t) => b + t.volume_m3 * (weights.densities[t.material] ?? 1000), 0), 0) * (st.fill ?? 1);
+    return mine.map((p, i) => {
       on++; const item = items[on]!, part = p.part, sk = ownShapes.get(part.model)?.sketch, line = part.outline_m ?? [[0, part.diameter_m / 2], [part.length_m, part.diameter_m / 2]] as Pt[], mat = sk?.material ?? part.made_of.find(m => m.what === 'shell' || m.what === 'skin')?.material ?? 'aluminum_6061_t6', wall = sk?.wall_m ?? 0.002, look = el('finish', 'normal') + stuff(mat);
       // Straight pieces, each a tube or a cone. A whole nose is one piece if a named shape comes close.
       const pieces: { x0: number; x1: number; xml: string; kind: string }[] = [], fit = !si && !i && line[0]![1] < 0.02 * part.diameter_m && line.every((q, j) => !j || q[1] >= line[j - 1]![1] - 1e-9) ? likeliest(line as Pt[]) : null;
@@ -291,9 +315,15 @@ export async function writeOrk(d: Design, layout: Layout, weights: Weights, name
         const fp = layout.parts.find(q => q.surface && q.part.id === s.part)!.part, fin = fp.fins!, own = ownShapes.get(fp.model)?.sketch, x = part.length_m - s.offset_y_m - fp.length_m, free = own?.fin_outline_m?.length ? own.fin_outline_m : null, tag = fin.tube ? 'tubefinset' : free ? 'freeformfinset' : own?.fin_round ? 'ellipticalfinset' : 'trapezoidfinset';
         put(x + fp.length_m / 2, from => `<${tag}>${el('name', fp.display)}${el('overridemass', s.dry_kg ?? weights.parts[fp.id]?.[0] ?? 0)}${fin.tube ? el('instancecount', fin.count) : ''}${el('fincount', fin.count)}${el('rotation', 45)}${top(x - from)}${el('finish', 'normal')}${stuff(own?.material ?? fp.made_of[0]?.material ?? 'aluminum_6061_t6')}${el('thickness', fin.thickness_m ?? own?.wall_m ?? 0.003)}${fin.tube ? el('radius', fin.span_m / 2) + el('length', fp.length_m) : el('crosssection', fin.edge === 'airfoil' ? 'airfoil' : fin.edge === 'square' ? 'square' : 'rounded') + el('cant', fin.cant_deg ?? 0) + (free ? `<finpoints>${free.map(([a, b]) => `<point x="${f(a)}" y="${f(b)}"/>`).join('')}</finpoints>` : el('rootchord', fp.length_m) + (own?.fin_round ? '' : el('tipchord', fin.tip_chord_m) + el('sweeplength', fin.sweep_length_m ?? 0)) + el('height', own?.fin_round ? own.fins!.span_m : fin.span_m))}</${tag}>`);
       }
+      const tube = pieces.find(q => q.kind === 'bodytube'); if (sides && tube) { inside.set(tube, (inside.get(tube) ?? '') + sides(layout.length_m - part.length_m - p.base_m + tube.x0)); sides = null; }
       return pieces.map((q, j) => `<${q.kind}>${el('name', pieces.length > 1 ? `${part.display}, ${j + 1}` : part.display)}${el('overridemass', 0)}${q.xml}${inside.has(q) ? `<subcomponents>${inside.get(q)}</subcomponents>` : ''}</${q.kind}>`).join('');
-    }).join('')}</subcomponents></stage>`;
-  });
+    }).join('') + (sides ? (said.add('The side boosters are left out, because the lowest stage has no straight tube to carry them.'), '') : '');
+  };
+  const beside = (tubeTop: number) => layout.sides.map(({ layout: l }, k) => {
+    const s = d.build.sides![k]!, x = layout.length_m - (s.up_m ?? 0) - l.length_m - tubeTop, tag = l.engines.length ? 'parallelstage' : 'podset';
+    return `<${tag}>${el('name', l.engines.length ? 'Side boosters' : 'Pods')}${el('instancecount', s.count)}${el('radiusoffset', s.gap_m ?? 0, ' method="surface"')}${el('angleoffset', s.turn_deg ?? 0, ' method="fixed"')}${top(x)}${l.engines.length ? el('separationevent', 'burnout') + el('separationdelay', 0) : ''}<subcomponents>${stackOf(l, 0, s, sideItems(s), null)}</subcomponents></${tag}>`;
+  }).join('');
+  const stages = layout.stages.map((_, si) => `<stage>${el('name', `Stage ${si + 1}`)}${si ? el('separationevent', 'burnout') + el('separationdelay', 0) : ''}<subcomponents>${stackOf(layout, si, d.build.stages[si]!, toItems(d.build), si === layout.stages.length - 1 && layout.sides.length ? beside : null)}</subcomponents></stage>`);
   const xml = `<?xml version='1.0' encoding='utf-8'?>\n<openrocket version="1.11" creator="Superior"><rocket>${el('name', name)}<motorconfiguration configid="${set}" default="true">${layout.stages.map((_, i) => `<stage number="${i}" active="true"/>`).join('')}</motorconfiguration>${el('referencetype', 'maximum')}<subcomponents>${stages.join('')}</subcomponents></rocket><simulations></simulations></openrocket>\n`;
   return { blob: await zip([['rocket.ork', xml], ...[...curves].map(([k, v]): [string, string] => [`thrustcurves/${k}.rse`, v])]), said: [...said] };
 }

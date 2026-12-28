@@ -314,3 +314,8 @@ Weights are ours, paths are planned by the core and flown in calm air.
 - **2026-12-28** Command line (`app/tools/fly.mjs`) and a first-rocket guide, in the game and in `docs/FIRST_ROCKET.md`. Followed step by step in
   the browser: the first wording gave a rocket that turned over, so it now names sizes, and a test flies that rocket (8 km, lands at 6.1 m/s).
   The part maker has boxes for the widest point and length of a body, and for the foot and height of a fin: the whole shape follows.
+- **2026-12-28** **Side boosters and pods**: up to 4 sets of 2 to 8 beside the lowest stage, built in the same editor, with height, turn
+  and gap. They burn with the first stage, drop when empty and fly, open parachutes and land by themselves. Checks: three equal rockets
+  joined reach 2,617.06 m, one alone 2,617.03 m; the speed they can add is the one worked out by hand (391.5 m/s). First try of the
+  test had boosters without fins and tumbled: the physics was right and the test rocket wrong. OpenRocket files carry them both ways,
+  tested by reading back our own, since none of our 37 samples has any. What is not counted stands in `docs/METHODS.md`.

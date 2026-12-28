@@ -340,16 +340,18 @@ export function buildScreen(app: App, root: HTMLElement) {
   }
   /** The rocket lying on its side, nose left, with its two important points. */
   function sideView(cg: number, cp: number): Node {
-    const l = store.facts.layout, W = 400, H = 84, out = Math.max(...l.parts.map(p => p.part.diameter_m / 2 + (p.part.fins?.span_m ?? 0))), k = Math.min((W - 16) / l.length_m, (H - 34) / 2 / out), mid = (H - 22) / 2, x0 = (W - l.length_m * k) / 2;
+    const l = store.facts.layout, W = 400, H = 84, wide = (q: typeof l) => Math.max(...q.parts.map(p => p.part.diameter_m / 2 + (p.part.fins?.span_m ?? 0))), out = Math.max(wide(l), ...l.sides.map(s => wide(s.layout) + Math.hypot(s.places[0]!.at.x, s.places[0]!.at.z))), k = Math.min((W - 16) / l.length_m, (H - 34) / 2 / out), mid = (H - 22) / 2, x0 = (W - l.length_m * k) / 2;
     const X = (s: number) => (x0 + s * k).toFixed(1), s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.setAttribute('class', 'side'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', `Balance point ${short(cg)} m from the nose, centre of air forces ${short(cp)} m`);
-    let d = '';
-    for (const p of l.parts) {
-      const top = l.length_m - p.base_m - p.part.length_m;
+    let d = ''; const draw = (q: typeof l, up: number, mid: number) => { for (const p of q.parts) {
+      const top = l.length_m - up - p.base_m - p.part.length_m;
       if (p.surface) { const f = p.part.fins!, own = ownShapes.get(p.part.model)?.sketch, r = p.part.diameter_m / 2, pts = own ? finPoints(own) : [[0, 0], [f.sweep_length_m ?? 0, f.span_m], [(f.sweep_length_m ?? 0) + f.tip_chord_m, f.span_m], [p.part.length_m, 0]]; for (const way of [1, -1]) d += `<path d="M${pts.map(([a, b]) => `${X(top + a!)} ${(mid - way * (r + b!) * k).toFixed(1)}`).join('L')}Z"/>`; continue; }
       const o = p.part.outline_m ?? [[0, p.part.diameter_m / 2], [p.part.length_m, p.part.diameter_m / 2]];
       d += `<path d="M${[...o.map(([a, r]) => `${X(top + a)} ${(mid - r * k).toFixed(1)}`), ...[...o].reverse().map(([a, r]) => `${X(top + a)} ${(mid + r * k).toFixed(1)}`)].join('L')}Z"/>`;
-    }
-    const near = Math.abs(cg - cp) * k < 130, left = cg < cp, tag = (x: number, first: boolean) => `x="${near ? (first ? Number(X(x)) + 8 : Number(X(x)) - 8) : X(x)}" text-anchor="${near ? (first ? 'end' : 'start') : 'middle'}"`;
+    } };
+    // Boosters show above and below, wherever they really stand around it.
+    for (const s of l.sides) for (const way of [1, -1]) draw(s.layout, s.places[0]!.at.y, mid - way * Math.hypot(s.places[0]!.at.x, s.places[0]!.at.z) * k);
+    draw(l, 0, mid);
+    const near = Math.abs(cg - cp) * k < 130, left = cg < cp, tag = (x: number, first: boolean) => `x="${near ? (first ? Math.min(Number(X(x)) + 8, (Number(X(cg)) + Number(X(cp))) / 2 - 5) : Math.max(Number(X(x)) - 8, (Number(X(cg)) + Number(X(cp))) / 2 + 5)) : X(x)}" text-anchor="${near ? (first ? 'end' : 'start') : 'middle'}"`;
     s.innerHTML = `${d}<circle class="cg" cx="${X(cg)}" cy="${mid}" r="4.5"/><circle class="cp" cx="${X(cp)}" cy="${mid}" r="6.5"/><text ${tag(cg, left)} y="${H - 5}">balance point</text><text ${tag(cp, !left)} y="${H - 5}">air pushes here</text>`;
     return s;
   }

@@ -30,6 +30,17 @@ players need, never for code.
 A table a player brings counts for the complete rocket. Once a stage has dropped, our own values take over, because the table says
 nothing about what is left.
 
+## Side boosters and pods
+| What | Method | Source |
+|---|---|---|
+| Weight, drag, lift, thrust | Each is a small rocket of its own under the same rules, added up at its real place | Our own method; parallel axes for the inertia |
+| Push while both burn | Rocket equation in steps, with the thrust and the propellant of all engines that burn | Textbook |
+| Where it stands | Against the rocket where that is widest beside it, plus the gap the player sets | Our choice |
+| Letting go | When empty, with a push of 1 m/s outwards | Our choice |
+
+Not counted: how neighbours disturb each other's air, fins in the shade of others, and the strength of the fixings. A set of two
+uses the average of both sideways inertias. Only the main engine steers. A table of measured air values does not work with them.
+
 ## In orbit
 | What | Method | Source |
 |---|---|---|

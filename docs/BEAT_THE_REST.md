@@ -24,7 +24,7 @@ code for all of it: theirs is under the GPL.
 | Trapezoidal, elliptical, free-form and tube fins | Have |
 | Canted fins that spin the rocket | Have |
 | Staging and clusters | Have |
-| Pods | **Missing** |
+| Pods | Have: a set without an engine beside the lowest stage |
 | Weight and balance point from shape and density | Have |
 | Typed-in weight, balance point and drag, per part or stage | Have |
 | 6 degrees of freedom | Have |
@@ -66,7 +66,7 @@ code for all of it: theirs is under the GPL.
 | Own nose, tube and fin shapes | OpenRocket | Have, straight or rounded outlines; fins four-sided, elliptical, free or tubes |
 | Drag worked out from the shape | OpenRocket | Have, 10 to 35% off near the speed of sound |
 | Thrust curves and a motor database | OpenRocket | Have: opens and saves the usual motor files (.eng, .rse). No large collection built in |
-| Side boosters and clusters | OpenRocket | **Partly**: clusters yes, side boosters no |
+| Side boosters and clusters | OpenRocket | Have, beside the lowest stage; each dropped booster flies and lands by itself |
 | Gusts and turbulence | OpenRocket, RocketPy | Have (Dryden) |
 | Real weather of a day and place | RocketPy | Have from a file or pasted rows, balloon soundings too. Not fetched by itself |
 | Many flights with small changes, landing area on a map | RocketPy, Cambridge | Have: 17 things may differ, dropped stages too, and what decides the result |
@@ -88,7 +88,7 @@ code for all of it: theirs is under the GPL.
 
 Rockets > Open a file. We read the file by its published description with our own code (`app/src/ork.ts`). Taken over: noses, tubes, narrower
 and wider pieces, fins, inner parts, set weights and balance points, parachutes, motors, stages, and a flight stored in the file, which
-can be laid over ours in the graphs. Not taken over: launch site, wind, side boosters and pods, streamers. The game lists what it left
+can be laid over ours in the graphs. Side boosters and pods beside the lowest stage come along too. Not taken over: launch site, wind, streamers. The game lists what it left
 out each time. A file names its motor but does not hold its thrust. If the file has a stored flight, the thrust comes from there. If not,
 we make up an even thrust from the motor's name and say so, until the player opens the real motor file.
 
@@ -120,7 +120,7 @@ with nothing to install. Next: folding wrecks.
 
 1. Drag from shape (also needed by the part maker). **Done.**
 2. Graphs, export as a table, compare two flights. **Done.**
-3. More preset motors, side boosters.
+3. Side boosters (**done**), more preset motors.
 4. Gusts (**done**), then real weather (**done**, from files).
 5. Many flights and the landing area. **Done.**
 6. Automatic improvement. **Done.**
