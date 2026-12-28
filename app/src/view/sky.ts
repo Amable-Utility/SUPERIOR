@@ -139,8 +139,8 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
       // Only well inland: nearer the edge the mesh has cliffs, and sea below them.
       here = 1.0 - smoothstep(-58.0, -48.0, inland_(p.xz));
       c = mix(vec3(.024, .046, .016), vec3(.078, .092, .033), big * .7 + mid * .3);
-      // Invented: the bed falls away fast under the cliffs.
-      if (near > .5) depth_ = 1.5 + max(out_, 0.0) * .22;
+      // Invented: a shelf of rock and sand some 60 m wide under the cliffs and round the stacks, then steeply down.
+      if (near > .5) depth_ = .6 + max(out_, 0.0) * .07 + max(out_ - 60.0, 0.0) * .3;
       // Surf: a broken wash against the rocks, and fine lace drifting out, thinner the further from them.
       if (out_ > -4.0 && out_ < 140.0) {
         float swell_ = sin(uTime * .8 + noise(vec3(p.xz / 40.0, 3.0)) * 6.0);
