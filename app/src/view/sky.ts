@@ -90,7 +90,10 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   // From high up the pictures are taken as they are: lifting their darks made sea and land pale.
   float high_ = smoothstep(12000.0, 70000.0, uH);
   if (high_ > 0.0) land = mix(land, smoothstep(.47, .53, more_.g + (fbm(n * 700.0, uOct - 2) - .5) * .45 * (1.0 - smoothstep(1500.0, 9000.0, foot))), high_);
-  vec3 col = mix(pow(day, vec3(.72)) * .78, pow(day, vec3(.98)) * .95, high_) * mix(.75 + .5 * rough, 1.0, smoothstep(8000.0, 40000.0, foot));
+  vec3 seen_ = pow(day, vec3(.98)) * .95;
+  // Land a little stronger in its colours, so that the haze does not make it one with the sea.
+  seen_ = max(mix(vec3(dot(seen_, vec3(.3, .55, .15))), seen_, 1.35), 0.0) * vec3(1.12, 1.05, .9);
+  vec3 col = mix(pow(day, vec3(.72)) * .78, seen_, high_) * mix(.75 + .5 * rough, 1.0, smoothstep(8000.0, 40000.0, foot));
   // Around the pad, where the map is far too coarse.
   float near = 1.0 - smoothstep(18000.0, 70000.0, away + (rough - .5) * 20000.0);
   vec3 slope = vec3(0.0);
@@ -180,6 +183,7 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
     shine = mix(shine, blue / 3.1416 * (.02 + .98 * graze) + glint, high_);
   }
   col *= (sunny * max(dot(normalize(up + slope * near + tilt_), uSun), 0.0) + blue) / 3.1416;
+  sea *= 1.0 - .28 * high_;
   // Towns light up after sunset.
   if (mu < .05 && !uAll && more_.r > .02) {
     // The picture's dots are 20 km wide: gather the light into towns and villages, with roads in between.
@@ -202,7 +206,10 @@ vec3 swirl_(vec3 n) {
     float d2 = 2.0 - 2.0 * dot(n, c); if (d2 > .12) continue;
     float a = sign(c.z) * 2.8 * exp(-d2 / .016), ca = cos(a), sa = sin(a);
     n = n * ca + cross(c, n) * sa + c * dot(c, n) * (1.0 - ca);
-    storm_ += .55 * exp(-d2 / .012) - .5 * exp(-d2 / .00012);
+    // Arms wound into the middle, with clear lanes between them, round a small clear eye.
+    vec3 east = normalize(cross(vec3(0.0, 0.0, 1.0), c)), north = cross(c, east);
+    float arm = cos(2.0 * atan(dot(n, north), dot(n, east)) + sign(c.z) * 5.5 * log(d2 + 2e-5) + f * 2.0);
+    storm_ += (.28 + .62 * arm) * exp(-d2 / .014) * smoothstep(.00003, .00016, d2) - exp(-d2 / .00005) + .9 * exp(-d2 / .0007) * smoothstep(.00003, .00016, d2);
   }
   return n;
 }
@@ -220,7 +227,15 @@ float heaps_(vec3 m, vec3 n, vec3 w, float cover, float foot) {
   if (uOct > 3) s += mix(.5, noise(n * 1500.0 + w * 34.0), 1.0 - smoothstep(700.0, 3500.0, foot)) * .12;
   if (uOct > 4) s += mix(.5, noise(n * 6500.0 + w * 110.0), 1.0 - smoothstep(150.0, 800.0, foot)) * .06;
   if (uOct <= 4) s += .03 * float(5 - uOct);
-  return (s - (.70 - cover * .34)) * 3.2;
+  float thick = (s - (.70 - cover * .34)) * 3.2;
+  // Where the cover is broken it stands in separate heaps with sea between them.
+  float cells = (1.0 - smoothstep(1500.0, 6000.0, foot)) * (1.0 - smoothstep(.15, .8, thick)) * smoothstep(-.75, -.1, thick);
+  if (cells > 0.0) {
+    // Two sizes, the second turned against the first, so that they do not line up into a net.
+    float c = noise(n * 1300.0 + w * 90.0) * .55 + noise(n.zxy * 3100.0 + w.yzx * 160.0) * .45;
+    thick += (smoothstep(.46, .66, c) - .5) * .85 * cells;
+  }
+  return thick;
 }
 void main() {
   vec3 d = normalize(vRay);
@@ -270,6 +285,8 @@ void main() {
     col = milky + (uAll ? vec3(0.0) : vec3(1.0, .95, .85) * T * (smoothstep(.99995, .99997, cs) * 300.0 + pow(max(cs, 0.0), 1800.0) * 4.0));
   }
   col += S;
+  // For the light on the rocket only: what stars, glowing air and towns give on the night side. Very little.
+  if (uAll) col += vec3(.005, .006, .009) * smoothstep(20000.0, 90000.0, uH) * smoothstep(.02, -.15, dot(uUp, uSun));
   // Night side, seen from high up: the thin green line of glowing air, and the northern and southern lights.
   if (uH > 15000.0 && !uAll) {
     if (b < 0.0 && uH > 90000.0) {
@@ -303,19 +320,26 @@ void main() {
     }
     if (afar > 0.0) {
       vec3 m = swirl_(n), w, sn = uPlanet * uSun, side = sn - n * dot(sn, n);
-      float cover = cover_(n, m, w), thick = heaps_(m, n, w, cover, foot), dense = smoothstep(.0, .55, thick), light_ = .36 + .5 * clamp(thick, 0.0, 1.0);
+      float cover = cover_(n, m, w), thick = heaps_(m, n, w, cover, foot);
+      // Seen aslant, what is thick stands up out of the layer: it is met sooner, on the way towards the eye.
+      float aslant = 1.0 - smoothstep(.2, .6, abs(dot(d, up)));
+      if (uSteps > 12 && aslant > 0.0 && thick > -.35) {
+        vec3 to = uPlanet * d, level_ = to - n * dot(to, n), lift = -level_ * clamp(thick + .35, 0.0, 1.0) * 9000.0 / R * min(1.0 / max(abs(dot(d, up)), .25), 3.0) * aslant;
+        thick = max(thick, heaps_(m + lift, n + lift, w, cover, foot) - .1);
+      }
+      float dense = smoothstep(.0, .38, thick), light_ = .36 + .5 * clamp(thick, 0.0, 1.0);
       // Sides towards the sun are bright, the far sides shaded, more so as the sun sinks.
       if (uSteps > 8 && thick > -.3) light_ += clamp(thick - heaps_(m + side * .0009 / max(mu + .25, .25), n + side * .0009 / max(mu + .25, .25), w, cover, foot), -.55, .55) * .45;
       float thin = 0.0;
       if (uOct > 3) {
         // High streaks of ice, drawn out from west to east.
-        float streak = noise(m * vec3(34.0, 34.0, 80.0) + w * 6.0) * .55 + noise(m * vec3(120.0, 120.0, 260.0) + w * 16.0) * .3 + noise(m * 520.0 + w * 40.0) * .15;
-        thin = smoothstep(.50, .84, streak) * smoothstep(.45, .75, noise(n * 5.0 + 3.0)) * .42;
+        float streak = noise(m * vec3(34.0, 34.0, 80.0) + w * 6.0) * .55 + noise(m * vec3(110.0, 110.0, 420.0) + w * 16.0) * .3 + noise(m * vec3(400.0, 400.0, 1500.0) + w * 40.0) * .15;
+        thin = smoothstep(.47, .80, streak) * smoothstep(.34, .66, noise(n * 9.0 + 3.0)) * (.62 + .3 * storm_);
       }
       float both = dense + thin * (1.0 - dense);
       a = mix(a, both, afar); bright = mix(bright, (light_ * dense + .5 * thin * (1.0 - dense)) / max(both, .001), afar);
       // Their shadows on sea and land, long where the sun is low.
-      if (hit && uSteps > 8 && mu > -.02 && !uAll) col *= 1.0 - .62 * afar * smoothstep(.0, .55, heaps_(m + side * .0011 / max(mu, .06), n + side * .0011 / max(mu, .06), w, cover, foot)) * smoothstep(-.02, .12, mu);
+      if (hit && uSteps > 8 && mu > -.02 && !uAll) col *= 1.0 - .52 * afar * smoothstep(.0, .55, heaps_(m + side * .0011 / max(mu, .06), n + side * .0011 / max(mu, .06), w, cover, foot)) * smoothstep(-.02, .12, mu);
     }
     if (a > .003) {
       vec3 c = sunlight(DECK, mu) * SUN / 3.1416 * bright + uBlue * .28 * smoothstep(-.1, .2, mu);
@@ -328,7 +352,8 @@ void main() {
     vec4 c = texture2D(uClouds, gl_FragCoord.xy * uPix2.xy - .5 * uPix2.zw);
     col = col * (1.0 - c.a) + c.rgb;
   }
-  if (uMist > 0.0 || uVol > .5 || uMurk > 0.0) col = veil_(col, d * (hit ? t1 : 9000.0), uSun, uAirSun);
+  // Mist and haze lie low. Seen from orbit their last traces must be gone: they drew a disc on the night side.
+  if (uH < 40000.0 && (uMist > 0.0 || uVol > .5 || uMurk > 0.0)) col = mix(veil_(col, d * (hit ? t1 : 9000.0), uSun, uAirSun), col, smoothstep(20000.0, 40000.0, uH));
   gl_FragColor = vec4(min(col, vec3(300.0)), 1.0);
 }`;
 

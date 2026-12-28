@@ -183,3 +183,6 @@ Landing on the engine on Earth, landing legs, choice of time step, better search
 - **2026-12-28** Crashes by force direction: walls fold where the force vectors of the blows meet. Fixes to the world on the way: fins square to
   the wind have drag, soil pushes back harder the faster it is hit, rolling parts slow down, loose parts hit each other. Buried parts leave
   a pit. Calisto still reaches 3,308.6 m, as before.
+- **2026-12-28** **Trees look full from above**: closed leafy crowns made in code in place of crossed pictures, rounder painted woods,
+  tree shade on the ground. **The Moon's ground** close by has craters, grain, stones and shadows, and lights the rocket from below.
+  **Weather** from orbit has cyclones and separate heaps; a disc on the night side is gone. Weak points in `docs/GRAPHICS.md`.

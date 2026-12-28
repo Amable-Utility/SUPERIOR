@@ -196,3 +196,19 @@ At lower steps plainer shapes come closer, far trees and bushes are thinned.
 
 **Still weak:** real trees are sparse over the painted woods, so a closed forest is only seen from a distance; near the pad they stand apart
 on meadow; close up the crowns show their facets; firs look a little like stars from straight above; the palm is a smooth round from above.
+
+## The Moon's ground, and more weather (2026-12-28)
+
+- **Moon ground** (`view/regolith.ts`): below 2.5 km a disc of ground follows the camera, as round as the Moon drawn further off and
+  lit by the same law: craters of five sizes down to half a metre, grain down to a few centimetres, loose stones that keep their places,
+  and the shadows of the lander and stones. Craters and stones are made up. Lit ground gives light back to the rocket from below, by how
+  high the Sun stands there and less as it climbs; none on the night side. 31 draws and 29,000 triangles on the surface.
+- **Earth:** cyclones have spiral arms and an eye, broken cloud stands in separate heaps, ice streaks show more, thick cloud stands up
+  when seen aslant, land is stronger against sea, and a disc on the night side (the low mist, drawn from orbit) is gone. The rocket gets
+  a very faint light on the night side. Above the air the Milky Way is a third weaker when the Sun is in view.
+  Cost: straight down about 45 noise evaluations a pixel (39 before), near the edge about 55, at quality 2.
+
+**Still weak:** the Moon's night side does not hide the Sun from the rocket, which gets thin bright rims there (the sun light is set in
+`view.ts`); the Moon's ground has no hills, its craters look alike and stones cast only simple shadows; from the ground of the Moon at a
+low sun it is very dark. On Earth, heaps seen straight down still look blotchy, clouds near the edge stay flat, and a cyclone is seen only
+when one happens to be below.
