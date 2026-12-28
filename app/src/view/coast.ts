@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SEA, STACKS, coastAt, hill, wave, woodGlsl, woodland } from './coastline.ts';
 import { dice, type Spot } from '../field.ts';
-import { canopy, round, spire, treeMap } from './canopy.ts';
+import { bud, canopy, round, spire, treeMap } from './canopy.ts';
 import { crowns } from './paving.ts';
 import { smooth } from './math.ts';
 import { EARTH_R, groundGlsl, type Sky } from './sky.ts';
@@ -194,7 +194,7 @@ const trees_ = { value: null as THREE.Texture | null }, TREES_WIDE = 3600;
 /** A tree for far off, of size 1: a closed crown, plainer for the very far ones. */
 function card(fir: boolean, far: boolean): THREE.BufferGeometry {
   if (fir) return spire(0.05, far ? 1.25 : 1.35, 0.46, far ? 1 : 2, far ? 6 : 8, 2.4, 2);
-  return far ? round(0.02, 1.0, 0.66, 1, 0, 2.6, 1, true) : round(0.02, 1.04, 0.66, 2, 0, 2.6, 2, true);
+  return far ? bud(0.04, 1.0, 0.64, 2.6) : round(0.02, 1.04, 0.66, 2, 0, 2.6, 2, -0.9);
 }
 
 /** Where no tree may stand. */
@@ -210,10 +210,12 @@ export function foliage(): THREE.MeshStandardMaterial {
 /** The woods: the far trees to draw, and the near ones for the grove to grow. */
 function forest(clear: Keep): { far: THREE.Object3D[]; near: Spot[] } {
   const rnd = dice(61), broad: [number, number, number, number][] = [], firs: typeof broad = [], near: Spot[] = [];
-  for (let n = 0; n < 60_000 && broad.length + firs.length + near.length < 1450; n++) {
+  for (let n = 0, more = false; n < 90_000 && broad.length + firs.length + near.length < 1900; n++) {
+    // After the first, many are set only where the ground is painted as wood.
+    more ||= broad.length + firs.length + near.length >= 1350;
     // Most where they are seen from close by.
-    const a = rnd() * Math.PI * 2, r = 55 + rnd() ** 1.7 * 1500, x = Math.cos(a) * r, z = Math.sin(a) * r, size = 5 + rnd() ** 1.5 * 8, pick = rnd();
-    if (coastAt(z) - x < 30 || woodland(x, z) + (wave(x / 23, z / 23) - 0.5) * 1.6 < (r < 250 ? 0.55 : pick < 0.04 ? -1 : 0.25) || !(clear(x, z) && clear(x + 4, z) && clear(x - 4, z) && clear(x, z + 4) && clear(x, z - 4))) continue;
+    const a = rnd() * Math.PI * 2, r = more ? 270 + rnd() ** 1.3 * 780 : 55 + rnd() ** 1.7 * 1500, x = Math.cos(a) * r, z = Math.sin(a) * r, size = 5 + rnd() ** 1.5 * 8, pick = rnd();
+    if (coastAt(z) - x < 30 || woodland(x, z) + (wave(x / 23, z / 23) - 0.5) * 1.6 < (more ? 0.75 : r < 250 ? 0.55 : pick < 0.04 ? -1 : 0.25) || !(clear(x, z) && clear(x + 4, z) && clear(x - 4, z) && clear(x, z + 4) && clear(x, z - 4))) continue;
     const y = landAt(x, z); if (y < -2 || Math.abs(landAt(x + 6, z) - y) > 6) continue;
     const fir = wave(x / 160, z / 160) + pick * 0.3 > 0.68;
     if (r < NEAR && y < 0.5) near.push({ x, z, turn: pick * 40, size: size * (fir ? 0.2 : 0.23), kind: fir ? 'pine' : 'oak' });
@@ -222,9 +224,9 @@ function forest(clear: Keep): { far: THREE.Object3D[]; near: Spot[] } {
   // Tops of the stacks.
   for (const [x, z, r, h] of STACKS) for (let i = 0; i < r / 3; i++) broad.push([x + (rnd() - 0.5) * r * 0.6, -SEA + h * 0.86, z + (rnd() - 0.5) * r * 0.6, 3 + rnd() * 4]);
   // In four directions from the pad, near and far, for the same reason.
-  const quarter = (l: typeof broad) => Array.from({ length: 8 }, (_, q) => l.filter(([x, , z]) => (Math.floor((Math.atan2(z, x) / 6.2832 + 0.5) * 4) % 4) + (Math.hypot(x, z) < 550 ? 0 : 4) === q));
+  const quarter = (l: typeof broad) => Array.from({ length: 8 }, (_, q) => l.filter(([x, , z]) => (Math.floor((Math.atan2(z, x) / 6.2832 + 0.5) * 4) % 4) + (Math.hypot(x, z) < 480 ? 0 : 4) === q));
   const far = [...quarter(broad).map(l => [l, 0] as const), ...quarter(firs).map(l => [l, 1] as const)].filter(([l]) => l.length).map(([list, kind]) => {
-    const mesh = new THREE.InstancedMesh(card(kind === 1, Math.hypot(list[0]![0], list[0]![2]) >= 550), canopy(), list.length), at = new THREE.Matrix4(), turn = new THREE.Quaternion(), tint = new THREE.Color();
+    const mesh = new THREE.InstancedMesh(card(kind === 1, Math.hypot(list[0]![0], list[0]![2]) >= 480), canopy(), list.length), at = new THREE.Matrix4(), turn = new THREE.Quaternion(), tint = new THREE.Color();
     list.forEach(([x, y, z, s], i) => {
       at.compose(new THREE.Vector3(x, y - (x * x + z * z) / (2 * EARTH_R) - s * 0.08, z), turn.setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 2.4), new THREE.Vector3(s * (0.85 + rnd() * 0.35), s * (0.75 + rnd() * 0.55), s));
       mesh.setMatrixAt(i, at);

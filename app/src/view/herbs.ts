@@ -93,14 +93,14 @@ function plants(kinds: readonly Plant[], around: number, sway: number, share: st
 
 /** A broken stone about one unit across, sitting a little in the ground. */
 function stone(): THREE.BufferGeometry {
-  const g = new THREE.IcosahedronGeometry(0.55, 1), p = g.attributes.position!, v = new THREE.Vector3(), rnd = dice(515), cuts = Array.from({ length: 11 }, () => ({ n: new THREE.Vector3(rnd() - 0.5, rnd() * 0.9 - 0.25, rnd() - 0.5).normalize(), d: 0.32 + rnd() * 0.17 }));
+  const g = new THREE.IcosahedronGeometry(0.55, 0), p = g.attributes.position!, v = new THREE.Vector3(), rnd = dice(515), cuts = Array.from({ length: 11 }, () => ({ n: new THREE.Vector3(rnd() - 0.5, rnd() * 0.9 - 0.25, rnd() - 0.5).normalize(), d: 0.32 + rnd() * 0.17 }));
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); for (const c of cuts) { const over = v.dot(c.n) - c.d; if (over > 0) v.addScaledVector(c.n, -over * 0.9); } p.setXYZ(i, v.x * 1.15, v.y * 0.72 + 0.13, v.z * 0.9); }
   g.deleteAttribute('uv'); g.computeVertexNormals(); return g;
 }
 
 /** Undergrowth for open land at this height, over the same map as the grass. */
 export function undergrowth(low: number, map: THREE.Texture): THREE.Object3D[] {
-  const herbs = field(sheets(2, 0.95), plants(LOW, 90, 0.4, '.50', map), 1500, 90, 0.62, low, 61), shrubs = field(sheets(3, 1.35), plants(SHRUBS, 190, 0.05, '.55', map), 900, 190, 1.05, low, 67);
+  const herbs = field(sheets(2, 0.95), plants(LOW, 90, 0.4, '.50', map), 1350, 90, 0.62, low, 61), shrubs = field(sheets(3, 1.35), plants(SHRUBS, 190, 0.05, '.55', map), 820, 190, 1.05, low, 67);
   const rock = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.27, 0.25, 0.22), roughness: 0.95 }); dress(rock, { look: [Coat.soil, 1.1, 1.1], sway: 1e-6, around_m: 150, clean: true });
   rooted(rock, ' stones', map, 'p *= step(.63, patch_(spot * .07 + 90.0) * .55 + own_ * .45) * (.3 + 1.5 * pow(fract(own_ * 17.0), 3.0));');
   const stones = field(stone(), rock, 170, 150, 0.8, low, 71);

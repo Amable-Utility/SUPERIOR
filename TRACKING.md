@@ -187,6 +187,8 @@ Folded legs moving the balance point, choice of time step, better search for ste
 - **2026-12-28** **Trees look full from above**: closed leafy crowns made in code in place of crossed pictures, rounder painted woods,
   tree shade on the ground. **The Moon's ground** close by has craters, grain, stones and shadows, and lights the rocket from below.
   **Weather** from orbit has cyclones and separate heaps; a disc on the night side is gone. Weak points in `docs/GRAPHICS.md`.
+- **2026-12-28** Graphics: the cliff coast's worst view down to about 217,500 triangles with more trees; lit, leafier crowns and real palm stars;
+  softer clouds from orbit; no square whitecaps; hills and rayed craters on the Moon.
 - **2026-12-28** Landing on the engine on Earth, and landing legs as a part kind to make. The engine burns all the way down: it has to swivel and to
   push with less than the rocket weighs. New engine Jasper for it. The mission "Hop" is proven in `app/test`; ten landings between 60 m and
   3 km up, with and without legs and wind, touch down at 1.8 m/s and upright (`core/tests/home.rs`). First tries as they came: 5.4 m/s, because the
