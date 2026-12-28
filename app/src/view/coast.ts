@@ -4,10 +4,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SEA, STACKS, coastAt, hill, wave, woodGlsl, woodland } from './coastline.ts';
 import { dice, type Spot } from '../field.ts';
+import { canopy, round, spire, treeMap } from './canopy.ts';
 import { crowns } from './paving.ts';
 import { smooth } from './math.ts';
 import { EARTH_R, groundGlsl, type Sky } from './sky.ts';
-import { dress } from './surface.ts';
+import { dress, skin } from './surface.ts';
 
 /** Columns of the mesh, m inland from the cliffs' edge, and how far up the face each of the first is. */
 const INLAND = [-6, -1, 1, 6, 7.5, 12, 13.5, 20, 32, 60, 100, 160, 240, 340, 480, 780, 970, 1200, 1550, 2100, 2900, 4100, 6000, 9000, 15_500];
@@ -74,10 +75,22 @@ export const padFoot = { value: new THREE.Vector3(70, 66, 13) };
 const curve = `p.y -= dot(p.xz, p.xz) / ${2 * EARTH_R}.0;`;
 function ground(sky: Sky): THREE.Group {
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...sky.u, uMound: padFoot }, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 6,
+    uniforms: { ...sky.u, uMound: padFoot, uTrees: trees_ }, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 6,
     vertexShader: `varying vec3 vAt, vN; void main() { vN = normal; vec3 p = position; ${curve} vAt = p; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
     fragmentShader: groundGlsl + woodGlsl + /* glsl */`
-uniform vec3 uMound;
+uniform vec3 uMound; uniform sampler2D uTrees;
+// Crowns seen from far off: one to each square of 8 m, a little off its middle. Gives how high the crown is here (0 in the
+// gaps), the way out from its middle, and a number of its own.
+vec4 crowns_(vec2 p) {
+  // Turned and bent, so that no rows show.
+  vec2 g = mat2(.83, .56, -.56, .83) * p / 8.0 + (vec2(noise(vec3(p / 13.0, 2.0)), noise(vec3(p / 13.0, 7.0))) - .5) * 1.1, b = floor(g - .5); float best = 9.0; vec2 way = vec2(0.0); float own = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 c = b + vec2(i & 1, i >> 1); float h = fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+    vec2 q = g - c - .5 - (vec2(h, fract(h * 57.0)) - .5) * .9; float d = dot(q, q) / (.3 + .55 * fract(h * 13.0));
+    if (d < best) { best = d; way = q; own = h; }
+  }
+  return vec4(sqrt(max(1.0 - best, 0.0)), way * mat2(.83, .56, -.56, .83), own);
+}
 varying vec3 vAt, vN;
 void main() {
   vec3 at = vAt, way = at - uPad, up = normalize(vec3(at.x, R, at.z)), n = normalize(vN); float t = length(way), r = length(at.xz), foot = t * uPix / max(abs(dot(way / t, n)), .25);
@@ -129,19 +142,26 @@ void main() {
   grass = mix(grass, vec3(.19, .125, .070) * (.75 + .5 * (k2_ > 0.0 ? mix(.5, noise(at / 1.7), k2_) : .5)), max(earth * .8, path));
   // Woods further off than the trees themselves are drawn: a closed roof of crowns, lit on one side, dark between.
   float wood = woodland_(at.xz) + (mid - .5) * 3.0 + ((k3_ > 0.0 ? mix(.5, noise(at / 7.0), k3_) : .5) - .5) * 1.6, inland = smoothstep(12.0, 60.0, -offshore_(at.xz));
-  float woods = smoothstep(-.3, .25, wood) * smoothstep(230.0, 420.0, r) * inland * (1.0 - rock);
+  float woods = smoothstep(-.3, .25, wood) * smoothstep(220.0, 360.0, r) * inland * (1.0 - rock);
   if (uSun.y > .0 && uOct > 3 && r > 230.0) {
     // Their shadow falls on the meadow beside them.
     vec2 to = at.xz + uSun.xz / max(uSun.y, .15) * 11.0;
     grass *= 1.0 - .3 * smoothstep(-.25, .15, woodland_(to) + (mid - .5) * 3.0) * smoothstep(230.0, 420.0, r) * inland * (1.0 - woods);
   }
   if (woods > 0.0) {
-    float k = 1.0 - smoothstep(3.0, 20.0, foot);
-    float crown = (k > 0.0 ? mix(.5, noise(at / 6.5), k) : .5), small = (k2_ > 0.0 ? mix(.5, noise(at / 2.3), k2_) : .5);
-    vec3 leaf = mix(vec3(.006, .019, .007), vec3(.040, .072, .018), smoothstep(.3, .75, crown * .65 + small * .2 + mid * .25));
-    leaf = mix(leaf, vec3(.085, .080, .024), smoothstep(.62, .8, noise(at / 47.0)) * .5);
+    float k = uOct > 3 ? 1.0 - smoothstep(1.5, 9.0, foot) : 0.0, k4_ = 1.0 - smoothstep(.3, 2.0, foot);
+    // Bunches of leaves, which also fray the edges of the crowns.
+    float bunch = k2_ > 0.0 ? mix(.5, noise(at / 1.9), k2_) : .5, speck = k4_ > 0.0 ? mix(.5, noise(at / .65), k4_) : .5;
+    vec4 c = k > 0.0 ? mix(vec4(.62, 0.0, 0.0, .5), crowns_(at.xz + (vec2(bunch, speck) - .5) * 2.4), k) : vec4(.62, 0.0, 0.0, .5);
+    vec3 leaf = mix(vec3(.034, .070, .020), vec3(.080, .100, .020), c.w * c.w) * (.6 + .55 * sqrt(c.x)) * (.45 + 1.1 * bunch) * (.7 + .6 * speck) * (.75 + .5 * noise(at / 47.0));
     grass = mix(grass, leaf, woods);
-    if (k > 0.0) n = normalize(n + (vec3(noise(at / 6.5 + vec3(.45, 0, 0)), crown, noise(at / 6.5 + vec3(0, 0, .45))) - crown) * 2.2 * k * woods);
+    n = normalize(n + (vec3(c.y, 0.0, c.z) * .8 * k + vec3(bunch - .5, 0.0, speck - .5) * 1.4 * k2_) * woods);
+  }
+  {
+    // Shade of the trees that stand here, thrown away from the sun, and the dimmer floor between them.
+    vec2 from = uSun.xz / max(uSun.y, .25) * 4.0;
+    float shade = texture(uTrees, (at.xz + from) / ${TREES_WIDE}.0 + .5).r, among = texture(uTrees, at.xz / ${TREES_WIDE}.0 + .5).g;
+    grass *= (1.0 - .55 * shade * step(0.0, uSun.y) * (1.0 - .6 * woods)) * (1.0 - .35 * smoothstep(.1, .8, among) * (1.0 - .5 * woods));
   }
   // Round the foot of the pad: gravel, then trodden earth, then turf.
   float out_ = max(abs(at.x) - uMound.x, abs(at.z) - uMound.y) - uMound.z + (noise(at / 2.6) - .5) * 3.0;
@@ -169,21 +189,12 @@ void main() {
   return out;
 }
 
-/** A tree for far off: two crossed pictures of a crown, and a third lying nearly flat for the view from above. */
-function card(fir: boolean): THREE.BufferGeometry {
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], ix: number[] = [], left = fir ? 0.5 : 0, v = new THREE.Vector3();
-  const quad = (p: [number, number, number][], t: [number, number][]) => {
-    const k = pos.length / 3;
-    // Lit like a ball, dark underneath and light on top.
-    p.forEach(([x, y, z], i) => { pos.push(x, y, z); v.set(x * 1.6, y - 0.45, z * 1.6).normalize(); nor.push(v.x, v.y, v.z); uv.push(left + t[i]![0] / 2, t[i]![1]); const l = 0.62 + 0.55 * Math.min(1, y); col.push(l, l, l); });
-    ix.push(k, k + 1, k + 2, k, k + 2, k + 3);
-  };
-  const w = fir ? 0.46 : 0.62, h = fir ? 1.45 : 1.15;
-  for (const a of [0, Math.PI / 2]) { const x = Math.cos(a) * w, z = Math.sin(a) * w; quad([[-x, 0, -z], [x, 0, z], [x, h, z], [-x, h, -z]], [[0, 0], [1, 0], [1, 1], [0, 1]]); }
-  const y = h * (fir ? 0.3 : 0.62), e = w * 0.82;
-  quad([[-e, y - 0.04, -e], [e, y, -e], [e, y + 0.08, e], [-e, y + 0.04, e]], fir ? [[0.1, 0.02], [0.9, 0.02], [0.9, 0.5], [0.1, 0.5]] : [[0.05, 0.1], [0.95, 0.1], [0.95, 0.98], [0.05, 0.98]]);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ix);
-  return g;
+/** Which picture of the trees the ground takes its shade from, over this many metres. */
+const trees_ = { value: null as THREE.Texture | null }, TREES_WIDE = 3600;
+/** A tree for far off, of size 1: a closed crown, plainer for the very far ones. */
+function card(fir: boolean, far: boolean): THREE.BufferGeometry {
+  if (fir) return spire(0.05, far ? 1.25 : 1.35, 0.46, far ? 1 : 2, far ? 6 : 8, 2.4, 2);
+  return far ? round(0.02, 1.0, 0.66, 1, 0, 2.6, 1, true) : round(0.02, 1.04, 0.66, 2, 0, 2.6, 2, true);
 }
 
 /** Where no tree may stand. */
@@ -199,7 +210,7 @@ export function foliage(): THREE.MeshStandardMaterial {
 /** The woods: the far trees to draw, and the near ones for the grove to grow. */
 function forest(clear: Keep): { far: THREE.Object3D[]; near: Spot[] } {
   const rnd = dice(61), broad: [number, number, number, number][] = [], firs: typeof broad = [], near: Spot[] = [];
-  for (let n = 0; n < 60_000 && broad.length + firs.length + near.length < 1250; n++) {
+  for (let n = 0; n < 60_000 && broad.length + firs.length + near.length < 1450; n++) {
     // Most where they are seen from close by.
     const a = rnd() * Math.PI * 2, r = 55 + rnd() ** 1.7 * 1500, x = Math.cos(a) * r, z = Math.sin(a) * r, size = 5 + rnd() ** 1.5 * 8, pick = rnd();
     if (coastAt(z) - x < 30 || woodland(x, z) + (wave(x / 23, z / 23) - 0.5) * 1.6 < (r < 250 ? 0.55 : pick < 0.04 ? -1 : 0.25) || !(clear(x, z) && clear(x + 4, z) && clear(x - 4, z) && clear(x, z + 4) && clear(x, z - 4))) continue;
@@ -213,16 +224,20 @@ function forest(clear: Keep): { far: THREE.Object3D[]; near: Spot[] } {
   // In four directions from the pad, near and far, for the same reason.
   const quarter = (l: typeof broad) => Array.from({ length: 8 }, (_, q) => l.filter(([x, , z]) => (Math.floor((Math.atan2(z, x) / 6.2832 + 0.5) * 4) % 4) + (Math.hypot(x, z) < 550 ? 0 : 4) === q));
   const far = [...quarter(broad).map(l => [l, 0] as const), ...quarter(firs).map(l => [l, 1] as const)].filter(([l]) => l.length).map(([list, kind]) => {
-    const mesh = new THREE.InstancedMesh(card(kind === 1), foliage(), list.length), at = new THREE.Matrix4(), turn = new THREE.Quaternion(), tint = new THREE.Color();
+    const mesh = new THREE.InstancedMesh(card(kind === 1, Math.hypot(list[0]![0], list[0]![2]) >= 550), canopy(), list.length), at = new THREE.Matrix4(), turn = new THREE.Quaternion(), tint = new THREE.Color();
     list.forEach(([x, y, z, s], i) => {
-      at.compose(new THREE.Vector3(x, y - (x * x + z * z) / (2 * EARTH_R) - s * 0.08, z), turn.setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 2.4), new THREE.Vector3(s, s * (0.82 + rnd() * 0.42), s));
+      at.compose(new THREE.Vector3(x, y - (x * x + z * z) / (2 * EARTH_R) - s * 0.08, z), turn.setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 2.4), new THREE.Vector3(s * (0.85 + rnd() * 0.35), s * (0.75 + rnd() * 0.55), s));
       mesh.setMatrixAt(i, at);
       // Some young and yellow, some old and dark.
-      const l = 0.6 + rnd() * 0.75, warm = rnd(); mesh.setColorAt(i, tint.setRGB(l * (kind ? 0.72 : 0.85 + warm * 0.6), l * (kind ? 0.95 : 1), l * (kind ? 0.95 : 0.65 + (1 - warm) * 0.4)));
+      const l = 0.7 + rnd() * 0.55, warm = rnd(); mesh.setColorAt(i, tint.setRGB(l * (kind ? 0.75 : 0.8 + warm * 0.55), l * (kind ? 0.92 : 1), l * (kind ? 1.0 : 1.15 - warm * 0.5)));
     });
     mesh.computeBoundingSphere();
+    // Fewer of them at the lower quality steps.
+    mesh.onBeforeRender = () => { mesh.count = Math.ceil(list.length * ([0.6, 0.8, 1][skin.uDetail.value] ?? 1)); };
     return mesh;
   });
+  // Their places, for the ground.
+  trees_.value = treeMap([...broad.map(([x, , z, s]) => ({ x, z, r: s * 0.6 })), ...firs.map(([x, , z, s]) => ({ x, z, r: s * 0.45 })), ...near.map(p => ({ x: p.x, z: p.z, r: p.size * (p.kind === 'pine' ? 1.1 : 1.6) }))], TREES_WIDE);
   return { far, near };
 }
 
