@@ -10,6 +10,7 @@ use superior_core::drone::{Drone, Flight, Loading, Mode, Order, Sticks};
 use superior_core::environment::Environment;
 use superior_core::land::Land;
 use superior_core::maker::{Made, Sketch};
+use superior_core::moon::Moon;
 use superior_core::path::{Goal, Path, estimate};
 use superior_core::rocket::{Build, Catalog};
 use superior_core::spread::{Spread, draw, fly};
@@ -17,7 +18,7 @@ use superior_core::weather::Measured;
 use superior_core::world::{Command, LaunchPad, World};
 
 /// Longest slice of flight one question may ask for, s.
-const LONGEST_RUN_S: f64 = 60.0;
+const LONGEST_RUN_S: f64 = 300.0;
 const MOST_FLIGHTS: usize = 10_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
@@ -49,6 +50,9 @@ struct Site {
     /// Measured weather, in place of the average day.
     #[serde(default)]
     weather: Option<Measured>,
+    /// Where on Earth the Sun stands highest at lift-off. It turns the sky, and with it the Moon. Left out: no Moon.
+    #[serde(default)]
+    sun_longitude_deg: Option<f64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -130,6 +134,14 @@ enum Question {
         slot: Slot,
         command: Command,
     },
+    /// Launch direction whose orbit leads past the Moon.
+    MoonHeading {
+        site: Site,
+    },
+    /// When to burn, and how much, to get from this orbit to the Moon. Null if there is no way.
+    MoonTrip {
+        slot: Slot,
+    },
     /// Weigh a drone and work out how hard each fan has to work.
     DroneReport {
         loading: Loading,
@@ -190,6 +202,7 @@ fn environment(s: &Site) -> Result<Environment, String> {
     }
     let mut e = Environment::earth(&s.wind, s.altitude_m)?;
     e.land = Land::around(&e.planet, s.latitude_deg, s.longitude_deg, s.altitude_m, &s.surface);
+    e.moon = s.sun_longitude_deg.filter(|l| l.is_finite()).map(|l| Moon::new(&e.planet, l));
     if let Some(m) = &s.weather {
         e.measure(m)?;
     }
@@ -320,6 +333,14 @@ impl Bridge {
             Question::Command { slot, command } => {
                 self.worlds.get_mut(&slot).ok_or("nothing is on the pad")?.sync_in(&[command]);
                 Ok(Value::Null)
+            }
+            Question::MoonHeading { site } => {
+                let e = environment(&site)?;
+                let at = e.planet.position(site.latitude_deg, site.longitude_deg, site.altitude_m);
+                to_json(e.moon.as_ref().map(|m| m.azimuth_deg(at, &e.planet.locate(at).1)))
+            }
+            Question::MoonTrip { slot } => {
+                to_json(self.worlds.get(&slot).ok_or("nothing is on the pad")?.moon_trip())
             }
             Question::DroneReport { loading, site } => {
                 let env = environment(&site)?;

@@ -1,0 +1,273 @@
+{
+ "schema": "superior/vehicle@1",
+ "id": "solid_matterhorn",
+ "display": "Matterhorn-class 10k ft rocket",
+ "provenance": "published: EPFL Matterhorn, Team 35 technical report, 2018 Spaceport America Cup for length, diameter, planform and subsystem masses. How structure mass is shared between bays is estimated.",
+ "notes": "One parachute, held partly closed by a reefing line until 200 m: modelled as two drag states of the same canopy, not two parachutes. Borrows the LV3.1 drag table.",
+ "model": "models/vehicles/solid_matterhorn.glb",
+ "frame": "Origin at centre of the airframe base, +Y to the nose. Stations are from the nose tip.",
+ "length_m": 2.67,
+ "diameter_m": 0.1224,
+ "reference_area_m2": 0.0117666,
+ "engine": "solid_m1850",
+ "aero_table": "lv31",
+ "components": [
+  {
+   "id": "nose",
+   "name": "Nose cone with telemetry",
+   "kind": "nose",
+   "node": "nose",
+   "material": "fiberglass_panel",
+   "station_front_m": 0.0,
+   "length_m": 0.56,
+   "base_y_m": 2.11,
+   "mass_kg": 1.261,
+   "cg_from_front_m": 0.38,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cone",
+    "radius_m": 0.0612,
+    "height_m": 0.56
+   }
+  },
+  {
+   "id": "payload",
+   "name": "Payload bay",
+   "kind": "payload",
+   "node": "payload",
+   "material": "carbon_sandwich",
+   "station_front_m": 0.56,
+   "length_m": 0.3,
+   "base_y_m": 1.81,
+   "mass_kg": 4.753,
+   "cg_from_front_m": 0.15,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.0612,
+    "height_m": 0.3
+   }
+  },
+  {
+   "id": "recovery",
+   "name": "Reefed parachute bay",
+   "kind": "recovery",
+   "node": "recovery",
+   "material": "carbon_sandwich",
+   "station_front_m": 0.86,
+   "length_m": 0.45,
+   "base_y_m": 1.36,
+   "mass_kg": 3.278,
+   "cg_from_front_m": 0.225,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.0612,
+    "height_m": 0.45
+   }
+  },
+  {
+   "id": "avionics",
+   "name": "Control avionics bay",
+   "kind": "avionics",
+   "node": "avionics",
+   "material": "carbon_sandwich",
+   "station_front_m": 1.31,
+   "length_m": 0.345,
+   "base_y_m": 1.015,
+   "mass_kg": 1.844,
+   "cg_from_front_m": 0.1725,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.0612,
+    "height_m": 0.345
+   }
+  },
+  {
+   "id": "airbrakes",
+   "name": "Airbrake module",
+   "kind": "airbrake",
+   "node": "airbrakes",
+   "material": "aluminum_6061_t6",
+   "station_front_m": 1.655,
+   "length_m": 0.07,
+   "base_y_m": 0.945,
+   "mass_kg": 1.347,
+   "cg_from_front_m": 0.035,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.0612,
+    "height_m": 0.07
+   }
+  },
+  {
+   "id": "lower_frame",
+   "name": "Lower airframe",
+   "kind": "body",
+   "node": "lower_frame",
+   "material": "carbon_sandwich",
+   "station_front_m": 1.725,
+   "length_m": 0.635,
+   "base_y_m": 0.31,
+   "mass_kg": 1.5,
+   "cg_from_front_m": 0.3175,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.0612,
+    "height_m": 0.635
+   }
+  },
+  {
+   "id": "fin_module",
+   "name": "Fin module, fins included",
+   "kind": "fin_can",
+   "node": "fin_module",
+   "material": "carbon_sandwich",
+   "station_front_m": 2.36,
+   "length_m": 0.26,
+   "base_y_m": 0.05,
+   "mass_kg": 1.0,
+   "cg_from_front_m": 0.13,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.0612,
+    "height_m": 0.26
+   }
+  },
+  {
+   "id": "boat_tail",
+   "name": "Boat tail",
+   "kind": "boattail",
+   "node": "boat_tail",
+   "material": "aluminum_6061_t6",
+   "station_front_m": 2.62,
+   "length_m": 0.05,
+   "base_y_m": -0.0,
+   "mass_kg": 0.258,
+   "cg_from_front_m": 0.025,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.0612,
+    "height_m": 0.05
+   },
+   "aft_radius_m": 0.05167
+  }
+ ],
+ "fins": {
+  "count": 3,
+  "root_chord_m": 0.24,
+  "tip_chord_m": 0.12,
+  "span_m": 0.11,
+  "sweep_length_m": 0.06,
+  "thickness_m": 0.004,
+  "trailing_edge_y_m": 0.06,
+  "mass_kg": 0.0,
+  "material": "carbon_sandwich",
+  "provenance": "planform published: EPFL Matterhorn, Team 35 technical report, 2018 Spaceport America Cup, table 2; thickness and position estimated. Mass is inside the fin module.",
+  "leading_edge_from_nose_m": 2.37,
+  "collider": {
+   "shape": "convex_hull",
+   "instances": 3,
+   "first_azimuth_deg": 45,
+   "note": "Fin 0 before azimuth; rotate copies about +Y.",
+   "points_m": [
+    [0.0612, 0.06, -0.002],
+    [0.0612, 0.3, -0.002],
+    [0.1712, 0.24, -0.002],
+    [0.1712, 0.12, -0.002],
+    [0.0612, 0.06, 0.002],
+    [0.0612, 0.3, 0.002],
+    [0.1712, 0.24, 0.002],
+    [0.1712, 0.12, 0.002]
+   ]
+  }
+ },
+ "propellant_loads": [
+  {
+   "id": "motor_grain",
+   "mass_kg": 3.962,
+   "cg_full_from_nose_m": 2.2185,
+   "length_full_m": 0.813,
+   "radius_m": 0.0325,
+   "drains": "radial"
+  }
+ ],
+ "recovery": [
+  {
+   "id": "reefed",
+   "model": "models/recovery/parachute_main.glb",
+   "diameter_m": 4.5,
+   "cd": 0.0427,
+   "lines": 12,
+   "line_length_m": 4.5,
+   "deploy": {
+    "event": "apogee"
+   }
+  },
+  {
+   "id": "main",
+   "model": "models/recovery/parachute_main.glb",
+   "diameter_m": 4.5,
+   "cd": 0.604,
+   "lines": 12,
+   "line_length_m": 4.5,
+   "replaces_previous": true,
+   "deploy": {
+    "event": "descent_below_agl",
+    "altitude_m": 200.0
+   }
+  }
+ ],
+ "derived": {
+  "method": "component sums; Barrowman subsonic centre of pressure",
+  "loaded": {
+   "mass_kg": 21.96,
+   "cg_from_nose_m": 1.5284,
+   "cg_y_m": 1.1416,
+   "inertia_transverse_kg_m2": 11.017,
+   "inertia_axial_kg_m2": 0.0631
+  },
+  "burnout": {
+   "mass_kg": 17.998,
+   "cg_from_nose_m": 1.3764,
+   "cg_y_m": 1.2936,
+   "inertia_transverse_kg_m2": 8.495,
+   "inertia_axial_kg_m2": 0.061
+  },
+  "normal_force_slope_per_rad": 7.483,
+  "cp_from_nose_m": 1.8497,
+  "static_margin_cal_loaded": 2.63,
+  "static_margin_cal_burnout": 3.87
+ },
+ "reference_flight": {
+  "source": "Team's OpenRocket (3853 m), RockSim (3482 m) and own 6-DOF (3486 m) simulations",
+  "launch_altitude_m": 1401.0,
+  "wind_m_s": 2.0,
+  "rail_m": 5.0,
+  "launch_elevation_deg": 84,
+  "rail_exit_speed_m_s": 29.2,
+  "input_note": "Table 9 gives 1011 mbar and 15 C at the 1401 m site: sea-level air",
+  "air_altitude_m": 0.0,
+  "apogee_agl_m": 3853.0,
+  "apogee_agl_range_m": [3482.0, 3853.0],
+  "time_to_apogee_s": 28.24,
+  "max_speed_m_s": 284.4,
+  "max_acceleration_m_s2": 99.7,
+  "liftoff_mass_kg": 21.96,
+  "cg_loaded_from_nose_m": 1.54,
+  "cg_no_motor_from_nose_m": 1.3,
+  "cp_from_nose_m": 1.9188,
+  "airbrake_apogee_cut_m": 180.0
+ },
+ "motor_case": {
+  "mass_kg": 2.757,
+  "cg_from_nose_m": 2.2185,
+  "length_m": 0.923,
+  "radius_m": 0.0375
+ }
+}

@@ -1266,7 +1266,7 @@ impl Catalog {
         Ok(())
     }
 
-    /// Load a reference rocket from `assets/vehicles`.
+    /// Load a reference rocket from its file.
     pub fn vehicle(&self, text: &str) -> Result<Rocket, String> {
         let v: Vehicle = serde_json::from_str(text).map_err(|e| e.to_string())?;
         let radius = v.diameter_m / 2.0;

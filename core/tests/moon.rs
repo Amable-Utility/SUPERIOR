@@ -1,0 +1,136 @@
+//! The Moon against an ephemeris and textbook answers.
+
+mod real;
+
+use superior_core::environment::Environment;
+use superior_core::math::{Vec3, vec3};
+use superior_core::moon::{MU, Moon, RADIUS};
+use superior_core::path::{Goal, estimate};
+use superior_core::rocket::Build;
+use superior_core::world::{Command, LaunchPad, World};
+
+fn sky() -> Environment {
+    let mut e = Environment::earth("calm", 3.0).unwrap();
+    e.moon = Some(Moon::new(&e.planet, 0.0));
+    e
+}
+
+/// Places from astropy 7's built-in ephemeris, 1, 3 and 7 days after 20 March 2025, 9:01 UTC.
+#[test]
+fn it_goes_where_the_real_one_went() {
+    let m = sky().moon.unwrap();
+    for (days, want) in [
+        (1.0, vec3(-81_840_448.0, -342_078_516.0, -187_889_990.0)),
+        (3.0, vec3(87_787_792.0, -332_586_635.0, -181_763_503.0)),
+        (7.0, vec3(338_066_983.0, -122_484_533.0, -65_291_249.0)),
+    ] {
+        let off = (m.at(days * 86400.0).0 - want).norm();
+        println!("after {days} days: {:.0} km off", off / 1e3);
+        assert!(off < 0.012 * want.norm() * (days / 3.0f64).max(1.0), "{days} days: {off} m");
+    }
+    // The velocity is the slope of the place.
+    let (a, b) = (m.at(2e5 - 1.0).0, m.at(2e5 + 1.0).0);
+    assert!(((b - a) * 0.5 - m.at(2e5).1).norm() < 1e-4);
+}
+
+#[test]
+fn its_pull_is_right_at_its_surface_and_at_ours() {
+    let e = sky();
+    let m = e.moon.as_ref().unwrap();
+    let centre = m.at(0.0).0;
+    let there = centre + vec3(0.0, 0.0, RADIUS);
+    // 1.62 m/s2 on the Moon.
+    assert!((e.gravity(there, 0.0).norm() - 1.62).abs() < 0.01, "{}", e.gravity(there, 0.0).norm());
+    // On Earth only the tide is left: about a ten-millionth of our weight, up on both sides.
+    let toward = centre.unit() * 6.371e6;
+    for side in [toward, -toward] {
+        let tide = m.pull(side, 0.0);
+        let want = 2.0 * MU * 6.371e6 / centre.norm().powi(3);
+        assert!((tide.dot(side.unit()) / want - 1.0).abs() < 0.03, "{}", tide.norm());
+    }
+}
+
+/// Free fall from rest far out over the Moon meets the ground at the speed energy gives.
+fn fall(e: &Environment, mut p: Vec3, mut v: Vec3, seconds: f64, h: f64) -> (Vec3, Vec3) {
+    let mut t = 0.0;
+    while t < seconds {
+        let g = |p: Vec3, s: f64| e.gravity(p, t + s * h);
+        let a1 = g(p, 0.0);
+        let (p2, v2) = (p + v * (h / 2.0), v + a1 * (h / 2.0));
+        let a2 = g(p2, 0.5);
+        let (p3, v3) = (p + v2 * (h / 2.0), v + a2 * (h / 2.0));
+        let a3 = g(p3, 0.5);
+        let (p4, v4) = (p + v3 * h, v + a3 * h);
+        let a4 = g(p4, 1.0);
+        p += (v + (v2 + v3) * 2.0 + v4) * (h / 6.0);
+        v += (a1 + (a2 + a3) * 2.0 + a4) * (h / 6.0);
+        t += h;
+    }
+    (p, v)
+}
+
+#[test]
+fn a_low_orbit_round_the_moon_stays_one() {
+    let e = sky();
+    let m = e.moon.as_ref().unwrap();
+    let (c, cv) = m.at(0.0);
+    let r = RADIUS + 100e3;
+    let side = c.unit().cross(vec3(0.0, 0.0, 1.0)).unit();
+    let speed = (MU / r).sqrt();
+    let round = std::f64::consts::TAU * r / speed;
+    let (p, v) = fall(&e, c + c.unit() * r, cv + side * speed, round, 5.0);
+    let seen = m.seen(p, v, (round / 5.0).ceil() * 5.0);
+    assert!((seen.height_m - 100e3).abs() < 3e3, "{seen:?}");
+    let [low, high] = seen.orbit_m.unwrap();
+    assert!(low > 94e3 && high < 106e3, "{low} {high}");
+}
+
+/// Our moon rocket: to orbit, one burn, past the Moon, and into an orbit round it.
+#[test]
+fn meridian_gets_to_the_moon() {
+    let pad = LaunchPad {
+        latitude_deg: 28.6082,
+        longitude_deg: -80.6041,
+        rail_length_m: 1.0,
+        elevation_deg: 90.0,
+        azimuth_deg: 0.0,
+    };
+    let mut air = Environment::earth("calm", 3.0).unwrap();
+    let moon = Moon::new(&air.planet, -50.0);
+    let site = air.planet.position(pad.latitude_deg, pad.longitude_deg, 0.0);
+    let azimuth = moon.azimuth_deg(site, &air.planet.locate(site).1);
+    air.moon = Some(moon);
+    let build = Build::from_json(&real::build("meridian")).unwrap();
+    let r = real::catalog().assemble(&build).unwrap();
+    let goal = Goal::Orbit { height_m: 190e3 };
+    let plan = estimate(&r, &air, &pad, azimuth, goal, Some(4.0)).unwrap();
+    let mut w = World::new(r, air, pad);
+    w.autopilot.limit_g = Some(4.0);
+    w.follow(&plan.path).unwrap();
+    w.sync_in(&[Command::Ignite]);
+    w.run(1500.0);
+    assert!(w.in_orbit());
+    w.sync_in(&[Command::FlyOn]);
+    w.run(5.0);
+    let clock = std::time::Instant::now();
+    let trip = w.moon_trip().expect("there is a way");
+    println!("azimuth {azimuth:.1}, {trip:?}, found in {:?}", clock.elapsed());
+    assert!((trip.pass_m - 1500e3).abs() < 50e3);
+    w.run(trip.wait_s);
+    let near = |w: &mut World| w.sync_out().bodies[0].telemetry.unwrap().moon.unwrap();
+    w.sync_in(&[Command::Boost { by_m_s: trip.by_m_s }]);
+    w.run(900.0);
+    let mut last = near(&mut w);
+    let mut closest = last.height_m;
+    while w.time() < 6.0 * 86400.0 {
+        w.run(if last.height_m > 20e6 { 300.0 } else { 20.0 });
+        assert!(!w.finished(), "it hit the Moon after {:.2} days, from {last:?}", w.time() / 86400.0);
+        last = near(&mut w);
+        if last.height_m > closest {
+            break;
+        }
+        closest = last.height_m;
+    }
+    println!("{:.2} days, closest {:.0} km, {last:?}", w.time() / 86400.0, closest / 1e3);
+    assert!(closest > 0.0 && closest < 3000e3, "it passes at {closest} m");
+}

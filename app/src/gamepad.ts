@@ -2,12 +2,12 @@
 // This is "mode 2", the layout most drones are sold with.
 import type { Sticks } from './contract.ts';
 
-/** Names as on a PlayStation controller. */
+/** Names by the shapes on the buttons. */
 export type Button = 'cross' | 'circle' | 'square' | 'triangle' | 'options' | 'up' | 'down' | 'left' | 'right';
 export interface Pad { name: string; sticks: Sticks; held: ReadonlySet<Button>; pressed: ReadonlySet<Button>; rumble(strength: number, ms: number): void }
 
 const usual: [Button, number][] = [['cross', 0], ['circle', 1], ['square', 2], ['triangle', 3], ['options', 9], ['up', 12], ['down', 13], ['left', 14], ['right', 15]];
-// Without the browser's standard layout, a PlayStation controller reports its own order.
+// Without the browser's standard layout, such a controller reports its own order.
 const bareWindows: [Button, number][] = [['square', 0], ['cross', 1], ['circle', 2], ['triangle', 3], ['options', 9]];
 const bareLinux: [Button, number][] = [['cross', 0], ['circle', 1], ['triangle', 2], ['square', 3], ['options', 9]];
 
@@ -40,7 +40,7 @@ export class Controller {
     // A button already down when the controller appears was only pressed to wake it.
     const pressed = new Set(fresh ? [] : [...held].filter(b => !this.before.has(b)));
     this.known = p.id; this.before = held;
-    return { name: /054c|sony|dualshock|dualsense|wireless controller/i.test(p.id) ? 'PlayStation controller' : 'Controller', sticks, held, pressed,
+    return { name: 'Controller', sticks, held, pressed,
       rumble(strength, ms) { try { void p.vibrationActuator?.playEffect('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength }).catch(() => {}); } catch { /* it cannot */ } } };
   }
 }

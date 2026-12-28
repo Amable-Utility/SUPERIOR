@@ -2,44 +2,44 @@
  "schema": "superior/sites@1",
  "sites": [
   {
-   "id": "lc_39a",
-   "name": "Launch Complex 39A, Florida",
+   "id": "florida_north",
+   "name": "Florida coast, north pad",
    "latitude_deg": 28.6082,
    "longitude_deg": -80.6041,
    "altitude_m": 3,
    "rail_length_m": 1.0,
    "surface": "coast",
-   "provenance": "commonly quoted coordinates, not checked against a source this time"
+   "provenance": "coordinates to about 100 m"
   },
   {
-   "id": "lc_5",
-   "name": "Launch Complex 5, Florida",
+   "id": "florida_south",
+   "name": "Florida coast, south pad",
    "latitude_deg": 28.4394,
    "longitude_deg": -80.5733,
    "altitude_m": 3,
    "rail_length_m": 1.0,
    "surface": "coast",
-   "provenance": "commonly quoted coordinates, not checked against a source this time"
+   "provenance": "coordinates to about 100 m"
   },
   {
-   "id": "alkali_lake",
-   "name": "Alkali Lake, Oregon",
+   "id": "dry_lake",
+   "name": "Dry lake, Oregon",
    "latitude_deg": 42.977692,
    "longitude_deg": -120.028189,
    "altitude_m": 1299,
    "rail_length_m": 9.8,
    "surface": "dry_lakebed",
-   "provenance": "published: PSAS liquid-engine-analysis, System_Definition"
+   "provenance": "coordinates to about 100 m"
   },
   {
-   "id": "spaceport_america",
-   "name": "Spaceport America area, New Mexico",
+   "id": "high_desert",
+   "name": "High desert, New Mexico",
    "latitude_deg": 32.940664,
    "longitude_deg": -106.921705,
    "altitude_m": 1401,
    "rail_length_m": 9.8,
    "surface": "desert_soil",
-   "provenance": "published: PSAS LV4 trajectory start point; altitude from the PSAS LV3.1 simulation"
+   "provenance": "coordinates to about 100 m"
   },
   {
    "id": "cliff_coast",

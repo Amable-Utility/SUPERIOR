@@ -1,6 +1,7 @@
 //! Flying on in orbit: turning, measured burns, and long steps while nothing pushes.
 
 use super::*;
+use crate::moon::{Push, REACH, Trip};
 
 /// Fastest the small thrusters turn it. Their propellant is not counted.
 const TURN_RATE: f64 = 0.035;
@@ -47,6 +48,22 @@ impl World {
         }
     }
 
+    /// When to burn, and how much, to get from this orbit to the Moon.
+    pub fn moon_trip(&self) -> Option<Trip> {
+        let (b, moon) = (&self.bodies[0], self.environment.moon.as_ref()?);
+        if !self.in_orbit || b.phase != Phase::Flying {
+            return None;
+        }
+        let e = &self.rocket.stages[b.stages.end - 1].engine;
+        let mass = self.rocket.mass(b.stages.clone(), &self.left).mass;
+        let engines = f64::from(b.engines);
+        let push = Push {
+            m_s2: e.thrust(5.0, b.throttle, 0.0) * engines / mass,
+            burn_share: e.flow(b.throttle) * engines / mass,
+        };
+        moon.trip(&self.environment.planet, b.state.position, b.state.velocity, self.time(), push)
+    }
+
     /// Engine off: many ticks at once for what is high up, one by one for the rest.
     pub fn run(&mut self, seconds: f64) {
         let end = self.time() + seconds - 1e-9;
@@ -91,19 +108,21 @@ impl World {
         let mass = rocket.mass(b.stages.clone(), self.tanks(b)).mass;
         // Molecules hit it one by one up here and stick for a moment: a drag coefficient near 2.2.
         let area = 2.2 * (rocket.area + rocket.side_area()) / mass;
-        let pull = |p: Vec3, v: Vec3| {
+        let start = self.time();
+        let pull = |p: Vec3, v: Vec3, share: f64| {
             let here = self.environment.at(p);
             let wind = v - here.air_velocity;
-            here.gravity - wind * (0.5 * here.air.density_kg_m3 * wind.norm() * area)
+            self.environment.gravity(p, start + share * h)
+                - wind * (0.5 * here.air.density_kg_m3 * wind.norm() * area)
         };
         let (p, v) = (s.position, s.velocity);
-        let a1 = pull(p, v);
+        let a1 = pull(p, v, 0.0);
         let (v2, p2) = (v + a1 * (h / 2.0), p + v * (h / 2.0));
-        let a2 = pull(p2, v2);
+        let a2 = pull(p2, v2, 0.5);
         let (v3, p3) = (v + a2 * (h / 2.0), p + v2 * (h / 2.0));
-        let a3 = pull(p3, v3);
+        let a3 = pull(p3, v3, 0.5);
         let (v4, p4) = (v + a3 * h, p + v3 * h);
-        let a4 = pull(p4, v4);
+        let a4 = pull(p4, v4, 1.0);
         let mut next = State {
             position: p + (v + (v2 + v3) * 2.0 + v4) * (h / 6.0),
             velocity: v + (a1 + (a2 + a3) * 2.0 + a4) * (h / 6.0),
@@ -124,8 +143,16 @@ impl World {
     }
 
     fn wanted(&self, s: &State) -> Option<Vec3> {
-        let ahead = s.velocity.unit();
-        let side = s.position.cross(s.velocity).unit();
+        // Close to the Moon, directions are those of the path round it.
+        let (mut r, mut v) = (s.position, s.velocity);
+        if let Some(m) = &self.environment.moon {
+            let (moon, moves) = m.at(self.time());
+            if (r - moon).norm() < REACH {
+                (r, v) = (r - moon, v - moves);
+            }
+        }
+        let ahead = v.unit();
+        let side = r.cross(v).unit();
         Some(match self.heading? {
             Heading::Forward => ahead,
             Heading::Backward => -ahead,
@@ -153,7 +180,7 @@ impl World {
             let axis =
                 if across.norm() > 1e-9 { across.unit() } else { s.attitude.rotate(vec3(1.0, 0.0, 0.0)) };
             // Slower the closer it gets, so that it does not swing past.
-            let rate = angle.min(TURN_RATE);
+            let rate = (angle / (4.0 * DT)).min(TURN_RATE);
             self.bodies[0].state.spin = s.attitude.conj().rotate(axis * rate);
         }
         if let Some(left) = self.boost_left {

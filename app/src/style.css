@@ -93,6 +93,7 @@ nav { display: flex; gap: 2px; padding: 0 8px; border: solid var(--rule); border
 /* ---- what each part does ---- */
 .balance { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.5fr); gap: 18px; margin-top: 10px; height: 176px; } .balance > * { overflow-y: auto; } .side { width: 100%; height: 84px; stroke: none; display: block; } .side path { fill: #dde5ec1f; stroke: var(--soft); stroke-width: 1; } .side .cg { fill: var(--light); } .side .cp { fill: none; stroke: var(--hot); stroke-width: 2; } .side text { fill: var(--soft); font-size: 12px; }
 .shares th { color: var(--soft); font-weight: 400; } .shares thead th { position: sticky; top: 0; background: var(--solid); } .shares th:first-child, .shares td:first-child { text-align: left; padding-left: 0; } .setrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; margin: 6px 0 10px; align-items: end; } .setrow label { color: var(--soft); font-size: 12.5px; } .setrow input { color: var(--ink); } .balance summary, .more summary { cursor: pointer; color: var(--soft); } .more[open] { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; flex-basis: 100%; } .more label { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; } .more select { width: 190px; }
+.heading { display: flex; gap: 8px; align-items: end; } .heading .field { flex: 1; }
 .gusts select { grid-column: 1 !important; } .gusts select:has(+ [hidden]) { grid-column: 1 / -1 !important; }
 
 /* ---- improving a rocket ---- */

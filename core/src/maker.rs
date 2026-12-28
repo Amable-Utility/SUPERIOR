@@ -41,7 +41,7 @@ pub const STIFFNESS: [(&str, f64); 20] = [
     ("carbon_steel", 200.0e9),
     ("nickel_alloy", 200.0e9),
     ("copper", 117.0e9),
-    ("carbon_nomex_panel", 45.0e9),
+    ("carbon_sandwich", 45.0e9),
     ("fiberglass_panel", 22.0e9),
     ("carbon_fibre", 60.0e9),
     // Along the grain: Wood Handbook (US Forest Products Laboratory, 2010), tables 5-3a and 5-5a.
@@ -61,7 +61,7 @@ pub fn shear_share(material: &str) -> f64 {
         "basswood" => 0.046,
         "birch" => 0.068,
         // Woven at 0 and 90 degrees: only the resin holds against shear. Typical values, about 4 to 5 GPa.
-        "carbon_fibre" | "carbon_nomex_panel" => 0.08,
+        "carbon_fibre" | "carbon_sandwich" => 0.08,
         "fiberglass_panel" => 0.18,
         // Paper: 0.387 times the stiffness (Baum 1981).
         "cardboard" => 0.387,
@@ -625,7 +625,7 @@ impl Sketch {
                     );
                 }
                 put("parachutes", "ripstop_nylon", cloth * CLOTH_M + known, length / 2.0);
-                put("lines", "kevlar_cord", cloth * LINES_M, length / 2.0);
+                put("lines", "aramid_cord", cloth * LINES_M, length / 2.0);
                 let pull: f64 = chutes.iter().map(|c| c.cd * round(c)).sum();
                 facts.lands_kg = Some(0.5 * AIR * 64.0 * pull / G0);
                 let last = chutes.len() - 1;
@@ -646,7 +646,7 @@ impl Sketch {
             }
             Kind::Capsule => {
                 let people = f64::from(self.crew);
-                // About what a Mercury capsule gave its pilot.
+                // About what an early one-seat capsule gave its pilot.
                 if inside < people {
                     return Err("each of the crew needs a cubic metre. Make the capsule larger".into());
                 }
@@ -664,7 +664,7 @@ impl Sketch {
                 let small = tidy(self.chute_m / 4.0);
                 let cloth = PI / 4.0 * (self.chute_m * self.chute_m + small * small);
                 put("parachutes", "ripstop_nylon", cloth * CLOTH_M, length * 0.8);
-                put("lines", "kevlar_cord", cloth * LINES_M, length * 0.8);
+                put("lines", "aramid_cord", cloth * LINES_M, length * 0.8);
                 let used = cloth * (CLOTH_M + LINES_M) * PACKED + self.load_kg / density("electronics")?;
                 if used + people * 0.1 > inside {
                     return Err(
@@ -897,7 +897,7 @@ fn spread(count: u32, wide: f64, radius: f64) -> Option<Vec<[f64; 2]>> {
             stack.push((left - n, next));
         }
     }
-    // Half of an outer nozzle may stand outside the body, as with the Saturn V.
+    // Half of an outer nozzle may stand outside the body.
     if size > radius {
         return None;
     }

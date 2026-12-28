@@ -1,13 +1,14 @@
 //! Drawn paths, the first estimate, and steering. Real flights are checks, never targets to tune to.
 
+mod real;
+
 use superior_core::environment::Environment;
 use superior_core::path::{End, Estimate, Goal, Path, estimate};
 use superior_core::rocket::{Build, Catalog, Rocket};
 use superior_core::world::{Command, EventKind, LaunchPad, Summary, World};
 
 fn rocket(id: &str) -> Rocket {
-    let file = format!("{}/../assets/builds/{id}.json", env!("CARGO_MANIFEST_DIR"));
-    Catalog::bundled().assemble(&Build::from_json(&std::fs::read_to_string(file).unwrap()).unwrap()).unwrap()
+    real::catalog().assemble(&Build::from_json(&real::build(id)).unwrap()).unwrap()
 }
 
 const FLORIDA: LaunchPad = LaunchPad {
@@ -202,5 +203,23 @@ fn an_orbit_that_dips_into_the_air_does_not_count() {
         if let EventKind::Orbit { low_m, .. } = e.2 {
             assert!(low_m > 100e3, "called an orbit with its low point at {low_m} m");
         }
+    }
+}
+
+/// Our own rockets do what their descriptions promise.
+#[test]
+fn our_rockets_reach_their_goals() {
+    let goal = Goal::Height { height_m: 180e3, stop_speed_m_s: Some(1950.0) };
+    let e = plan("lantern", 100.0, goal, None);
+    let f = fly("lantern", &e.path, None, "calm");
+    println!("lantern: {:?}", f.summary);
+    assert!(f.summary.apogee_m > 100e3, "it gets to {} m", f.summary.apogee_m);
+    assert!(f.summary.touchdown_speed_m_s.unwrap() < 12.0, "the parachutes work");
+    for (id, height_m, limit) in [("meridian", 190e3, 4.0), ("tandem", 200e3, 6.0)] {
+        let e = plan(id, 80.0, Goal::Orbit { height_m }, Some(limit));
+        let f = fly(id, &e.path, Some(limit), "calm");
+        let orbit = f.events.iter().find(|e| matches!(e.2, EventKind::Orbit { .. }));
+        println!("{id}: spare {} m/s, {orbit:?}", e.spare_delta_v_m_s);
+        assert!(orbit.is_some(), "{id} does not reach orbit");
     }
 }

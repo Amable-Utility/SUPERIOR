@@ -1,0 +1,112 @@
+{
+ "schema": "superior/build@1",
+ "id": "tandem",
+ "name": "Tandem",
+ "description": "Two crew on one solid booster, with a small hydrogen stage to reach orbit.",
+ "author": "SUPERIOR",
+ "based_on": null,
+ "stages": [
+  {
+   "stack": [
+    "capsule_tandem"
+   ]
+  },
+  {
+   "stack": [
+    "adapter_320_320",
+    "tandem_tank_fuel",
+    "tandem_tank_oxidizer",
+    "engine_quartz"
+   ]
+  },
+  {
+   "stack": [
+    "adapter_320_390",
+    "booster_onyx"
+   ]
+  }
+ ],
+ "flight": {
+  "site": "florida_north",
+  "aim": "orbit",
+  "height_m": 200000,
+  "azimuth_deg": 90,
+  "limit_g": 6
+ },
+ "expected": {
+  "provenance": "derived: tools/assetgen/assembly.py",
+  "length_m": 56.88,
+  "ideal_delta_v_m_s": 11929.6,
+  "firing_order": [
+   {
+    "stage": 2,
+    "ignition_mass_kg": 593557.92,
+    "burnout_mass_kg": 96957.92,
+    "twr": 1.66,
+    "cg_from_nose_m": 37.183,
+    "cp_from_nose_m": 7.507,
+    "static_margin_cal": -7.61,
+    "static_margin_cal_burnout": -6.56,
+    "inertia_transverse_kg_m2": 71525997.24
+   },
+   {
+    "stage": 1,
+    "ignition_mass_kg": 24705.23,
+    "burnout_mass_kg": 4539.26,
+    "twr": 0.5,
+    "cg_from_nose_m": 11.266,
+    "cp_from_nose_m": 2.777,
+    "static_margin_cal": -2.18,
+    "static_margin_cal_burnout": -1.07,
+    "inertia_transverse_kg_m2": 248111.98,
+    "burnout_g": 2.74
+   }
+  ],
+  "volume": {
+   "outside_m3": 589.803,
+   "hardware_m3": 25.8238,
+   "propellant_m3": 336.507,
+   "empty_m3": 227.472,
+   "dry_kg": 76690.61,
+   "propellant_kg": 516867.3,
+   "total_kg": 593557.92
+  },
+  "placements": [
+   {
+    "part": "capsule_tandem",
+    "stage": 0,
+    "base_y_m": 51.1
+   },
+   {
+    "part": "adapter_320_320",
+    "stage": 1,
+    "base_y_m": 49.9
+   },
+   {
+    "part": "tandem_tank_fuel",
+    "stage": 1,
+    "base_y_m": 44.3
+   },
+   {
+    "part": "tandem_tank_oxidizer",
+    "stage": 1,
+    "base_y_m": 42.6
+   },
+   {
+    "part": "engine_quartz",
+    "stage": 1,
+    "base_y_m": 41.9
+   },
+   {
+    "part": "adapter_320_390",
+    "stage": 2,
+    "base_y_m": 37.5
+   },
+   {
+    "part": "booster_onyx",
+    "stage": 2,
+    "base_y_m": 0.0
+   }
+  ]
+ }
+}

@@ -18,7 +18,7 @@
     "provenance": "estimated: typical handbook values"
    }
   },
-  "carbon_nomex_panel": {
+  "carbon_sandwich": {
    "render": {
     "color": [0.022, 0.024, 0.028],
     "metallic": 0.1,
@@ -31,7 +31,7 @@
     "specific_heat_j_kgk": 1050,
     "conductivity_w_mk": 1.0,
     "max_service_temp_k": 393,
-    "provenance": "density published: PSAS lv3.1-airframe, LV3.1 Sim for Launch 14 2026.ork; others estimated"
+    "provenance": "handbook density; others estimated"
    }
   },
   "fiberglass_panel": {
@@ -47,7 +47,7 @@
     "specific_heat_j_kgk": 1000,
     "conductivity_w_mk": 0.3,
     "max_service_temp_k": 393,
-    "provenance": "density published: PSAS lv3.1-airframe, LV3.1 Sim for Launch 14 2026.ork; others estimated"
+    "provenance": "handbook density; others estimated"
    }
   },
   "painted_white": {
@@ -150,6 +150,48 @@
     "color": [0.8, 0.81, 0.8],
     "metallic": 0.0,
     "roughness": 0.42
+   }
+  },
+  "tank_slate": {
+   "render": {
+    "color": [0.04, 0.066, 0.098],
+    "metallic": 0.0,
+    "roughness": 0.45
+   }
+  },
+  "stringer_slate": {
+   "render": {
+    "color": [0.04, 0.066, 0.098],
+    "metallic": 0.0,
+    "roughness": 0.5
+   }
+  },
+  "foam_pale": {
+   "render": {
+    "color": [0.6, 0.53, 0.41],
+    "metallic": 0.0,
+    "roughness": 0.92
+   }
+  },
+  "radiator": {
+   "render": {
+    "color": [0.7, 0.73, 0.76],
+    "metallic": 0.55,
+    "roughness": 0.25
+   }
+  },
+  "launcher_steel": {
+   "render": {
+    "color": [0.105, 0.125, 0.15],
+    "metallic": 0.35,
+    "roughness": 0.55
+   }
+  },
+  "launcher_grey": {
+   "render": {
+    "color": [0.33, 0.34, 0.34],
+    "metallic": 0.1,
+    "roughness": 0.8
    }
   },
   "tank_black": {
@@ -354,7 +396,7 @@
     "double_sided": true
    }
   },
-  "kevlar_cord": {
+  "aramid_cord": {
    "render": {
     "color": [0.62, 0.5, 0.2],
     "metallic": 0.0,

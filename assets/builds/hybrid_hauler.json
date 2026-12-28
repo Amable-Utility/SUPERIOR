@@ -24,7 +24,7 @@
   }
  ],
  "expected": {
-  "provenance": "derived: tools/assetgen/assembly.py; vertical, windless, sea-level launch on a non-rotating Earth with the hyak1 drag table",
+  "provenance": "derived: tools/assetgen/assembly.py; vertical, windless, sea-level launch on a non-rotating Earth with the reference drag table",
   "length_m": 4.2657,
   "ideal_delta_v_m_s": 992.3,
   "firing_order": [

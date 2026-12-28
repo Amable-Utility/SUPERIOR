@@ -93,7 +93,7 @@ test('damaged designs are refused or repaired', () => {
   for (const bad of ['', 'x', '{}', '[]', 'null', '{"build":{"stages":[]}}', '{"build":{"stages":[{"stack":["nonsense"]}]}}']) assert.equal(shop.readDesign(bad), null, bad);
   const d = { ...shop.fromPreset('saturn_v'), site: 'moon', wind: 3, path: { points: 'x' }, densities: { steel: 'heavy' }, goal: null };
   const r = shop.readDesign(JSON.stringify(d))!;
-  assert.equal(r.site, 'lc_39a'); assert.equal(r.wind, 'light'); assert.equal(r.path, null); assert.deepEqual(r.densities, {}); assert.equal(r.goal.aim, 'orbit');
+  assert.equal(r.site, 'florida_north'); assert.equal(r.wind, 'light'); assert.equal(r.path, null); assert.deepEqual(r.densities, {}); assert.equal(r.goal.aim, 'orbit');
 });
 
 test('stages in messages are counted from the ground', () => {

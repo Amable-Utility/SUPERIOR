@@ -1,8 +1,7 @@
 """Crew cabins, at real size and kept simple: seats, crew, panels, lockers, tanks and parachutes.
 
 Drawn as the crew sees it: x to their right, y to the nose, z to the top of their heads. seated() then turns
-it so the cutaway opens on their right side, like the outside models. Main sizes are measured from NASA's
-cabin drawings; see docs/ROCKET_INTERIOR.txt.
+it so the cutaway opens on their right side, like the outside models. The layouts are our own.
 """
 import math
 
@@ -66,7 +65,7 @@ def panel(m, at, size, tilt=0.0):
     box(m, "box_black", (at[0], at[1] - 0.028, at[2]), (size[0] * 0.9, 0.012, size[1] * 0.86), rot_x(tilt))
 
 
-def mercury():
+def one_seat():
     board, chutes, kit, retro = Mesh(), Mesh(), Mesh(), Mesh()
     panel(board, (0.04, 0.95, 0.27), (0.61, 0.55), 0.2)
     panel(board, (0, 0.88, 0.13), (0.30, 0.29), 0.2)
@@ -84,7 +83,7 @@ def mercury():
                    ("parachutes, packed", chutes), ("braking rockets", retro)])
 
 
-def gemini():
+def two_seats():
     board, lockers, chute, tanks, retro, radar = Mesh(), Mesh(), Mesh(), Mesh(), Mesh(), Mesh()
     for x in (-0.36, 0.36):
         panel(board, (x, 3.36, 0.14), (0.40, 0.28), 0.2)
@@ -102,7 +101,7 @@ def gemini():
                    ("thruster fuel and helium tanks", tanks), ("braking rockets", retro), ("meeting radar", radar)])
 
 
-def apollo():
+def three_seats():
     board, bays, lockers, struts, hatch, chutes = Mesh(), Mesh(), Mesh(), Mesh(), Mesh(), Mesh()
     panel(board, (0, 1.72, 0), (1.0, 0.9))
     slope = math.atan2(0.30, 0.48)
@@ -127,4 +126,4 @@ def apollo():
                    ("lockers", lockers), ("struts that soften the landing", struts), ("tunnel hatch", hatch), ("parachutes, packed", chutes)])
 
 
-CABINS = {"capsule_mercury": mercury, "capsule_gemini": gemini, "capsule_apollo": apollo}
+CABINS = {"capsule_lantern": one_seat, "capsule_tandem": two_seats, "capsule_meridian": three_seats}

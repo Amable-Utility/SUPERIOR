@@ -1,5 +1,7 @@
 //! Parts made by the player against plain formulas and against the catalogue.
 
+mod real;
+
 use core::f64::consts::PI;
 use superior_core::environment::Environment;
 use superior_core::maker::Sketch;
@@ -18,7 +20,7 @@ fn close(got: f64, want: f64, share: f64) {
 
 #[test]
 fn a_plain_tube_follows_the_formulas() {
-    let c = Catalog::bundled();
+    let c = real::catalog();
     let m = c.make(&sketch(r#""kind":"tube","outline_m":[[0,0.5],[4,0.5]],"wall_m":0.002"#)).unwrap();
     let wall = PI * (0.25 - 0.498 * 0.498) * 4.0;
     close(m.facts.empty_m3, PI * 0.498 * 0.498 * 4.0, 1e-9);
@@ -32,7 +34,7 @@ fn a_plain_tube_follows_the_formulas() {
 
 #[test]
 fn a_cone_weighs_what_its_skin_does() {
-    let c = Catalog::bundled();
+    let c = real::catalog();
     let m = c.make(&sketch(r#""kind":"nose","outline_m":[[0,0],[2,0.5]],"wall_m":0.001"#)).unwrap();
     let skin = PI * 0.5 * (4.0_f64 + 0.25).sqrt() * 0.001;
     close(m.part["made_of"][0]["volume_m3"].as_f64().unwrap(), skin, 0.005);
@@ -43,7 +45,7 @@ fn a_cone_weighs_what_its_skin_does() {
 /// The catalogue's fuel tank has published dimensions. The same outline must hold as much and weigh about the same.
 #[test]
 fn a_catalogue_tank_can_be_made_again() {
-    let c = Catalog::bundled();
+    let c = real::catalog();
     let wall = 0.0031759; // 5.7974 L of metal around a tube 0.3048 m wide and 1.92712 m long
     let m = c
         .make(&sketch(&format!(
@@ -63,7 +65,7 @@ fn a_catalogue_tank_can_be_made_again() {
 /// An engine of the preset's own size must be the preset, and one twice as wide push four times as hard.
 #[test]
 fn engines_scale_with_their_nozzle() {
-    let c = Catalog::bundled();
+    let c = real::catalog();
     let one = |d: f64| {
         let text = format!(
             r#""kind":"engine","outline_m":[[0,2],[3,2]],"wall_m":0.005,"engine":{{"like":"a7","exit_diameter_m":{d},"count":1}}"#
@@ -77,7 +79,7 @@ fn engines_scale_with_their_nozzle() {
 
 #[test]
 fn nonsense_is_refused_in_plain_words() {
-    let c = Catalog::bundled();
+    let c = real::catalog();
     for bad in [
         r#""kind":"tube","outline_m":[[0,0.5]],"wall_m":0.002"#,
         r#""kind":"tube","outline_m":[[0,0.5],[-1,0.5]],"wall_m":0.002"#,
@@ -95,7 +97,7 @@ fn nonsense_is_refused_in_plain_words() {
 /// A rocket of nothing but own parts stands, flies and comes back under its own parachute.
 #[test]
 fn a_rocket_of_own_parts_flies() {
-    let mut c = Catalog::bundled();
+    let mut c = real::catalog();
     let all: Vec<Sketch> = serde_json::from_str(
         r#"[
         {"id":"own_nose","name":"Nose","kind":"nose","material":"aluminum_6061_t6","wall_m":0.002,"smooth":true,"outline_m":[[0,0],[1.5,0.25]]},
@@ -141,7 +143,7 @@ fn a_rocket_of_own_parts_flies() {
 /// A copy of a motor at its own size is that motor. Twice as wide: four times the push, eight times the impulse.
 #[test]
 fn motors_scale_with_their_volume() {
-    let c = Catalog::bundled();
+    let c = real::catalog();
     for (like, d, long, n, kg, burns) in [
         ("solid_n2501", 0.098, 1.01, 3438.0, 8.699, 6.188),
         ("solid_m1850", 0.075, 0.923, 2394.0, 3.962, 4.1),
@@ -170,7 +172,7 @@ fn motors_scale_with_their_volume() {
 /// Every kind that holds something weighs its shell plus what it holds.
 #[test]
 fn parts_weigh_what_they_carry() {
-    let c = Catalog::bundled();
+    let c = real::catalog();
     for kind in ["avionics", "payload", "rcs", "escape", "capsule"] {
         let one = |kg: f64| {
             let more = format!(
@@ -189,7 +191,7 @@ fn parts_weigh_what_they_carry() {
 /// With loose fitting, parts of any width join, the step stays in the outline and costs drag.
 #[test]
 fn loose_builds_join_any_width() {
-    let c = Catalog::bundled();
+    let c = real::catalog();
     let stack = r#""stages":[{"stack":["nose_von_karman","recovery_bay","redstone_tank_fuel","redstone_tank_oxidizer","engine_a7"],"surface":[{"part":"fins_large","on":2,"offset_y_m":0.1}]}]"#;
     let tight = Build::from_json(&format!("{{{stack}}}")).unwrap();
     assert!(c.check(&tight).iter().any(|e| e.contains("different diameters")));
@@ -206,7 +208,7 @@ fn loose_builds_join_any_width() {
 /// A motor from a test stand keeps its own weight and thrust curve, and several parachutes open where they are told to.
 #[test]
 fn a_measured_motor_and_three_parachutes() {
-    let mut c = Catalog::bundled();
+    let mut c = real::catalog();
     let all: Vec<Sketch> = serde_json::from_str(
         r#"[
         {"id":"own_n","name":"Nose","kind":"nose","material":"abs_plastic","wall_m":0.002,"smooth":true,"outline_m":[[0,0],[0.3,0.03]]},

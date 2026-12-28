@@ -1,0 +1,286 @@
+{
+ "schema": "superior/vehicle@1",
+ "id": "sounding_lv31",
+ "display": "LV3.1-class sounding rocket",
+ "provenance": "published: PSAS lv3.1-airframe, LV3.1 Sim for Launch 14 2026.ork",
+ "notes": "Dimensions from PSAS. The livery is SUPERIOR's own; this is not a PSAS product.",
+ "model": "models/vehicles/sounding_lv31.glb",
+ "frame": "Origin at centre of the airframe base, +Y to the nose. Stations are from the nose tip.",
+ "length_m": 3.80103,
+ "diameter_m": 0.16891,
+ "reference_area_m2": 0.0224079,
+ "engine": "solid_n2501",
+ "aero_table": "lv31",
+ "components": [
+  {
+   "id": "nose",
+   "name": "Von Karman nose cone and drogue can",
+   "kind": "nose",
+   "node": "nose",
+   "material": "carbon_sandwich",
+   "station_front_m": 0.0,
+   "length_m": 1.049147,
+   "base_y_m": 2.75188,
+   "mass_kg": 4.3377,
+   "cg_from_front_m": 0.82899,
+   "mass_source": "published",
+   "collider": {
+    "shape": "cone",
+    "radius_m": 0.084455,
+    "height_m": 1.049147
+   }
+  },
+  {
+   "id": "ers_drogue",
+   "name": "Separation module, drogue",
+   "kind": "separation",
+   "node": "ers_drogue",
+   "material": "aluminum_6061_t6",
+   "station_front_m": 1.04915,
+   "length_m": 0.120142,
+   "base_y_m": 2.63174,
+   "mass_kg": 2.0484,
+   "cg_from_front_m": 0.04682,
+   "mass_source": "published",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.084455,
+    "height_m": 0.120142
+   }
+  },
+  {
+   "id": "main_can",
+   "name": "Main parachute can",
+   "kind": "recovery",
+   "node": "main_can",
+   "material": "aluminum_6061_t6",
+   "station_front_m": 1.16929,
+   "length_m": 0.32385,
+   "base_y_m": 2.30789,
+   "mass_kg": 1.7277,
+   "cg_from_front_m": 0.16138,
+   "mass_source": "derived",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.084455,
+    "height_m": 0.32385
+   }
+  },
+  {
+   "id": "ers_main",
+   "name": "Separation module, main",
+   "kind": "separation",
+   "node": "ers_main",
+   "material": "aluminum_6061_t6",
+   "station_front_m": 1.49314,
+   "length_m": 0.120142,
+   "base_y_m": 2.18775,
+   "mass_kg": 2.0462,
+   "cg_from_front_m": 0.04686,
+   "mass_source": "published",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.084455,
+    "height_m": 0.120142
+   }
+  },
+  {
+   "id": "camera",
+   "name": "Camera pass-through module",
+   "kind": "payload",
+   "node": "camera",
+   "material": "aluminum_6061_t6",
+   "station_front_m": 1.61328,
+   "length_m": 0.1844,
+   "base_y_m": 2.00335,
+   "mass_kg": 3.0899,
+   "cg_from_front_m": 0.10335,
+   "mass_source": "published",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.084455,
+    "height_m": 0.1844
+   }
+  },
+  {
+   "id": "avionics",
+   "name": "Avionics module",
+   "kind": "avionics",
+   "node": "avionics",
+   "material": "fiberglass_panel",
+   "station_front_m": 1.79768,
+   "length_m": 0.611632,
+   "base_y_m": 1.39172,
+   "mass_kg": 2.0312,
+   "cg_from_front_m": 0.35015,
+   "mass_source": "published",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.084455,
+    "height_m": 0.611632
+   }
+  },
+  {
+   "id": "body",
+   "name": "Body module",
+   "kind": "body",
+   "node": "body",
+   "material": "carbon_sandwich",
+   "station_front_m": 2.40931,
+   "length_m": 0.61214,
+   "base_y_m": 0.77958,
+   "mass_kg": 1.5495,
+   "cg_from_front_m": 0.28298,
+   "mass_source": "published",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.084455,
+    "height_m": 0.61214
+   }
+  },
+  {
+   "id": "fin_can",
+   "name": "Fin can, fins included",
+   "kind": "fin_can",
+   "node": "fin_can",
+   "material": "carbon_sandwich",
+   "station_front_m": 3.02145,
+   "length_m": 0.766877,
+   "base_y_m": 0.0127,
+   "mass_kg": 3.7644,
+   "cg_from_front_m": 0.46058,
+   "mass_source": "published",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.084455,
+    "height_m": 0.766877
+   }
+  },
+  {
+   "id": "thrust_flange",
+   "name": "Thrust flange",
+   "kind": "structure",
+   "node": "thrust_flange",
+   "material": "aluminum_6061_t6",
+   "station_front_m": 3.78833,
+   "length_m": 0.0127,
+   "base_y_m": 0.0,
+   "mass_kg": 0.2703,
+   "cg_from_front_m": 0.0046,
+   "mass_source": "published",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.084455,
+    "height_m": 0.0127
+   }
+  }
+ ],
+ "fins": {
+  "count": 3,
+  "root_chord_m": 0.508,
+  "tip_chord_m": 0.1016,
+  "span_m": 0.1524,
+  "sweep_length_m": 0.254,
+  "thickness_m": 0.003175,
+  "trailing_edge_y_m": 0.031242,
+  "mass_kg": 0.0,
+  "material": "aluminum_6061_t6",
+  "provenance": "published: PSAS lv3.1-airframe, LV3.1 Sim for Launch 14 2026.ork. Mass is inside the fin can.",
+  "leading_edge_from_nose_m": 3.26179,
+  "collider": {
+   "shape": "convex_hull",
+   "instances": 3,
+   "first_azimuth_deg": 45,
+   "note": "Fin 0 before azimuth; rotate copies about +Y.",
+   "points_m": [
+    [0.08446, 0.03124, -0.0015875],
+    [0.08446, 0.53924, -0.0015875],
+    [0.23686, 0.28524, -0.0015875],
+    [0.23686, 0.18364, -0.0015875],
+    [0.08446, 0.03124, 0.0015875],
+    [0.08446, 0.53924, 0.0015875],
+    [0.23686, 0.28524, 0.0015875],
+    [0.23686, 0.18364, 0.0015875]
+   ]
+  }
+ },
+ "propellant_loads": [
+  {
+   "id": "motor_grain",
+   "mass_kg": 8.699,
+   "cg_full_from_nose_m": 3.3091,
+   "length_full_m": 0.9,
+   "radius_m": 0.044000000000000004,
+   "drains": "radial"
+  }
+ ],
+ "recovery": [
+  {
+   "id": "drogue",
+   "model": "models/recovery/parachute_drogue.glb",
+   "diameter_m": 1.524,
+   "cd": 0.97,
+   "lines": 4,
+   "line_length_m": 1.27,
+   "deploy": {
+    "event": "apogee"
+   }
+  },
+  {
+   "id": "main",
+   "model": "models/recovery/parachute_main.glb",
+   "diameter_m": 3.048,
+   "cd": 2.2,
+   "lines": 12,
+   "line_length_m": 3.9878,
+   "deploy": {
+    "event": "descent_below_agl",
+    "altitude_m": 304.8
+   }
+  }
+ ],
+ "derived": {
+  "method": "component sums; Barrowman subsonic centre of pressure",
+  "loaded": {
+   "mass_kg": 34.168,
+   "cg_from_nose_m": 2.4374,
+   "cg_y_m": 1.3636,
+   "inertia_transverse_kg_m2": 37.045,
+   "inertia_axial_kg_m2": 0.1683
+  },
+  "burnout": {
+   "mass_kg": 25.469,
+   "cg_from_nose_m": 2.1397,
+   "cg_y_m": 1.6613,
+   "inertia_transverse_kg_m2": 27.588,
+   "inertia_axial_kg_m2": 0.1599
+  },
+  "normal_force_slope_per_rad": 8.22,
+  "cp_from_nose_m": 2.7368,
+  "static_margin_cal_loaded": 1.77,
+  "static_margin_cal_burnout": 3.53
+ },
+ "reference_flight": {
+  "source": "OpenRocket RK4/Barrowman result stored in the PSAS file (simulated)",
+  "launch_altitude_m": 1402.08,
+  "wind_m_s": 2.0,
+  "rail_m": 1.0,
+  "apogee_agl_m": 4727.3,
+  "time_to_apogee_s": 29.84,
+  "max_speed_m_s": 373.8,
+  "max_mach": 1.133,
+  "liftoff_mass_kg": 34.17,
+  "burnout_mass_kg": 25.47,
+  "cg_loaded_from_nose_m": 2.375,
+  "cg_burnout_from_nose_m": 2.056,
+  "cp_mach_0p5_from_nose_m": 2.735,
+  "inertia_transverse_loaded_kg_m2": 48.73,
+  "ground_hit_speed_m_s": 5.12
+ },
+ "motor_case": {
+  "mass_kg": 4.604,
+  "cg_from_nose_m": 3.3091,
+  "length_m": 1.01,
+  "radius_m": 0.049
+ }
+}

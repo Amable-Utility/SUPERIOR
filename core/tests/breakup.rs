@@ -1,5 +1,7 @@
 //! Joints and crashes against textbook answers and plain common sense.
 
+mod real;
+
 use superior_core::breakup::{Contact, How, Joint, Piece, Rig, Solid, Strength, Wreck, depth};
 use superior_core::environment::Environment;
 use superior_core::math::{Quat, Vec3, vec3};
@@ -12,8 +14,7 @@ fn close(got: f64, want: f64, rel: f64) {
     assert!((got - want).abs() <= rel * want.abs(), "got {got}, want {want}");
 }
 fn rocket(id: &str) -> Rocket {
-    let file = format!("{}/../assets/builds/{id}.json", env!("CARGO_MANIFEST_DIR"));
-    Catalog::bundled().assemble(&Build::from_json(&std::fs::read_to_string(file).unwrap()).unwrap()).unwrap()
+    real::catalog().assemble(&Build::from_json(&real::build(id)).unwrap()).unwrap()
 }
 fn tick(w: &mut Wreck) {
     w.tick(DT, &[], Vec3::ZERO, 1.2, &[]);

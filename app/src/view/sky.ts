@@ -79,7 +79,7 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   float lat = asin(clamp(n.z, -1.0, 1.0)), lon = atan(n.y, n.x);
   float away = length(p.xz), foot = t * uPix;
   float rough = fbm(n * 160.0, uOct);
-  // NASA's pictures of the Earth by day and by night. Closer than their dots, noise adds what is missing.
+  // Pictures of the Earth by day and by night. Closer than their dots, noise adds what is missing.
   vec2 at_ = vec2(lon / 6.2831853 + .5, lat / 3.1415927 + .5); float lod_ = log2(max(foot / max(-dot(d, up), .08) / 19546.0, 1.0));
   vec3 day = textureLod(uDay, at_, lod_).rgb; vec2 more_ = textureLod(uMore, at_, lod_).rg;
   float land = smoothstep(.42, .58, more_.g + (rough - .5) * .3 * (1.0 - smoothstep(8000.0, 40000.0, foot)));

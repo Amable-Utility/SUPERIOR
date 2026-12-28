@@ -7,7 +7,7 @@ import { SHADOW, bells, castAll, outline } from './outline.ts';
 import { dress, skin, type Dress } from './surface.ts';
 import { add, len, scale, sub, turn, unit, v } from './math.ts';
 
-const whole = /engine_metal|nozzle|copper|tank_red/;
+const whole = /engine_metal|nozzle|copper/;
 
 /** Move every fin of a set away from the middle, or towards it, for a body of another width. */
 function moveOut(root: THREE.Object3D, f: { count: number; planar?: boolean }, by: number) {

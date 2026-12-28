@@ -2,7 +2,7 @@
  "schema": "superior/build@1",
  "id": "space_shot",
  "name": "Space Shot",
- "description": "Liquid rocket in the class of the PSAS LV4.",
+ "description": "A liquid rocket that touches space.",
  "author": "SUPERIOR",
  "based_on": null,
  "stages": [
@@ -28,7 +28,7 @@
   }
  ],
  "expected": {
-  "provenance": "derived: tools/assetgen/assembly.py; vertical, windless, sea-level launch on a non-rotating Earth with the hyak1 drag table",
+  "provenance": "derived: tools/assetgen/assembly.py; vertical, windless, sea-level launch on a non-rotating Earth with the reference drag table",
   "length_m": 8.6464,
   "ideal_delta_v_m_s": 2672.1,
   "firing_order": [

@@ -57,12 +57,12 @@ export function drawSkins(r: THREE.WebGLRenderer) {
 type Look = [number, number, number, boolean?];
 const looks: [RegExp, Look][] = [
   [/^(tank_white|stringer_white|painted_white|fiberglass_panel|suit_white)$/, [Coat.paint, 1.1, 0.35, true]],
-  [/^(tank_black|stringer_black|tile_black|tank_red|box_black|dark_trim|box_grey)$/, [Coat.black, 0.9, 0.35, true]],
-  [/^(foam_orange|insulation|heat_shield|solid_propellant)$/, [Coat.concrete, 1.4, 1.1]],
-  [/^(carbon_nomex_panel|nozzle_carbon|graphite)$/, [Coat.carbon, 0.25, 0.5]],
-  [/^(ripstop|kevlar|rubber|cloth)/, [Coat.cloth, 0.22, 0.6]],
+  [/^(tank_black|tank_slate|stringer_slate|launcher_steel|tile_black|tank_red|box_black|dark_trim|box_grey)$/, [Coat.black, 0.9, 0.35, true]],
+  [/^(foam_orange|foam_pale|launcher_grey|insulation|heat_shield|solid_propellant)$/, [Coat.concrete, 1.4, 1.1]],
+  [/^(carbon_sandwich|nozzle_carbon|graphite)$/, [Coat.carbon, 0.25, 0.5]],
+  [/^(ripstop|aramid|rubber|cloth)/, [Coat.cloth, 0.22, 0.6]],
   [/^(steel_painted|painted_orange|warning_red|sheet_metal|mobilelauncher_mat)$/, [Coat.steel, 2.6, 0.5]],
-  [/^(aluminum|bare_metal|stainless|titanium|engine_metal|nickel|copper|nozzle_|base_shield|tank_inside|primer_green|end_cap|gold_foil|cabin_wall)/, [Coat.metal, 0.7, 0.35]],
+  [/^(aluminum|bare_metal|stainless|titanium|engine_metal|nickel|copper|nozzle_|base_shield|tank_inside|primer_green|end_cap|gold_foil|cabin_wall|radiator)/, [Coat.metal, 0.7, 0.35]],
   [/^concrete$/, [Coat.concrete, 4, 0.8]], [/^bark$/, [Coat.bark, 0.8, 1.2]], [/^rock$/, [Coat.soil, 1.6, 1]], [/^(foliage|scrub)$/, [Coat.grass, 1.3, 1.4]],
 ];
 

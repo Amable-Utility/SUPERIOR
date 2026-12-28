@@ -7,7 +7,14 @@ use superior_core::rocket::Catalog;
 use superior_core::world::{Command, LaunchPad, World};
 
 fn main() {
-    let catalog = Catalog::bundled();
+    let file = |p: &str| std::fs::read_to_string(format!("{}/{p}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let catalog = Catalog::from_json(
+        &file("../assets/parts/catalogue.json"),
+        &file("../assets/propulsion/engines.json"),
+        &file("tests/data/drag.json"),
+        &file("../assets/materials/densities.json"),
+    )
+    .unwrap();
     // Launch angle, direction and wind as each source states them.
     for (id, elevation_deg, azimuth_deg, wind) in [
         ("sounding_lv31", 90.0, 90.0, "light"),
@@ -16,7 +23,7 @@ fn main() {
         ("liquid_lv4", 89.34, 280.0, "calm"),
     ] {
         for (label, true_air) in [("the team's inputs", false), ("real air at the site", true)] {
-            let path = format!("{}/../assets/vehicles/{id}.json", env!("CARGO_MANIFEST_DIR"));
+            let path = format!("{}/tests/data/vehicles/{id}.json", env!("CARGO_MANIFEST_DIR"));
             let text = std::fs::read_to_string(path).unwrap();
             let v: Value = serde_json::from_str(&text).unwrap();
             let r = &v["reference_flight"];

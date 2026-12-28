@@ -51,6 +51,11 @@ impl Planet {
         })
     }
 
+    /// Gravity times mass.
+    pub fn mu(&self) -> f64 {
+        self.mu
+    }
+
     pub fn position(&self, latitude_deg: f64, longitude_deg: f64, altitude_m: f64) -> Vec3 {
         let (lat, lon) = (latitude_deg.to_radians(), longitude_deg.to_radians());
         let n = self.radius / sqrt(1.0 - self.e2 * sin(lat) * sin(lat));

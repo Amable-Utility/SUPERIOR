@@ -10,7 +10,7 @@ export const parts = new Map(partList.map(p => [p.id, p]));
 export const engines = new Map((eng as { engines: Engine[] }).engines.map(e => [e.id, e]));
 
 /** Width and length of motors that the file of engines does not give. The same as in the flight core. */
-const cases: Record<string, [number, number]> = { srb: [3.71, 40.23], hybrid_5kn: [0.14, 1.3], electric_hall_1350w: [0.1, 0.1], nstar: [0.3, 0.1] };
+const cases: Record<string, [number, number]> = { onyx: [3.9, 37.5], hybrid_5kn: [0.14, 1.3], electric_hall_1350w: [0.1, 0.1], halo: [0.3, 0.1] };
 /** Width and length of a motor's case. */
 export const caseOf = (id: string): [number, number] => { const e = engines.get(id); return [e?.diameter_m ?? cases[id]?.[0] ?? 1, e?.length_m ?? cases[id]?.[1] ?? 0]; };
 
@@ -40,14 +40,13 @@ export interface Preset {
   id: string; name: string; description: string; stages: Build['stages'];
   flight?: { site: string; aim: Goal['aim']; height_m: number; stop_speed_m_s?: number; azimuth_deg: number; limit_g: number | null };
 }
-const order = ['saturn_v', 'mercury_redstone', 'gemini_booster', 'space_shot', 'two_step', 'hybrid_hauler', 'first_flight'];
+const order = ['meridian', 'lantern', 'tandem', 'space_shot', 'two_step', 'hybrid_hauler', 'first_flight'];
 export const presets = Object.values(import.meta.glob<Preset>('@assets/builds/*.json', { eager: true, import: 'default' }))
   .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 
 const files = {
   ...import.meta.glob<string>(['@assets/models/parts/*.glb', '@assets/models/interior/*.glb', '@assets/models/recovery/*.glb',
-    '@assets/models/scenery/{hangar,launch_pad,ground_station,windsock,tree,shrub,rock}.glb'], { eager: true, query: '?url', import: 'default' }),
-  ...import.meta.glob<string>(['@assets/nasa/*.glb', '!**/{crawler,dsn_dish,external_tank,lunar_module}.glb'], { eager: true, query: '?url', import: 'default' }),
+    '@assets/models/scenery/{hangar,launch_pad,launch_tower,assembly_hall,ground_station,windsock,tree,shrub,rock}.glb'], { eager: true, query: '?url', import: 'default' }),
   ...import.meta.glob<string>('@assets/sky/*.{jpg,json}', { eager: true, query: '?url', import: 'default' }),
 };
 const urls = new Map(Object.entries(files).map(([k, v]) => [k.slice(k.lastIndexOf('assets/') + 7), v]));

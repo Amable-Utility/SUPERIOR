@@ -1,0 +1,232 @@
+{
+ "schema": "superior/vehicle@1",
+ "id": "solid_hyak1",
+ "display": "Hyak-1-class supersonic solid rocket",
+ "provenance": "published: UVic Rocketry Hyak-1, Team 117 technical report, 2018 Spaceport America Cup for length, diameter, fins, motor, payload and total mass. The split of the airframe into bays is estimated.",
+ "notes": "Main parachute cd is derived from the published 3.5 m/s descent.",
+ "model": "models/vehicles/solid_hyak1.glb",
+ "frame": "Origin at centre of the airframe base, +Y to the nose. Stations are from the nose tip.",
+ "length_m": 3.5179,
+ "diameter_m": 0.11684,
+ "reference_area_m2": 0.0107219,
+ "engine": "solid_n3800",
+ "aero_table": "hyak1",
+ "components": [
+  {
+   "id": "nose",
+   "name": "Nose cone with drogue",
+   "kind": "nose",
+   "node": "nose",
+   "material": "fiberglass_panel",
+   "station_front_m": 0.0,
+   "length_m": 0.5842,
+   "base_y_m": 2.9337,
+   "mass_kg": 1.9,
+   "cg_from_front_m": 0.38,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cone",
+    "radius_m": 0.05842,
+    "height_m": 0.5842
+   }
+  },
+  {
+   "id": "main_bay",
+   "name": "Main parachute bay",
+   "kind": "recovery",
+   "node": "main_bay",
+   "material": "carbon_sandwich",
+   "station_front_m": 0.5842,
+   "length_m": 0.75,
+   "base_y_m": 2.1837,
+   "mass_kg": 2.4,
+   "cg_from_front_m": 0.375,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.05842,
+    "height_m": 0.75
+   }
+  },
+  {
+   "id": "payload",
+   "name": "Payload bay",
+   "kind": "payload",
+   "node": "payload",
+   "material": "carbon_sandwich",
+   "station_front_m": 1.3342,
+   "length_m": 0.45,
+   "base_y_m": 1.7337,
+   "mass_kg": 5.0,
+   "cg_from_front_m": 0.225,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.05842,
+    "height_m": 0.45
+   }
+  },
+  {
+   "id": "avionics",
+   "name": "Avionics bay with radio window",
+   "kind": "avionics",
+   "node": "avionics",
+   "material": "fiberglass_panel",
+   "station_front_m": 1.7842,
+   "length_m": 0.49,
+   "base_y_m": 1.2437,
+   "mass_kg": 0.8,
+   "cg_from_front_m": 0.245,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.05842,
+    "height_m": 0.49
+   }
+  },
+  {
+   "id": "booster",
+   "name": "Lower fuselage and motor mount",
+   "kind": "fin_can",
+   "node": "booster",
+   "material": "carbon_sandwich",
+   "station_front_m": 2.2742,
+   "length_m": 1.1929,
+   "base_y_m": 0.0508,
+   "mass_kg": 1.7,
+   "cg_from_front_m": 0.59645,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.05842,
+    "height_m": 1.1929
+   }
+  },
+  {
+   "id": "boat_tail",
+   "name": "Boat tail",
+   "kind": "boattail",
+   "node": "boat_tail",
+   "material": "aluminum_6061_t6",
+   "station_front_m": 3.4671,
+   "length_m": 0.0508,
+   "base_y_m": -0.0,
+   "mass_kg": 0.1,
+   "cg_from_front_m": 0.0254,
+   "mass_source": "estimated",
+   "collider": {
+    "shape": "cylinder",
+    "radius_m": 0.05842,
+    "height_m": 0.0508
+   },
+   "aft_radius_m": 0.0515
+  }
+ ],
+ "fins": {
+  "count": 3,
+  "root_chord_m": 0.3302,
+  "tip_chord_m": 0.115824,
+  "span_m": 0.11176,
+  "sweep_length_m": 0.193574,
+  "thickness_m": 0.01016,
+  "trailing_edge_y_m": 0.0708,
+  "mass_kg": 0.488,
+  "material": "carbon_sandwich",
+  "provenance": "planform published: UVic Rocketry Hyak-1, Team 117 technical report, 2018 Spaceport America Cup, table 1 (mean thickness); mass and position estimated",
+  "leading_edge_from_nose_m": 3.1169,
+  "collider": {
+   "shape": "convex_hull",
+   "instances": 3,
+   "first_azimuth_deg": 45,
+   "note": "Fin 0 before azimuth; rotate copies about +Y.",
+   "points_m": [
+    [0.05842, 0.0708, -0.00508],
+    [0.05842, 0.401, -0.00508],
+    [0.17018, 0.20743, -0.00508],
+    [0.17018, 0.0916, -0.00508],
+    [0.05842, 0.0708, 0.00508],
+    [0.05842, 0.401, 0.00508],
+    [0.17018, 0.20743, 0.00508],
+    [0.17018, 0.0916, 0.00508]
+   ]
+  }
+ },
+ "propellant_loads": [
+  {
+   "id": "motor_grain",
+   "mass_kg": 8.449,
+   "cg_full_from_nose_m": 2.9084,
+   "length_full_m": 1.129,
+   "radius_m": 0.044000000000000004,
+   "drains": "radial"
+  }
+ ],
+ "recovery": [
+  {
+   "id": "drogue",
+   "model": "models/recovery/parachute_drogue.glb",
+   "diameter_m": 0.5,
+   "cd": 1.1,
+   "lines": 4,
+   "line_length_m": 0.6,
+   "deploy": {
+    "event": "apogee"
+   }
+  },
+  {
+   "id": "main",
+   "model": "models/recovery/parachute_main.glb",
+   "diameter_m": 3.65,
+   "cd": 2.2,
+   "lines": 12,
+   "line_length_m": 3.65,
+   "deploy": {
+    "event": "descent_below_agl",
+    "altitude_m": 457.2
+   }
+  }
+ ],
+ "derived": {
+  "method": "component sums; Barrowman subsonic centre of pressure",
+  "loaded": {
+   "mass_kg": 26.649,
+   "cg_from_nose_m": 2.2803,
+   "cg_y_m": 1.2376,
+   "inertia_transverse_kg_m2": 22.736,
+   "inertia_axial_kg_m2": 0.0682
+  },
+  "burnout": {
+   "mass_kg": 18.2,
+   "cg_from_nose_m": 1.9887,
+   "cg_y_m": 1.5292,
+   "inertia_transverse_kg_m2": 16.954,
+   "inertia_axial_kg_m2": 0.06
+  },
+  "normal_force_slope_per_rad": 8.308,
+  "cp_from_nose_m": 2.5316,
+  "static_margin_cal_loaded": 2.15,
+  "static_margin_cal_burnout": 4.65
+ },
+ "reference_flight": {
+  "source": "Team's ASTOS and OpenRocket simulations, not a measured flight",
+  "launch_altitude_m": 1400.6,
+  "launch_elevation_deg": 84,
+  "rail_m": 5.18,
+  "apogee_agl_m": 9256.0,
+  "max_mach": 1.88,
+  "max_speed_m_s": 618.0,
+  "time_to_apogee_s": 40.0,
+  "rail_exit_speed_m_s": 36.1,
+  "max_acceleration_m_s2": 211.0,
+  "liftoff_mass_kg": 26.649,
+  "cg_loaded_from_nose_m": 2.24,
+  "cg_burnout_from_nose_m": 1.945,
+  "cp_subsonic_from_nose_m": 2.51
+ },
+ "motor_case": {
+  "mass_kg": 5.812,
+  "cg_from_nose_m": 2.9084,
+  "length_m": 1.239,
+  "radius_m": 0.049
+ }
+}

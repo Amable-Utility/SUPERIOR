@@ -2,12 +2,13 @@
 import type { BodyPose, BodyView, FlightEvent, How, JointLoad, LaunchRequest, Look, Moment, Summary } from './contract.ts';
 import type { App } from './main.ts';
 import { h, num, short } from './ui.ts';
+import { sunLongitude } from './view/light.ts';
 import { blend, mix, scale, sub } from './view/math.ts';
 
 export function request(app: App): LaunchRequest {
   const { design: d, site, facts } = app.store, steers = facts.steers;
   return {
-    build: d.build, site: { latitude_deg: site.latitude_deg, longitude_deg: site.longitude_deg, altitude_m: site.altitude_m, wind: d.wind, surface: site.surface, gusts: d.gusts, gust_seed: d.gust_seed, weather: d.weather },
+    build: d.build, site: { latitude_deg: site.latitude_deg, longitude_deg: site.longitude_deg, altitude_m: site.altitude_m, wind: d.wind, surface: site.surface, gusts: d.gusts, gust_seed: d.gust_seed, weather: d.weather, sun_longitude_deg: sunLongitude(site.longitude_deg, app.view.time, site.scenery === 'cliffs') },
     path: steers ? d.path : null, limit_g: d.limit_g, rail_length_m: steers ? 1 : Math.max(site.rail_length_m, facts.layout.length_m * 0.9),
     elevation_deg: steers ? 90 : d.rail_elevation_deg, azimuth_deg: steers ? 0 : d.azimuth_deg,
   };
@@ -85,7 +86,7 @@ export function between(a: Look, b: Look, k: number): Moment {
     };
   });
   return { time_s: m(a.time_s, b.time_s), bodies, latitude_deg: m(t.latitude_deg, u.latitude_deg), longitude_deg: Math.abs(u.longitude_deg - t.longitude_deg) > 180 ? t.longitude_deg : m(t.longitude_deg, u.longitude_deg),
-    height_m: m(t.height_m, u.height_m), altitude_m: m(t.altitude_m, u.altitude_m), mach: t.mach, dynamic_pressure_pa: t.dynamic_pressure_pa };
+    height_m: m(t.height_m, u.height_m), altitude_m: m(t.altitude_m, u.altitude_m), mach: t.mach, dynamic_pressure_pa: t.dynamic_pressure_pa, moon_m: t.moon ? mix(t.moon.to_m, u.moon?.to_m ?? t.moon.to_m, k) : null };
 }
 
 export function headline(e: FlightEvent): string | null {
@@ -106,6 +107,7 @@ export function headline(e: FlightEvent): string | null {
     case 'apogee': return e.body ? null : 'Highest point';
     case 'parachute': return e.body ? null : e.index ? 'Main parachutes open' : 'First parachute open';
     case 'touchdown': return e.body ? 'A dropped part hit the ground' : 'Touchdown';
+    case 'moon_landing': return e.body ? 'A dropped part hit the Moon' : 'On the Moon';
     case 'broke': return e.body ? null : 'It is breaking apart';
     default: return null;
   }

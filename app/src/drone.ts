@@ -1,4 +1,5 @@
 // The drone's shape and how the player has loaded it.
+import { renamed } from './renamed.ts';
 import kestrel from '@assets/drone/kestrel.json';
 import type { FlyMode, LaunchRequest, Loading, Wind } from './contract.ts';
 import { sites } from './kit.ts';
@@ -15,9 +16,9 @@ export const machine = kestrel as unknown as {
 };
 
 export interface DroneSetup { loading: Loading; wind: Wind; site: string; mode: FlyMode }
-const names: Record<string, string> = { lc_39a: 'Florida coast', alkali_lake: 'Dry lake bed', spaceport_america: 'Desert' };
+const names: Record<string, string> = { florida_north: 'Florida coast', dry_lake: 'Dry lake bed', high_desert: 'Desert' };
 export const places = sites.filter(s => s.id in names).map(s => ({ ...s, name: names[s.id]! }));
-const fresh = (): DroneSetup => ({ loading: { battery: 'long', battery_at: [0, 0.013], cargo_kg: 0, cargo_at: [0, 0] }, wind: 'light', site: 'lc_39a', mode: 'steady' });
+const fresh = (): DroneSetup => ({ loading: { battery: 'long', battery_at: [0, 0.013], cargo_kg: 0, cargo_at: [0, 0] }, wind: 'light', site: 'florida_north', mode: 'steady' });
 
 const KEY = 'superior.drone.v1';
 const within = (v: unknown, [x, z]: [number, number], other: [number, number]): [number, number] => {
@@ -28,7 +29,7 @@ const within = (v: unknown, [x, z]: [number, number], other: [number, number]): 
 export function readSetup(text: string | null): DroneSetup {
   const out = fresh();
   try {
-    const s = JSON.parse(text ?? 'null') as Partial<DroneSetup> | null, l = s?.loading; if (!s) return out;
+    const s = JSON.parse(renamed(text ?? 'null')) as Partial<DroneSetup> | null, l = s?.loading; if (!s) return out;
     if (machine.batteries.some(b => b.id === l?.battery)) out.loading.battery = l!.battery;
     if (typeof l?.cargo_kg === 'number' && l.cargo_kg >= 0) out.loading.cargo_kg = Math.min(l.cargo_kg, machine.cargo.heaviest_kg);
     out.loading.battery_at = within(l?.battery_at, machine.reach_m.battery, out.loading.battery_at);

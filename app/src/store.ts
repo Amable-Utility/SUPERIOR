@@ -1,4 +1,5 @@
 // The player's design, its undo history, and what follows from it.
+import { renamed } from './renamed.ts';
 import type { Core } from './core.ts';
 import type { BuildStage, Design, Facts, Made, Path, Sketch } from './contract.ts';
 import { cleanAir, cleanWeather } from './tables.ts';
@@ -11,7 +12,7 @@ export function fromPreset(id: string): Design {
   const p = presets.find(x => x.id === id) ?? presets[0]!;
   const f = p.flight;
   return {
-    name: p.name, from: p.id, build: copy({ stages: p.stages }), site: f?.site ?? 'spaceport_america', wind: 'light', gusts: 'none', gust_seed: 1, weather: null,
+    name: p.name, from: p.id, build: copy({ stages: p.stages }), site: f?.site ?? 'high_desert', wind: 'light', gusts: 'none', gust_seed: 1, weather: null,
     goal: f ? (f.aim === 'orbit' ? { aim: 'orbit', height_m: f.height_m } : { aim: 'height', height_m: f.height_m, stop_speed_m_s: f.stop_speed_m_s ?? null })
       : { aim: 'height', height_m: 100_000 },
     azimuth_deg: f?.azimuth_deg ?? 90, limit_g: f?.limit_g ?? null, path: null, rail_elevation_deg: 86, densities: {}, own: [],
@@ -36,7 +37,7 @@ const isSketch = (o: Sketch) => !!o && /^own_[a-z0-9]{1,30}$/.test(o.id) && type
 /** Saved or pasted designs may be old or damaged. Null if this is not one. */
 export function readDesign(raw: unknown): Design | null {
   try {
-    const d = (typeof raw === 'string' ? JSON.parse(raw) : raw) as Partial<Design> & { stages?: Design['build']['stages'] };
+    const d = JSON.parse(renamed(typeof raw === 'string' ? raw : JSON.stringify(raw))) as Partial<Design> & { stages?: Design['build']['stages'] };
     const stages = d.build?.stages ?? d.stages;
     if (!Array.isArray(stages) || (!stages.length && !Array.isArray(d.own))) return null;
     const own = (Array.isArray(d.own) ? d.own : []).filter(isSketch).slice(0, 200), known = (id: string) => parts.has(id) && !id.startsWith('own_') || own.some(o => o.id === id);
@@ -49,7 +50,7 @@ export function readDesign(raw: unknown): Design | null {
       if (s.set_stage) s.set_stage = cleanSet(s.set_stage);
       s.surface = (s.surface ?? []).map(f => ({ part: f.part, on: f.on, offset_y_m: f.offset_y_m, ...cleanSet(f) }));
     }
-    const air = cleanAir(d.build?.air), base = fromPreset(typeof d.from === 'string' ? d.from : 'saturn_v');
+    const air = cleanAir(d.build?.air), base = fromPreset(typeof d.from === 'string' ? d.from : 'meridian');
     const out = { ...base, ...d, name: String(d.name ?? base.name).slice(0, 60), build: { stages, ...(sides.length && { sides }), ...(d.build?.loose === true && { loose: true }), ...(air && { air }) }, own } as Design & { stages?: unknown };
     delete out.stages;
     if (!sites.some(s => s.id === out.site)) out.site = base.site;

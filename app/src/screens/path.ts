@@ -5,7 +5,7 @@ import type { App } from '../main.ts';
 import { timePick } from './time.ts';
 import { sites } from '../kit.ts';
 import { choice, far, h, num, short, clock } from '../ui.ts';
-import { flyTest, type TestFlight } from '../flight.ts';
+import { flyTest, request, type TestFlight } from '../flight.ts';
 
 type P = [number, number];
 type Tool = 'move' | 'lasso' | 'draw';
@@ -39,7 +39,11 @@ export function pathScreen(app: App, root: HTMLElement) {
   /** Any lower and the air drags it down within hours, or at once. */
   const lowest = (km: number) => { if (km < 150) app.say('An orbit needs at least 150 km, to stay clear of the air.'); return Math.max(km, 150) * 1000; };
   const height = field('goal-height', 'Height', 'km', { min: 1, max: 2000, step: 5 }, x => void store.edit('the height', d => { d.goal = { aim: d.goal.aim, height_m: d.goal.aim === 'orbit' ? lowest(x) : x * 1000 }; }).then(guess));
-  const head = field('heading', 'Compass heading', '°', { min: 0, max: 360, step: 1 }, x => void store.edit('the heading', d => { d.azimuth_deg = x; }).then(guess));
+  const head = field('heading', 'Compass heading', '°', { min: 0, max: 360, step: 0.1 }, x => void store.edit('the heading', d => { d.azimuth_deg = x; }).then(guess));
+  const toMoon = h('button', { type: 'button', title: 'Turn the launch so that the orbit leads past the Moon', onclick: async () => {
+    const to = await app.core.moonHeading(request(app).site); if (to === null) return;
+    await store.edit('the heading', d => { d.azimuth_deg = Math.round(to * 10) / 10; if (d.goal.aim !== 'orbit') d.goal = { aim: 'orbit', height_m: 190_000 }; }); void guess(); app.say('Heading set for the Moon. In orbit, choose “Fly on”, then “To the Moon”.');
+  } }, 'To the Moon');
   const limit = field('crew-limit', 'Most the crew may feel', 'g', { min: 1.5, max: 20, step: 0.5 }, x => void store.edit('the g limit', d => { d.limit_g = x; }).then(guess));
   const noLimit = h('input', { type: 'checkbox', id: 'no-limit', onchange: () => void store.edit('the g limit', d => { d.limit_g = noLimit.checked ? null : 4; }).then(guess) });
   const rail = field('rail', 'Lean of the launch rail', '° (90 is straight up)', { min: 60, max: 90, step: 0.5 }, x => void store.edit('the launch rail', d => { d.rail_elevation_deg = x; }).then(fly));
@@ -52,7 +56,7 @@ export function pathScreen(app: App, root: HTMLElement) {
   const again = h('button', { type: 'button', class: 'wide', onclick: () => void guess() }, 'Estimate the path again');
   const steerOnly = h('div', { class: 'group' }, goal.el, height.el, limit.el, h('label', { class: 'check', for: 'no-limit' }, noLimit, 'No limit'), again);
   const result = h('div', { class: 'result', role: 'status' });
-  const settings = h('div', { class: 'plan' }, result, steerOnly, h('div', { class: 'group' }, rail.el, head.el,
+  const settings = h('div', { class: 'plan' }, result, steerOnly, h('div', { class: 'group' }, rail.el, h('div', { class: 'heading' }, head.el, toMoon),
     h('label', { class: 'field', for: 'site' }, h('span', {}, 'Launch from'), site), h('div', { class: 'field gusts' }, h('span', {}, 'Wind'), wind, realDay), h('div', { class: 'field gusts' }, h('span', {}, 'Gusts'), gusts, otherDay), h('label', { class: 'field', for: day.id }, h('span', {}, 'Time of day'), day)));
 
   // ---- the chart ----

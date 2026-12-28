@@ -208,7 +208,13 @@ export interface Telemetry {
   spin_hz: number;
   region: string;
   flow: string;
+  moon: NearMoon | null;
 }
+
+/** The Moon from the rocket. `to_m` goes to its middle, in the axes the pad had at lift-off. `orbit_m` is there once the Moon rules. */
+export interface NearMoon { to_m: V3; height_m: number; speed_m_s: number; orbit_m: [number, number] | null }
+/** A burn that leads to the Moon, times from now. */
+export interface Trip { wait_s: number; by_m_s: number; arrive_s: number; pass_m: number }
 
 export interface BodyView {
   /** First stage and one past the last, counted from the nose. */
@@ -261,6 +267,7 @@ export type FlightEvent = { time_s: number; body: number } & (
   | { type: 'apogee'; height_m: number }
   | { type: 'parachute'; index: number }
   | { type: 'touchdown'; speed_m_s: number }
+  | { type: 'moon_landing'; speed_m_s: number }
   | { type: 'broke'; joint: number }
 );
 
@@ -294,7 +301,7 @@ export interface Look {
 
 export interface LaunchRequest {
   build: Build;
-  site: Pick<Site, 'latitude_deg' | 'longitude_deg' | 'altitude_m'> & { wind: Wind; surface?: string; gusts?: Gusts; gust_seed?: number; weather?: Weather | null };
+  site: Pick<Site, 'latitude_deg' | 'longitude_deg' | 'altitude_m'> & { wind: Wind; surface?: string; gusts?: Gusts; gust_seed?: number; weather?: Weather | null; sun_longitude_deg?: number };
   /** Null flies without steering, straight off the rail. */
   path: Path | null;
   limit_g: number | null;
@@ -571,6 +578,8 @@ export interface Moment {
   altitude_m: number;
   mach: number;
   dynamic_pressure_pa: number;
+  /** From the rocket to the middle of the Moon, in the axes the pad had at lift-off. */
+  moon_m: V3 | null;
 }
 
 // ---- the drone ----

@@ -64,7 +64,7 @@ async function start(given: unknown) {
       if (rocket && view.flyer) view.backToPad(store.site);
       if (rocket && !first) {
         boot.hidden = false; boot.classList.remove('bad');
-        try { await openRocket(); } catch (e) { fail(e); return; }
+        try { await openFile(); } catch (e) { fail(e); return; }
         if (mode !== next) return;
       }
       title(); screens[next].enter();
@@ -100,7 +100,7 @@ async function start(given: unknown) {
       const o = ork, bad = (await core.ownParts(o.own)).flatMap((m, i) => 'part' in m ? [] : [`${o.own[i]!.name} cannot be made here: ${m.error}.`]);
       load({ ...emptyDesign(), name: o.name, build: o.build, own: o.own, rail_elevation_deg: o.elevation ?? 86, azimuth_deg: o.azimuth ?? 90, goal: { aim: 'height', height_m: o.height ?? 1000 } });
       lines.push(`${o.name} is on the base. Weights and balance points are those of the file.`, ...bad, ...o.said);
-      if (o.csv) try { const got = readFlight(`${o.name}, OpenRocket`.slice(0, 40), o.csv).flight; opened.push(got); lines.push(`The file holds a flight worked out by OpenRocket${o.height ? `, up to ${short(o.height)} m` : ''}. After your own flight you can lay it over yours: Graphs, Compare with.`); } catch { /* no flight in it */ }
+      if (o.csv) try { const got = readFlight(`${o.name}, from its file`.slice(0, 40), o.csv).flight; opened.push(got); lines.push(`The file holds a flight worked out by another program${o.height ? `, up to ${short(o.height)} m` : ''}. After your own flight you can lay it over yours: Graphs, Compare with.`); } catch { /* no flight in it */ }
     } else if (motors.length) {
       // A made-up curve gives way to the real one.
       let put = 0; const fits = (o: Sketch) => motors.find(m => o.engine?.motor && fitsName(m, o.engine.motor.name, o.engine.motor.diameter_m) && m.length_m <= o.outline_m.at(-1)![0]);
@@ -119,7 +119,7 @@ async function start(given: unknown) {
   } });
   const load = (d: ReturnType<typeof fromPreset>) => { menu.close(); void store.edit('opening another rocket', x => { Object.assign(x, withOwn(d, x.own)); }).then(() => { view.frame(); if (mode !== 'build') void app.go(mode); }); };
   menu.append(h('h2', {}, 'Open a rocket'), h('div', { class: 'presets' }, h('button', { type: 'button', onclick: () => load(emptyDesign()) }, h('b', {}, 'Empty base'), h('span', {}, 'Start with nothing and build your own, with ready parts or parts you make.')), presets.map(p => h('button', { type: 'button', onclick: () => load(fromPreset(p.id)) }, h('b', {}, p.name), h('span', {}, p.description)))),
-    h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => opener.click() }, 'Open a file'), opener, h('span', { class: 'hint' }, 'OpenRocket designs (.ork) and thrust curves of motors (.eng, .rse).')),
+    h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => opener.click() }, 'Open a file'), opener, h('span', { class: 'hint' }, 'Rocket designs (.ork) and thrust curves of motors (.eng, .rse).')),
     h('details', { class: 'guide' }, h('summary', {}, 'How to build your first rocket'), h('ol', {}, firstRocket.map(([a, b]) => h('li', {}, h('b', {}, a), ' ', b)))),
     h('h2', {}, 'Save or share a design'), h('p', { class: 'hint' }, 'Your design is kept in this browser. To keep it elsewhere or send it to someone, copy its text. To open one, paste its text here.'), code,
     h('div', { class: 'row' }, h('button', { type: 'button', onclick: async () => { code.value = JSON.stringify({ schema: 'superior/build@1', ...forSharing(store.design) }); code.select(); app.say(await toClipboard(code.value) ? 'Design copied.' : 'Copy the selected text to keep it.'); } }, 'Copy this design'),
@@ -128,8 +128,8 @@ async function start(given: unknown) {
     h('div', { class: 'row' }, h('label', { class: 'inline', for: 'obj-size' }, 'Size', objSize), (['STL', 'OBJ'] as const).map(kind => h('button', { type: 'button', onclick: async () => { if (!store.items.length) { app.say('Nothing on the base yet.'); return; } const text = await saveFile(fileName(store.design.name, kind.toLowerCase()), (kind === 'STL' ? stlFile : objText)(view.rocket.bodies(), Number(objSize.value), view.rocket.group)); menu.close(); app.say(text); } }, `Save the shape (${kind})`))),
     h('div', { class: 'row' }, h('button', { type: 'button', onclick: async () => {
       if (!store.items.length) { app.say('Nothing on the base yet.'); return; }
-      const w = await writeOrk(store.design, store.facts.layout, store.facts.weights), text = await saveFile(fileName(store.design.name, 'ork'), w.blob); menu.close(); report('For OpenRocket', [text, ...w.said]);
-    } }, 'Save for OpenRocket (.ork)'), h('button', { type: 'button', onclick: async () => {
+      const w = await writeOrk(store.design, store.facts.layout, store.facts.weights), text = await saveFile(fileName(store.design.name, 'ork'), w.blob); menu.close(); report('As an .ork file', [text, ...w.said]);
+    } }, 'Save as .ork'), h('button', { type: 'button', onclick: async () => {
       const list = store.facts.layout?.engines.flatMap(e => { const x = e.engine, own = store.design.own.find(o => o.id === x.id)?.engine?.motor, [wide, long] = caseOf(x.id); return own ? [own] : x.thrust_curve_s_N && x.propellant_mass_kg ? [{ name: x.display, maker: 'Superior', diameter_m: wide, length_m: long, propellant_kg: x.propellant_mass_kg, loaded_kg: x.loaded_mass_kg ?? x.propellant_mass_kg * 1.2, curve: x.thrust_curve_s_N }] : []; }) ?? [];
       if (!list.length) { app.say('This rocket has no solid motor.'); return; } const text = await saveFile(fileName(`${store.design.name} motors`, 'eng'), writeEng(list)); menu.close(); app.say(text);
     } }, 'Save its motors (.eng)')));
@@ -162,7 +162,7 @@ async function start(given: unknown) {
     title(); const p = show(); first ??= p;
   });
   /** The rocket and its pad are only loaded when someone goes there. */
-  async function openRocket() {
+  async function openFile() {
     step('Laying out the rocket', 0.25);
     await store.refresh(); follow(); await first; view.frame(true); boot.hidden = true;
   }

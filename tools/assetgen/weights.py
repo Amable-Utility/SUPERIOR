@@ -30,14 +30,14 @@ NICKEL_ALLOY = 8190.0
 COPPER = 8960.0
 NIOBIUM = 8850.0
 GRAPHITE = 1800.0
-CARBON_NOMEX_PANEL = 321.78
+CARBON_SANDWICH = 321.78
 FIBERGLASS = 1850.0
 CARBON_PHENOLIC = 1450.0
 HEAT_SHIELD_ABLATOR = 510.0
 CORK = 480.0
 FOAM = 38.0
 NYLON = 1140.0
-KEVLAR = 1440.0
+ARAMID = 1440.0
 GLASS = 2500.0
 RUBBER = 1100.0
 CARBON_FIBRE = 1600.0          # woven laminate. Estimated: they run from about 1500 to 1780
@@ -68,9 +68,9 @@ DENSITY = {
     "aluminum_2014": ALUMINUM_2014, "aluminum_2219": ALUMINUM_2219, "aluminum_5052": ALUMINUM_5052,
     "aluminum_6061_t6": ALUMINUM_6061, "aluminum_7075": ALUMINUM_7075, "aluminum_lithium": ALUMINUM_LITHIUM,
     "magnesium": MAGNESIUM, "titanium": TITANIUM, "beryllium": BERYLLIUM, "nickel_alloy": NICKEL_ALLOY,
-    "copper": COPPER, "niobium": NIOBIUM, "graphite": GRAPHITE, "carbon_nomex_panel": CARBON_NOMEX_PANEL,
+    "copper": COPPER, "niobium": NIOBIUM, "graphite": GRAPHITE, "carbon_sandwich": CARBON_SANDWICH,
     "fiberglass_panel": FIBERGLASS, "carbon_phenolic": CARBON_PHENOLIC, "ablator": HEAT_SHIELD_ABLATOR,
-    "cork": CORK, "foam": FOAM, "ripstop_nylon": NYLON, "kevlar_cord": KEVLAR, "glass": GLASS,
+    "cork": CORK, "foam": FOAM, "ripstop_nylon": NYLON, "aramid_cord": ARAMID, "glass": GLASS,
     "rubber": RUBBER, "carbon_fibre": CARBON_FIBRE, "balsa": BALSA, "basswood": BASSWOOD,
     "birch": BIRCH, "cardboard": CARDBOARD, "abs_plastic": ABS_PLASTIC, "wiring": WIRING, "electronics": ELECTRONICS, "people": PEOPLE,
     "liquid_oxygen": LIQUID_OXYGEN, "liquid_hydrogen": LIQUID_HYDROGEN, "kerosene": KEROSENE,
@@ -89,7 +89,7 @@ STRENGTH = {"aluminum_2014": 483e6, "aluminum_2219": 455e6, "aluminum_5052": 262
 # Used only for joints and crumpling, never for sizing walls. The first five are estimates or typical values:
 # woven carbon laminates are sold from about 200 to 600 MPa; the panel counts only its two carbon faces, which
 # are 18% of its thickness by weight; the blade is nylon with some glass in it.
-STRENGTH_OF_JOINED = {"carbon_fibre": 400e6, "carbon_nomex_panel": 70e6, "fiberglass_panel": 260e6,
+STRENGTH_OF_JOINED = {"carbon_fibre": 400e6, "carbon_sandwich": 70e6, "fiberglass_panel": 260e6,
                       "nylon_blade": 120e6, "rubber": 15e6, "beryllium": 370e6,
                       # Woods along the grain, when bent: Wood Handbook, tables 5-3a and 5-5a. The next two are
                       # estimates.

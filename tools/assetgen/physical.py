@@ -1,13 +1,10 @@
 """Materials, propulsion presets, drag tables and vehicle physics helpers."""
 import math
 
-import realparts
+import bigparts
 import weights
 
-PSAS31 = "PSAS lv3.1-airframe, LV3.1 Sim for Launch 14 2026.ork"
-PSAS4 = "PSAS liquid-engine-analysis, LV4_canonical"
-HYAK = "UVic Rocketry Hyak-1, Team 117 technical report, 2018 Spaceport America Cup"
-MATT = "EPFL Matterhorn, Team 35 technical report, 2018 Spaceport America Cup"
+OWN = "SUPERIOR preset"
 
 
 def _m(color, metallic, roughness, physical=None, **render):
@@ -24,12 +21,12 @@ HB = "estimated: typical handbook values"
 MATERIALS = {
     "aluminum_6061_t6": _m([0.62, 0.64, 0.66], 0.95, 0.38,
                            (2700, 68.9e9, 276e6, 896, 167, 423, HB)),
-    "carbon_nomex_panel": _m([0.022, 0.024, 0.028], 0.1, 0.42,
+    "carbon_sandwich": _m([0.022, 0.024, 0.028], 0.1, 0.42,
                              (321.78, 45e9, 300e6, 1050, 1.0, 393,
-                              f"density published: {PSAS31}; others estimated")),
+                              "handbook density; others estimated")),
     "fiberglass_panel": _m([0.78, 0.77, 0.70], 0.0, 0.5,
                            (1850, 22e9, 207e6, 1000, 0.3, 393,
-                            f"density published: {PSAS31}; others estimated")),
+                            "handbook density; others estimated")),
     "painted_white": _m([0.84, 0.85, 0.86], 0.0, 0.35),
     "painted_orange": _m([0.86, 0.17, 0.02], 0.0, 0.4),
     "stainless_304": _m([0.50, 0.49, 0.47], 1.0, 0.3,
@@ -41,6 +38,12 @@ MATERIALS = {
     "ripstop_nylon": _m([0.86, 0.17, 0.02], 0.0, 0.85,
                         (1140, 2.5e9, 70e6, 1700, 0.25, 420, HB), double_sided=True),
     "tank_white": _m([0.80, 0.81, 0.80], 0.0, 0.42),
+    "tank_slate": _m([0.040, 0.066, 0.098], 0.0, 0.45),
+    "stringer_slate": _m([0.040, 0.066, 0.098], 0.0, 0.5),
+    "foam_pale": _m([0.60, 0.53, 0.41], 0.0, 0.92),
+    "radiator": _m([0.70, 0.73, 0.76], 0.55, 0.25),
+    "launcher_steel": _m([0.105, 0.125, 0.15], 0.35, 0.55),
+    "launcher_grey": _m([0.33, 0.34, 0.34], 0.1, 0.8),
     "tank_black": _m([0.018, 0.018, 0.02], 0.0, 0.45),
     "tank_red": _m([0.42, 0.018, 0.012], 0.0, 0.45),
     "stringer_white": _m([0.78, 0.79, 0.78], 0.0, 0.48),
@@ -70,7 +73,7 @@ MATERIALS = {
     "solar_cells": _m([0.012, 0.02, 0.09], 0.4, 0.22),
     "ion_grid": _m([0.10, 0.28, 0.75], 0.0, 0.5, emissive=[0.05, 0.2, 0.6]),
     "ripstop_white": _m([0.85, 0.85, 0.83], 0.0, 0.85, double_sided=True),
-    "kevlar_cord": _m([0.62, 0.50, 0.20], 0.0, 0.9, (1440, 112e9, 3000e6, 1420, 0.04, 443, HB)),
+    "aramid_cord": _m([0.62, 0.50, 0.20], 0.0, 0.9, (1440, 112e9, 3000e6, 1420, 0.04, 443, HB)),
     "camera_glass": _m([0.01, 0.02, 0.04], 0.0, 0.05),
     "solar_blue": _m([0.01, 0.03, 0.14], 0.3, 0.25),
     "ion_glow": _m([0.1, 0.3, 0.8], 0.0, 0.5, emissive=[0.03, 0.16, 0.5]),
@@ -131,25 +134,20 @@ def solid_motor(eid, display, provenance, curve, loaded, propellant, length, dia
 def engines():
     solids = [
         solid_motor("solid_n2501", "Solid N-class, 15 kN s",
-                    f"published: Cesaroni 15227N2501-P thrust history resampled from {PSAS31}",
+                    OWN,
                     N2501_RAW, 13.303, 8.699, 1.010, 0.098),
         solid_motor("solid_n3800", "Solid N-class, 18 kN s",
-                    f"published: Cesaroni 17631N3800-P; curve read from {HYAK}, figure 21; "
-                    "masses and length from a search summary of thrustcurve.org",
+                    OWN,
                     N3800_RAW, 14.261, 8.449, 1.239, 0.098),
         solid_motor("solid_m1850", "Solid M-class, 7.7 kN s",
-                    f"masses published: {MATT}; impulse and length (AeroTech M1850W) from a search "
-                    "summary of thrustcurve.org; curve shape estimated from the report's peak "
-                    "acceleration", M1850_RAW, 6.719, 3.962, 0.923, 0.075)]
+                    OWN, M1850_RAW, 6.719, 3.962, 0.923, 0.075)]
     liquid = {
         "id": "liquid_lfe_14kn", "type": "liquid", "display": "Liquid 14 kN pump-fed",
-        "propellant": "lox_alcohol", "provenance": f"published: {PSAS4}, psas_rocket_traj.txt",
-        # Burnt mass over burn time. PSAS's 6.8475 kg/s leaves out film coolant, which gives no
-        # thrust, so the exhaust speed (1978.9 m/s in their file) is averaged over both flows.
+        "propellant": "lox_alcohol", "provenance": OWN,
+        # Burnt mass over burn time; the exhaust speed is averaged over fuel and film cooling.
         "mass_flow_kg_s": 6.9988, "exhaust_velocity_m_s": 1936.13,
         "exit_pressure_pa": 106525.5, "exit_area_m2": 0.02987701,
         "throat_area_m2": 0.01515472, "chamber_pressure_pa": 783649.2,
-        # PSAS prints 16.56 kN as "vacuum", but their code reads it at burnout, still in thin air.
         "thrust_vacuum_N": 16733.3,
         "thrust_model": "F = efficiency * (mdot * ve + pe * Ae) - pa * Ae",
         "propellant_mass_kg": 242.096, "residual_fraction": 0.01925, "gimbal_deg": 0.0,
@@ -169,13 +167,13 @@ def engines():
         "throttle": [0.5, 1.0], "restarts": 1, "startup_time_s": 0.6}
     electric = {
         "id": "electric_hall_1350w", "type": "electric", "display": "Hall thruster 1.35 kW",
-        "propellant": "xenon", "provenance": "published: SPT-100 nominal operating point",
+        "propellant": "xenon", "provenance": OWN,
         "thrust_vacuum_N": 0.083, "isp_s": 1600, "input_power_w": 1350,
         "mass_flow_kg_s": round(0.083 / 1600 / 9.80665, 9),
         "thrust_model": "constant thrust; needs power and ambient pressure below 0.01 Pa",
         "propellant_mass_kg": 5.0, "gimbal_deg": 0.0, "throttle": [0.6, 1.0], "restarts": 5000}
     return {"schema": "superior/engines@1", "notice": VIRTUAL,
-            "engines": [liquid, *solids, hybrid, electric, *realparts.engines()]}
+            "engines": [liquid, *solids, hybrid, electric, *bigparts.engines()]}
 
 
 def propellants():
@@ -193,21 +191,10 @@ def propellants():
                 p("xenon", "Xenon", "electric", "Tiny thrust, very high Isp. Space only.")]}
 
 
-LV31_CD = [(0.0, 0.472), (0.1, 0.472), (0.2, 0.476), (0.3, 0.482), (0.4, 0.488), (0.5, 0.497),
-           (0.6, 0.510), (0.7, 0.525), (0.8, 0.541), (0.87, 0.557), (0.93, 0.568),
-           (1.0, 0.574), (1.05, 0.566), (1.1, 0.552), (1.13, 0.546)]
-# Hyak-1 figure 25 at zero angle of attack, read by eye, good to about 0.01.
-HYAK_CD = [(0.0, 0.48), (0.05, 0.475), (0.1, 0.455), (0.2, 0.43), (0.3, 0.41), (0.4, 0.40),
+# A plain finned rocket: used only for the quick estimate stored with the small builds.
+REFERENCE_CD = [(0.0, 0.48), (0.05, 0.475), (0.1, 0.455), (0.2, 0.43), (0.3, 0.41), (0.4, 0.40),
            (0.55, 0.393), (0.7, 0.398), (0.91, 0.405), (1.05, 0.583), (1.15, 0.56), (1.3, 0.525),
            (1.5, 0.48), (1.75, 0.44), (2.0, 0.41), (2.22, 0.394), (2.5, 0.355), (3.0, 0.30)]
-# Above its data, LV3.1 follows Hyak-1's decline, scaled to join at Mach 1.13.
-LV31_EXTRA = [(m, round(c * 0.546 / 0.5646, 3)) for m, c in HYAK_CD if m > 1.13]
-# Printed by make_lv4_drag.py. PSAS's aero_database_demo.csv is 30-45% lower and is not what they flew.
-LV4_CD = [(0.0, 0.599), (0.05, 0.599), (0.1, 0.557), (0.2, 0.524), (0.35, 0.510), (0.6, 0.524),
-          (0.75, 0.550), (0.85, 0.578), (0.9, 0.599), (0.95, 0.607), (1.0, 0.616), (1.05, 0.608),
-          (1.1, 0.600), (1.2, 0.582), (1.3, 0.566), (1.45, 0.545), (1.7, 0.514), (1.95, 0.488),
-          (2.2, 0.466), (2.45, 0.446), (2.7, 0.429), (2.95, 0.414), (3.2, 0.402), (3.45, 0.391),
-          (3.7, 0.382), (3.95, 0.373), (4.2, 0.365), (4.45, 0.358), (4.7, 0.351)]
 
 
 def aero():
@@ -217,14 +204,7 @@ def aero():
                 "outside_range": "hold the end value"}
     return {"schema": "superior/aero@1",
             "reference": "cd is axial at zero angle of attack on the maximum body cross-section",
-            "tables": [
-                t("lv31", LV31_CD + LV31_EXTRA,
-                  f"published to Mach 1.13: {PSAS31}; above that, estimated by scaling the hyak1 table",
-                  [0.02, 1.13]),
-                t("hyak1", HYAK_CD, f"published: {HYAK}, figure 25 (RASAero II), read by eye",
-                  [0.02, 3.0]),
-                t("lv4", LV4_CD, "published: computed with PSAS liquid-engine-analysis, "
-                  "Aerodynamics_Model.ipynb, at the altitudes where LV4 passes each Mach number", [0.05, 4.7])],
+            "tables": [t("reference", REFERENCE_CD, "estimated: small finned rocket", [0.0, 3.0])],
             "parachute_drag": "F = 0.5 rho v^2 cd area, area = pi d^2 / 4 on nominal diameter"}
 
 

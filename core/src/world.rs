@@ -14,6 +14,7 @@ use crate::earth::Compass;
 use crate::environment::{Environment, Surroundings};
 use crate::guidance::{Guide, Sight, swivel};
 use crate::math::{Quat, Vec3, vec3};
+use crate::moon::NearMoon;
 use crate::path::Path;
 use crate::propulsion::{Class, Kind};
 use crate::rocket::{Deploy, MassProperties, Parachute, Rocket};
@@ -144,6 +145,10 @@ pub enum EventKind {
     BoostEnd,
     /// Out of orbit and into the air.
     Entry,
+    /// It touched the Moon, this fast.
+    MoonLanding {
+        speed_m_s: f64,
+    },
     /// The air is fast enough to make fins of this stage shake themselves apart.
     Flutter {
         stage: usize,
@@ -927,8 +932,30 @@ impl World {
         }
     }
 
+    /// The Moon is taken as a smooth ball, and what touches it stays there.
+    fn on_moon(&mut self, i: usize) -> bool {
+        let b = &self.bodies[i];
+        let Some(moon) = self.environment.moon.as_ref().filter(|_| b.phase == Phase::Flying) else {
+            return false;
+        };
+        let time = self.time() + DT;
+        let m = moon.seen(b.state.position, b.state.velocity, time);
+        if m.height_m > self.ship(b).length {
+            return false;
+        }
+        let still = self.environment.planet_attitude(time).conj();
+        let rest = (still.rotate(self.tail(b)), still * b.state.attitude);
+        let b = &mut self.bodies[i];
+        (b.rest, b.phase, b.ignition) = (rest, Phase::Down, Ignition::Spent);
+        self.emit(i, EventKind::MoonLanding { speed_m_s: m.speed_m_s });
+        true
+    }
+
     /// Notice events and records at the end of a step.
     fn watch(&mut self, i: usize) {
+        if self.on_moon(i) {
+            return;
+        }
         let b = self.bodies[i].clone();
         let here = self.environment.at(b.state.position);
         let over_ground = b.state.velocity - here.ground_velocity;
@@ -1254,6 +1281,12 @@ impl World {
             spin_hz: b.state.spin.y / core::f64::consts::TAU,
             region: b.region,
             flow: here.air.flow_regime(2.0 * rocket.radius),
+            moon: self.environment.moon.as_ref().map(|m| {
+                let seen = m.seen(b.state.position, b.state.velocity, self.time());
+                let c = &self.pad_compass;
+                let to = seen.to_m;
+                NearMoon { to_m: vec3(to.dot(c.east), to.dot(c.up), -to.dot(c.north)), ..seen }
+            }),
         }
     }
 }
@@ -1362,4 +1395,5 @@ pub struct Telemetry {
     pub spin_hz: f64,
     pub region: Region,
     pub flow: FlowRegime,
+    pub moon: Option<NearMoon>,
 }

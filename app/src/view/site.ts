@@ -13,7 +13,7 @@ import type { Sky } from './sky.ts';
 import { GroundShade, STILL, still } from './shade.ts';
 import { Coat, blowing, dress } from './surface.ts';
 
-/** NASA's mobile launcher: its deck is this high, and the hole for the flames is this far west of its middle. */
+/** Our launch tower: its deck is this high, and the hole for the flames is this far west of its middle. */
 const DECK_M = 14.6, HOLE_M = 10.3;
 
 const paint = (color: number, metalness = 0, roughness = 0.85) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
@@ -51,27 +51,6 @@ function tower(height: number, half: number, reach: number, low: number): THREE.
   const g = new THREE.Group();
   g.add(mesh(bars, red), mesh(floors, grey));
   return g;
-}
-
-/** Cut the walkway to the capsule loose from the launcher's model, so that it can swing out of the way. */
-function freeArm(g: THREE.Group): THREE.Group {
-  const arm = new THREE.Group(), pivot = new THREE.Vector3(16.5, 0, 8), v = new THREE.Vector3();
-  arm.position.copy(pivot); g.updateMatrixWorld(true);
-  const inverse = g.matrixWorld.clone().invert();
-  for (const m of g.children.flatMap(c => c.type === 'Group' ? c.children : []) as THREE.Mesh[]) {
-    if (!m.isMesh || !m.geometry.index) continue;
-    const at = inverse.clone().multiply(m.matrixWorld), p = m.geometry.attributes.position!, ix = m.geometry.index.array, stay: number[] = [], go: number[] = [];
-    for (let i = 0; i < ix.length; i += 3) {
-      let x = 1e9, low = 1e9, high = -1e9;
-      for (let k = 0; k < 3; k++) { v.fromBufferAttribute(p, ix[i + k]!).applyMatrix4(at); x = Math.min(x, v.x); low = Math.min(low, v.y); high = Math.max(high, v.y); }
-      (x < 14.9 && x > -8 && low > 85 && high < 102 ? go : stay).push(ix[i]!, ix[i + 1]!, ix[i + 2]!);
-    }
-    if (!go.length) continue;
-    const part = m.geometry.clone(), rest = m.geometry.clone(); part.setIndex(go); rest.setIndex(stay); m.geometry = rest;
-    const a = new THREE.Mesh(part.applyMatrix4(at).translate(-pivot.x, 0, -pivot.z), m.material); a.castShadow = a.receiveShadow = true; arm.add(a);
-  }
-  g.add(arm);
-  return arm;
 }
 
 /** The cloth disc a drone starts from, 1.5 m across. */
@@ -142,13 +121,13 @@ class Coast {
   }
 }
 
-/** On the cliff coast the steel is painted oxide red, so that its struts show against sky and sea. Its picture is dark, so the paint counts for more than white. */
+/** On the cliff coast the steel is painted oxide red, so that its struts show against sky and sea. */
 function reddened(o: THREE.Object3D) {
   const made = new Map<THREE.Material, THREE.Material>();
   o.traverse(x => {
-    const mesh = x as THREE.Mesh, m = mesh.material as THREE.MeshStandardMaterial; if (!mesh.isMesh || m?.name !== 'mobilelauncher_mat') return;
+    const mesh = x as THREE.Mesh, m = mesh.material as THREE.MeshStandardMaterial; if (!mesh.isMesh || m?.name !== 'launcher_steel') return;
     let red = made.get(m);
-    if (!red) { const n = m.clone(); n.color.setRGB(5.5, 1.25, 0.7); n.metalness = 0.15; n.metalnessMap = null; dress(n, { look: [Coat.steel, 2.6, 0.5] }); made.set(m, red = n); }
+    if (!red) { const n = m.clone(); n.color.set(0x8f2c1a); made.set(m, red = n); }
     mesh.material = red;
   });
 }
@@ -200,11 +179,11 @@ export class Place {
     let low: number;
     if (big && cliffs) {
       low = -DECK_M - MOUNDS.big.high;
-      jobs.push(put('nasa/mobile_launcher.glb', HOLE_M, -DECK_M, 0).then(m => { reddened(m); const a = freeArm(g); if (mine === this.turnNo) this.arm = a; }));
+      jobs.push(put('models/scenery/launch_tower.glb', HOLE_M, -DECK_M, 0).then(m => { reddened(m); if (mine === this.turnNo) this.arm = m.getObjectByName('arm') as THREE.Group ?? null; }));
       g.add(...mound(size, low));
     } else if (big) {
       low = -DECK_M - 2;
-      jobs.push(put('nasa/mobile_launcher.glb', HOLE_M, -DECK_M, 0).then(() => { const a = freeArm(g); if (mine === this.turnNo) this.arm = a; }));
+      jobs.push(put('models/scenery/launch_tower.glb', HOLE_M, -DECK_M, 0).then(m => { if (mine === this.turnNo) this.arm = m.getObjectByName('arm') as THREE.Group ?? null; }));
       // The concrete hill of the pad, with a trench for the flames running north to south.
       const h = 2, side = (s: number) => box(62, h, 130, HOLE_M + s * 42 - 10.3, low + h / 2, 0);
       g.add(mesh([side(-1), side(1), box(190, 0.3, 190, 0, low + 0.16, 0)], concrete), mesh([box(22, 0.1, 130, 0, low + 0.4, 0)], dark), footprint(190, 190, low));
@@ -233,7 +212,7 @@ export class Place {
       this.coast ??= new Coast(this.sky!, this.puff);
       const c = this.coast.around(size, layout.length_m); c.group.position.y = low; g.add(c.group); taken = c.taken; near = c.near; this.raised = MOUNDS[size];
       this.vapour = vapour(this.puff, wide); g.add(this.vapour);
-    } else if (site.surface === 'coast') jobs.push(put('nasa/vab.glb', -5000, low, 180, Math.PI / 2));
+    } else if (site.surface === 'coast') jobs.push(put('models/scenery/assembly_hall.glb', -5000, low, 180, Math.PI / 2));
     else if (site.surface !== 'concrete') jobs.push(put('models/scenery/hangar.glb', -70, low, -50, 0.9).then(still), put('models/scenery/ground_station.glb', 46, low, -42, 0.4).then(still));
     const grove = cliffs ? new Grove(site, low, big ? 90 : mid ? 45 : 22, 420, 0.25, true, (x, z) => !taken!(x, z) && x < coastAt(z) - 14 && !(z < 0 && x < 0 && x > z && Math.hypot(x, z) < 500), near, (x, z) => taken!(x, z) || x > coastAt(z) - 1 ? null : landAt(x, z)) : new Grove(site, low, big ? 150 : 45, 900, 1, false);
     g.add(grove.group);

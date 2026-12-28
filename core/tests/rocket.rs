@@ -1,5 +1,7 @@
 //! The rocket side: assembler and flight, against the asset files and the published sources.
 
+mod real;
+
 use serde_json::Value;
 use superior_core::environment::Environment;
 use superior_core::rocket::{Build, Catalog};
@@ -18,14 +20,15 @@ fn json(text: &str) -> Value {
 }
 
 const BUILDS: [&str; 4] = ["first_flight", "hybrid_hauler", "two_step", "space_shot"];
-const FULL_SIZE: [&str; 3] = ["mercury_redstone", "saturn_v", "gemini_booster"];
+const FULL_SIZE: [&str; 6] =
+    ["mercury_redstone", "saturn_v", "gemini_booster", "lantern", "meridian", "tandem"];
 const VEHICLES: [&str; 4] = ["sounding_lv31", "solid_hyak1", "solid_matterhorn", "liquid_lv4"];
 
 #[test]
 fn builds_match_the_reference_assembler() {
-    let catalog = Catalog::bundled();
+    let catalog = real::catalog();
     for id in BUILDS.into_iter().chain(FULL_SIZE) {
-        let text = read(&format!("builds/{id}.json"));
+        let text = real::build(id);
         let want = json(&text)["expected"].clone();
         let rocket = catalog.assemble(&Build::from_json(&text).unwrap()).unwrap();
         let got = serde_json::to_value(rocket.report()).unwrap();
@@ -56,9 +59,9 @@ fn builds_match_the_reference_assembler() {
 /// The volumes are added up once, and every weight the flight uses comes from that sum.
 #[test]
 fn volumes_give_the_weight_that_flies() {
-    let catalog = Catalog::bundled();
+    let catalog = real::catalog();
     for id in BUILDS.into_iter().chain(FULL_SIZE) {
-        let build = Build::from_json(&read(&format!("builds/{id}.json"))).unwrap();
+        let build = Build::from_json(&real::build(id)).unwrap();
         let rocket = catalog.assemble(&build).unwrap();
         let v = rocket.volume.clone().unwrap();
         let flown = rocket.mass(0..rocket.stages.len(), &rocket.full_tanks()).mass;
@@ -70,9 +73,9 @@ fn volumes_give_the_weight_that_flies() {
 
 #[test]
 fn vehicles_match_their_files() {
-    let catalog = Catalog::bundled();
+    let catalog = real::catalog();
     for id in VEHICLES {
-        let text = read(&format!("vehicles/{id}.json"));
+        let text = real::data(&format!("vehicles/{id}.json"));
         let d = json(&text)["derived"].clone();
         let r = catalog.vehicle(&text).unwrap();
         for (state, left) in [("loaded", r.full_tanks()), ("burnout", vec![0.0])] {
@@ -104,9 +107,9 @@ fn to_ground(mut w: World) -> (Summary, Vec<EventKind>, World) {
 /// Straight up in still air, the full simulation must agree with the simple point-mass estimate.
 #[test]
 fn vertical_flights_match_the_point_mass_estimate() {
-    let catalog = Catalog::bundled();
+    let catalog = real::catalog();
     for id in BUILDS {
-        let text = read(&format!("builds/{id}.json"));
+        let text = real::build(id);
         let want = json(&text)["expected"]["vertical_flight"].clone();
         let mut rocket = catalog.assemble(&Build::from_json(&text).unwrap()).unwrap();
         // The estimate was made with this table. The flight itself is what is checked here, not the drag.
@@ -126,10 +129,10 @@ fn vertical_flights_match_the_point_mass_estimate() {
 // Nothing in the simulation is adjusted to pass these. Where a limit is wide, TRACKING.md says why.
 
 fn reference(id: &str, elevation: f64, wind: &str) -> (Value, Summary) {
-    let text = read(&format!("vehicles/{id}.json"));
+    let text = real::data(&format!("vehicles/{id}.json"));
     let r = json(&text)["reference_flight"].clone();
     let ground = r["air_altitude_m"].as_f64().or(r["launch_altitude_m"].as_f64()).unwrap();
-    let rocket = Catalog::bundled().vehicle(&text).unwrap();
+    let rocket = real::catalog().vehicle(&text).unwrap();
     let env = Environment::earth(wind, ground).unwrap();
     let (s, _, _) = to_ground(World::new(rocket, env, pad(r["rail_m"].as_f64().unwrap(), elevation)));
     (r, s)
@@ -164,8 +167,8 @@ fn hyak1_and_lv4_are_no_further_off_than_recorded() {
 // ---- behaviour ----
 
 fn world(id: &str, wind: &str, elevation: f64) -> World {
-    let build = Build::from_json(&read(&format!("builds/{id}.json"))).unwrap();
-    let rocket = Catalog::bundled().assemble(&build).unwrap();
+    let build = Build::from_json(&real::build(id)).unwrap();
+    let rocket = real::catalog().assemble(&build).unwrap();
     World::new(rocket, Environment::earth(wind, 0.0).unwrap(), pad(9.8, elevation))
 }
 
@@ -244,7 +247,7 @@ fn staging_neither_makes_nor_loses_motion() {
 
 #[test]
 fn bad_builds_are_explained() {
-    let c = Catalog::bundled();
+    let c = real::catalog();
     let check = |t: &str| c.check(&Build::from_json(t).unwrap());
     assert_eq!(check(r#"{"stages":[{"stack":["warp_core"]}]}"#), ["unknown part: warp_core"]);
     let no_engine = check(r#"{"stages":[{"stack":["nose_von_karman","body_long"]}]}"#);
@@ -256,8 +259,8 @@ fn bad_builds_are_explained() {
 
 #[test]
 fn a_weight_set_by_hand_replaces_volume_times_density() {
-    let mut catalog = Catalog::bundled();
-    let mut build = json(&read("builds/saturn_v.json"));
+    let mut catalog = real::catalog();
+    let mut build = json(&real::build("saturn_v"));
     let made = |c: &Catalog, b: &Value| c.assemble(&serde_json::from_value(b.clone()).unwrap());
     let before = made(&catalog, &build).unwrap().volume.unwrap();
     // The second part of the lowest stage, and its fins.

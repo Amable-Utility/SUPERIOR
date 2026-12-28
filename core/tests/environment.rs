@@ -147,13 +147,13 @@ fn fingerprint_is_stable() {
 #[test]
 fn lv4_climbs_through_every_layer() {
     const DT: f64 = 0.01;
-    let vehicle = asset("vehicles/liquid_lv4.json");
+    let vehicle = asset("../core/tests/data/vehicles/liquid_lv4.json");
     let engines = asset("propulsion/engines.json");
     let engine = |k: &str| {
         let all = engines["engines"].as_array().unwrap();
         all.iter().find(|e| e["id"] == vehicle["engine"]).unwrap()[k].as_f64().unwrap()
     };
-    let drag = asset("aero/drag.json");
+    let drag = asset("../core/tests/data/drag.json");
     let table = drag["tables"].as_array().unwrap().iter().find(|t| t["id"] == vehicle["aero_table"]).unwrap();
     let cd: Vec<(f64, f64)> = table["cd_vs_mach"]
         .as_array()

@@ -24,7 +24,7 @@ fn tube(mass: f64, station: f64, transverse: f64, axial: f64) -> Lump {
 
 fn calisto(fin_thickness_m: f64) -> Rocket {
     let file = |name: &str| {
-        let path = format!("{}/../assets/benchmarks/calisto/{name}", env!("CARGO_MANIFEST_DIR"));
+        let path = format!("{}/tests/data/calisto/{name}", env!("CARGO_MANIFEST_DIR"));
         std::fs::read_to_string(path).unwrap()
     };
     let drag: Vec<(f64, f64)> = file("drag.csv")

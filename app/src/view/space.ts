@@ -11,7 +11,7 @@ const GALAXY = [-0.054876, -0.873437, -0.483835, 0.494109, -0.444830, 0.746982, 
 
 /**
  * Satellites: height, tilt, planes, how many in each. The heights and tilts are real, and so is the pattern of
- * the first Starlink shell. Where each one is along its orbit is not.
+ * one of the large nets of satellites. Where each one is along its orbit is not.
  */
 const ORBITS: [number, number, number, number, number][] = [
   // km, degrees, planes, in each plane, magnitude at 1,000 km

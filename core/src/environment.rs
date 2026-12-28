@@ -7,6 +7,7 @@ use crate::atmosphere::{Air, Atmosphere};
 use crate::earth::{Compass, Planet};
 use crate::land::Land;
 use crate::math::{Quat, Vec3, vec3};
+use crate::moon::Moon;
 use crate::weather::{Measured, Weather};
 use crate::wind::{Gusts, Wind};
 
@@ -26,6 +27,8 @@ pub struct Environment {
     pub thicker: f64,
     /// A real day's temperature and pressure. `None` is the average day.
     pub weather: Option<Weather>,
+    /// `None` leaves its pull out.
+    pub moon: Option<Moon>,
 }
 
 /// Conditions at one place and time. Vectors are in the non-rotating frame.
@@ -54,6 +57,7 @@ impl Environment {
             clock_s: 0.0,
             thicker: 1.0,
             weather: None,
+            moon: None,
         })
     }
 
@@ -106,6 +110,12 @@ impl Environment {
         Quat::about_z(self.planet.spin_rad_s * time_s)
     }
 
+    /// Pull of the Earth, and of the Moon where it is at that time.
+    pub fn gravity(&self, position: Vec3, time_s: f64) -> Vec3 {
+        let earth = self.planet.gravity(position);
+        self.moon.as_ref().map_or(earth, |m| earth + m.pull(position, time_s))
+    }
+
     pub fn at(&self, position: Vec3) -> Surroundings {
         // The planet is symmetric about its axis, so its spin angle does not matter here.
         let (altitude_m, compass) = self.planet.locate(position);
@@ -124,7 +134,7 @@ impl Environment {
             air: self.air(altitude_m),
             air_velocity: ground_velocity + wind,
             ground_velocity,
-            gravity: self.planet.gravity(position),
+            gravity: self.gravity(position, self.clock_s),
         }
     }
 }

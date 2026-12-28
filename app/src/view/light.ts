@@ -26,6 +26,9 @@ export function sunAt(latitude_deg: number, t: TimeOfDay, low = false): V3 {
   return unit(v(-Math.sin(h), Math.cos(a) * Math.cos(h), Math.sin(a) * Math.cos(h)));
 }
 
+/** Where on Earth the Sun stands highest at that time of day. It says how the whole sky is turned. */
+export const sunLongitude = (longitude_deg: number, t: TimeOfDay, low = false) => longitude_deg - ((low && t === 'morning' ? 7.5 : hour[t]) - 12) * 15;
+
 function airmass(mu: number) { const deg = Math.acos(clamp(mu, -0.05, 1)) * 180 / Math.PI; return 1 / (Math.max(mu, 0) + 0.15 * Math.max(93.9 - deg, 0.4) ** -1.253); }
 /** The share of sunlight left at a height, red, green and blue. `mu` is the sine of the sun's height in the sky. */
 export function sunlight(h: number, mu: number): RGB {

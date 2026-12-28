@@ -1,5 +1,7 @@
 //! Flying on in orbit, and fins that flutter. Checked against textbook formulas.
 
+mod real;
+
 use superior_core::atmosphere::Atmosphere;
 use superior_core::environment::Environment;
 use superior_core::path::{Goal, estimate};
@@ -7,8 +9,7 @@ use superior_core::rocket::{Build, Catalog, Fins, Rocket};
 use superior_core::world::{Command, EventKind, Heading, LaunchPad, World};
 
 fn rocket(id: &str) -> Rocket {
-    let file = format!("{}/../assets/builds/{id}.json", env!("CARGO_MANIFEST_DIR"));
-    Catalog::bundled().assemble(&Build::from_json(&std::fs::read_to_string(file).unwrap()).unwrap()).unwrap()
+    real::catalog().assemble(&Build::from_json(&real::build(id)).unwrap()).unwrap()
 }
 
 /// The Saturn V in a low orbit, with its third stage still attached.
@@ -150,7 +151,17 @@ fn flutter_speed_follows_the_report() {
 /// What the ready-made rockets do is printed, not tuned.
 #[test]
 fn ready_made_rockets_and_their_flutter_speed() {
-    for id in ["first_flight", "space_shot", "two_step", "hybrid_hauler", "mercury_redstone", "saturn_v"] {
+    for id in [
+        "first_flight",
+        "space_shot",
+        "two_step",
+        "hybrid_hauler",
+        "mercury_redstone",
+        "saturn_v",
+        "lantern",
+        "meridian",
+        "tandem",
+    ] {
         for s in rocket(id).report().firing_order {
             println!("{id} stage {}: {:?} m/s", s.stage, s.flutter_m_s.map(f64::round));
         }

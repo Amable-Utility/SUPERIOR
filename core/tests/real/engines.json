@@ -1,0 +1,306 @@
+{
+"schema":"superior/engines@1",
+"notice":"Real rockets, kept only to check the flight core against flights that happened. Not part of the game. Virtual engine preset for simulation. Holds performance only: no propellant formulation, grain design or manufacturing detail.",
+"engines":[
+{
+"id":"f1",
+"type":"liquid",
+"display":"Rocketdyne F-1",
+"propellant":"lox_kerosene",
+"provenance":"published thrust and specific impulse: engine data sheet or encyclopedia figures, read through search summaries",
+"thrust_vacuum_N":7830000.0,
+"isp_vacuum_s":304,
+"mass_flow_kg_s":2626.44011,
+"exhaust_velocity_m_s":2981.2216,
+"exit_pressure_pa":0.0,
+"exit_area_m2":10.4221,
+"efficiency":1.0,
+"thrust_model":"F = efficiency * (mdot * ve + pe * Ae) - pa * Ae",
+"residual_fraction":0.005,
+"gimbal_deg":5.15,
+"throttle":[
+1.0,
+1.0
+],
+"restarts":0
+},
+{
+"id":"j2",
+"type":"liquid",
+"display":"Rocketdyne J-2",
+"propellant":"lox_hydrogen",
+"provenance":"published thrust and specific impulse: engine data sheet or encyclopedia figures, read through search summaries",
+"thrust_vacuum_N":1033100.0,
+"isp_vacuum_s":421,
+"mass_flow_kg_s":250.23012,
+"exhaust_velocity_m_s":4128.5997,
+"exit_pressure_pa":0.0,
+"exit_area_m2":3.33292,
+"efficiency":1.0,
+"thrust_model":"F = efficiency * (mdot * ve + pe * Ae) - pa * Ae",
+"residual_fraction":0.005,
+"gimbal_deg":7.0,
+"throttle":[
+1.0,
+1.0
+],
+"restarts":1
+},
+{
+"id":"rs25",
+"type":"liquid",
+"display":"RS-25",
+"propellant":"lox_hydrogen",
+"provenance":"published thrust and specific impulse: engine data sheet or encyclopedia figures, read through search summaries",
+"thrust_vacuum_N":2279000.0,
+"isp_vacuum_s":452.3,
+"mass_flow_kg_s":513.8035,
+"exhaust_velocity_m_s":4435.5478,
+"exit_pressure_pa":0.0,
+"exit_area_m2":4.13521,
+"efficiency":1.0,
+"thrust_model":"F = efficiency * (mdot * ve + pe * Ae) - pa * Ae",
+"residual_fraction":0.005,
+"gimbal_deg":10.5,
+"throttle":[
+0.67,
+1.0
+],
+"restarts":0
+},
+{
+"id":"rl10",
+"type":"liquid",
+"display":"RL10B-2",
+"propellant":"lox_hydrogen",
+"provenance":"published thrust and specific impulse: engine data sheet or encyclopedia figures, read through search summaries",
+"thrust_vacuum_N":110100.0,
+"isp_vacuum_s":465.5,
+"mass_flow_kg_s":24.11831,
+"exhaust_velocity_m_s":4564.9956,
+"exit_pressure_pa":0.0,
+"exit_area_m2":3.61701,
+"efficiency":1.0,
+"thrust_model":"F = efficiency * (mdot * ve + pe * Ae) - pa * Ae",
+"residual_fraction":0.005,
+"gimbal_deg":4.0,
+"throttle":[
+1.0,
+1.0
+],
+"restarts":2
+},
+{
+"id":"a7",
+"type":"liquid",
+"display":"Rocketdyne A-7",
+"propellant":"lox_alcohol",
+"provenance":"published thrust and specific impulse: engine data sheet or encyclopedia figures, read through search summaries. Steers with vanes in the exhaust, modelled as an engine that swivels (angle estimated)",
+"thrust_vacuum_N":394680.8510638298,
+"isp_vacuum_s":242.4468085106383,
+"mass_flow_kg_s":166.00031,
+"exhaust_velocity_m_s":2377.591,
+"exit_pressure_pa":0.0,
+"exit_area_m2":0.44097,
+"efficiency":1.0,
+"thrust_model":"F = efficiency * (mdot * ve + pe * Ae) - pa * Ae",
+"residual_fraction":0.005,
+"gimbal_deg":5.0,
+"throttle":[
+1.0,
+1.0
+],
+"restarts":0
+},
+{
+"id":"bell_8247",
+"type":"liquid",
+"display":"Bell 8247 (Agena)",
+"propellant":"storable",
+"provenance":"published thrust and specific impulse: engine data sheet or encyclopedia figures, read through search summaries",
+"thrust_vacuum_N":71700.0,
+"isp_vacuum_s":293,
+"mass_flow_kg_s":24.95347,
+"exhaust_velocity_m_s":2873.3484,
+"exit_pressure_pa":0.0,
+"exit_area_m2":0.50265,
+"efficiency":1.0,
+"thrust_model":"F = efficiency * (mdot * ve + pe * Ae) - pa * Ae",
+"residual_fraction":0.005,
+"gimbal_deg":2.5,
+"throttle":[
+1.0,
+1.0
+],
+"restarts":2
+},
+{
+"id":"sps",
+"type":"liquid",
+"display":"AJ10-137 service engine",
+"propellant":"storable",
+"provenance":"published thrust and specific impulse: engine data sheet or encyclopedia figures, read through search summaries",
+"thrust_vacuum_N":91190.0,
+"isp_vacuum_s":314.5,
+"mass_flow_kg_s":29.56691,
+"exhaust_velocity_m_s":3084.1914,
+"exit_pressure_pa":0.0,
+"exit_area_m2":4.52389,
+"efficiency":1.0,
+"thrust_model":"F = efficiency * (mdot * ve + pe * Ae) - pa * Ae",
+"residual_fraction":0.005,
+"gimbal_deg":8.5,
+"throttle":[
+1.0,
+1.0
+],
+"restarts":50
+},
+{
+"id":"oms",
+"type":"liquid",
+"display":"AJ10-190 orbital engine",
+"propellant":"storable",
+"provenance":"published thrust and specific impulse: engine data sheet or encyclopedia figures, read through search summaries",
+"thrust_vacuum_N":26700.0,
+"isp_vacuum_s":316,
+"mass_flow_kg_s":8.61596,
+"exhaust_velocity_m_s":3098.9014,
+"exit_pressure_pa":0.0,
+"exit_area_m2":0.9852,
+"efficiency":1.0,
+"thrust_model":"F = efficiency * (mdot * ve + pe * Ae) - pa * Ae",
+"residual_fraction":0.005,
+"gimbal_deg":6.0,
+"throttle":[
+1.0,
+1.0
+],
+"restarts":100
+},
+{
+"id":"lmde",
+"type":"liquid",
+"display":"Lunar module descent engine",
+"propellant":"storable",
+"provenance":"published thrust and specific impulse: engine data sheet or encyclopedia figures, read through search summaries",
+"thrust_vacuum_N":47000.0,
+"isp_vacuum_s":311,
+"mass_flow_kg_s":15.4105,
+"exhaust_velocity_m_s":3049.8681,
+"exit_pressure_pa":0.0,
+"exit_area_m2":1.76715,
+"efficiency":1.0,
+"thrust_model":"F = efficiency * (mdot * ve + pe * Ae) - pa * Ae",
+"residual_fraction":0.005,
+"gimbal_deg":6.0,
+"throttle":[
+0.1,
+1.0
+],
+"restarts":10
+},
+{
+"id":"srb",
+"type":"solid",
+"display":"Shuttle solid rocket booster",
+"propellant":"composite_solid",
+"provenance":"published lift-off and peak thrust, burn time and propellant mass: NASA key figures and Apollo by the Numbers (SP-4029), read through search summaries; curve between them estimated",
+"thrust_curve_s_N":[
+[
+0.0,
+0.0
+],
+[
+0.3,
+12200000.0
+],
+[
+5,
+13200000.0
+],
+[
+12,
+14200000.0
+],
+[
+20,
+14700000.0
+],
+[
+30,
+13400000.0
+],
+[
+40,
+11800000.0
+],
+[
+50,
+10600000.0
+],
+[
+60,
+10900000.0
+],
+[
+75,
+11900000.0
+],
+[
+85,
+11300000.0
+],
+[
+100,
+9600000.0
+],
+[
+110,
+8400000.0
+],
+[
+114,
+5500000.0
+],
+[
+118,
+2000000.0
+],
+[
+122.4,
+0.0
+]
+],
+"burn_time_s":122.4,
+"propellant_mass_kg":499000.0,
+"mass_model":"propellant remaining falls in proportion to impulse delivered",
+"ambient_correction":"none: the published thrust is at sea level",
+"gimbal_deg":5.0,
+"throttle":[
+1.0,
+1.0
+],
+"restarts":0
+},
+{
+"id":"nstar",
+"type":"electric",
+"display":"NSTAR ion engine",
+"propellant":"xenon",
+"provenance":"published: engine data sheet or encyclopedia figures, read through search summaries",
+"thrust_vacuum_N":0.092,
+"isp_s":3100,
+"input_power_w":2300,
+"mass_flow_kg_s":3.0263e-06,
+"propellant_mass_kg":80.0,
+"thrust_model":"constant thrust; needs power and ambient pressure below 0.01 Pa",
+"gimbal_deg":5.0,
+"throttle":[
+0.2,
+1.0
+],
+"restarts":5000
+}
+]
+}

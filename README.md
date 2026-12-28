@@ -56,7 +56,7 @@ cargo run --release --example compare
 Plan a path for one of the big rockets and fly it:
 
 ```bash
-cargo run --release --example fly -- saturn_v 72.058 orbit 185000 4.0
+cargo run --release --example fly -- meridian 75 orbit 190000 4.0
 ```
 
 Compare our weights with the real ones:

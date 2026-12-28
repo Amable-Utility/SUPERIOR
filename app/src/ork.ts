@@ -1,4 +1,4 @@
-// Designs of OpenRocket (.ork). Written from the published description of that format, not from the program's code:
+// Design files with the ending .ork. Written from the published description of that format, not from the program's code:
 // https://openrocket.readthedocs.io/en/latest/dev_guide/file_specification.html
 import type { Build, BuildStage, Canopy, Design, Layout, Motor, Sketch, Weights } from './contract.ts';
 import { kid, readXml, unzip, xmlText, zip, type Node } from './files.ts';
@@ -75,7 +75,7 @@ export interface Opened { name: string; build: Build; own: Sketch[]; said: strin
 
 export async function readOrk(bytes: Uint8Array, known: Motor[]): Promise<Opened> {
   const files = await unzip(bytes), main = files.get('rocket.ork') ?? [...files].find(([n]) => n === '' || n.endsWith('.ork'))?.[1]; if (!main) throw new Error('There is no rocket in this file.');
-  const doc = readXml(new TextDecoder().decode(main)), rocket = kid(doc, 'rocket'); if (doc.tag !== 'openrocket' || !rocket) throw new Error('This is not an OpenRocket design.');
+  const doc = readXml(new TextDecoder().decode(main)), rocket = kid(doc, 'rocket'); if (doc.tag !== 'openrocket' || !rocket) throw new Error('This is not a rocket design in the .ork format.');
   return readRocket(doc, files, known);
 }
 /** `side` is set while reading one booster or pod as a rocket of its own. */
@@ -266,12 +266,12 @@ function readRocket(doc: Node, files: Map<string, Uint8Array>, known: Motor[], s
   if (!mountsInAll) said.add(noMotor);
   const cond = kid(sim ?? sims[0], 'conditions'), branch = kid(sim ?? undefined, 'flightdata')?.kids.find(k => k.tag === 'databranch'), top = Number(kid(sim ?? undefined, 'flightdata')?.at.maxaltitude);
   if (cond) said.add('The launch site, wind and weather are not taken from the file.');
-  return { name: say(rocket, 'name').slice(0, 60) || 'OpenRocket design', build, own: sketches, said: [...said], elevation: cond ? Math.min(90, Math.max(45, 90 - Math.abs(num(cond, 'launchrodangle')))) : null, azimuth: cond ? ((num(cond, 'launchroddirection', 90) % 360) + 360) % 360 : null, height: top > 0 ? top : null,
+  return { name: say(rocket, 'name').slice(0, 60) || 'Opened design', build, own: sketches, said: [...said], elevation: cond ? Math.min(90, Math.max(45, 90 - Math.abs(num(cond, 'launchrodangle')))) : null, azimuth: cond ? ((num(cond, 'launchroddirection', 90) % 360) + 360) % 360 : null, height: top > 0 ? top : null,
     csv: branch ? [branch.at.types, ...branch.kids.filter(k => k.tag === 'datapoint').map(k => k.text)].join('\n') : null };
 }
 
 // ---- writing ----
-const names: Record<string, string> = { aluminum_2219: 'Aluminum 2219', aluminum_6061_t6: 'Aluminum 6061', carbon_nomex_panel: 'Carbon panel', fiberglass_panel: 'Fiberglass', cardboard: 'Cardboard', balsa: 'Balsa', birch: 'Birch', basswood: 'Basswood', carbon_fibre: 'Carbon fiber' };
+const names: Record<string, string> = { aluminum_2219: 'Aluminum 2219', aluminum_6061_t6: 'Aluminum 6061', carbon_sandwich: 'Carbon panel', fiberglass_panel: 'Fiberglass', cardboard: 'Cardboard', balsa: 'Balsa', birch: 'Birch', basswood: 'Basswood', carbon_fibre: 'Carbon fiber' };
 /** The named nose shape that comes closest to an outline, and by how much it misses, m. */
 export function likeliest(p: Pt[]): { shape: string; k: number; off: number } {
   const long = p.at(-1)![0], foot = p.at(-1)![1], at = Array.from({ length: 40 }, (_, i) => long * (i + 0.5) / 40), want = at.map(x => radius(p, x)); let best = { shape: 'conical', k: 0, off: Infinity };
@@ -291,7 +291,7 @@ export async function writeOrk(d: Design, layout: Layout, weights: Weights, name
       on++; const item = items[on]!, part = p.part, sk = ownShapes.get(part.model)?.sketch, line = part.outline_m ?? [[0, part.diameter_m / 2], [part.length_m, part.diameter_m / 2]] as Pt[], mat = sk?.material ?? part.made_of.find(m => m.what === 'shell' || m.what === 'skin')?.material ?? 'aluminum_6061_t6', wall = sk?.wall_m ?? 0.002, look = el('finish', 'normal') + stuff(mat);
       // Straight pieces, each a tube or a cone. A whole nose is one piece if a named shape comes close.
       const pieces: { x0: number; x1: number; xml: string; kind: string }[] = [], fit = !si && !i && line[0]![1] < 0.02 * part.diameter_m && line.every((q, j) => !j || q[1] >= line[j - 1]![1] - 1e-9) ? likeliest(line as Pt[]) : null;
-      if (fit && fit.off < 0.03 * part.diameter_m) { pieces.push({ x0: 0, x1: part.length_m, kind: 'nosecone', xml: look + el('length', part.length_m) + el('thickness', wall) + el('shape', fit.shape) + el('shapeclipped', 'false') + el('shapeparameter', fit.k) + el('aftradius', line.at(-1)![1]) }); if (fit.off > 0.001) said.add(`${part.display}: the closest shape OpenRocket has differs by ${(fit.off * 1000).toFixed(1)} mm.`); }
+      if (fit && fit.off < 0.03 * part.diameter_m) { pieces.push({ x0: 0, x1: part.length_m, kind: 'nosecone', xml: look + el('length', part.length_m) + el('thickness', wall) + el('shape', fit.shape) + el('shapeclipped', 'false') + el('shapeparameter', fit.k) + el('aftradius', line.at(-1)![1]) }); if (fit.off > 0.001) said.add(`${part.display}: the closest shape the file can hold differs by ${(fit.off * 1000).toFixed(1)} mm.`); }
       else for (let j = 1; j < line.length; j++) { const [a, b] = [line[j - 1]!, line[j]!]; if (b[0] - a[0] < 1e-6) continue; const tube = Math.abs(a[1] - b[1]) < 1e-9, last = pieces.at(-1), same = tube && last?.kind === 'bodytube' && Math.abs(a[1] - line[j - 2]![1]) < 1e-9; const x0 = same ? last.x0 : a[0]; if (same) pieces.pop();
         pieces.push({ x0, x1: b[0], kind: tube ? 'bodytube' : 'transition', xml: look + el('length', b[0] - x0) + el('thickness', Math.min(wall, Math.max(a[1], b[1]) * 0.9)) + (tube ? el('radius', a[1]) : el('shape', 'conical') + el('shapeclipped', 'false') + el('foreradius', a[1]) + el('aftradius', b[1])) }); }
       const main = pieces.reduce((a, b) => (b.kind === 'bodytube' ? 1 : 0) - (a.kind === 'bodytube' ? 1 : 0) || (b.x1 - b.x0) - (a.x1 - a.x0) > 0 ? (a.kind === 'bodytube' && b.kind !== 'bodytube' ? a : b) : a), inside = new Map<object, string>(), put = (x: number, xml: (from: number) => string) => { const h = pieces.find(q => x < q.x1) ?? pieces.at(-1)!; inside.set(h, (inside.get(h) ?? '') + xml(h.x0)); };
