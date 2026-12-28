@@ -26,3 +26,33 @@ is 5.20, our value. Rail speed: probably our fixed time steps, not checked.
 it says nothing about our drag worked out from shape. It is no comparison with a real flight either.
 
 With rail buttons, which the guide has and the owner's list does not, RocketPy leaves the rail at 26.2 m/s and reaches 3302.6 m.
+
+## Second test: our own drag from shape (2026-12-28)
+
+The drag file is left aside and drag comes from the outline alone: `cargo run --release --example calisto -- shape`. First try, unchanged.
+Fin thickness is not published, so 3 mm was fixed before the run.
+
+| | Drag from shape | Drag file | Difference |
+|---|---|---|---|
+| Highest point above the pad, m | 3080.0 | 3308.6 | -6.9% |
+| Time to it, s | 24.87 | 25.94 | -4.1% |
+| Top speed, m/s | 282.4 | 285.9 | -1.2% |
+
+| Mach | Ours | File | Difference |
+|---|---|---|---|
+| 0.1 | 0.429 | 0.402 | +7% |
+| 0.3 | 0.438 | 0.382 | +15% |
+| 0.5 | 0.457 | 0.381 | +20% |
+| 0.8 | 0.520 | 0.401 | +30% |
+| 1.0 | 0.644 | 0.627 | +3% |
+| 1.3 | 0.560 | 0.656 | -15% |
+| 2.0 | 0.416 | 0.512 | -19% |
+
+**Tracing it.** Diagnostic runs, nothing in the game was changed:
+
+- Fin thickness hardly matters: 3102 m at 2 mm, 3038 m at 5 mm.
+- **Roughness of the skin matters most.** We take ordinary paint, bumps of 60 micrometres, for every rocket. Calisto's is not published.
+  20 micrometres gives 3219 m, 5 (smooth paint) gives 3356 m. The file's 3309 m lies between, so it is a missing input. It was not picked to fit.
+- **Above Mach 1 we are 15 to 19% low, and smoother skin makes that worse.** So something in the supersonic part differs. Not found
+  yet. This flight stays below Mach 0.86 and is not touched by it.
+- How the drag file itself was made is not stated in it, so it is a reference, not a measurement.

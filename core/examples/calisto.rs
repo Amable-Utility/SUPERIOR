@@ -1,8 +1,12 @@
 //! Fly Calisto, the example rocket of the RocketPy project, from its published inputs only.
 //! Nothing here comes from RocketPy's results. `cargo run --release --example calisto`
+//! With `-- shape` the published drag file is left aside and drag comes from the shape alone, for fins 3 mm thick
+//! (not published, our guess) or the thickness given in mm: `-- shape 5`.
 
 use std::f64::consts::PI;
+use superior_core::drag;
 use superior_core::environment::Environment;
+use superior_core::math::interp;
 use superior_core::propulsion::{Engine, Kind};
 use superior_core::rocket::{Deploy, Fins, Load, Lump, Parachute, Rocket, Shoulder, Stage};
 use superior_core::world::{Command, LaunchPad, World};
@@ -18,7 +22,7 @@ fn tube(mass: f64, station: f64, transverse: f64, axial: f64) -> Lump {
     Lump { mass, station, length, radius: (axial / mass).sqrt(), hollow: true }
 }
 
-fn calisto() -> Rocket {
+fn calisto(fin_thickness_m: f64) -> Rocket {
     let file = |name: &str| {
         let path = format!("{}/../assets/benchmarks/calisto/{name}", env!("CARGO_MANIFEST_DIR"));
         std::fs::read_to_string(path).unwrap()
@@ -57,7 +61,7 @@ fn calisto() -> Rocket {
         sweep: root - tip,
         leading_edge: NOSE_TIP + 1.04956,
         body_radius: RADIUS,
-        thickness: 0.0,
+        thickness: fin_thickness_m,
         planar: false,
         cant_deg: 0.0,
         tube: false,
@@ -123,7 +127,19 @@ fn calisto() -> Rocket {
 }
 
 fn main() {
-    let rocket = calisto();
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let shape = args.first().is_some_and(|a| a == "shape");
+    let thickness_mm: f64 = args.get(1).map_or(3.0, |x| x.parse().unwrap());
+    let mut rocket = calisto(thickness_mm / 1000.0);
+    if shape {
+        let ours = drag::table(&rocket, 0..1);
+        println!("drag from shape, fins {thickness_mm} mm thick\n Mach    ours    file");
+        for m in [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.3, 1.5, 2.0] {
+            let (a, b) = (interp(&ours, m), interp(&rocket.drag, m));
+            println!("{m:5.1} {a:7.3} {b:7.3}  {:+.0}%", (a / b - 1.0) * 100.0);
+        }
+        rocket.drag = ours;
+    }
     let r = &rocket.report().firing_order[0];
     println!(
         "mass at liftoff {:.3} kg, at burnout {:.3} kg, propellant {:.3} kg",
