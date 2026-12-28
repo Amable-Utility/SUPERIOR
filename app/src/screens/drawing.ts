@@ -6,6 +6,8 @@ import { fileName, saveFile } from '../save.ts';
 import { exact, h, iconButton, mass, short } from '../ui.ts';
 import { finPoints } from '../view/own.ts';
 
+/** Legs and brakes are held outside too, but have no fin to draw. */
+const finned = (p: Layout['parts'][0]['part']) => { const s = ownShapes.get(p.model)?.sketch; return !!p.fins && (!s || !!s.fins || !!p.fins.tube); };
 const INK = '#1f2a33', THIN = '#75828c', clean = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const W = 1200, H = 520;
 
@@ -17,14 +19,14 @@ export function drawingWindow(app: App) {
   document.body.append(d);
 
   function sheet(view: number[], alone = false): string {
-    const l = store.facts.layout, w = store.facts.weights.parts, items = store.items, bodies = l.parts.filter(p => !p.surface), sides = l.parts.filter(p => p.surface), long = l.length_m;
-    const spanOf = (p: typeof sides[number]) => p.part.diameter_m / 2 + (p.out_m ?? 0) + p.part.fins!.span_m, outOf = (q: Layout) => Math.max(q.diameter_m / 2, ...q.parts.filter(p => p.surface).map(spanOf)), out = Math.max(outOf(l), ...l.sides.map(s => outOf(s.layout) + Math.hypot(s.places[0]!.at.x, s.places[0]!.at.z)));
+    const l = store.facts.layout, w = store.facts.weights.parts, items = store.items, bodies = l.parts.filter(p => !p.surface), sides = l.parts.filter(p => p.surface && finned(p.part)), long = l.length_m;
+    const spanOf = (p: typeof sides[number]) => p.part.diameter_m / 2 + (p.out_m ?? 0) + p.part.fins!.span_m, outOf = (q: Layout) => Math.max(q.diameter_m / 2, ...q.parts.filter(p => p.surface && finned(p.part)).map(spanOf)), out = Math.max(outOf(l), ...l.sides.map(s => outOf(s.layout) + Math.hypot(s.places[0]!.at.x, s.places[0]!.at.z)));
     const k = Math.min(840 / long, 170 / (2 * out)), x0 = 50, mid = 195, X = (m: number) => (x0 + m * k).toFixed(2), Y = (m: number) => (mid - m * k).toFixed(2), rad = Math.PI / 180, o: string[] = [];
     const line = (x1: number | string, y1: number | string, x2: number | string, y2: number | string, c = THIN, more = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width=".8" ${more}/>`, text = (x: number | string, y: number | string, t: string, how = 'middle', more = '') => `<text x="${x}" y="${y}" text-anchor="${how}" ${more}>${clean(t)}</text>`;
     /** A size between two marks. */
     const size = (a: number, b: number, y: number, t: string) => { const xa = Number(X(a)), xb = Number(X(b)); return line(xa, y - 5, xa, y + 5) + line(xb, y - 5, xb, y + 5) + line(xa, y, xb, y, INK) + `<path d="M${xa + 7} ${y - 3}L${xa} ${y}l7 3M${xb - 7} ${y - 3}L${xb} ${y}l-7 3" fill="none" stroke="${INK}" stroke-width=".8"/>` + text((xa + xb) / 2, y - 6, t); };
     // ---- fins, those behind first ----
-    const finsOf = (l: Layout, roll: number, lift = 0, long = l.length_m) => l.parts.filter(p => p.surface).flatMap(p => { const f = p.part.fins as typeof p.part.fins & { tube?: boolean }, n = f!.count, own = ownShapes.get(p.part.model)?.sketch, r = p.part.diameter_m / 2 + (p.out_m ?? 0), top = long - p.base_m - p.part.length_m, pts = own && !f!.tube ? finPoints(own) : f!.tube ? [[0, 0], [0, f!.span_m], [p.part.length_m, f!.span_m], [p.part.length_m, 0]] : [[0, 0], [f!.sweep_length_m ?? 0, f!.span_m], [(f!.sweep_length_m ?? 0) + f!.tip_chord_m, f!.span_m], [p.part.length_m, 0]];
+    const finsOf = (l: Layout, roll: number, lift = 0, long = l.length_m) => l.parts.filter(p => p.surface && finned(p.part)).flatMap(p => { const f = p.part.fins as typeof p.part.fins & { tube?: boolean }, n = f!.count, own = ownShapes.get(p.part.model)?.sketch, r = p.part.diameter_m / 2 + (p.out_m ?? 0), top = long - p.base_m - p.part.length_m, pts = own && !f!.tube ? finPoints(own) : f!.tube ? [[0, 0], [0, f!.span_m], [p.part.length_m, f!.span_m], [p.part.length_m, 0]] : [[0, 0], [f!.sweep_length_m ?? 0, f!.span_m], [(f!.sweep_length_m ?? 0) + f!.tip_chord_m, f!.span_m], [p.part.length_m, 0]];
       return Array.from({ length: n }, (_, i) => { const a = (roll + 360 * i / n) * rad; return { a, r, f: f!, tube: !!f!.tube, near: Math.sin(a), d: f!.tube ? (() => { const y = lift + (r + f!.span_m / 2) * Math.cos(a), q = f!.span_m / 2; return `M${X(top)} ${Y(y - q)}L${X(top)} ${Y(y + q)}L${X(top + p.part.length_m)} ${Y(y + q)}L${X(top + p.part.length_m)} ${Y(y - q)}Z`; })() : `M${pts.map(([u, v]) => `${X(top + u!)} ${Y(lift + (r + v!) * Math.cos(a))}`).join('L')}Z` }; }); }).sort((a, b) => a.near - b.near), fins = finsOf(l, roll);
     const shape = (path: string, fill = '#fff') => `<path d="${path}" fill="${fill}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>`;
     // ---- boosters beside it, those behind first ----

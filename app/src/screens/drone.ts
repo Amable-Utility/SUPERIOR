@@ -8,7 +8,7 @@ import type { App } from '../main.ts';
 import { timePick } from './time.ts';
 import { BEACH_M, Whirr, ambience } from '../sound.ts';
 import { WIND } from '../view/site.ts';
-import { choice, clock, far, h, icon, iconButton, mass, num } from '../ui.ts';
+import { cell, choice, clock, far, h, icon, iconButton, mass, num } from '../ui.ts';
 import { clamp } from '../view/math.ts';
 import type { CameraMode } from '../view/view.ts';
 
@@ -30,10 +30,10 @@ function fanMap(moved?: (what: 'battery' | 'cargo', at: [number, number], done: 
   for (const [x, , z] of machine.rotors.at) el.append(s('line', { x1: 0, y1: 0, x2: mm(x), y2: mm(z), class: 'arm' }));
   el.append(s('rect', { x: -70, y: -100, width: 140, height: 200, rx: 30, class: 'hull' }), s('path', { d: 'M-22 -116 0 -146 22 -116z', class: 'nose' }));
   const fans = machine.rotors.at.map(([x, , z], i) => {
-    const arc = s('circle', { r: R - 13, class: 'load', 'stroke-dasharray': `0 ${round}`, transform: 'rotate(-90)' }), rpm = s('text', { y: 14, class: 'rpm' }), thrust = s('text', { y: 56, class: 'thrust' });
+    const arc = s('circle', { r: R - 13, class: 'load', 'stroke-dasharray': `0 ${round}`, transform: 'rotate(-90)' }), rpm = s('text', { y: 8, class: 'rpm' }), thrust = s('text', { y: 62, class: 'thrust' });
     // Which way it turns, as an arrow.
     const way = machine.rotors.spin[i]! > 0, arrow = s('path', { d: way ? 'M34 -76 A84 84 0 0 0 -34 -76 M-34 -76l22 -12M-34 -76l20 14' : 'M-34 -76 A84 84 0 0 1 34 -76 M34 -76l-22 -12M34 -76l-20 14', class: 'way' });
-    el.append(s('g', { transform: `translate(${mm(x)} ${mm(z)})` }, s('title', {}, `${machine.rotors.names[i]} fan, turns ${way ? 'anticlockwise' : 'clockwise'}`), s('circle', { r: R - 13, class: 'ring' }), arc, arrow, rpm, thrust));
+    el.append(s('g', { transform: `translate(${mm(x)} ${mm(z)})` }, s('title', {}, `${machine.rotors.names[i]} fan, turns ${way ? 'anticlockwise' : 'clockwise'}. Turns a minute, and the weight it lifts`), s('circle', { r: R - 13, class: 'ring' }), arc, arrow, rpm, thrust));
     return { arc, rpm, thrust };
   });
   const piece = (what: 'battery' | 'cargo', name: string) => {
@@ -56,7 +56,7 @@ function fanMap(moved?: (what: 'battery' | 'cargo', at: [number, number], done: 
   el.append(cargo.g, battery.g, centre);
   return { el, cargo, battery,
     centre(x: number, z: number) { centre.setAttribute('transform', `translate(${mm(x)} ${mm(z)})`); },
-    fans(list: { rpm: number; share: number; thrust_n: number }[]) { fans.forEach((f, i) => { const l = list[i]!; f.arc.setAttribute('stroke-dasharray', `${clamp(l.share) * round} ${round}`); f.arc.classList.toggle('full', l.share > 0.93); f.rpm.textContent = num(Math.round(l.rpm / 10) * 10); f.thrust.textContent = `lifts ${num(Math.round(l.thrust_n / 0.0980665) * 10)} g`; }); } };
+    fans(list: { rpm: number; share: number; thrust_n: number }[]) { fans.forEach((f, i) => { const l = list[i]!; f.arc.setAttribute('stroke-dasharray', `${clamp(l.share) * round} ${round}`); f.arc.classList.toggle('full', l.share > 0.93); f.rpm.textContent = num(Math.round(l.rpm / 10) * 10); f.thrust.textContent = `${num(Math.round(l.thrust_n / 0.0980665) * 10)} g`; }); } };
 }
 
 /** A stick like on a transmitter. It follows the controller, and can be dragged. */
@@ -77,7 +77,6 @@ export function droneScreen(app: App, root: HTMLElement) {
 
   // ---- on the page ----
   const map = fanMap(), near = fanMap((what, at, done) => { setup.loading[`${what}_at`] = at; showLoad(); void weigh(done); });
-  const cell = (k: string) => { const v = h('b', {}, '–'), u = h('small'); return { el: h('div', {}, h('span', {}, k), h('p', {}, v, u)), set(a: string, b: string) { if (v.textContent !== a) v.textContent = a; if (u.textContent !== b) u.textContent = b; } }; };
   const c = { height: cell('Height'), speed: cell('Speed'), climb: cell('Climb'), away: cell('From start') };
   const charge = h('b', {}, '100%'), level = h('u'), power = h('p', { class: 'hint' });
   const read = h('div', { class: 'dread', 'aria-label': 'Instruments' }, h('div', { class: 'cells' }, c.height.el, c.speed.el, c.climb.el, c.away.el),
@@ -108,7 +107,7 @@ export function droneScreen(app: App, root: HTMLElement) {
     h('h2', {}, 'Flight modes'), h('dl', {}, h('dt', {}, 'Steady'), h('dd', {}, 'Holds its place and height when you let go. The right stick sets speed.'), h('dt', {}, 'Tilt'), h('dd', {}, 'Stays level and holds height, but drifts with the wind. The right stick sets the lean.'), h('dt', {}, 'Manual'), h('dd', {}, 'The left stick drives the fans directly and the right one sets how fast it rolls. It can flip, and nothing levels it for you.')),
     h('button', { type: 'button', onclick: () => helpBox.close() }, 'Close'));
   helpBox.addEventListener('click', e => { if (e.target === helpBox) helpBox.close(); });
-  const middle = h('div', { class: 'dmid' }, read, h('div', { class: 'row' }, engines, fly, again), h('div', { class: 'row' }, modes.el, cams.el), modeHint, h('div', { class: 'row padstate' }, state, h('button', { type: 'button', class: 'link', onclick: () => helpBox.showModal() }, 'Controls'), mute));
+  const middle = h('div', { class: 'dmid' }, read, h('div', { class: 'row' }, engines, fly, again), h('div', { class: 'row' }, modes.el, cams.el), h('div', { class: 'row padstate' }, modeHint, state, h('button', { type: 'button', class: 'link', onclick: () => helpBox.showModal() }, 'Controls'), mute));
   const deck = h('div', { class: 'dctl' }, left.el, middle, right.el, h('div', { class: 'mapbox' }, map.el)), controls = h('section', { class: 'panel dock', 'aria-label': 'Drone' }, broke, load, deck);
   root.append(title, controls, helpBox);
 

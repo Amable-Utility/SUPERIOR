@@ -40,7 +40,7 @@ export function buildScreen(app: App, root: HTMLElement) {
     const n = store.design.build.sides?.length ?? 0;
     void store.edit('adding side boosters', d => { (d.build.sides ??= []).push({ stack: [], surface: [], count: 2 }); d.path = null; }).then(() => { workOn(n); tabs.set('parts'); dock.dataset.tab = 'parts'; });
   } }, 'Add side boosters');
-  const facts = h('div', { class: 'facts' }), stack = h('ol', { class: 'cards stack' }), rocket = h('div', { class: 'whole' }, h('div', {}, h('button', { type: 'button', class: 'better', onclick: () => improver.open() }, 'Improve this rocket'), ' ', h('button', { type: 'button', class: 'better', onclick: () => many.open() }, 'Many flights'), ' ', h('button', { type: 'button', class: 'better', onclick: () => void drawing.open() }, 'Drawing'), ' ', moreSides, facts), stack), stuff = h('div', { class: 'grid stuff' }), seams = h('div', { class: 'grid seams' }), balance = h('div', { class: 'balance' });
+  const facts = h('div', { class: 'facts' }), stack = h('ol', { class: 'cards stack' }), rocket = h('div', { class: 'whole' }, h('div', {}, h('div', { class: 'row better' }, h('button', { type: 'button', onclick: () => improver.open() }, 'Improve this rocket'), h('button', { type: 'button', onclick: () => many.open() }, 'Many flights'), h('button', { type: 'button', onclick: () => void drawing.open() }, 'Drawing'), moreSides), facts), stack), stuff = h('div', { class: 'grid stuff' }), seams = h('div', { class: 'grid seams' }), balance = h('div', { class: 'balance' });
   const tabs = choice<Tab>('Show', [['parts', 'Parts'], ['rocket', 'Rocket'], ['balance', 'Air and balance'], ['stuff', 'Materials'], ['seams', 'Joints']], t => { dock.dataset.tab = t; tabs.set(t); shut(false); if (t === 'rocket') drawStack(); if (t === 'balance') void drawBalance(); });
   const cut = h('button', { type: 'button', class: 'tool', 'aria-pressed': 'false', 'aria-label': 'Look inside', title: 'Look inside', onclick: async () => {
     const on = !view.rocket.isOpen;
@@ -344,7 +344,7 @@ export function buildScreen(app: App, root: HTMLElement) {
     const X = (s: number) => (x0 + s * k).toFixed(1), s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.setAttribute('class', 'side'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', `Balance point ${short(cg)} m from the nose, centre of air forces ${short(cp)} m`);
     let d = ''; const draw = (q: typeof l, up: number, mid: number) => { for (const p of q.parts) {
       const top = l.length_m - up - p.base_m - p.part.length_m;
-      if (p.surface) { const f = p.part.fins!, own = ownShapes.get(p.part.model)?.sketch, r = p.part.diameter_m / 2, pts = own ? finPoints(own) : [[0, 0], [f.sweep_length_m ?? 0, f.span_m], [(f.sweep_length_m ?? 0) + f.tip_chord_m, f.span_m], [p.part.length_m, 0]]; for (const way of [1, -1]) d += `<path d="M${pts.map(([a, b]) => `${X(top + a!)} ${(mid - way * (r + b!) * k).toFixed(1)}`).join('L')}Z"/>`; continue; }
+      if (p.surface) { const f = p.part.fins, own = ownShapes.get(p.part.model)?.sketch; if (!f || own && !own.fins) continue; const r = p.part.diameter_m / 2, pts = own ? finPoints(own) : [[0, 0], [f.sweep_length_m ?? 0, f.span_m], [(f.sweep_length_m ?? 0) + f.tip_chord_m, f.span_m], [p.part.length_m, 0]]; for (const way of [1, -1]) d += `<path d="M${pts.map(([a, b]) => `${X(top + a!)} ${(mid - way * (r + b!) * k).toFixed(1)}`).join('L')}Z"/>`; continue; }
       const o = p.part.outline_m ?? [[0, p.part.diameter_m / 2], [p.part.length_m, p.part.diameter_m / 2]];
       d += `<path d="M${[...o.map(([a, r]) => `${X(top + a)} ${(mid - r * k).toFixed(1)}`), ...[...o].reverse().map(([a, r]) => `${X(top + a)} ${(mid + r * k).toFixed(1)}`)].join('L')}Z"/>`;
     } };
@@ -356,7 +356,7 @@ export function buildScreen(app: App, root: HTMLElement) {
     return s;
   }
 
-  function fitPanels() { view.setInsets({ left: 0, right: 0, top: innerWidth <= 640 ? 110 : 20, bottom: innerHeight - (dock.hidden ? maker.el : dock).getBoundingClientRect().top }); }
+  function fitPanels() { view.setInsets({ left: 0, right: 0, top: innerWidth <= 640 ? 96 : 60, bottom: innerHeight - (dock.hidden ? maker.el : dock).getBoundingClientRect().top }); }
 
   store.on(() => {
     if (!store.facts) return;
