@@ -37,6 +37,10 @@ uniform sampler2D uClouds, uShafts; uniform vec4 uPix2;
 const float R = ${EARTH_R}.0, HR = 8000.0, HM = 1200.0, TOP = 90000.0, DECK = 3200.0;
 const vec3 BR = vec3(5.8e-6, 13.5e-6, 33.1e-6);
 const float BM = 5.0e-6, SUN = 21.0;
+// Ozone takes green and red out of light on long ways through it, which keeps the edge of the Earth blue: a layer
+// 30 km thick around 25 km, coefficients as in Bruneton, "Precomputed Atmospheric Scattering" (2017),
+// taken at a little over half: with three colours only, the full green share turns the edge violet.
+const vec3 BO = vec3(.650e-6, 1.881e-6, .085e-6) * .6;
 
 float hash(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 float noise(vec3 p) {
@@ -83,7 +87,10 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   vec2 at_ = vec2(lon / 6.2831853 + .5, lat / 3.1415927 + .5); float lod_ = log2(max(foot / max(-dot(d, up), .08) / 19546.0, 1.0));
   vec3 day = textureLod(uDay, at_, lod_).rgb; vec2 more_ = textureLod(uMore, at_, lod_).rg;
   float land = smoothstep(.42, .58, more_.g + (rough - .5) * .3 * (1.0 - smoothstep(8000.0, 40000.0, foot)));
-  vec3 col = pow(day, vec3(.72)) * .78 * mix(.75 + .5 * rough, 1.0, smoothstep(8000.0, 40000.0, foot));
+  // From high up the pictures are taken as they are: lifting their darks made sea and land pale.
+  float high_ = smoothstep(12000.0, 70000.0, uH);
+  if (high_ > 0.0) land = mix(land, smoothstep(.47, .53, more_.g + (fbm(n * 700.0, uOct) - .5) * .45 * (1.0 - smoothstep(1500.0, 9000.0, foot))), high_);
+  vec3 col = mix(pow(day, vec3(.72)) * .78, pow(day, vec3(.98)) * .95, high_) * mix(.75 + .5 * rough, 1.0, smoothstep(8000.0, 40000.0, foot));
   // Around the pad, where the map is far too coarse.
   float near = 1.0 - smoothstep(18000.0, 70000.0, away + (rough - .5) * 20000.0);
   vec3 slope = vec3(0.0);
@@ -164,6 +171,14 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   vec3 nn = normalize(up + wave);
   float graze = pow(1.0 - max(dot(-d, nn), 0.0), 5.0);
   vec3 shine = blue / 3.1416 * (1.0 + 1.4 * graze) * (.02 + .98 * graze) + sunny * .55 * (.02 + .98 * graze) * pow(max(dot(reflect(d, nn), uSun), 0.0), 90.0);
+  if (high_ > 0.0 && water > .01) {
+    // The glint seen from far up is the sum of all the little waves: their slopes spread with the wind (Cox and Munk
+    // 1954), here gentle to fresh from place to place, so that it has calm streaks and rough patches.
+    float s2 = .003 + .00512 * (1.0 + 11.0 * smoothstep(.3, .7, fbm(n * 55.0 + 4.0, uOct)));
+    vec3 h = normalize(uSun - d); float c = max(dot(h, up), .05), D = exp((c * c - 1.0) / (c * c * s2)) / (3.1416 * s2 * c * c * c * c);
+    vec3 glint = sunny * (.02 + .98 * pow(1.0 - max(dot(h, uSun), 0.0), 5.0)) * D / (4.0 * max(dot(-d, up), .15));
+    shine = mix(shine, blue / 3.1416 * (.02 + .98 * graze) + glint, high_);
+  }
   col *= (sunny * max(dot(normalize(up + slope * near + tilt_), uSun), 0.0) + blue) / 3.1416;
   // Towns light up after sunset.
   if (mu < .05 && !uAll && more_.r > .02) {
@@ -176,6 +191,37 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
 `;
 
 const fragment = groundGlsl + /* glsl */`
+// Weather seen from orbit, all on the planet's own axes, so that it stays where it is.
+// Cyclones: the air turns round a few middles and draws what lies on it into spiral arms, the other way round in the south.
+float storm_;
+vec3 swirl_(vec3 n) {
+  storm_ = 0.0;
+  for (int i = 0; i < 6; i++) {
+    float f = float(i), la = (i < 3 ? 1.0 : -1.0) * (.55 + .28 * fract(f * .618)), lo = f * 2.21 + 1.3;
+    vec3 c = vec3(cos(la) * cos(lo), cos(la) * sin(lo), sin(la)); if (i == 0) c = normalize(vec3(.46, -.72, .52));
+    float d2 = 2.0 - 2.0 * dot(n, c); if (d2 > .12) continue;
+    float a = sign(c.z) * 2.8 * exp(-d2 / .016), ca = cos(a), sa = sin(a);
+    n = n * ca + cross(c, n) * sa + c * dot(c, n) * (1.0 - ca);
+    storm_ += .55 * exp(-d2 / .012) - .5 * exp(-d2 / .00012);
+  }
+  return n;
+}
+// Where there is much cloud, 0 to 1: great slow masses, the belts of rain and calm, and long fronts.
+float cover_(vec3 n, vec3 m, out vec3 w) {
+  w = vec3(noise(m * 8.0), noise(m * 8.0 + 7.0), noise(m * 8.0 + 13.0)) - .5;
+  float lat = abs(n.z), belt = .09 * exp(-pow(lat / .12, 2.0)) - .12 * exp(-pow((lat - .40) / .14, 2.0)) + .08 * smoothstep(.55, .8, lat);
+  float big = fbm(m * vec3(5.0, 5.0, 8.0) + w * 2.4, 4) + belt, front = smoothstep(.84, 1.0, 1.0 - abs(noise(m * vec3(4.0, 4.0, 7.0) + w * 2.0 + 31.0) * 2.0 - 1.0));
+  return clamp(smoothstep(.40, .68, big) + front * .7 * smoothstep(.2, .45, lat) + storm_, 0.0, 1.0);
+}
+// The clouds themselves, from fields of small heaps to closed decks: how thick, below 0 where there is none. Only the
+// larger lumps go round with a cyclone: the small ones would be torn into streaks.
+float heaps_(vec3 m, vec3 n, vec3 w, float cover, float foot) {
+  float s = fbm(m * 62.0 + w * 3.5, uOct - 1) * .58 + mix(.5, noise(n * 330.0 + w * 11.0), 1.0 - smoothstep(3000.0, 16000.0, foot)) * .24;
+  if (uOct > 3) s += mix(.5, noise(n * 1500.0 + w * 34.0), 1.0 - smoothstep(700.0, 3500.0, foot)) * .12;
+  if (uOct > 4) s += mix(.5, noise(n * 6500.0 + w * 110.0), 1.0 - smoothstep(150.0, 800.0, foot)) * .06;
+  if (uOct <= 4) s += .03 * float(5 - uOct);
+  return (s - (.70 - cover * .34)) * 3.2;
+}
 void main() {
   vec3 d = normalize(vRay);
   float b = dot(d, uUp) * (1.0 + uH / R), muS = dot(uUp, uSun), cs = dot(d, uSun);
@@ -187,21 +233,23 @@ void main() {
 
   // Light scattered by the air along the ray.
   if (air) {
-    float sr = 0.0, sm = 0.0, last = t0, shaft = uVol > .5 && uSteps > 12 && uH < 60000.0 && !uAll ? texture2D(uShafts, gl_FragCoord.xy * uPix2.xy).r : 1.0;
+    float sr = 0.0, sm = 0.0, so = 0.0, last = t0, up_ = smoothstep(12000.0, 70000.0, uH), shaft = uVol > .5 && uSteps > 12 && uH < 60000.0 && !uAll ? texture2D(uShafts, gl_FragCoord.xy * uPix2.xy).r : 1.0;
     for (int i = 0; i < 24; i++) {
       if (i >= uSteps) break;
       float u = (float(i) + 1.0) / float(uSteps); if (uH < TOP) u *= u;
       float e = t0 + (t1 - t0) * u, dt = e - last, t = last + dt * .5; last = e;
       float h = max(heightAt(b, t), 0.0), r = exp(-h / HR) * dt, m = exp(-h / HM) * dt;
-      vec3 Ti = exp(-(BR * (sr + r * .5) + BM * (sm + m * .5)));
-      sr += r; sm += m;
+      float o = max(1.0 - abs(h - 25000.0) / 15000.0, 0.0) * dt * up_;
+      vec3 Ti = exp(-(BR * (sr + r * .5) + BM * (sm + m * .5) + BO * (so + o * .5)));
+      sr += r; sm += m; so += o;
       float mu = (muS * (R + uH) + t * cs) / (R + h);
       vec3 L = sunlight(h, mu);
+      if (up_ > 0.0) L *= exp(-BO * 15000.0 * clamp((40000.0 - h) / 30000.0, 0.0, 1.0) / sqrt(mu * mu + .012) * up_);
       // Shafts of light between the clouds.
       if (h < LOW_ && t < 40000.0) L *= shaft;
-      S += Ti * (L * (BR * r * .0597 * (1.0 + cs * cs) + BM * m * phaseM(cs)) + BR * r * .045 * smoothstep(-.1, .2, mu));
+      S += Ti * (L * (BR * r * .0597 * (1.0 + cs * cs) + BM * m * phaseM(cs)) + BR * r * .045 * (1.0 - .6 * up_) * smoothstep(-.1, .2, mu));
     }
-    T = exp(-(BR * sr + BM * sm));
+    T = exp(-(BR * sr + BM * sm + BO * so));
     S *= SUN;
   }
   if (hit) {
@@ -215,7 +263,7 @@ void main() {
       vec3 g = uGal * d; float mid = .5 + .5 * g.x / max(length(g.xy), .01), knots = fbm(g * 7.0, uOct), fine = fbm(g * 26.0 + 3.0, 4);
       float band = exp(-pow(g.z / mix(.10, .20, mid * mid), 2.0)) * (.25 + 1.1 * mid * mid * mid) * (.45 + 1.1 * knots);
       float dust = smoothstep(.42, .7, fbm(g * vec3(5.0, 5.0, 11.0) + 9.0, uOct) + .22 * exp(-pow((g.z - .015) / .045, 2.0)) + (fine - .5) * .3) * exp(-pow(g.z / .11, 2.0));
-      milky = mix(vec3(.66, .76, 1.0), vec3(1.0, .90, .78), mid * mid) * band * band * 1.3 * (1.0 - .88 * dust) * (.35 + 1.3 * smoothstep(.3, .75, fine)) * .042 * dark / uEye;
+      milky = mix(vec3(.66, .76, 1.0), vec3(1.0, .90, .78), mid * mid) * band * band * 1.3 * (1.0 - .88 * dust) * (.35 + 1.3 * smoothstep(.3, .75, fine)) * mix(.042, .085, smoothstep(.22, 1.0, uEye)) * dark / uEye;
     }
     col = milky + (uAll ? vec3(0.0) : vec3(1.0, .95, .85) * T * (smoothstep(.99995, .99997, cs) * 300.0 + pow(max(cs, 0.0), 1800.0) * 4.0));
   }
@@ -240,23 +288,35 @@ void main() {
   float tc = uH < DECK ? (hit ? -1.0 : shell(b, DECK, true)) : (b < 0.0 ? shell(b, DECK, false) : -1.0);
   if (tc > 0.0 && tc < 9.0e6) {
     vec3 up = normalize(uUp * (R + uH) + d * tc), n = uPlanet * up;
-    float foot = tc * uPix, much = fbm(n * 14.0 + 2.0, 4) * .62 + fbm(n * 90.0 + 5.0, 3) * .38, afar = smoothstep(25000.0, 90000.0, uH), wide_ = 0.0;
-    float k = 1.0 - smoothstep(300.0, 9000.0, foot);
-    vec3 q = n * 1500.0 + uTime * .0015;
-    // Near by, the clouds with depth take over.
-    float puff = mix(.5, fbm(q, uOct), k), a = smoothstep(.635, .82, much * .62 + puff * .62) * (uVol > .5 && !uAll ? smoothstep(38000.0, 70000.0, tc) : 1.0);
-    a *= smoothstep(20.0, 500.0, abs(uH - DECK)) * (uH < DECK ? smoothstep(.0, .09, dot(d, uUp)) : 1.0);
+    float foot = tc * uPix / max(abs(dot(d, up)), .08), afar = smoothstep(25000.0, 90000.0, uH), mu = dot(up, uSun);
+    float a = 0.0, bright = 0.0;
+    if (afar < 1.0) {
+      float much = fbm(n * 14.0 + 2.0, 4) * .62 + fbm(n * 90.0 + 5.0, 3) * .38, k = 1.0 - smoothstep(300.0, 9000.0, tc * uPix);
+      vec3 q = n * 1500.0 + uTime * .0015;
+      // Near by, the clouds with depth take over.
+      float puff = mix(.5, fbm(q, uOct), k);
+      a = smoothstep(.635, .82, much * .62 + puff * .62) * (uVol > .5 && !uAll ? smoothstep(38000.0, 70000.0, tc) : 1.0);
+      a *= smoothstep(20.0, 500.0, abs(uH - DECK)) * (uH < DECK ? smoothstep(.0, .09, dot(d, uUp)) : 1.0);
+      if (a > .003) bright = (uH < DECK ? .55 : .75) * (1.0 + (puff - mix(.5, fbm(q + uPlanet * uSun * .7, max(uOct - 2, 2)), k)) * 1.6);
+    }
     if (afar > 0.0) {
-      // From space: weather systems drawn out and curled by the wind, down to the small tufts.
-      vec3 w = vec3(noise(n * 9.0), noise(n * 9.0 + 7.0), noise(n * 9.0 + 13.0)) - .5, w2 = vec3(fbm(n * 34.0, 3), fbm(n * 34.0 + 5.0, 3), fbm(n * 34.0 + 11.0, 3)) - .5;
-      vec3 z = n * vec3(1.0, 1.0, 1.7); float lat = abs(n.z), belt = .06 * exp(-pow(lat / .12, 2.0)) - .07 * exp(-pow((lat - .42) / .14, 2.0)) + .05 * smoothstep(.55, .8, lat);
-      wide_ = fbm(z * 7.0 + w * 2.2 + w2 * .7, 5) + belt; float tufts = fbm(z * 95.0 + w2 * 9.0, uOct), fine = mix(.5, fbm(z * 900.0 + w2 * 30.0, uOct), 1.0 - smoothstep(1500.0, 12000.0, foot));
-      float b_ = smoothstep(.50, .80, wide_ * .62 + tufts * .30 + fine * .16); a = mix(a, b_ * (.55 + .45 * b_), afar); puff = mix(puff, mix(.5, tufts * .6 + fine * .4, .8), afar);
+      vec3 m = swirl_(n), w, sn = uPlanet * uSun, side = sn - n * dot(sn, n);
+      float cover = cover_(n, m, w), thick = heaps_(m, n, w, cover, foot), dense = smoothstep(.0, .55, thick), light_ = .36 + .5 * clamp(thick, 0.0, 1.0);
+      // Sides towards the sun are bright, the far sides shaded, more so as the sun sinks.
+      if (uSteps > 8 && thick > -.3) light_ += clamp(thick - heaps_(m + side * .0009 / max(mu + .25, .25), n + side * .0009 / max(mu + .25, .25), w, cover, foot), -.55, .55) * .45;
+      float thin = 0.0;
+      if (uOct > 3) {
+        // High streaks of ice, drawn out from west to east.
+        float streak = noise(m * vec3(34.0, 34.0, 80.0) + w * 6.0) * .55 + noise(m * vec3(120.0, 120.0, 260.0) + w * 16.0) * .3 + noise(m * 520.0 + w * 40.0) * .15;
+        thin = smoothstep(.50, .84, streak) * smoothstep(.45, .75, noise(n * 5.0 + 3.0)) * .42;
+      }
+      float both = dense + thin * (1.0 - dense);
+      a = mix(a, both, afar); bright = mix(bright, (light_ * dense + .5 * thin * (1.0 - dense)) / max(both, .001), afar);
+      // Their shadows on sea and land, long where the sun is low.
+      if (hit && uSteps > 8 && mu > -.02 && !uAll) col *= 1.0 - .62 * afar * smoothstep(.0, .55, heaps_(m + side * .0011 / max(mu, .06), n + side * .0011 / max(mu, .06), w, cover, foot)) * smoothstep(-.02, .12, mu);
     }
     if (a > .003) {
-      float lit = puff - mix(.5, fbm(q + uPlanet * uSun * .7, max(uOct - 2, 2)), k); if (afar > 0.0) lit = mix(lit, (puff - .5) * .9, afar);
-      float mu = dot(up, uSun);
-      vec3 c = sunlight(DECK, mu) * SUN / 3.1416 * (uH < DECK ? .55 : .75) * (1.0 + lit * 1.6) + uBlue * .28 * smoothstep(-.1, .2, mu);
+      vec3 c = sunlight(DECK, mu) * SUN / 3.1416 * bright + uBlue * .28 * smoothstep(-.1, .2, mu);
       vec3 haze = pow(T, vec3(clamp(tc / max(t1, 1.0), 0.0, 1.0)));
       if (!hit) haze = exp(-(BR * HR + BM * HM) * .33 / max(abs(b), .03));
       col = mix(col, c * haze + S * (1.0 - haze.b) , a * .93);

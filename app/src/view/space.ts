@@ -38,7 +38,8 @@ void main() { vec2 q = (gl_PointCoord - .5) * vWide; float r = length(q); gl_Fra
 }`;
 /** Size and light of a dot. Brighter ones grow a little, as they do in an eye or a camera. */
 const dot_ = /* glsl */`
-void show(float light) { float l = light * 2.2; vWide = clamp(2.6 + 1.6 * pow(l, .33), 2.6, 11.0); gl_PointSize = vWide * uDots; vC *= min(pow(l, .72), 2.6) / uEye; }
+// In glare the eye is shut far down and only the brightest show; in the dark it opens and the faint ones come out.
+void show(float light) { float open = smoothstep(.22, 1.0, uEye), l = light * mix(2.2, 4.5, open); vWide = clamp(2.5 + 1.8 * pow(l, .36), 2.5, 13.0); gl_PointSize = vWide * uDots; vC *= min(pow(l, .72), 4.5) * mix(.75, 1.25, open) / uEye; }
 `;
 
 export class Space {
@@ -65,7 +66,7 @@ void main() {
   vec3 d = normalize(uSky_ * position); gl_Position = shoot(d);
   // Colour of a glowing body by its B-V: Ballesteros' formula for the temperature, then roughly its red and blue.
   float bv = aLook.y, T = 4600.0 * (1.0 / (.92 * bv + 1.7) + 1.0 / (.92 * bv + .62)), k = clamp((T - 3000.0) / 9000.0, 0.0, 1.0);
-  vC = mix(vec3(1.0, .62, .36), vec3(1.0, .97, .93), smoothstep(0.0, .33, k)); vC = mix(vC, vec3(.66, .78, 1.0), smoothstep(.33, 1.0, k));
+  vC = mix(vec3(1.0, .50, .22), vec3(1.0, .96, .90), smoothstep(0.0, .33, k)); vC = mix(vC, vec3(.52, .68, 1.0), smoothstep(.33, .85, k));
   show(flux(aLook.x) * 7.0); vC *= open_(d) * dark(gl_Position);
 }`);
     const sats: number[] = [], look: number[] = [];
