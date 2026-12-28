@@ -5,6 +5,7 @@ import type { V3 } from '../contract.ts';
 import { assetUrl } from '../kit.ts';
 import { SUN } from './light.ts';
 import { add, cross, len, scale, unit } from './math.ts';
+import { loadMeasured, moonGlsl } from './moonmaps.ts';
 import { Regolith } from './regolith.ts';
 import { EARTH_R, type Sky } from './sky.ts';
 
@@ -60,11 +61,11 @@ void main() {
 /**
  * Moon dust throws light back the way it came. Its brightness follows the measured curve for the whole Moon (Allen,
  * magnitude 0.026 a + 4e-9 a^4 for a degrees between Sun and eye) and an albedo of 0.12, spread over the ground by
- * the Lommel-Seeliger law. The picture of the near side only says how much lighter or darker each place is than the
- * mean. The far side is a mirror picture of it, and the small craters are made up.
+ * the Lommel-Seeliger law. Colour and heights are the measured maps; craters under a few kilometres are made up.
  */
 const moonFragment = /* glsl */`
-uniform sampler2D uFace; uniform vec3 uMoon, uMoonX, uMoonY, uMoonZ; uniform float uMoonH; varying vec3 vD;
+uniform vec3 uMoon, uMoonX, uMoonY, uMoonZ; uniform float uMoonH; varying vec3 vD;
+${moonGlsl}
 vec3 rnd(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
 /** Slope of the ground, and in w how fresh and bright the dust is, from craters of one size, with their centres in cells of a grid. */
 vec4 craters(vec3 p, float steep) {
@@ -81,13 +82,12 @@ void main() {
   float miss = length(d - uMoon * dot(d, uMoon)) * (1.0 + uMoonH), edge = max(fwidth(miss), 1e-6), cover = smoothstep(1.0 + edge * .5, 1.0 - edge * .5, miss);
   if (cover <= 0.0 || b > 0.0) discard;
   float t = -b - sqrt(max(1.0 - miss * miss, 0.0)); vec3 n = normalize(d * t - uMoon * (1.0 + uMoonH)), body = vec3(dot(n, uMoonX), dot(n, uMoonY), dot(n, uMoonZ));
-  float fine = max(length(fwidth(d)) * t / max(-dot(n, d), .08), 1e-7), tone = dot(texture2D(uFace, body.xy * .498 + .5).rgb, vec3(.3333)) / .109;
-  // At the rim of the picture one point would be drawn out into a streak.
-  tone = mix(1.1, tone, smoothstep(.06, .30, abs(body.z)));
-  vec4 slope = vec4(0.0); float size = 5.0;
-  for (int i = 0; i < 9; i++) { float seen = smoothstep(.14, .04, fine * size); if (seen <= 0.0) break; slope += craters(body * size + float(i) * 17.3, (i < 2 ? .28 : .5) * seen); size *= 3.1; }
+  float fine = max(length(fwidth(d)) * t / max(-dot(n, d), .08), 1e-7), tone = shade_(body, fine * ${MOON_R}.0);
+  vec4 slope = vec4(0.0); float size = 170.0;
+  for (int i = 0; i < 5; i++) { float seen = smoothstep(.14, .04, fine * size); if (seen <= 0.0) break; slope += craters(body * size + float(i) * 17.3, .5 * seen); size *= 3.1; }
   tone *= clamp(1.0 + slope.w * .5, .6, 1.5);
-  vec3 tilt = uMoonX * slope.x + uMoonY * slope.y + uMoonZ * slope.z, m = normalize(n + tilt - n * dot(tilt, n));
+  vec3 lean = slope.xyz - rise_(body, measured_(body, fine * ${MOON_R}.0));
+  vec3 tilt = uMoonX * lean.x + uMoonY * lean.y + uMoonZ * lean.z, m = normalize(n + tilt - n * dot(tilt, n));
   float mu0 = max(dot(m, uSun), 0.0) * smoothstep(-.02, .03, dot(n, uSun)), mu = max(-dot(m, d), .02);
   float a = degrees(acos(clamp(-dot(d, uSun), -1.0, 1.0))), h = radians(a) * .5, whole = a < .5 ? 1.0 : max(1.0 - sin(h) * tan(h) * log(1.0 / tan(h * .5)), .004);
   float curve = pow(10.0, -.4 * (.026 * a + 4e-9 * a * a * a * a)) / whole;
@@ -111,12 +111,12 @@ export class Space {
   private near: Regolith;
   constructor(sky: Sky) {
     this.sky = sky; const s = sky.u; this.near = new Regolith(s.uSun);
-    this.u = { uSky_: { value: new THREE.Matrix3() }, uUp: s.uUp, uSun: s.uSun, uH: s.uH, uTime: s.uTime, uEye: s.uEye, uDots: { value: 1 }, uPicture: { value: sky.picture }, uMoon: { value: new THREE.Vector3(0, 1, 0) }, uMoonH: { value: 200 }, uMoonX: { value: new THREE.Vector3(1, 0, 0) }, uMoonY: { value: new THREE.Vector3(0, 1, 0) }, uMoonZ: { value: new THREE.Vector3(0, 0, 1) }, uFace: { value: null as THREE.Texture | null } };
+    this.u = { uSky_: { value: new THREE.Matrix3() }, uUp: s.uUp, uSun: s.uSun, uH: s.uH, uTime: s.uTime, uEye: s.uEye, uDots: { value: 1 }, uPicture: { value: sky.picture }, uMoon: { value: new THREE.Vector3(0, 1, 0) }, uMoonH: { value: 200 }, uMoonX: { value: new THREE.Vector3(1, 0, 0) }, uMoonY: { value: new THREE.Vector3(0, 1, 0) }, uMoonZ: { value: new THREE.Vector3(0, 0, 1) }, uColour: { value: null as THREE.Texture | null }, uHigh: { value: null as THREE.Texture | null } };
     this.group.add(this.near.group); this.group.visible = false;
   }
   /** Loaded when a rocket first gets high enough. */
   private async load(redraw: () => void) {
-    const get = (p: string) => fetch(assetUrl('sky/' + p)), [bodies, face] = await Promise.all([get('bodies.json').then(r => r.json()), new THREE.TextureLoader().loadAsync(assetUrl('sky/moon.jpg'))]);
+    const get = (p: string) => fetch(assetUrl('sky/' + p)), [bodies, moonMap] = await Promise.all([get('bodies.json').then(r => r.json()), loadMeasured()]);
     const raw = atob(bodies.stars), n = new Uint16Array(Uint8Array.from(raw, c => c.charCodeAt(0)).buffer), all: [number, number, number, number][] = [];
     for (let i = 0; i < n.length; i += 4) all.push([n[i]! / 65535 * 360, n[i + 1]! / 65535 * 180 - 90, n[i + 2]! / 1000 - 2, n[i + 3]! / 1000 - 1]);
     for (const p of bodies.planets) all.push([p.ra_deg, p.dec_deg, p.mag, p.colour]);
@@ -146,7 +146,7 @@ void main() {
   vC = vec3(1.0, .97, .90); show(flux(aRun.z) * 2.5 * pow(1.0e6 / far, 2.0) * (.35 + .65 * max(-dot(d, uSun) * -.5 + .5, 0.0))); vC *= lit * (1.0 - hides) * dark(gl_Position);
 }`);
     // Until a flight says where the Moon is, take its place from the day of the flight.
-    this.moonAt.fromArray(at(bodies.moon.ra_deg, bodies.moon.dec_deg)); this.far = MOON_R / Math.tan(bodies.moon.width_deg * Math.PI / 360); this.u.uFace.value = face; face.colorSpace = THREE.SRGBColorSpace; face.anisotropy = 4;
+    this.moonAt.fromArray(at(bodies.moon.ra_deg, bodies.moon.dec_deg)); this.far = MOON_R / Math.tan(bodies.moon.width_deg * Math.PI / 360); this.u.uColour.value = moonMap.colour; this.u.uHigh.value = moonMap.high;
     const moon = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       // It adds its light to that of the air in front, and hides the stars behind.
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -170,7 +170,7 @@ void main() {
     // It always turns the same side to the Earth. Its north is that of the Earth's path round the Sun, to within a degree and a half.
     const z = unit(scale(add(to, up, EARTH_R + height), -1)), pole = new THREE.Vector3(0, -.3978, .9175).applyMatrix3(m), x = unit(cross(pole, z)), y = cross(z, x);
     u.uMoonX.value.copy(x); u.uMoonY.value.copy(y); u.uMoonZ.value.copy(z);
-    this.near.update(to, x, y, z, this.group.parent, craft, u.uFace.value);
+    this.near.update(to, x, y, z, this.group.parent, craft);
     // While the ground close by is drawn, the round Moon behind it lies lower, so that none of it shows through.
     const round = MOON_R - this.near.sink; u.uMoonH.value = Math.max(d - round, 1) / round;
     if (height > 4000 && !this.asked) { this.asked = true; this.load(redraw).catch(() => { this.asked = false; }); }

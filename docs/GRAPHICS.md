@@ -222,3 +222,14 @@ when one happens to be below.
 - Clouds from orbit have soft edges, grey thin parts, veils between them and lighter shadows.
 - Whitecaps were value noise on a square grid; they are turned, warped and stretched now.
 - The Moon close by has low hills beyond 150 m, worn and fresh craters, and young ones with bright rays.
+
+## The Moon, measured (2026-12-28)
+
+- One picture source for the Moon in the sky and the ground close by: the measured colour and height maps (`tools/moon.py`).
+  The photo of the near-side disc is gone; the far side is the real far side.
+- The ground from 120 km down is squares within squares round the camera (13 rings, under 90,000 triangles with stones
+  and shadow), pushed up on the graphics card. Heights: the measured map (3.8 km to a point, real size), then maps made
+  from numbers for craters from 3.5 km down and clods and pebbles below 5 m.
+- It casts its own shadows by walking towards the Sun (8 steps at full quality, 5 at medium, none at low). The land is
+  shifted to lie at the smooth ball's height under the craft and flattened within 42 m of the spot in the last 100 m.
+- Not measured: everything under about 4 km. The colour map is calmed beyond 65 degrees north and south.

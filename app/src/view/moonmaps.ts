@@ -1,8 +1,60 @@
-// Height maps of Moon ground, made from numbers: one of craters (used from 160 km to 23 m across a tile) and one of
-// clods and pebbles (5 m and less). Both repeat without a seam. Each point holds its height, its two slopes and how
+// The maps of the Moon. Its measured colour and heights (see tools/moon.py), shared by the Moon in the sky and the
+// ground close by; and height maps made from numbers for what is finer than those: one of craters (used from 16 km to
+// 23 m across a tile) and one of clods and pebbles (5 m and less). Both repeat without a seam. Each point holds its height, its two slopes and how
 // much paler or darker its dust is; the graphics card and this file read the same numbers.
 import * as THREE from 'three';
+import type { V3 } from '../contract.ts';
 import { dice } from '../field.ts';
+import { assetUrl } from '../kit.ts';
+
+const MOON_R = 1_737_400;
+export interface Measured { colour: THREE.Texture; /** Height over the ball, m, and its slope to the east and north. North row first. */ high: THREE.DataTexture; height: (d: V3) => number }
+/** Where the maps are read, for both shaders: by the way from the Moon's middle, in its own axes. */
+export const moonGlsl = /* glsl */`
+uniform sampler2D uColour, uHigh;
+vec2 plain_(vec3 d) { return vec2(atan(d.x, d.z) / 6.2831853 + .5, .5 - asin(clamp(d.y, -1.0, 1.0)) / 3.1415927); }
+/** How light the ground is against the mean, from the colour map; \`wide\`: how much of the ground one point covers, m. */
+float shade_(vec3 d, float wide) {
+  vec2 q = plain_(d); float t = dot(textureLod(uColour, vec2(q.x, 1.0 - q.y), log2(max(wide / 2665.0, 1.0))).rgb, vec3(.3333)) / .27;
+  // Towards the poles the picture is stretched and pale: the soil's own tone takes over there.
+  return mix(clamp(t, .3, 2.0), 1.0, .8 * smoothstep(.91, .98, abs(d.y)));
+}
+/** Height and slopes, from the measured map. */
+vec3 measured_(vec3 d, float wide) { return textureLod(uHigh, plain_(d), log2(max(wide / 3790.0, 1.0))).rgb; }
+/** The slope of the measured land as a vector along the ground. */
+vec3 rise_(vec3 d, vec3 m) { vec3 east = normalize(vec3(d.z, 0.0, -d.x + 1e-6)); return east * m.y + cross(d, east) * m.z; }
+`;
+export let measured: Measured | null = null;
+let asked: Promise<Measured> | null = null;
+export function loadMeasured(): Promise<Measured> {
+  return asked ??= read().then(m => measured = m, e => { asked = null; throw e; });
+}
+async function read(): Promise<Measured> {
+  const [colour, blob] = await Promise.all([new THREE.TextureLoader().loadAsync(assetUrl('sky/moon_colour.webp')), fetch(assetUrl('sky/moon_height.webp')).then(r => r.blob())]);
+  colour.colorSpace = THREE.SRGBColorSpace; colour.anisotropy = 4; colour.wrapS = THREE.RepeatWrapping;
+  // The two bytes of a height must arrive as they are.
+  const img = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), w = img.width, h = img.height;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(img, 0, 0);
+  const raw = g.getImageData(0, 0, w, h).data, z = new Float32Array(w * h), data = new Uint16Array(w * h * 4), half = THREE.DataUtils.toHalfFloat;
+  for (let i = 0; i < z.length; i++) z[i] = (raw[i * 4]! * 256 + raw[i * 4 + 1]!) / 2 - 10_000;
+  const north = Math.PI * MOON_R / h;
+  for (let y = 0; y < h; y++) {
+    const east = 2 * Math.PI * MOON_R / w * Math.max(Math.cos((0.5 - (y + 0.5) / h) * Math.PI), 0.05);
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      data[i * 4] = half(z[i]!); data[i * 4 + 1] = half((z[y * w + (x + 1) % w]! - z[y * w + (x + w - 1) % w]!) / (2 * east));
+      data[i * 4 + 2] = half((z[Math.max(y - 1, 0) * w + x]! - z[Math.min(y + 1, h - 1) * w + x]!) / (2 * north));
+    }
+  }
+  const high = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
+  high.wrapS = THREE.RepeatWrapping; high.magFilter = THREE.LinearFilter; high.minFilter = THREE.LinearMipmapLinearFilter; high.generateMipmaps = true; high.needsUpdate = true;
+  const height = (d: V3) => {
+    const u = (Math.atan2(d.x, d.z) / (2 * Math.PI) + 0.5) * w - 0.5, v = (0.5 - Math.asin(Math.max(-1, Math.min(1, d.y))) / Math.PI) * h - 0.5;
+    const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, a = (i + w) % w, b = (i + 1) % w, p = Math.max(0, Math.min(h - 1, j)) * w, q = Math.max(0, Math.min(h - 1, j + 1)) * w;
+    return (z[p + a]! * (1 - fu) + z[p + b]! * fu) * (1 - fv) + (z[q + a]! * (1 - fu) + z[q + b]! * fu) * fv;
+  };
+  return { colour, high, height };
+}
 
 export interface HeightMap { size: number; /** Heights in tile widths. */ high: Float32Array; texture: THREE.DataTexture }
 
@@ -88,7 +140,7 @@ function pack(size: number, [h, pale]: [Float32Array, Float32Array]): HeightMap 
     data[i * 4] = half(h[i]!); data[i * 4 + 1] = half((h[r]! - h[l]!) * size / 2); data[i * 4 + 2] = half((h[u]! - h[d]!) * size / 2); data[i * 4 + 3] = half(Math.max(-0.5, Math.min(1, pale[i]!)));
   }
   const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.HalfFloatType);
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.magFilter = THREE.LinearFilter; texture.minFilter = THREE.LinearMipmapLinearFilter; texture.generateMipmaps = true; texture.anisotropy = 4; texture.needsUpdate = true;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.magFilter = THREE.LinearFilter; texture.minFilter = THREE.LinearMipmapLinearFilter; texture.generateMipmaps = true; texture.anisotropy = 2; texture.needsUpdate = true;
   return { size, high: h, texture };
 }
 

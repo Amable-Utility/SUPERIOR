@@ -208,3 +208,4 @@ Folded legs moving the balance point, choice of time step, better search for ste
 - **2026-12-28** Side boosters come back: they stop with a chosen share of their propellant left, drop off, and land on their engines. Mission "Three ways home".
   Boosters of one set swing their legs out together, at the moment the first of them needs to.
 - **2026-12-28** Gliding wing (`core/src/world/glide.rs`): a cloth wing that steers back to the pad and lands against the wind. Mission "Glide home".
+- **2026-12-28** The Moon is drawn from its measured colour and height maps, with a mesh from 120 km down to touchdown, self shadows and stones.

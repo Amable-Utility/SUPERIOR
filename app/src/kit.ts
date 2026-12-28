@@ -47,7 +47,7 @@ export const presets = Object.values(import.meta.glob<Preset>('@assets/builds/*.
 const files = {
   ...import.meta.glob<string>(['@assets/models/parts/*.glb', '@assets/models/interior/*.glb', '@assets/models/recovery/*.glb',
     '@assets/models/scenery/{hangar,launch_pad,launch_tower,assembly_hall,ground_station,windsock,tree,shrub,rock}.glb'], { eager: true, query: '?url', import: 'default' }),
-  ...import.meta.glob<string>('@assets/sky/*.{jpg,json}', { eager: true, query: '?url', import: 'default' }),
+  ...import.meta.glob<string>('@assets/sky/*.{jpg,json,webp}', { eager: true, query: '?url', import: 'default' }),
 };
 const urls = new Map(Object.entries(files).map(([k, v]) => [k.slice(k.lastIndexOf('assets/') + 7), v]));
 /** Address of a file under `assets/`. */

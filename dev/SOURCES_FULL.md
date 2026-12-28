@@ -42,7 +42,6 @@ Packed by `tools/sky.py` into `assets/sky/`.
 |---|---|---|---|
 | [d3-celestial](https://github.com/ofrohn/d3-celestial), from the Hipparcos catalogue | 5,044 stars to magnitude 6: place, brightness, colour | BSD 3-Clause, kept beside the files | Yes, repacked |
 | NASA Visible Earth: Blue Marble and Earth at Night, as shipped with [three-globe](https://github.com/vasturiano/three-globe) (MIT) | Land by day, town lights by night | NASA pictures, free to use, no endorsement | Yes, made smaller |
-| [PIA14011](https://images.nasa.gov/details/PIA14011), Lunar Reconnaissance Orbiter | Face of the Moon | NASA picture, free to use, no endorsement | Yes, made smaller |
 | [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720), NASA's Scientific Visualization Studio | Colour and height of the whole Moon (`moon_colour.webp`, `moon_height.webp`) | NASA picture, free to use, no endorsement | Yes, made smaller |
 | [astropy](https://www.astropy.org) | Places of the Moon and five planets on 20 March 2025 | BSD 3-Clause | No, only the results |
 

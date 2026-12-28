@@ -1986,12 +1986,6 @@
    "sha256": "5f21310a106ab8cd1a9ecea4ccbff51959a1561c78b81775fedd06c09b2edd39"
   },
   {
-   "path": "sky/moon.jpg",
-   "kind": "picture",
-   "bytes": 268635,
-   "sha256": "429e8b2dd035309f1f4ed3060ed1500847581e5c2954e2febae894a63ea8af22"
-  },
-  {
    "path": "sky/moon_colour.webp",
    "kind": "picture",
    "bytes": 774426,

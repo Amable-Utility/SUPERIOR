@@ -4,7 +4,7 @@
 
 Downloads: `stars.6.json` from the npm package d3-celestial (BSD-3-Clause, Hipparcos stars down to
 magnitude 6), `earth-blue-marble.jpg` and `earth-night.jpg` from the npm package three-globe (NASA Visible
-Earth), and `PIA14011.jpg` from images.nasa.gov (Lunar Reconnaissance Orbiter, near side).
+Earth). The maps of the Moon are packed by tools/moon.py.
 Moon and planets stand where they stood on 20 March 2025 at 9:01 UTC, the equinox: day and night are
 equally long, as the game's sunlight has it, and the Sun stands at right ascension 0.
 """
@@ -48,10 +48,6 @@ moon["width_deg"] = round(float(np.degrees(2 * np.arcsin(1737.4 / c.distance.to(
     "provenance": "Places from astropy's built-in ephemeris. Brightness of the planets: round figures for that date.",
     "moon": moon, "planets": [{"name": k, **at(k)[0], "mag": MAG[k], "colour": COLOUR[k]} for k in MAG],
     "stars": packed}, indent=1) + "\n")
-
-m = Image.open(IN / "PIA14011.jpg").convert("L")
-m = m.crop(m.point(lambda x: 255 * (x > 24)).getbbox()).resize((1024, 1024), Image.LANCZOS)
-m.save(OUT / "moon.jpg", quality=82, optimize=True)
 
 Image.open(IN / "earth-blue-marble.jpg").convert("RGB").resize((2048, 1024), Image.LANCZOS).save(
     OUT / "earth_day.jpg", quality=74, optimize=True, progressive=True)
