@@ -13,6 +13,8 @@ use std::ops::Range;
 
 /// Drag of a cylinder across the flow. Handbook value for long bodies.
 const CROSS_FLOW_CD: f64 = 1.1;
+/// A flat plate square to the flow, as wide as it is long (Hoerner, Fluid-Dynamic Drag, 1965).
+const PLATE_CD: f64 = 1.17;
 /// Extra drag of a spent stage's open front end. Estimated.
 const BLUNT_FRONT_CD: f64 = 0.7;
 /// Drag of a blunt capsule, slow and supersonic. Handbook values for a round shield.
@@ -227,6 +229,32 @@ fn own_load(r: &Rocket, stages: Range<usize>, cg: f64, air: &Air, through_air: V
         let width = 2.0 * r.radius_at(station);
         let v = sideways(station);
         push(station, v * (-half_rho * CROSS_FLOW_CD * width * slice * v.norm()));
+    }
+
+    // The lift of fins fades as they turn across the flow. What is left then is the drag of a flat plate, which grows
+    // with the square of the flow through its plane (Polhamus, NASA TN D-3767, splits lift the same way). That fins and
+    // body stand in each other's way is left out.
+    for f in r.stages[stages.clone()].iter().flat_map(|s| &s.fins) {
+        if f.tube {
+            // Seen from the side, half of the ring of tubes stands behind the body.
+            let v = sideways(f.leading_edge + f.root / 2.0);
+            let seen = f64::from(f.count) / 2.0 * f.span * f.root;
+            push(f.leading_edge + f.root / 2.0, v * (-half_rho * CROSS_FLOW_CD * seen * v.norm()));
+            continue;
+        }
+        let (a, b) = (f.root, f.tip);
+        let middle = (f.sweep * (a + 2.0 * b) + a * a + a * b + b * b) / (3.0 * (a + b));
+        let v = sideways(f.leading_edge + middle);
+        let step = 2.0 * core::f64::consts::PI / f64::from(f.count);
+        let first = if f.planar { 0.0 } else { step / 2.0 };
+        let mut force = Vec3::ZERO;
+        for k in 0..f.count {
+            let at = first + step * f64::from(k);
+            let across = vec3(-sin(at), 0.0, cos(at));
+            let through = v.dot(across);
+            force += across * (-half_rho * PLATE_CD * (a + b) / 2.0 * f.span * through * through.abs());
+        }
+        push(f.leading_edge + middle, force);
     }
 
     // Fins resist turning about the long axis. Set at an angle, they also cause it.

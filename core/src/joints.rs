@@ -159,6 +159,7 @@ impl Rocket {
                 turning,
                 area: c.radius * c.length + PI * c.radius * c.radius / 2.0,
                 contacts: self.rims(c, height(c.front), height(back), &s),
+                barrel: Some([height(back), height(c.front), c.radius]),
             });
             if let Some(&(above, _)) = from.last() {
                 let (a, b): (&Section, _) = (&self.sections[above], c);
@@ -287,6 +288,7 @@ fn fin(f: &Fins, c: &Section, angle: f64, length: f64, s: &Strengths) -> (Piece,
                 ..Contact::springy(at(x, r), 2.0 * SOIL * 0.1 * f.span)
             })
             .to_vec(),
+        barrel: None,
     };
     let joint = Joint {
         name: String::new(),

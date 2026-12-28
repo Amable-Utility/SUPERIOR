@@ -12,12 +12,14 @@ use crate::body::{self, Inertia, State};
 use crate::breakup::{JointLoad, Lines, Wreck};
 use crate::earth::Compass;
 use crate::environment::{Environment, Surroundings};
+use crate::fold::{Blow, Mark, Sheet};
 use crate::guidance::{Guide, Sight, swivel};
 use crate::math::{Quat, Vec3, vec3};
 use crate::moon::NearMoon;
 use crate::path::Path;
 use crate::propulsion::{Class, Kind};
 use crate::rocket::{Deploy, MassProperties, Parachute, Rocket};
+use core::f64::consts::PI;
 use libm::{cos, sin};
 use serde::{Deserialize, Serialize};
 use std::ops::Range;
@@ -264,6 +266,16 @@ struct Landing {
     origin: Vec3,
     axes: Quat,
     seen: usize,
+    folds: Vec<Folds>,
+}
+
+/// Folds in the wall of one piece.
+#[derive(Clone, Debug, Default)]
+struct Folds {
+    marks: Vec<Mark>,
+    /// Work that had crumpled it when they were worked out, and at the last step.
+    known_j: f64,
+    last_j: f64,
 }
 
 /// One step's worth of engine behaviour.
@@ -1127,7 +1139,10 @@ impl World {
             let at = vec3(0.0, rocket.length - rocket.parachute_station, 0.0);
             wreck.hang_from(Lines { piece, at, drag_area: canopy });
         }
-        self.bodies[i].landing = Some(Box::new(Landing { wreck, from: r.from, origin, axes, seen: 0 }));
+        self.bodies[i].landing = {
+            let folds = vec![Folds::default(); r.from.len()];
+            Some(Box::new(Landing { wreck, from: r.from, origin, axes, seen: 0, folds }))
+        };
         self.bodies[i].phase = Phase::Crashing;
         self.bodies[i].ignition = Ignition::Spent;
     }
@@ -1160,8 +1175,48 @@ impl World {
         }
         let new: Vec<usize> = l.wreck.breaks()[l.seen..].iter().map(|x| x.joint).collect();
         l.seen += new.len();
+        self.fold_walls(i, &mut l);
         self.bodies[i].landing = Some(l);
         new.into_iter().for_each(|joint| self.emit(i, EventKind::Broke { joint }));
+    }
+
+    /// Once a blow to a part is over, find out where its wall has folded in.
+    fn fold_walls(&self, i: usize, l: &mut Landing) {
+        let rocket = self.ship(&self.bodies[i]);
+        for (k, f) in l.folds.iter_mut().enumerate() {
+            let c = &rocket.sections[l.from[k].0];
+            let work: f64 = l.wreck.blows(k).map(|b| b.2).sum();
+            let over = work == std::mem::replace(&mut f.last_j, work) || l.wreck.at_rest();
+            if c.fins.is_some() || !over || work < f.known_j * 1.02 + 1.0 {
+                continue;
+            }
+            f.known_j = work;
+            let high_m = rocket.length - c.front;
+            let sheet = Sheet {
+                low_m: high_m - c.length,
+                high_m,
+                radius_m: c.radius,
+                thick_m: c.wall.area_m2 / (2.0 * PI * c.radius),
+                strength_pa: c.wall.tears_n / c.wall.area_m2.max(1e-12),
+            };
+            let blows: Vec<Blow> = l
+                .wreck
+                .blows(k)
+                .map(|(at, push, _)| {
+                    let angle = libm::atan2(at.z, at.x);
+                    let out = vec3(cos(angle), 0.0, sin(angle));
+                    let round = vec3(-out.z, 0.0, out.x);
+                    Blow {
+                        angle,
+                        y_m: at.y,
+                        along_n: push.y,
+                        round_n: push.dot(round),
+                        into_n: -push.dot(out),
+                    }
+                })
+                .collect();
+            f.marks = sheet.fold(&blows, work);
+        }
     }
 
     /// The point where the tail of the complete rocket would be, or of a booster by itself. Part models are placed
@@ -1236,6 +1291,7 @@ impl World {
                     position: to_scene.rotate(at - self.foot),
                     attitude: (to_scene * l.axes * p.attitude).unit(),
                     crushed_m: l.wreck.crushed(k),
+                    folds: l.folds[k].marks.iter().map(fold_view).collect(),
                 }
             });
             LandingView {
@@ -1402,6 +1458,14 @@ pub struct PieceView {
     pub attitude: Quat,
     /// Length crushed away at its lower and upper end.
     pub crushed_m: [f64; 2],
+    /// Where its wall has folded in: height above the tail of the complete rocket, angle round it from x towards z,
+    /// depth and width.
+    pub folds: Vec<[f32; 4]>,
+}
+
+fn fold_view(m: &Mark) -> [f32; 4] {
+    // Tenths of a millimetre are plenty for a picture, and keep the answer short.
+    [m.y_m, m.angle, m.depth_m, m.width_m].map(|x| ((x * 1e4).round() / 1e4) as f32)
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]

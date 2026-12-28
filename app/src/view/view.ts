@@ -1,6 +1,7 @@
 // The one 3D picture behind every screen.
 import * as THREE from 'three';
 import type { BodyPose, DroneLook, Layout, Moment, Site, V3 } from '../contract.ts';
+import { Holes } from './holes.ts';
 import { DroneModel } from './drone.ts';
 import { corners } from './corners.ts';
 import { Fire } from './fire.ts';
@@ -61,6 +62,7 @@ export class View {
   private shaded = '';
   private mid = 0; private canopy = 0; private ruin: V3 | null = null; private moonSide = false; private swing: { yaw: number; pitch: number } | null = null;
   /** The land around the pad is painted by the sky and takes no shadows. This sheet lays them under a wreck. */
+  private holes = new Holes();
   private shadowed = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.42 }));
   private live = false;
   private dirty = true;
@@ -83,6 +85,9 @@ export class View {
     // The map is made again only when what it shows has changed.
     this.sun.shadow.autoUpdate = false; this.sun.shadow.camera.layers.set(SHADOW);
     this.scene.add(this.sky.mesh, this.space.group, this.hills.mesh, this.sun, this.sun.target, this.rocket.group, this.place.group, this.fire.group, this.drone.group, this.field.group);
+    // Hides whatever dug itself into the ground: it writes only depth, after the ground and before the wreck.
+    const lid = new THREE.Mesh(this.shadowed.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })); lid.renderOrder = -1; this.shadowed.add(lid);
+    this.scene.add(this.holes.group);
     this.shadowed.receiveShadow = true; this.shadowed.visible = false; this.scene.add(this.shadowed);
     this.drone.group.visible = this.field.group.visible = false;
     this.setQuality(location.search === '?test' ? 0 : matchMedia('(pointer: coarse)').matches ? 1 : 2);
@@ -305,8 +310,8 @@ export class View {
       up = upAt(this.axes, m.latitude_deg, m.longitude_deg);
       centre = add(b.position, up, -(EARTH_R + m.height_m - groundY * (1 - smooth(1500, 6000, len(b.position)))));
       if (b.landing) {
-        // Look at the middle of what is left, and stand on the ground it hit.
-        const all = b.landing.pieces.filter(p => !p.surface).map(p => this.rocket.middle(p)).filter(p => p !== null), mid = scale(all.reduce((a, p) => add(a, p), v()), 1 / all.length);
+        // Look at where most of what is left lies, not at one part that flew far, and stand on the ground it hit.
+        const all = b.landing.pieces.filter(p => !p.surface).map(p => this.rocket.middle(p)).filter(p => p !== null), half = (k: 'x' | 'y' | 'z') => all.map(p => p[k]).sort((a, b) => a - b)[all.length >> 1]!, mid = v(half('x'), half('y'), half('z'));
         if (!this.ruin && this.mode === 'chase') {
           // See the rocket from its side and a little from above.
           const a = turn(b.attitude, v(0, 1, 0)), side = Math.atan2(a.z, -a.x);
@@ -368,6 +373,7 @@ export class View {
     if (this.place.arm) this.place.arm.rotation.y += ((m ? 1.9 : 0) - this.place.arm.rotation.y) * (calm.matches ? 1 : 0.03);
     this.rocket.pose(m?.bodies ?? null, o);
     this.place.aloft(!!m && m.time_s >= 0.5);
+    this.holes.set(m?.bodies ?? null, l ?? null, o);
     const under = b?.landing?.ground; this.shadowed.visible = !!under;
     if (under) { this.shadowed.position.set(under.x - o.x, under.y - o.y, under.z - o.z); this.shadowed.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(up.x, up.y, up.z)); this.shadowed.scale.setScalar((l?.length_m || 20) * 12); }
     this.place.group.position.set(-o.x, -o.y, -o.z);

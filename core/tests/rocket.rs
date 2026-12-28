@@ -288,3 +288,31 @@ fn a_weight_set_by_hand_replaces_volume_times_density() {
         assert!(made(&catalog, &build).unwrap_err().join("; ").contains(words));
     }
 }
+
+/// Square to the wind, fins are flat plates. Along the wind that drag is gone.
+#[test]
+fn fins_drag_like_plates_when_it_flies_sideways() {
+    use superior_core::aero::air_load;
+    use superior_core::math::{Vec3, vec3};
+    let r = real::catalog().assemble(&Build::from_json(&real::build("first_flight")).unwrap()).unwrap();
+    let mut bare = r.clone();
+    bare.stages.iter_mut().for_each(|s| s.fins.clear());
+    let env = Environment::earth("calm", 0.0).unwrap();
+    let air = env.at(vec3(6_378_137.0, 0.0, 0.0)).air;
+    let extra = |v: Vec3| {
+        let of = |r| air_load(r, 0..1, 1.6, &air, v, Vec3::ZERO).force;
+        of(&r) - of(&bare)
+    };
+    let f = &r.stages[0].fins[0];
+    // Four fins at 45 degrees: each feels cos 45 of the wind, squared, and pushes cos 45 of that straight back.
+    assert_eq!(f.count, 4);
+    let area = (f.root + f.tip) / 2.0 * f.span * 4.0 * 0.5_f64.powf(1.5);
+    let want = 0.5 * air.density_kg_m3 * 30.0 * 30.0 * 1.17 * area;
+    let got = -extra(vec3(30.0, 0.0, 0.0)).x;
+    assert!((got / want - 1.0).abs() < 1e-9, "{got} {want}");
+    // Two degrees off straight flight, it is under 2% of what the fins lift.
+    let a = 2.0_f64.to_radians();
+    let lift = -extra(vec3(100.0 * a.sin(), 100.0 * a.cos(), 0.0)).x;
+    let plate = 0.5 * air.density_kg_m3 * (100.0 * a.sin()).powi(2) * 1.17 * area;
+    assert!(plate < 0.02 * lift, "{plate} of {lift}");
+}

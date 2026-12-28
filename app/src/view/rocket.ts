@@ -1,6 +1,7 @@
 // The rocket, assembled from its parts: one moving group per stage, a cutaway, and parachutes.
 import * as THREE from 'three';
 import type { BodyPose, Layout, PieceView, V3 } from '../contract.ts';
+import { dented, type Fold } from './dents.ts';
 import { withBoosters, withSides } from '../kit.ts';
 import { model } from './models.ts';
 import { SHADOW, bells, castAll, outline } from './outline.ts';
@@ -91,6 +92,7 @@ export class Rocket {
       const m = await model(f); progress?.(++done, all); return m;
     }))));
     if (mine !== this.turnNo) return false;
+    this.smooth();
     for (const s of this.stages) { this.group.remove(s); s.traverse(o => { if (o instanceof THREE.Mesh && o.layers.mask === 1 << SHADOW) o.geometry.dispose(); }); }
     for (const m of this.cutters) m.dispose();
     this.layout = layout;
@@ -260,6 +262,7 @@ export class Rocket {
   private spread(bodies: BodyPose[] | null, origin: V3) {
     const down = (bodies ?? []).filter(b => b.landing);
     if (!down.length && !this.scattered) return;
+    if (!down.length) this.smooth();
     this.scattered = down.length > 0;
     this.holders.forEach((g, i) => { g.position.set(0, this.layout!.parts[i]!.base_m, 0); g.quaternion.identity(); g.scale.setScalar(1); });
     for (const [i, all] of this.fins) { this.outer(i).visible = true; for (const f of all) f.visible = false; }
@@ -271,10 +274,22 @@ export class Rocket {
         // Crushed ends make the part shorter.
         const [low, high] = p.crushed_m, k = Math.max(0.1, 1 - (low + high) / part.length_m), at = sub(add(p.position, turn(p.attitude, v(0, base_m + low, 0))), origin), g = fin ?? this.holders[i]!;
         g.position.set(at.x, at.y, at.z); g.quaternion.set(p.attitude.x, p.attitude.y, p.attitude.z, p.attitude.w); g.scale.set(1, k, 1); g.visible = true;
-        if (fin) this.outer(i).visible = false;
+        if (fin) this.outer(i).visible = false; else if (p.folds?.length) this.dent(i, p.folds, base_m);
       }
     }
   }
+  /** Folds in a part's wall, made once for every new set of them. */
+  private bent = new Map<THREE.Mesh, { was: THREE.BufferGeometry; key: string }>();
+  private dent(i: number, folds: Fold[], base_m: number) {
+    const key = folds.join(), outer = this.outer(i), home = this.holders[i]!; let back: THREE.Matrix4 | null = null;
+    outer.traverse(o => {
+      if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh || this.bent.get(o)?.key === key) return;
+      if (!back) { home.updateWorldMatrix(true, true); back = home.matrixWorld.clone().invert(); }
+      const old = this.bent.get(o), was = old?.was ?? o.geometry as THREE.BufferGeometry; if (old) o.geometry.dispose();
+      o.geometry = dented(was, back.clone().multiply(o.matrixWorld), folds.map(([y, ...f]) => [y - base_m, ...f])); this.bent.set(o, { was, key });
+    });
+  }
+  private smooth() { for (const [m, b] of this.bent) { m.geometry.dispose(); m.geometry = b.was; } this.bent.clear(); }
   /** The outer shapes of all parts, as they stand on the pad. */
   bodies(): THREE.Object3D[] { return this.outsides; }
   private outer(i: number) { return this.holders[i]!.children[0]!; }

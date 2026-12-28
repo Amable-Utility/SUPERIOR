@@ -106,9 +106,13 @@ when the loads together pass its strength. `cargo test --test breakup`, `cargo r
 | Two Step | parachute | 6.5 m/s | 0 |
 | Hybrid Hauler | parachute | 8.2 m/s | 5 |
 | Space Shot | parachute | 11.2 m/s | 7 |
-| First Flight | parachutes packed | 25.6 m/s | 5 |
-| Hybrid Hauler | parachutes packed | 27.2 m/s | 6 |
-| Space Shot | parachutes packed | 29.3 m/s | 8 |
+| First Flight | parachutes packed | 155 m/s, nose first | 3 |
+| Two Step | parachutes packed | 167 m/s, nose first | 5 |
+| Hybrid Hauler | parachutes packed | 24.7 m/s, lying flat | 6 |
+| Space Shot | parachutes packed | 25.1 m/s, lying flat | 7 |
+
+The first two used to fall flat at 26 m/s. That was a fault in our air: fins square to the wind had no drag at all. The other two have
+small fins on long bodies and still fall flat, as some real ones do. We hold no measured flight to check that against.
 
 A rocket standing under its own weight, or dropped at 0.5 m/s, breaks nothing. No strength was changed to get these results.
 
@@ -159,7 +163,7 @@ The 436 km between plan and flight come from the plan: it flies the rocket as a 
 8. The Moon is a smooth ball for landings, its far side is a mirror picture of the near side, and small craters are made up.
 
 ## To do
-Landing on the engine on Earth, landing legs, choice of time step, better search for steered rockets, thrust by height for imported motors, helicopter and gliding recovery, water landings, wrecks that slide and fold.
+Landing on the engine on Earth, landing legs, choice of time step, better search for steered rockets, thrust by height for imported motors, helicopter and gliding recovery, water landings, folding in the air, collisions with buildings and cliffs.
 
 ## Log
 - **2026-12-27** Assets, atmosphere, flight core, part kit, path planning, interiors, weights, playable app, drone, joints that break,
@@ -176,3 +180,6 @@ Landing on the engine on Earth, landing legs, choice of time step, better search
 - **2026-12-28** Landing on the Moon by itself ("Land here"), about 3 m/s and upright, with throttled and unthrottled engines. Flights can begin in
   an orbit round the Earth or the Moon. Near the Moon the camera takes the Moon's ground as below. Ten missions, checked after every flight and kept
   in the browser; `app/test` shows that the suggested rockets can do seven of them.
+- **2026-12-28** Crashes by force direction: walls fold where the force vectors of the blows meet. Fixes to the world on the way: fins square to
+  the wind have drag, soil pushes back harder the faster it is hit, rolling parts slow down, loose parts hit each other. Buried parts leave
+  a pit. Calisto still reaches 3,308.6 m, as before.

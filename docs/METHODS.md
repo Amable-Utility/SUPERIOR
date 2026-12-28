@@ -26,6 +26,7 @@ players need, never for code.
 | Landing on the Moon | The braking is flown ahead as a point ten times a second (midpoint rule, thrust against the motion, mass falling), and the engine lit when it would only just stop in time | our own; no fitted numbers |
 | Lift and where it acts | Slender bodies and thin fins, with their help for each other | Barrowman 1967 (NASA NTRS 20010047838) |
 | Lift of the body when it flies sideways | Cross flow | Allen and Perkins, NACA 1048 (1951) |
+| Fins square to the wind | Drag of a flat plate, 1.17, growing with the square of the flow through the fin. Nearly nothing in straight flight, but it turns a falling rocket nose first. Fins in the shade of the body count in full | Hoerner 1965; splitting lift this way: Polhamus, NASA TN D-3767 (1966) |
 | Friction | Turbulent all along, never below the limit set by the roughness | Prandtl and Schlichting, as in Barrowman 1967 |
 | Height of the bumps | Table 4-1. "Ordinary paint", 60 µm, is what we count with unless told otherwise | Barrowman 1967; Niskanen 2009 for ordinary paint |
 | Noses, steps, blunt ends | Handbook curves by shape and speed | Hoerner 1965, collected in Niskanen 2009 |
@@ -76,6 +77,20 @@ uses the average of both sideways inertias. Only the main engine steers. A table
 
 ## Better rockets
 "Improve this rocket" uses a pattern search (Hooke and Jeeves 1961), with a penalty for rockets that are not stable enough.
+
+## Crashes
+| What | Method | Source |
+|---|---|---|
+| Joints | Stiff parts, cut open on paper at every step; the load that has to pass is held against the strength of the wall | Our own method |
+| How hard soil pushes back | A fixed part, 1.03 MPa for firm clay, and a part for throwing the soil aside, half density x speed^2 | Prandtl; the form is Poncelet's law (1829) |
+| Rolling on | A tenth of the push, at the arm of the contact | Usual values for loose ground are 0.05 to 0.3 |
+| Loose parts hitting each other | As stiff barrels that do not bounce or rub. Fins do not take part | Momentum and spin are kept |
+| Where a wall folds | Every blow sends out 48 force vectors through the rolled-out wall. Where they meet they mark a point and leave half their force. They turn round at the ends. The marks fold in, strongest first | Our own method |
+| How wide a fold is | Half a wave of a thin tube pressed along its length, 1.73 x root of (radius x thickness) | Timoshenko and Gere, *Theory of Elastic Stability* |
+| How deep | Until the work that crumpled the part is used up, at the bending strength of a plate | Plastic hinges, strength x thickness^2 / 4 per length |
+
+The folds are an estimate that looks right, not a simulation of the metal. They do not weaken the part, and nothing folds in the air.
+Hard ground, water, buildings and trees do not count as such yet: everything lands on firm soil.
 
 ## Limits we know of
 See "Known errors" in `TRACKING.md`. Drag near and above the speed of sound can be 10 to 35 % off.

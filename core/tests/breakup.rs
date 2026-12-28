@@ -48,6 +48,7 @@ fn pair(holds: f64) -> Rig {
         turning: [vec3(0.01, 0.0, 0.0), vec3(0.0, 0.01, 0.0), vec3(0.0, 0.0, 0.01)],
         area: 0.0,
         contacts,
+        barrel: None,
     };
     Rig {
         pieces: vec![
@@ -134,8 +135,15 @@ fn faster_crashes_break_more() {
     let r = rocket("first_flight");
     let broken = |v: f64| drop(&r, 1, v, 5.0).breaks().len();
     assert_eq!(broken(5.0), 0, "it survives a landing under a parachute");
-    let (medium, fast) = (broken(15.0), broken(80.0));
+    let (medium, fast) = (broken(15.0), broken(200.0));
     assert!(0 < medium && medium < fast, "{medium} {fast}");
+    // Soil has to be thrown aside, the harder the faster: only fast crashes shorten the parts by much.
+    let shorter = |v: f64| {
+        let w = drop(&r, 1, v, 5.0);
+        (0..r.sections.len()).map(|i| w.crushed(i)[0]).sum::<f64>()
+    };
+    let (slow, fast) = (shorter(15.0), shorter(200.0));
+    assert!(slow < 0.001 && fast > 0.1, "{slow} {fast}");
     // Joints that held were never overloaded, those that broke were.
     let w = drop(&r, 1, 15.0, 5.0);
     assert!(w.loads().iter().all(|l| l.broke == (l.load > l.limit)), "{:?}", w.loads());
@@ -207,5 +215,54 @@ fn a_parachute_saves_the_rocket_and_a_dive_does_not() {
             assert!(l.pieces.iter().all(|p| (p.position - bodies[0].position_scene_m).norm() < 1500.0));
         }
         assert!(hard_sum > soft_sum, "{id}: {hard_sum} after dives, {soft_sum} under a parachute");
+    }
+}
+
+/// A dive folds the walls in, a parachute leaves them smooth, and every fold lies on the part it belongs to.
+#[test]
+fn a_dive_folds_the_walls() {
+    let count = |parachute| {
+        let (_, bodies, _) = whole_flight("first_flight", parachute, 86.0);
+        let l = bodies[0].landing.as_ref().unwrap();
+        for f in l.pieces.iter().flat_map(|p| &p.folds) {
+            assert!(f.iter().all(|x| x.is_finite()) && f[2] > 0.0 && f[2] <= f[3] / 2.0 + 1e-3, "{f:?}");
+        }
+        println!("{:?}", l.pieces.iter().map(|p| (p.crushed_m, p.folds.len())).collect::<Vec<_>>());
+        l.pieces.iter().map(|p| p.folds.len()).sum::<usize>()
+    };
+    let (soft, hard) = (count(true), count(false));
+    println!("folds: {soft} under a parachute, {hard} after a dive");
+    assert!(hard > soft && hard > 4);
+}
+
+/// Loose parts lie beside each other, not inside each other, and hitting each other makes no speed.
+#[test]
+fn loose_parts_do_not_lie_inside_each_other() {
+    let r = rocket("first_flight");
+    for (speed, lean) in [(60.0, 3.0), (155.0, 8.0), (155.0, 40.0), (30.0, 80.0)] {
+        let w = drop(&r, 1, speed, lean);
+        println!("{speed} m/s, {lean} deg: {:.0} mm into each other", w.overlap() * 1e3);
+        assert!(w.overlap() < 0.25 * r.radius);
+    }
+}
+
+/// Not a check, only numbers to look at: `cargo test --test breakup how_hard -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn how_hard_each_rocket_hits() {
+    for id in ["first_flight", "two_step", "space_shot", "hybrid_hauler"] {
+        for parachute in [true, false] {
+            let (w, bodies, broke) = whole_flight(id, parachute, 86.0);
+            let l = bodies[0].landing.as_ref().unwrap();
+            let deep = l.pieces.iter().flat_map(|p| &p.folds).map(|f| f[2]).fold(0.0, f32::max);
+            let short = l.pieces.iter().map(|p| p.crushed_m[0] + p.crushed_m[1]).fold(0.0, f64::max);
+            println!(
+                "{id}: {:.1} m/s, {broke} joints broke, {} folds, deepest {:.1} mm, most crushed {:.1} mm",
+                w.summary().touchdown_speed_m_s.unwrap(),
+                l.pieces.iter().map(|p| p.folds.len()).sum::<usize>(),
+                deep * 1e3,
+                short * 1e3
+            );
+        }
     }
 }

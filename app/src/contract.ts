@@ -148,6 +148,8 @@ export interface PieceView extends PartPlace {
   attitude: Quat;
   /** Length crushed away at the lower and upper end. */
   crushed_m: [number, number];
+  /** Where its wall has folded in: height above the rocket's tail, angle round it, depth and width. */
+  folds: [number, number, number, number][];
 }
 
 /** Added up once, when the rocket is finished. Weight is volume times density, piece by piece. */

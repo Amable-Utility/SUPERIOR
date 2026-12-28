@@ -89,6 +89,7 @@ fn calisto(fin_thickness_m: f64) -> Rocket {
         replaces: false,
     };
     Rocket {
+        rollers: vec![],
         length: NOZZLE,
         radius: RADIUS,
         area: PI * RADIUS * RADIUS,

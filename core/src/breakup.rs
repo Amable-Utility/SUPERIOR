@@ -7,7 +7,7 @@
 //! than the joint can carry, it breaks, and what hung on it goes its own way.
 //!
 //! Places are in the frame of the complete machine. The world here is flat: x east, y up, z south, ground at 0.
-//! Pieces do not hit each other, and nothing bends without breaking.
+//! Loose round pieces hit each other as stiff barrels, without rubbing; fins do not. Where a crumpled wall folds in is worked out afterwards, in `fold`.
 
 use crate::body::{Mass, Tensor};
 use crate::math::{Quat, Vec3, vec3};
@@ -17,8 +17,12 @@ use serde::{Deserialize, Serialize};
 const G: Vec3 = vec3(0.0, -9.80665, 0.0);
 /// Rubbing against soil, grass or bark.
 const GRIP: f64 = 0.7;
+/// Push needed to keep something rolling, as a share of its weight: wheels on loose ground take 0.05 to 0.3.
+const ROLLS: f64 = 0.1;
 /// What very stiff clay carries before it gives way, Pa: 2 + pi times its strength of 200 kPa (Prandtl).
 const BEARS: f64 = 1.03e6;
+/// Firm soil, kg/m^3.
+const SOIL_DENSITY: f64 = 1800.0;
 /// Share of critical damping in every contact.
 const DULL: f64 = 0.35;
 /// How hard air pushes on tumbling pieces.
@@ -116,6 +120,8 @@ pub struct Piece {
     /// Mean flat area, m^2.
     pub area: f64,
     pub contacts: Vec<Contact>,
+    /// Lower end, upper end and radius of a round piece, for hitting other loose pieces.
+    pub barrel: Option<[f64; 3]>,
 }
 
 /// A machine as pieces and joints. Every joint's parent comes before its child in `pieces`.
@@ -123,6 +129,20 @@ pub struct Piece {
 pub struct Rig {
     pub pieces: Vec<Piece>,
     pub joints: Vec<Joint>,
+}
+
+/// Where two straight lines come closest.
+fn closest(a: [Vec3; 2], b: [Vec3; 2]) -> (Vec3, Vec3) {
+    let (d, e, r) = (a[1] - a[0], b[1] - b[0], a[0] - b[0]);
+    let (dd, ee, de) = (d.dot(d), e.dot(e), d.dot(e));
+    let (dr, er) = (d.dot(r), e.dot(r));
+    let square = dd * ee - de * de;
+    let mut s = if square > 1e-9 * dd * ee { ((de * er - dr * ee) / square).clamp(0.0, 1.0) } else { 0.5 };
+    let t = if ee > 0.0 { ((de * s + er) / ee).clamp(0.0, 1.0) } else { 0.0 };
+    if dd > 0.0 {
+        s = ((de * t - dr) / dd).clamp(0.0, 1.0);
+    }
+    (a[0] + d * s, b[0] + e * t)
 }
 
 /// Something that stands in the way, besides the ground.
@@ -282,6 +302,8 @@ pub struct Wreck {
     whole: Vec<bool>,
     /// How far every contact has crumpled for good: in all, and the part along y.
     dents: Vec<Vec<[f64; 2]>>,
+    /// The hardest push that crumpled each contact, in the machine's axes, and the work that has gone into it.
+    blows: Vec<Vec<(Vec3, f64)>>,
     /// How deep every contact has dug itself into the soil where it is now.
     dug: Vec<Vec<f64>>,
     strains: Vec<Strain>,
@@ -346,6 +368,7 @@ impl Wreck {
         Self {
             whole: vec![true; rig.joints.len()],
             dents: rig.pieces.iter().map(|p| vec![[0.0; 2]; p.contacts.len()]).collect(),
+            blows: rig.pieces.iter().map(|p| vec![(Vec3::ZERO, 0.0); p.contacts.len()]).collect(),
             dug: rig.pieces.iter().map(|p| vec![0.0; p.contacts.len()]).collect(),
             strains: vec![Strain { share: 0.0, how: How::Push, load: 0.0 }; rig.joints.len()],
             breaks: vec![],
@@ -432,6 +455,12 @@ impl Wreck {
         [mean(true), mean(false)]
     }
 
+    /// Where a piece was crumpled, by what push, and the work that took at each place, J.
+    pub fn blows(&self, piece: usize) -> impl Iterator<Item = (Vec3, Vec3, f64)> + '_ {
+        let of = self.rig.pieces[piece].contacts.iter().zip(&self.blows[piece]);
+        of.filter(|(_, b)| b.1 > 0.0).map(|(c, b)| (c.at, b.0, b.1))
+    }
+
     fn lowest(&self, clump: usize) -> f64 {
         let c = &self.clumps[clump];
         let down = c.attitude.conj().rotate(vec3(0.0, 1.0, 0.0));
@@ -493,6 +522,119 @@ impl Wreck {
     /// Move on by `dt` in this wind and air. `outside` pushes are held still meanwhile.
     pub fn tick(&mut self, dt: f64, solids: &[Solid], wind: Vec3, density: f64, outside: &[Outside]) {
         self.touching = false;
+        // Loose pieces must not pass through each other between two looks.
+        let mut parts = 1.0;
+        if self.clumps.len() > 1 {
+            let barrels = self.rig.pieces.iter().filter_map(|p| p.barrel);
+            let thin = barrels.map(|b| b[2]).fold(f64::INFINITY, f64::min);
+            let fast = self.clumps.iter().map(|c| c.velocity.norm()).fold(0.0, f64::max);
+            parts = ceil(2.0 * fast * dt / thin).clamp(1.0, 16.0);
+        }
+        for _ in 0..parts as usize {
+            self.jostle(dt / parts);
+            self.part_tick(dt / parts, solids, wind, density, outside);
+        }
+        if let Some(t) = &mut self.touched {
+            *t += dt;
+            // Long after the crash, whatever still creeps is put to rest.
+            if *t > 30.0 {
+                for c in self.clumps.iter_mut().filter(|c| c.velocity.norm() < 1.0) {
+                    (c.asleep, c.velocity, c.spin) = (true, Vec3::ZERO, Vec3::ZERO);
+                }
+            }
+        }
+        if self.touching && self.touched.is_none() {
+            self.touched = Some(0.0);
+        }
+    }
+
+    /// The middle line of a round piece as it lies now, and its radius.
+    fn line(&self, clump: usize, piece: usize) -> Option<([Vec3; 2], f64)> {
+        let [low, high, r] = self.rig.pieces[piece].barrel?;
+        let (c, [below, above]) = (&self.clumps[clump], self.crushed(piece));
+        let (low, high) = (low + below, high - above);
+        // Its ends are round, and reach no further than it does.
+        let r = r.min((high - low) / 2.0).max(1e-3);
+        let (low, high) = (low + r, (high - r).max(low + r));
+        Some(([low, high].map(|y| c.position + c.attitude.rotate(vec3(0.0, y, 0.0) - c.balance)), r))
+    }
+
+    /// How far the worst pair of loose pieces lies in each other, m.
+    pub fn overlap(&self) -> f64 {
+        let lines = |c: usize| self.clumps[c].pieces.iter().filter_map(move |&i| self.line(c, i));
+        let mut most: f64 = 0.0;
+        for a in 0..self.clumps.len() {
+            for (b, (one, r)) in (a + 1..self.clumps.len()).flat_map(|b| lines(a).map(move |l| (b, l))) {
+                for (two, s) in lines(b) {
+                    let (x, y) = closest(one, two);
+                    most = most.max(r + s - (x - y).norm());
+                }
+            }
+        }
+        most
+    }
+
+    /// Loose pieces push each other away. They do not bounce: what they lose bends metal.
+    fn jostle(&mut self, dt: f64) {
+        for a in 0..self.clumps.len() {
+            for b in a + 1..self.clumps.len() {
+                let (p, q) = (&self.clumps[a], &self.clumps[b]);
+                if p.asleep && q.asleep {
+                    continue;
+                }
+                let reach = self.size(a) + self.size(b) + (p.velocity - q.velocity).norm() * dt;
+                if (p.position - q.position).norm() > reach {
+                    continue;
+                }
+                let mut worst: Option<(f64, Vec3, Vec3)> = None;
+                for &i in &p.pieces {
+                    let Some((one, r)) = self.line(a, i) else { continue };
+                    for &j in &q.pieces {
+                        let Some((two, s)) = self.line(b, j) else { continue };
+                        let (x, y) = closest(one, two);
+                        let far = (x - y).norm();
+                        // Lines that cross leave no way out to see: then away from each other's middle.
+                        let mut out = if far > 0.1 * (r + s) { x - y } else { p.position - q.position };
+                        if out.norm() < 1e-9 {
+                            out = vec3(0.0, 1.0, 0.0);
+                        }
+                        let gap = far - r - s;
+                        if worst.is_none_or(|w| gap < w.0) {
+                            worst = Some((gap, out * (1.0 / out.norm()), (x + y) * 0.5));
+                        }
+                    }
+                }
+                let Some((gap, out, at)) = worst else { continue };
+                let see = |c: &Clump| {
+                    let back = c.attitude.conj();
+                    let (arm, way) = (back.rotate(at - c.position), back.rotate(out));
+                    let v = c.velocity.dot(out) + c.spin.cross(arm).dot(way);
+                    (arm, way, v, c.eases(arm, way))
+                };
+                let (one, two) = (see(p), see(q));
+                // They may close the gap that is left, and drift apart slowly where they overlap.
+                let slack = 0.002;
+                let most = if gap > 0.0 { gap / dt } else { -(0.2 * (-gap - slack).max(0.0) / dt).min(1.0) };
+                let closing = two.2 - one.2;
+                if closing <= most {
+                    continue;
+                }
+                let push = (closing - most) / (one.3 + two.3);
+                for (k, (arm, way, ..), sign) in [(a, one, 1.0), (b, two, -1.0)] {
+                    let c = &mut self.clumps[k];
+                    c.velocity += out * (sign * push / c.tensor.mass());
+                    c.spin += c.tensor.yields(arm.cross(way * (sign * push)));
+                    if closing > 0.3 {
+                        (c.asleep, c.still) = (false, 0.0);
+                    } else if c.asleep {
+                        (c.velocity, c.spin) = (Vec3::ZERO, Vec3::ZERO);
+                    }
+                }
+            }
+        }
+    }
+
+    fn part_tick(&mut self, dt: f64, solids: &[Solid], wind: Vec3, density: f64, outside: &[Outside]) {
         let mut i = 0;
         // Clumps made on the way finish this tick with the ones they came from.
         let mut left = vec![1.0; self.clumps.len()];
@@ -512,16 +654,6 @@ impl Wreck {
                 }
             }
             i += 1;
-        }
-        if let Some(t) = &mut self.touched {
-            *t += dt;
-            // Long after the crash, whatever still creeps is put to rest.
-            if *t > 30.0 {
-                self.clumps.iter_mut().for_each(|c| c.asleep |= c.velocity.norm() < 1.0);
-            }
-        }
-        if self.touching && self.touched.is_none() {
-            self.touched = Some(0.0);
         }
     }
 
@@ -569,6 +701,8 @@ impl Wreck {
         let c = &self.clumps[clump];
         let (mass, back) = (c.tensor.mass(), c.attitude.conj());
         let mut touched = false;
+        let mut drags = 0.0;
+        let mut feet: Vec<Vec3> = vec![];
         for o in outside.iter().filter(|o| c.pieces.contains(&o.piece)) {
             pushes[o.piece].0 += o.force;
             pushes[o.piece].1 += o.at.cross(o.force) + o.twist;
@@ -582,7 +716,8 @@ impl Wreck {
             if !near {
                 continue;
             }
-            for ((k, dent), dug) in p.contacts.iter().zip(&mut self.dents[i]).zip(&mut self.dug[i]) {
+            let marks = self.dents[i].iter_mut().zip(&mut self.dug[i]).zip(&mut self.blows[i]);
+            for (k, ((dent, dug), blow)) in p.contacts.iter().zip(marks) {
                 let arm = k.at - c.balance;
                 let Some((deep, out)) = depth(solids, c.position + c.attitude.rotate(arm)) else {
                     *dug = 0.0;
@@ -606,6 +741,7 @@ impl Wreck {
                 let eases = c.eases(arm, out_here);
                 let dull = (2.0 * DULL * sqrt(stiff / eases)).min(0.25 / (eases * dt));
                 let mut push = (spring + dull * closing).max(0.0);
+                let mut crumples = false;
                 // Thin walls fold up at a steady push, until there is nothing left to fold. Soil gives way too.
                 let (y, across) = (out_here.y.abs(), sqrt((1.0 - out_here.y * out_here.y).max(0.0)));
                 let folds = if k.crumple[0].is_finite() {
@@ -617,7 +753,10 @@ impl Wreck {
                 };
                 let [long, thick, widest] = k.edge;
                 let soil = if out.y > 0.999 && deep >= *dug {
-                    BEARS * long * (thick + *dug).min(widest)
+                    // Soil also has to be thrown aside, which takes the more the faster it goes (Poncelet's law). For
+                    // that part we take the pressure of a flow brought to a stop, half density x speed^2.
+                    let thrown = 0.5 * SOIL_DENSITY * closing.max(0.0) * closing.max(0.0);
+                    (BEARS + thrown) * long * (thick + *dug).min(widest)
                 } else {
                     f64::INFINITY
                 };
@@ -630,6 +769,8 @@ impl Wreck {
                     } else {
                         dent[0] += more;
                         dent[1] += more * y;
+                        blow.1 += most * more;
+                        crumples = more > 0.0;
                     }
                 }
                 let slide = v + out_here * closing;
@@ -640,6 +781,11 @@ impl Wreck {
                     0.0
                 };
                 let force = out_here * push - slide * hold;
+                feet.push(arm);
+                drags += ROLLS * push * arm.norm();
+                if crumples && force.norm() > blow.0.norm() {
+                    blow.0 = force;
+                }
                 pushes[i].0 += force;
                 pushes[i].1 += k.at.cross(force);
             }
@@ -655,7 +801,12 @@ impl Wreck {
 
         let (force, about) =
             c.pieces.iter().fold((Vec3::ZERO, Vec3::ZERO), |a, &i| (a.0 + pushes[i].0, a.1 + pushes[i].1));
-        let torque = about - c.balance.cross(force);
+        let mut torque = about - c.balance.cross(force);
+        let turning = c.tensor.momentum(c.spin);
+        if drags > 0.0 && turning.norm() > 1e-12 {
+            // It slows the turning, and never turns it round.
+            torque += turning * (-drags.min(0.25 * turning.norm() / dt) / turning.norm());
+        }
         let felt = force * (1.0 / mass);
         let speeding = c.tensor.yields(torque - c.spin.cross(c.tensor.momentum(c.spin)));
         self.touching |= touched;
@@ -675,7 +826,12 @@ impl Wreck {
         let middle = c.spin + speeding * (dt / 2.0);
         c.attitude = (c.attitude + c.attitude.rate(middle).scale(dt)).unit();
         c.spin = c.tensor.yields(c.attitude.conj().rotate(turning));
-        let calm = touched && c.velocity.norm() < 0.08 && c.spin.norm() < 0.3;
+        // What stands on a point is about to fall over, however slowly it moves.
+        let down = c.attitude.conj().rotate(vec3(0.0, -1.0, 0.0));
+        let wide = feet.iter().map(|f| (*f - down * f.dot(down)).norm()).fold(0.0, f64::max);
+        let high = feet.iter().map(|f| f.dot(down)).fold(0.0, f64::max);
+        let stands = high < 12.0 * wide;
+        let calm = touched && stands && c.velocity.norm() < 0.08 && c.spin.norm() < 0.3;
         c.still = if calm { c.still + dt } else { (c.still - 4.0 * dt).max(0.0) };
         if c.still > 0.4 {
             c.asleep = true;

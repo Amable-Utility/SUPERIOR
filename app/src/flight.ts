@@ -121,10 +121,11 @@ export const force = (x: number, how: How = 'pull') => how === 'bend' || how ===
 export const howWords: Record<How, string> = { pull: 'pulled apart', push: 'squeezed', side: 'pushed sideways', bend: 'bent', twist: 'twisted' };
 
 /** What gave way in a crash, in the order it happened, and how close the rest came. */
-export function damage(joints: JointLoad[]): HTMLElement {
+export function damage(joints: JointLoad[], folds = 0): HTMLElement {
   if (!joints.length) return h('p', { class: 'hint' }, 'It came down as one part, so there was no joint to break.');
   const broken = joints.filter(j => j.broke), held = joints.filter(j => !j.broke), worst = held[0];
   const list = h('ol', { class: 'broken' }, broken.map(j => h('li', {}, h('b', {}, j.name), h('span', {}, `${howWords[j.how]} with ${force(j.load, j.how)}, holds ${force(j.limit, j.how)}`))));
   return h('section', { class: 'damage' }, h('h3', {}, broken.length ? `${broken.length} of ${joints.length} joints broke` : 'Every joint held'), broken.length > 0 && list,
+    folds > 0 && h('p', { class: 'hint' }, `The walls folded in at ${folds} ${folds === 1 ? 'place' : 'places'}. Where they fold is an estimate from how the force of the blow spreads.`),
     worst && worst.load > 0 && h('p', { class: 'hint' }, `${broken.length ? 'Closest of those that held' : 'Closest to breaking'}: ${worst.name}, ${worst.load / worst.limit < 0.005 ? 'under 1' : num(worst.load / worst.limit * 100)}% of what it can take.`));
 }

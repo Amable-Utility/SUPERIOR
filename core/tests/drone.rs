@@ -240,7 +240,9 @@ fn a_firm_landing_is_fine_and_a_hard_one_is_not() {
         println!("{height} m: {speed:.1} m/s, {broken} broken");
         broken
     };
-    assert!(drop(3.0) < drop(20.0));
+    // Which joints go depends on how it happens to lie, so three falls are added up.
+    let several = |all: [f64; 3]| all.map(drop).iter().sum::<usize>();
+    assert!(several([2.0, 3.0, 4.0]) < several([15.0, 20.0, 30.0]));
     // Straight down as fast as the sticks allow, then on its legs with the fans still turning.
     let (mut f, _) = hovering(&loading(), "calm");
     climb_to(&mut f, 6.0);
