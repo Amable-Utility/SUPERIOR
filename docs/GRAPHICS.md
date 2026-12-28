@@ -10,7 +10,6 @@ Measured 27 Dec 2026, one frame at 1280 x 800, highest quality.
 |---|---|---|---|
 | moon rocket on the pad | 135 | 180,000 | 0.05 ms |
 | Small rocket on the pad | 55 | 53,000 | 0.03 ms |
-| Drone field | 75 | 86,000 | 0.03 ms |
 
 What holds the picture back:
 - **No model has texture coordinates or textures.** Every surface is one flat colour.
@@ -61,7 +60,7 @@ surfaces and land. Volumetrics cost the most, so they get what is left of the bu
 
 ## How step 3 works
 - **Hills touch the physics.** One function in the Rust core, `core/src/land.rs`, gives the height of the land. Rockets, wrecks
-  and the drone come down on it, and the picture asks it for the same heights (`app/src/view/hills.ts`).
+  come down on it, and the picture asks it for the same heights (`app/src/view/hills.ts`).
 - (Before the real launch sites replaced these maps.) The desert is level within 1.5 km of the start, then up to about 170 m high. The dry lake is level for 3.3 km, with
   mountains up to about 380 m around it. Beyond 14 to 15 km it is level again. Florida has no hills, so it stays level.
 - The height the game shows is still counted from the launch site, not from the hill below.
@@ -69,12 +68,12 @@ surfaces and land. Volumetrics cost the most, so they get what is left of the bu
 - Trees (pine, oak, palm), bushes, boulders and grass are grown by `app/src/view/plants.ts` from one number for each place. Trees and
   boulders have three levels of detail. Plants bend in the same wind as the windsock. The grass has its own files, see "The cliff coast"; it
   follows the camera too.
-- What the drone can hit comes from the same list (`app/src/field.ts`), in the size of each kind of tree.
-- Triangles went down: moon rocket 150,000, drone field 75,000.
+- Where plants and rocks stand comes from one list (`app/src/spots.ts`).
+- Triangles went down: moon rocket 150,000.
 
 ## How step 4 works
 - Trees, towers, rockets and hills get the same haze as the sky, worked out in one step for each point (`haze_` in `light.ts`).
-- Dust of the local ground lies on slabs and climbs the lowest metre of what stands there. Never on the drone.
+- Dust of the local ground lies on slabs and climbs the lowest metre of what stands there.
 - Concrete and steel below the engines are scorched, more so after a launch.
 - The ground is worn bare around slabs, buildings and trees. It uses the pictures of still things from step 1.
 - The coast has a beach with wet sand, foam that moves with the waves, and shallow water. Lagoons now have a real edge.
@@ -108,7 +107,6 @@ ratios mean something. Repeated runs differ by up to a third. It has not been me
 | Scene | Lowest | Middle | Highest | Triangles | Draw calls | Processor |
 |---|---|---|---|---|---|---|
 | moon rocket | 174, now 144 to 194 | 302, now 591 | 395, now 1077 | 150,442 | 140 | under 0.04 ms |
-| Drone field | 212, now 199 | 364, now 511 | 539, now 979 | 78,914 | 82 | under 0.03 ms |
 | Two Step | 106, now 108 | 248, now 575 | 340, now 907 | 59,538 | 69 | under 0.03 ms |
 
 - The lowest level costs about the same as before. The game steps down by itself when pictures take longer than 45 ms.
@@ -147,12 +145,11 @@ Cost per pixel, counted from the code and not timed: a ground pixel works out ab
 before. On an ordinary graphics card this is the part to watch. Since then rock is only worked out where there is rock, fine detail only where a
 pixel is small enough to show it, and lower quality steps leave out layers. The effect on frame rate has not been timed on a real card.
 
-Grass and undergrowth (`grass.ts`, `herbs.ts`), at the coast and on the drone's field: squares of plants that follow the camera and wrap around, so
+Grass and undergrowth (`grass.ts`, `herbs.ts`), at the coast: squares of plants that follow the camera and wrap around, so
 nothing is made or moved by the processor. Real blades close by, painted tufts further out, both fading into the colour of the ground. At the coast a
 map with one point every 2 m gives the height of the land and where nothing grows: roads, pad, buildings, steep rock. Ten kinds of herbs and shrubs
-grow in patches, with small stones between them. The wind bends them; a drone's fans and a rocket's engines press them flat (looks only, the flight
-is not affected). About 78,000 triangles and 5 draw calls at the coast. With them the large pad seen from low down draws 238,135 triangles in 121 calls,
-and the drone's field 83,542 in 78 (74,742 in 77 before).
+grow in patches, with small stones between them. The wind bends them; a rocket's engines press them flat (looks only, the flight
+is not affected). About 78,000 triangles and 5 draw calls at the coast. With them the large pad seen from low down draws 238,135 triangles in 121 calls.
 
 Known weak points: rock and concrete look coarse from a few metres; painted woods can look blotchy from above; the sea by the cliffs is smooth
 with soft foam; the waterfall is thin. Landing: see `app/src/view/view.ts` (`sunk`). A rocket that comes down off the cliffs is drawn on the sea or
@@ -265,7 +262,7 @@ a second reading of it, meant to make bunches lighter and darker, lifted that by
 second reading now has a mean of one, and the colour is set so that a crown gives back about (.04, .065, .02). Grass,
 herbs, painted woods and turf went down with them (grass blades about .10). The exposure was not changed: it sets 18%
 grey rather bright, but lowering it would dim the rocket, the pad and the sky as well. Trunks are a quarter thinner,
-trees differ in height (never taller than the shape the drone can hit), and a few boughs hang under broad crowns.
+trees differ in height , and a few boughs hang under broad crowns.
 
 ## Shade in corners (2026-12-28)
 

@@ -40,7 +40,8 @@ export interface Preset {
   id: string; name: string; description: string; stages: Build['stages'];
   flight?: { site: string; aim: Goal['aim']; height_m: number; stop_speed_m_s?: number; azimuth_deg: number; limit_g: number | null };
 }
-const order = ['meridian', 'lantern', 'tandem', 'space_shot', 'two_step', 'hybrid_hauler', 'first_flight'];
+/** Easy ones first. */
+const order = ['first_flight', 'two_step', 'hybrid_hauler', 'space_shot', 'lantern', 'tandem', 'meridian'];
 export const presets = Object.values(import.meta.glob<Preset>('@assets/builds/*.json', { eager: true, import: 'default' }))
   .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 

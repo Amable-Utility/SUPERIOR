@@ -7,7 +7,7 @@
 // what is smaller than a few kilometres is made up.
 import * as THREE from 'three';
 import type { V3 } from '../contract.ts';
-import { dice } from '../field.ts';
+import { dice } from '../spots.ts';
 import { SUN } from './light.ts';
 import { cross, dot, len, scale, sub, unit } from './math.ts';
 import { heightAt, measured, moonGlsl, moonMaps, type HeightMap } from './moonmaps.ts';

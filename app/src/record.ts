@@ -12,7 +12,7 @@ export const columns: Column[] = [
   { id: 'climb', name: 'Climb speed', unit: 'm/s', of: t => t.climb_m_s },
   { id: 'felt', name: 'Felt acceleration', unit: 'g', of: t => t.felt_g },
   { id: 'mach', name: 'Mach number', unit: '', of: t => t.mach },
-  { id: 'pressure', name: 'Air pressure on it', unit: 'kPa', of: t => t.dynamic_pressure_pa / 1000 },
+  { id: 'pressure', name: 'Push of the air', unit: 'kPa', of: t => t.dynamic_pressure_pa / 1000 },
   { id: 'skin', name: 'Hottest skin', unit: '°C', of: t => t.skin_k === null ? NaN : t.skin_k - 273.15 },
   { id: 'thrust', name: 'Engine push', unit: 'kN', of: t => t.thrust_n / 1000 },
   { id: 'drag', name: 'Air drag', unit: 'kN', of: t => t.drag_n / 1000 },
@@ -63,7 +63,7 @@ export const opened: Flight[] = [];
 
 /** What the names of columns in other people's files mean. The first that fits counts. */
 const meanings: [string, RegExp, RegExp?][] = [['time', /^time|^t\b|elapsed|seconds/, /apogee|optimum/], ['height', /altitude|height|\bagl\b|\basl\b/, /apogee/], ['climb', /(vertical|climb).*(velocity|speed)|climb/], ['sideways', /(lateral|horizontal).*(velocity|speed)/], ['speed', /velocity|speed/, /wind|vertical|lateral|horizontal|sound|angular|roll/],
-  ['distance', /distance|range/], ['mach', /mach/], ['thrust', /thrust/, /ratio|weight/], ['drag', /drag/, /coeff|area/], ['mass', /mass|^weight/, /propellant|motor/], ['propellant', /propellant|motor mass/], ['angle', /angle of attack|^aoa/], ['margin', /stability margin|calib/], ['latitude', /^latitude|^lat\b/], ['longitude', /^longitude|^lon\b/], ['felt', /accel/]];
+  ['distance', /distance|range/], ['mach', /mach/], ['thrust', /thrust/, /ratio|weight/], ['drag', /drag/, /coeff|area/], ['mass', /mass|^weight/, /propellant|motor/], ['propellant', /propellant|motor mass/], ['angle', /angle of attack|^aoa/], ['margin', /stability margin|calib/], ['latitude', /^latitude|^lat\b/], ['longitude', /^longitude|^lon\b/], ['felt', /accel/], ['pressure', /^air pressure on it/]];
 /** A flight measured by a real rocket, or flown in another program. Heights count from the first row. */
 export function readFlight(name: string, text: string): { flight: Flight; found: string[] } {
   const t = readTable(text), f = new Flight(name), use = new Map<string, { at: number; k: number }>(), heads = t.heads.map(x => x.trim());

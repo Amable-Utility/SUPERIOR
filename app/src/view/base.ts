@@ -2,7 +2,7 @@
 // ponds) and what stands on it (masts, water tower, tank yards, sheds, fence). Designed here, after how real launch
 // places look from above; none is copied. All in metres from the pad, x east and z south.
 import * as THREE from 'three';
-import { dice } from '../field.ts';
+import { dice } from '../spots.ts';
 import { MOUNDS, type Size } from '../ground.ts';
 import { Heap, painted } from './scenery.ts';
 import type { Terra } from './terra.ts';

@@ -1,6 +1,5 @@
 //! Hills: gentle, the same every time, and solid.
 
-use superior_core::drone::{Drone, Flight, Loading, Mode, Order, Phase, Sticks};
 use superior_core::environment::Environment;
 use superior_core::land::{Grid, HIGHEST, Land, Mound};
 use superior_core::rocket::{Build, Catalog};
@@ -69,36 +68,6 @@ fn a_rocket_comes_down_on_the_hill_not_in_it() {
         }
     }
     assert!(seen > 0, "none of them came down on a hill");
-}
-
-#[test]
-fn the_drone_keeps_its_height_over_hills_and_lands_on_them() {
-    let l = Loading { battery: "long".into(), battery_at: [0.0, 0.01], cargo_kg: 0.0, cargo_at: [0.0, 0.0] };
-    let e = desert();
-    let land = e.land.unwrap();
-    let mut f = Flight::new(Drone::new(&l).unwrap(), e, SITE.0, SITE.1);
-    let stick = |throttle, pitch| Sticks { throttle, yaw: 0.0, pitch, roll: 0.0 };
-    f.order(Order::TakeOff);
-    f.run(6.0, stick(0.0, 0.0), Mode::Steady);
-    // Higher than any hill, then north until the ground below is well above the start.
-    f.run(60.0, stick(1.0, 0.0), Mode::Steady);
-    let top = f.look().height_m;
-    let mut far = f.look();
-    for _ in 0..600 {
-        f.run(1.0, stick(0.0, 1.0), Mode::Steady);
-        far = f.look();
-        if land.rise(far.position.x, far.position.z) > 20.0 {
-            break;
-        }
-    }
-    assert!(land.rise(far.position.x, far.position.z) > 20.0, "no hill that way");
-    assert!((far.height_m - top).abs() < 8.0, "it followed the ground: {top} to {} m", far.height_m);
-    f.order(Order::Land);
-    f.run(200.0, stick(0.0, 0.0), Mode::Steady);
-    let down = f.look();
-    let ground = land.rise(down.position.x, down.position.z);
-    assert!(matches!(down.phase, Phase::Off | Phase::Idle), "{:?} {:?}", down.phase, down.events);
-    assert!((down.height_m - ground).abs() < 0.05, "at {} m, ground at {ground} m", down.height_m);
 }
 
 /// A made-up island: sea in the west, a lake at sea level inland, and a wall 800 m high in the east.

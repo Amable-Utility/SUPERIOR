@@ -1,7 +1,7 @@
 // Grass that stands around the camera: real blades close by, wide ones further out. It is made once, and the graphics card
 // moves it: it wraps around as the camera moves, bends in the wind and grows in patches.
 import * as THREE from 'three';
-import { dice } from '../field.ts';
+import { dice } from '../spots.ts';
 import { dress } from './surface.ts';
 import { mark } from './post.ts';
 
@@ -30,7 +30,7 @@ function tuft(blades: number, parts: number, wide: number, spread: number, seed:
   g.setAttribute('normal', new THREE.Float32BufferAttribute(up.flatMap(() => [0, 1, 0]), 3)); g.setIndex(ix); return g;
 }
 
-/** Air pushed outwards along the ground, by engines or by a drone's fans: where from the pad, m, how hard (0 to 1), and how far it reaches, m. */
+/** Air pushed outwards along the ground, by engines: where from the pad, m, how hard (0 to 1), and how far it reaches, m. */
 export const blast = { value: new THREE.Vector4(0, 0, 0, 1) };
 
 /** Height of the ground, and whether grass grows there. Null where it does not. */

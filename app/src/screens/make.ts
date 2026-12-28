@@ -166,7 +166,7 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
     }
     list.push(field('Material', select(metals, s.material, v => { s.material = v; }), true), field(s.fins && !s.fins.tube && s.kind !== 'wings' ? 'Thickness, mm' : 'Wall, mm', number(s.wall_m * 1000, 0.2, 500, 0.5, x => { s.wall_m = x / 1000; })), field('Colour', select(colours, s.finish, v => { s.finish = v; })), !side() && field('Cork cover, mm', number((s.cork_m ?? 0) * 1000, 0, 100, 1, x => { if (x > 0) s.cork_m = x / 1000; else delete s.cork_m; })));
     if (!side()) { const b = h('input', { type: 'checkbox', checked: s.smooth, onchange: () => { s.smooth = b.checked; changed(); } }); list.push(h('label', { class: 'check' }, b, 'Rounded')); }
-    if (s.kind === 'tube') { const b = h('input', { type: 'checkbox', checked: !!s.separates, onchange: () => { s.separates = b.checked; changed(); } }); list.push(h('label', { class: 'check' }, b, 'Splits here')); }
+    if (s.kind === 'tube') { const b = h('input', { type: 'checkbox', checked: !!s.separates, onchange: () => { s.separates = b.checked; changed(); } }); list.push(h('label', { class: 'check' }, b, 'Stages separate here')); }
     fields.replaceChildren(...list.filter((x): x is HTMLElement => !!x));
   }
 
@@ -294,9 +294,9 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
     if (f.brakes_n !== null) out.push(row('Slows it by, at 100 m/s', force(f.brakes_n)), row('Air bends them from', `${short(f.brakes_bend_m_s!)} m/s`));
     else if (f.foot_n !== null) out.push(row('One foot stands', force(f.foot_n)), row('Catches at 3 m/s', `up to ${mass(f.soft_kg!)}`));
     else if (f.lift_n !== null) out.push(row('Turning push, 100 m/s', force(f.lift_n)), ...(s.fins?.tube ? [] : [row('Tip bends then', small(f.bends_m))]), ...(s.fins?.cant_deg ? [row('Spins, at 100 m/s', `up to ${short(100 * Math.sin(Math.abs(s.fins.cant_deg) * Math.PI / 180) / (s.fits_m! / 2 + s.fins.span_m * 0.45) / (2 * Math.PI))} turns a second`)] : []));
-    else out.push(row('Sags on its ends', small(f.bends_m)));
+    else out.push(row('Bends when held at both ends', small(f.bends_m)));
     if (!s.brakes) out.push(row('Air drag, 100 m/s', force(f.drag_n)));
-    if (f.folds_n !== null) out.push(row('Folds under', force(f.folds_n)));
+    if (f.folds_n !== null) out.push(row('Crushed by', force(f.folds_n)));
     if (s.kind === 'rcs') out.push(row('Turning the rocket', 'Not simulated yet'));
     if (!side()) { if (!s.engine) out.push(row('Joins', [...(m.part.attach_nodes)].map(n => exact(n.size_m)).filter((x, i, a) => a.indexOf(x) === i).join(' and ')), row('Cross-section', area(f.area_m2))); if (s.kind !== 'tank') out.push(row('Empty room', volume(f.empty_m3))); }
     facts.classList.remove('wait'); facts.replaceChildren(h('dl', {}, ...out));

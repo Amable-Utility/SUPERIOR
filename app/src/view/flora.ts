@@ -1,6 +1,6 @@
 // What grows at the real places, set by the colour, the slope and the shore of the measured map.
 import * as THREE from 'three';
-import { dice, type Spot } from '../field.ts';
+import { dice, type Spot } from '../spots.ts';
 import { bud, canopy, lobed } from './canopy.ts';
 import { chart, meadow } from './grass.ts';
 import { Cards, Crowd, crown, material, rock, sprigMaterial, sprigs, tree } from './plants.ts';

@@ -3,7 +3,7 @@ import { GROUND } from './outline.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Layout, Site, Weather, Wind } from '../contract.ts';
-import { FIELD, type Spot } from '../field.ts';
+import type { Spot } from '../spots.ts';
 import { coastLand, landAt, padFoot } from './coast.ts';
 import { SEA, coastAt } from './coastline.ts';
 import { model } from './models.ts';
@@ -53,18 +53,6 @@ function tower(height: number, half: number, reach: number, low: number): THREE.
   return g;
 }
 
-/** The cloth disc a drone starts from, 1.5 m across. */
-function mat(): THREE.Mesh {
-  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d')!;
-  x.fillStyle = '#e24a0c'; x.beginPath(); x.arc(256, 256, 256, 0, 7); x.fill();
-  x.strokeStyle = '#f4f2ee'; x.lineWidth = 16; x.beginPath(); x.arc(256, 256, 222, 0, 7); x.stroke();
-  x.lineWidth = 34; x.beginPath(); x.moveTo(190, 160); x.lineTo(190, 352); x.moveTo(322, 160); x.lineTo(322, 352); x.moveTo(190, 256); x.lineTo(322, 256); x.stroke();
-  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  const cloth = new THREE.MeshStandardMaterial({ map, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }); dress(cloth);
-  const m = new THREE.Mesh(new THREE.CircleGeometry(0.75, 48).rotateX(-Math.PI / 2), cloth); m.position.y = 0.004; m.receiveShadow = true;
-  return m;
-}
-
 /** Which way the wind blows near the ground, degrees clockwise from north, and how far the windsock hangs down (as in assets/environment/wind.json). */
 const SOCK: Record<Wind, [number, number]> = { calm: [45, 1.4], light: [45, 0.75], jet_stream: [70, 0.1] };
 
@@ -74,35 +62,6 @@ export const WIND: Record<Wind, number> = { calm: 0.12, light: 0.45, jet_stream:
 export const blow = (wind: Wind, pad: { to: number; hard: number } | null = null) => blowing(pad?.to ?? SOCK[wind][0], pad?.hard ?? WIND[wind]);
 /** Measured wind near the ground: where it goes, and how hard it blows. */
 export function padWind(w: Weather | null, ground_m: number) { const low = w?.winds.find(r => r[0] >= ground_m); return low ? { to: (low[2] + 180) % 360, hard: Math.min(1, 0.05 + low[1] / 12) } : null; }
-
-/** An open field to fly the drone in. Heights are from the ground. */
-export class Field {
-  readonly group = new THREE.Group();
-  private key = ''; private turnNo = 0; private sock: THREE.Object3D | null = null; private wind: Wind = 'light';
-  readonly shade = new GroundShade(110, 960); grove: Grove | null = null;
-  constructor() { this.shade.mesh.position.y = 0.002; }
-  /** Turns the windsock with the wind and lets it hang when there is little. */
-  blow(wind: Wind) {
-    this.wind = wind; blowing(SOCK[wind][0], WIND[wind]); if (!this.sock) return;
-    this.shade.stale();
-    const [to, droop] = SOCK[wind], c = Math.cos(droop), n = Math.sin(droop), y = 5.64;
-    this.sock.rotation.y = Math.PI / 2 - to * Math.PI / 180;
-    // Everything but the pole turns about the top of the pole.
-    this.sock.traverse(o => { if (!(o instanceof THREE.Mesh)) return; o.geometry.computeBoundingBox(); if (o.geometry.boundingBox!.min.y > 1) { o.rotation.z = -droop; o.position.set(-n * y, y - c * y, 0); } });
-  }
-  async set(site: Site) {
-    if (site.id === this.key) return; this.key = site.id;
-    const mine = ++this.turnNo, g = new THREE.Group(), jobs: Promise<unknown>[] = [], grove = new Grove(site, 0, FIELD.from, FIELD.reach, FIELD.more, !site.terrain || site.surface === 'coast'); g.add(grove.group);
-    const put = async (path: string, x: number, z: number, turn = 0) => { const m = await model(path); m.position.set(x, 0, z); m.rotation.y = turn; still(m); g.add(m); return m; };
-    jobs.push(put('models/scenery/windsock.glb', FIELD.sock.x, FIELD.sock.z).then(m => { if (mine === this.turnNo) { this.sock = m; this.blow(this.wind); } }), put('models/scenery/hangar.glb', FIELD.hangar.x, FIELD.hangar.z, FIELD.hangar.turn), put('models/scenery/ground_station.glb', FIELD.station.x, FIELD.station.z, FIELD.station.turn));
-    // Pairs of cones every so far to the north, to judge distance by.
-    const cones = FIELD.cones.flatMap(d => [-FIELD.conesApart, FIELD.conesApart].map(x => new THREE.ConeGeometry(0.15, 0.5, 16).translate(x, 0.25, -d)));
-    const row = new THREE.Mesh(mergeGeometries(cones), cone); still(row); g.add(row, mat());
-    try { await Promise.all(jobs); } catch (e) { this.key = ''; throw e; }
-    if (mine !== this.turnNo) return;
-    this.grove = grove; this.group.clear(); this.group.add(g, this.shade.mesh); this.shade.stale();
-  }
-}
 
 /** The invented cliff coast around a pad: land, woods, roads and buildings, and what moves. */
 class Coast {

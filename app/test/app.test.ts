@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer, type ViteDevServer } from 'vite';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-let vite: ViteDevServer, kit: typeof import('../src/kit.ts'), shop: typeof import('../src/store.ts'), path: typeof import('../src/screens/path.ts'), flight: typeof import('../src/flight.ts'), pad: typeof import('../src/gamepad.ts'), drone: typeof import('../src/drone.ts'), core: import('../src/core.ts').Core;
+let vite: ViteDevServer, kit: typeof import('../src/kit.ts'), shop: typeof import('../src/store.ts'), path: typeof import('../src/screens/path.ts'), flight: typeof import('../src/flight.ts'), core: import('../src/core.ts').Core;
 
 before(async () => {
   vite = await createServer({ root, logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
@@ -14,8 +14,6 @@ before(async () => {
   shop = await vite.ssrLoadModule('/src/store.ts') as typeof shop;
   path = await vite.ssrLoadModule('/src/screens/path.ts') as typeof path;
   flight = await vite.ssrLoadModule('/src/flight.ts') as typeof flight;
-  pad = await vite.ssrLoadModule('/src/gamepad.ts') as typeof pad;
-  drone = await vite.ssrLoadModule('/src/drone.ts') as typeof drone;
   const { startEngine } = await vite.ssrLoadModule('/src/engine.ts') as typeof import('../src/engine.ts');
   const { Core } = await vite.ssrLoadModule('/src/core.ts') as typeof import('../src/core.ts');
   const file = process.env.CORE_WASM ?? fileURLToPath(new URL('../../target/wasm32-unknown-unknown/release/superior_bridge.wasm', import.meta.url));
@@ -115,48 +113,6 @@ test('a hand-drawn line keeps its shape with few points, and the lasso knows ins
   assert.ok(path.insideLoop([5, 5], loop)); assert.ok(!path.insideLoop([15, 5], loop));
 });
 
-/** What the browser reports for a game controller. */
-const pad4 = (axes: number[], down: number[] = []) => ({ id: 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)', mapping: 'standard', axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i) })) });
-
-test('a game controller works like a drone transmitter, mode 2', () => {
-  // The browser gives -1 for a stick pushed away from you.
-  assert.deepEqual(pad.read(pad4([0, -1, 0, 0])).sticks, { throttle: 1, yaw: 0, pitch: 0, roll: 0 });
-  assert.deepEqual(pad.read(pad4([1, 0, 0, 0])).sticks, { throttle: 0, yaw: 1, pitch: 0, roll: 0 });
-  assert.deepEqual(pad.read(pad4([0, 0, 0, -1])).sticks, { throttle: 0, yaw: 0, pitch: 1, roll: 0 });
-  assert.deepEqual(pad.read(pad4([0, 0, -1, 0])).sticks, { throttle: 0, yaw: 0, pitch: 0, roll: -1 });
-  // A worn stick that does not quite centre must not move the drone.
-  assert.deepEqual(pad.read(pad4([0.05, -0.06, 0.04, 0.03])).sticks, { throttle: 0, yaw: 0, pitch: 0, roll: 0 });
-  assert.deepEqual([...pad.read(pad4([0, 0, 0, 0], [0, 3, 12])).held], ['cross', 'triangle', 'up']);
-});
-
-test('the controller sticks move the drone and its fans the right way', async () => {
-  const s = drone.savedSetup(), site = drone.siteFor({ ...s, wind: 'calm' });
-  const after = async (axes: number[]) => {
-    await core.droneReady(s.loading, site); await core.droneOrder('take_off');
-    await core.droneFly(10, pad.read(pad4([0, 0, 0, 0])).sticks, 'steady');
-    const fans = (await core.droneFly(0.05, pad.read(pad4(axes)).sticks, 'steady')).fans.map(f => f.rpm);
-    return { fans, end: await core.droneFly(2, pad.read(pad4(axes)).sticks, 'steady') };
-  };
-  const up = await after([0, -1, 0, 0]), ahead = await after([0, 0, 0, -1]), right = await after([0, 0, 1, 0]), turned = await after([1, 0, 0, 0]);
-  assert.ok(up.end.climb_m_s > 4);
-  assert.ok(ahead.end.velocity.z < -5 && ahead.fans[1]! > ahead.fans[0]! && ahead.fans[3]! > ahead.fans[2]!, 'back fans tip it forward');
-  assert.ok(right.end.velocity.x > 5 && right.fans[2]! > right.fans[0]!, 'left fans tip it right');
-  assert.ok(turned.end.heading_deg > 60 && turned.end.heading_deg < 300 && turned.fans[0]! > turned.fans[2]!, 'one pair turns it');
-});
-
-test('moving the battery balances an uneven load', async () => {
-  const s = drone.savedSetup(), l = { ...s.loading, cargo_kg: 0.3, cargo_at: [0.05, -0.06] as [number, number] }, site = drone.siteFor(s), r = await core.droneReport(l, site);
-  assert.ok(Math.hypot(r.balance_m[0], r.balance_m[2]) > 0.008 && r.fans[0]!.rpm > r.fans[1]!.rpm);
-  const b = await core.droneReport({ ...l, battery_at: drone.balanced(l, r.mass_kg, r.weights.find(w => w.name === 'Battery')!.kg, r.balance_m) }, site);
-  assert.ok(Math.hypot(b.balance_m[0], b.balance_m[2]) < 1e-6, JSON.stringify(b.balance_m));
-});
-
-test('a damaged saved drone becomes a usable one', async () => {
-  for (const bad of ['', '{', 'null', '{"loading":{"battery":"x","battery_at":[9,"a"],"cargo_kg":-4,"cargo_at":null},"wind":"gale","mode":1,"site":"mars"}']) {
-    const s = drone.readSetup(bad); assert.deepEqual((await core.droneReport(s.loading, drone.siteFor(s))).problems, []);
-  }
-});
-
 test('every joint of every ready-made rocket has a breaking force', async () => {
   for (const p of kit.presets) {
     const s = new shop.Store(core, shop.fromPreset(p.id)); await s.refresh();
@@ -180,19 +136,6 @@ test('a rocket with packed parachutes breaks, and every piece belongs to a part 
   const broken = hard.joints.filter(j => j.broke);
   assert.ok(broken.length > 0); for (const j of broken) assert.ok(j.load > j.limit * 0.5, JSON.stringify(j));
   for (const p of hard.pieces) assert.ok(parts.some(x => x.stage === p.stage && x.index === p.index && x.surface === p.surface));
-});
-
-test('the drone breaks on what stands on the field', async () => {
-  const field = await vite.ssrLoadModule('/src/field.ts') as typeof import('../src/field.ts');
-  const s = drone.savedSetup(), site = drone.siteFor({ ...s, wind: 'calm' }), wall = { shape: 'box', x: 0, z: -12, low: 0, high: 10, half_x: 5, half_z: 1, turn: 0 } as const;
-  const fly = async (solids: import('../src/contract.ts').Solid[]) => {
-    await core.droneReady(s.loading, site, solids); await core.droneOrder('take_off'); await core.droneFly(4, { throttle: 0, yaw: 0, pitch: 0, roll: 0 }, 'steady');
-    return core.droneFly(4, { throttle: 0, yaw: 0, pitch: 1, roll: 0 }, 'steady');
-  };
-  assert.equal((await fly([])).pieces, null);
-  const hit = await fly([wall]); assert.equal(hit.phase, 'crashed'); assert.ok(hit.events.includes('hit_object')); assert.ok(hit.joints!.some(j => j.broke)); assert.equal(hit.pieces!.length, s.loading.cargo_kg ? 20 : 19);
-  // The start stays clear on every kind of ground.
-  for (const p of drone.places) for (const x of field.fieldSolids(p)) assert.ok(Math.hypot(x.x, x.z) > 7, p.id);
 });
 
 test('the sun stands where the time of day says, and is weaker and redder when low', async () => {
@@ -279,6 +222,32 @@ test('on the pad the height is zero and the crew feels one g', async () => {
   await core.command('test', { type: 'ignite' }); let l = first; for (let i = 0; i < 10; i++) log.add(l = await core.run('test', 0.2));
   // The line and the readings show the same height.
   assert.ok(log.samples.at(-1)!.h > 1); assert.equal(log.samples.at(-1)!.h, log.above(sense(l)!, l));
+});
+
+test('a rocket the player built is kept when another is opened, ready ones are not', async () => {
+  const had = (globalThis as { localStorage?: unknown }).localStorage, box = new Map<string, string>();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v) } });
+  try {
+    const { keep, kept, drop, isOwn } = await vite.ssrLoadModule('/src/shelf.ts') as typeof import('../src/shelf.ts');
+    const s = new shop.Store(core, shop.fromPreset('two_step')); await s.refresh(); assert.ok(!isOwn(s.design) && !keep(s.design) && !isOwn(shop.emptyDesign()));
+    const first = structuredClone(s.design); first.build.stages = first.build.stages.slice(1); first.name = 'New rocket';
+    assert.ok(keep(first)); assert.ok(keep(first)); assert.equal(kept().length, 1);
+    // Opened from there and changed: the same place. Another one of the same name: a place of its own.
+    const again = kept()[0]!.design; again.name = 'Mine'; assert.ok(keep(again)); assert.deepEqual(kept().map(k => k.name), ['Mine']);
+    const other = shop.fromPreset('tandem'); other.build.stages = other.build.stages.slice(1); other.name = 'Mine'; assert.ok(keep(other)); assert.deepEqual(kept().map(k => k.name), ['Mine 2', 'Mine']);
+    assert.ok(!('shelf' in shop.forSharing(kept()[0]!.design))); assert.ok(shop.readDesign(JSON.stringify({ schema: 'superior/build@1', ...shop.forSharing(other) })));
+    drop(kept()[0]!.id); assert.deepEqual(kept().map(k => k.name), ['Mine']);
+  } finally { Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: had }); }
+});
+
+test('the picture follows how fast the computer is, and never swings back and forth', async () => {
+  const { Pace, strongCard, softwareCard } = await vite.ssrLoadModule('/src/view/picture.ts') as typeof import('../src/view/picture.ts');
+  assert.ok(strongCard('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Laptop GPU Direct3D11)') && !strongCard('ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11)') && !strongCard('ANGLE (AMD, AMD Radeon(TM) Graphics)') && softwareCard('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device))'));
+  const run = (p: InstanceType<typeof Pace>, ms: number, n: number, calm = false) => { let turns = 0; for (let i = 0; i < n; i++) if (p.frame(ms, calm)) turns++; return turns; };
+  const weak = new Pace('Intel UHD', false); assert.equal(weak.step, 1); run(weak, 60, 100); assert.equal(weak.step, 0); assert.equal(run(weak, 10, 2000, true), 0);
+  const good = new Pace('Intel UHD', false); assert.equal(run(good, 16.7, 1000), 0); run(good, 16.7, 200, true); assert.equal(good.step, 2); run(good, 60, 20); run(good, 60, 20); assert.equal(good.step, 1); assert.equal(run(good, 10, 2000, true), 0);
+  const slowScreen = new Pace('GeForce', false); assert.equal(run(slowScreen, 33.4, 1000), 0); assert.equal(slowScreen.step, 2);
+  weak.choose('full'); assert.equal(run(weak, 200, 500), 0); assert.equal(weak.step, 2);
 });
 
 test('a flight is written down as a table, and gusts change it', async () => {

@@ -1,6 +1,6 @@
 SUPERIOR - HOW TO PLAY
 
-Build a rocket and fly it, or fly a four-fan drone.
+Build a rocket and fly it.
 This is a game and simulator for play and learning,
 not a tool for real hardware.
 
@@ -12,28 +12,29 @@ START
 
 IF THE PICTURE IS SLOW, BLACK, OR THE GAME DOES NOT START
   The game needs 3D graphics in the browser (WebGL 2).
+  - In the menu, at the bottom right, change Picture to light.
   - Update the browser.
   - Search the browser's settings for "acceleration", switch it on, and
     restart the browser.
-  - Close other tabs, or make the window smaller. When it stays slow, the
-    game lowers its own detail after a while.
+  - Close other tabs, or make the window smaller.
 
 YOUR FIRST FLIGHT
-  1. Press Rocket test.
-  2. Press Rockets at the top and choose First Flight.
-  3. Wait until the top left says "Ready to fly". Press Fly.
-  4. Press Launch. It counts down from five and goes. The flight takes about
+  1. Press First flight. A small rocket stands ready on the pad.
+  2. Press Launch. It counts down from five and goes. The flight takes about
      three minutes. Press 5x or 20x to make time pass faster.
-  5. After the landing, press Replay or Graphs, or Fly again.
+  3. After the landing, press Replay or Graphs, or Fly again.
+     The game also shows the next achievement, and opens a rocket for it.
 
 BUILD YOUR OWN
-  Press Rockets, then Empty base. On the Build screen, press Add on a part, or
-  Make a part to draw one. A small rocket needs a nose, a parachute, an engine
-  and fins. The note at the top left says what is still missing.
+  Press Rocket test. On the Build screen, press Add on a part, or Make a part
+  to draw one. A small rocket needs a nose, a parachute, an engine and fins.
+  The note at the top left says what is still missing. When it says
+  "Ready to fly", press Fly.
   Eight easy steps are in the game: Rockets, How to build your first rocket.
   To change the wind, the place or the lean of the launch rail, open Path.
+  To start over, press Rockets, then Empty base.
 
-ROCKET CONTROLS
+CONTROLS
   Drag with the mouse     Turn the view
   Mouse wheel             Zoom
   Shift and drag          Move the view up or down (or drag the right button)
@@ -41,35 +42,15 @@ ROCKET CONTROLS
   Double-click a part     Look at it closely (Build screen)
   Ctrl+Z, Ctrl+Y          Undo, redo
   Space                   Launch. After that: pause and play
-  1, 2, 3, 4              Camera: Follow, From the ground, On board, Moon behind
-  If Space or a number does nothing, click the picture once and try again.
-  A game controller does not steer rockets.
-
-DRONE CONTROLS
-  Press Drone test, then Go fly, then Take off.
-
-  Keyboard        PS4 controller          What it does
-  T               Triangle                Take off, or land by itself
-  W, S            Left stick up, down     Climb, sink
-  A, D            Left stick sideways     Turn
-  Arrow keys      Right stick             Forward, back, sideways
-  F               Cross                   Start or stop the fans (on the ground)
-  M               Square                  Next flight mode
-  C               Circle                  Next camera
-  R, V            D-pad up, down          Tilt the camera in the On board view
-  Backspace       Options                 Back to start
-
-  With the mouse, drag the two round sticks on the screen.
-  Plug the controller in by USB or pair it by Bluetooth, then press any button.
-  Start with the flight mode Steady: let go, and the drone stays where it is.
+  1, 2, 3, 4              Camera: Follow, From the ground, On board,
+                          With the Moon (high up)
 
 KEEP YOUR DESIGNS
-  The game keeps your last rocket in this browser by itself. It is lost if you
-  clear the browser's data, and a private window does not keep it.
-  It keeps one rocket at a time, so save a good one before you open another:
-  1. Press Rockets, then Copy this design.
-     The text is now selected. Press Ctrl+C too, to be sure it is copied.
-  2. Paste the text into a text file or a message, and keep it.
-  On another computer: press Rockets, paste the text into the box, then press
-  Open pasted design. Parts you made and used in that rocket come with it.
-  Do the same before you move SUPERIOR.html or use a newer one.
+  The game keeps your last rocket in this browser by itself. When you open
+  another one, a rocket you built goes to Rockets, Your rockets.
+  They are lost if you clear the browser's data, and a private window does
+  not keep them. To be safe, or to give a rocket to a friend:
+  1. Press Rockets, then Save to a file.
+  2. On the other computer, press Rockets, then Open a file.
+     Parts you made and used in that rocket come with it.
+  Do this before you move SUPERIOR.html or use a newer one.

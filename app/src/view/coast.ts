@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SEA, STACKS, coastAt, hill, wave, woodGlsl, woodland } from './coastline.ts';
-import { dice, type Spot } from '../field.ts';
+import { dice, type Spot } from '../spots.ts';
 import { bud, canopy, round, spire, treeMap } from './canopy.ts';
 import { crowns } from './paving.ts';
 import { smooth } from './math.ts';

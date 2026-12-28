@@ -4,7 +4,7 @@
 import { MOUNDS, type Size } from '../ground.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { dice } from '../field.ts';
+import { dice } from '../spots.ts';
 import { SEA, coastAt, wave } from './coastline.ts';
 import { foliage } from './coast.ts';
 import { padSide, padTop, roadway, yard } from './paving.ts';

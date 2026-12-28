@@ -1,6 +1,6 @@
 // Opens the built app in a browser and photographs its screens. `node tools/shot.mjs <out folder> [width height] step...`
-// Starts on the Build screen, unless the first step is `menu` or `go:drone`.
-// Steps: drone:<s>,<throttle>,<yaw>,<pitch>,<roll> (keeps the sticks there and flies on), preset:<id>, go:<screen>, click:<text>, wait:<s>, fly:<s of flight>, cam:<chase|ground|onboard>, shot:<name>, open:<design or motor file>, eval:<js>
+// Starts on the Build screen, unless the first step is `menu`.
+// Steps: preset:<id>, go:<screen>, click:<text>, wait:<s>, fly:<s of flight>, cam:<chase|ground|onboard>, shot:<name>, open:<design or motor file>, eval:<js>
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
@@ -23,7 +23,7 @@ page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GPU s
 await page.goto(`http://127.0.0.1:${server.address().port}/?test`);
 await page.waitForFunction(() => document.getElementById('boot').hidden || document.getElementById('boot').classList.contains('bad'), null, { timeout: 40000 });
 const t0 = Date.now();
-if (!['menu', 'go:drone'].includes(rest[0])) await page.evaluate(() => app.go('build'));
+if (rest[0] !== 'menu') await page.evaluate(() => app.go('build'));
 await page.evaluate(() => { app.view.held = true; });
 for (const s of rest) {
   console.log(((Date.now() - t0) / 1000).toFixed(1) + ' s', s.slice(0, 60));
@@ -32,11 +32,6 @@ for (const s of rest) {
   if (k === 'click') await page.evaluate(t => { const b = [...document.querySelectorAll('button, summary')].find(b => b.offsetParent && b.textContent.trim() === t); if (!b || b.disabled) throw new Error('no button ' + t); b.click(); }, x);
   if (k === 'preset') { await page.evaluate(() => document.querySelector('.rockets').click()); await page.locator('.presets button', { hasText: x }).first().click(); await page.waitForTimeout(2500); }
   if (k === 'wait') await page.waitForTimeout(Number(x) * 1000);
-  if (k === 'drone') { const [sec, t = 0, y = 0, p = 0, r = 0] = x.split(',').map(Number); console.log(await page.evaluate(async ([sec, axes]) => {
-    const pad = { id: 'Wireless Controller (054c)', mapping: 'standard', connected: true, axes, buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }; navigator.getGamepads = () => [pad];
-    for (let i = 0; i < sec * 30; i++) { app.view.advance(1 / 30); await new Promise(r => setTimeout(r, 2)); }
-    const l = app.view.flyer; return `${l.phase} height ${l.height_m.toFixed(1)} speed ${l.speed_m_s.toFixed(1)} heading ${l.heading_deg.toFixed(0)}`;
-  }, [sec, [y, -t, r, -p]])); }
   if (k === 'cam') await page.evaluate(m => app.view.setMode(m), x);
   // Runs the flight's clock without drawing, then lets one picture be drawn.
   if (k === 'fly') console.log('T+' + await page.evaluate(async until => {

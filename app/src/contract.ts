@@ -584,6 +584,8 @@ export interface Design {
   name: string;
   /** Ready-made build this began as. */
   from: string;
+  /** Where it stands among the player's kept rockets. */
+  shelf?: string;
   build: Build;
   site: string;
   wind: Wind;
@@ -659,55 +661,4 @@ export interface Moment {
   moon_m: V3 | null;
   /** The Sun first, then the planets. Only once in orbit. */
   sky?: SkyBody[] | null;
-}
-
-// ---- the drone ----
-
-/** Places are metres right and back from the middle of the frame. */
-export interface Loading { battery: string; battery_at: [number, number]; cargo_kg: number; cargo_at: [number, number] }
-export interface DroneReport {
-  weights: { name: string; kg: number }[];
-  mass_kg: number;
-  /** Balance point: right, up, back. */
-  balance_m: [number, number, number];
-  /** What each fan does to hold it still in the air. Front right, back left, front left, back right. */
-  fans: { thrust_n: number; rpm: number; watts: number }[];
-  most_thrust_n: number;
-  hover_w: number;
-  hover_minutes: number;
-  energy_wh: number;
-  /** `push_n` is the smallest push on the far end of the part that breaks the joint. */
-  joints: { name: string; count: number; holds: Strength; push_n: number }[];
-  problems: string[];
-}
-/** -1 to 1 each. Up, right, forward and right are positive. */
-export interface Sticks { throttle: number; yaw: number; pitch: number; roll: number }
-export type FlyMode = 'steady' | 'tilt' | 'manual';
-export type DroneOrder = 'start' | 'stop' | 'take_off' | 'land';
-export type DronePhase = 'off' | 'idle' | 'flying' | 'landing' | 'crashed';
-export type DroneEvent = 'started' | 'stopped' | 'took_off' | 'landed' | 'battery_low' | 'landing_itself' | 'battery_empty' | 'hit_ground' | 'hit_object' | 'tipped_over';
-/** Something the drone can fly into. Heights are from the ground. */
-export type Solid =
-  | { shape: 'round'; x: number; z: number; low: number; high: number; low_radius: number; high_radius: number }
-  | { shape: 'box'; x: number; z: number; low: number; high: number; half_x: number; half_z: number; turn: number };
-export interface DroneLook {
-  time_s: number;
-  phase: DronePhase;
-  mode: FlyMode;
-  /** Middle of the frame from the start: x east, y up, z south. */
-  position: V3;
-  attitude: Quat;
-  velocity: V3;
-  height_m: number;
-  speed_m_s: number;
-  climb_m_s: number;
-  heading_deg: number;
-  lean_deg: number;
-  /** `share` is of the fastest it could turn now. */
-  fans: { rpm: number; share: number; thrust_n: number }[];
-  battery: { left: number; volts: number; watts: number; used_wh: number; minutes: number | null };
-  /** Once something broke: frame, 4 arms, 4 motors, 4 propellers, 4 legs, battery, camera, cargo. Each carries the frame's axes with it. */
-  pieces: { position: V3; attitude: Quat; velocity: V3 }[] | null;
-  joints: JointLoad[] | null;
-  events: DroneEvent[];
 }

@@ -4,7 +4,7 @@ import type { Start, Act, Program, Rule, Watch, When } from './contract.ts';
 /** `times`: from the core's unit to the one shown. */
 export const watches: Record<Watch, { name: string; unit: string; times: number; value: number }> = {
   time_s: { name: 'Time since launch', unit: 's', times: 1, value: 10 }, height_m: { name: 'Height', unit: 'm', times: 1, value: 1000 }, climb_m_s: { name: 'Climb speed', unit: 'm/s', times: 1, value: 0 },
-  speed_m_s: { name: 'Speed', unit: 'm/s', times: 1, value: 100 }, mach: { name: 'Mach number', unit: '', times: 1, value: 1 }, pressure_pa: { name: 'Air pressure on it', unit: 'kPa', times: 0.001, value: 20_000 }, felt_g: { name: 'What the crew feels', unit: 'g', times: 1, value: 4 },
+  speed_m_s: { name: 'Speed', unit: 'm/s', times: 1, value: 100 }, mach: { name: 'Mach number', unit: '', times: 1, value: 1 }, pressure_pa: { name: 'Push of the air', unit: 'kPa', times: 0.001, value: 20_000 }, felt_g: { name: 'What the crew feels', unit: 'g', times: 1, value: 4 },
   propellant: { name: 'Propellant left', unit: '%', times: 100, value: 0.2 }, since_burnout_s: { name: 'Time since the engine ran out', unit: 's', times: 1, value: 2 }, since_staging_s: { name: 'Time since a stage dropped', unit: 's', times: 1, value: 2 }, since_top_s: { name: 'Time since the highest point', unit: 's', times: 1, value: 5 },
 };
 type Kind = Act['type'];

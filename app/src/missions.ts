@@ -106,6 +106,8 @@ const KEY = 'superior.missions';
 export function finished(): Record<string, string> {
   try { const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, string>; return Object.fromEntries(missions.flatMap(m => typeof v?.[m.id] === 'string' ? [[m.id, v[m.id]!.slice(0, 60)]] : [])); } catch { return {}; }
 }
+/** The first one still to earn, in the order of the list. */
+export const nextUp = (): Mission | null => { const had = finished(); return missions.find(m => !had[m.id]) ?? null; };
 /** Notes down what this flight has done. Gives back the missions done for the first time. */
 export function award(o: Outcome, rocket: string): Mission[] {
   const had = finished(), fresh = missions.filter(m => !had[m.id] && m.done(o));

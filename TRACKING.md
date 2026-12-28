@@ -4,7 +4,7 @@ Update this file whenever something is finished, decided or found broken.
 Status: `done`, `next`, `todo`, `blocked`.
 
 ## Now
-A main menu leads to the rocket test (Build, Path, Fly) and the drone test. Rockets start on an empty base, from own or
+The main menu offers a first flight with a ready rocket, or the rocket test (Build, Path, Fly). Rockets start on an empty base, from own or
 ready-made parts. The three large rockets, their parts, the launch tower and the hall are our own designs.
 After reaching orbit a flight can go on: round the Moon, down to its ground, or away round the Sun. All planets are there.
 Rule (owner): world physics first. When a rocket disagrees with a known answer, trace the cause. Never tune to match.
@@ -56,49 +56,15 @@ which is not part of the game and need not be made public.
 
 Speed: about 3 microseconds per step natively, so a 5-minute flight takes 0.2 s.
 
-## Drone test
-| Step | Status |
-|---|---|
-| "Kestrel", our own four-fan drone: sizes, weights, motors, 3 batteries, cargo | done, `assets/drone/kestrel.json` |
-| Fans: thrust and power from blade and air-flow theory, climb, sinking, wind, ground effect | done, `core/src/drone.rs` |
-| Motors and battery: voltage drops under load, slow drain, warning at 20%, lands itself at 6% | done, `core/src/drone.rs` |
-| Weight anywhere on the drone: balance point and turning inertia from battery and cargo position | done |
-| Flight controller and mixer: sticks -> wanted lean and climb -> each fan. It is not told where the weight is | done |
-| Game controller (mode 2, like most drone transmitters), keyboard, on-screen sticks | done, `app/src/gamepad.ts`, `app/src/screens/drone.ts` |
-| Hitting trees, rocks and buildings, breaking apart | done, `core/src/drone/rig.rs`, `app/src/field.ts` |
-| Gusts, uneven ground | todo |
-
-`cargo test --test drone`. Numbers in still air with no cargo:
-
-| Battery | Weight | Hover power | Hover time |
-|---|---|---|---|
-| Small | 1.43 kg | - | 42 min |
-| Long flight | 1.88 kg | 175 W | 59 min |
-| Extra long | 2.32 kg | 233 W | 67 min |
-
-In flight each fan settles within 0.6% of the speed worked out on paper, also with lopsided loads.
-
 ## Joints that break
 Each part is stiff. Joints between parts have a strength for pulling, squeezing, pushing sideways, bending and
 twisting. At every step the core cuts each joint on paper, works out the load that goes through it, and breaks it
 when the loads together pass its strength. `cargo test --test breakup`, `cargo run --release --example drop`,
-`--example bump` (drone), `--example crash -- first_flight packed`.
+`--example crash -- first_flight packed`.
 
 - **Rocket joints** get their strength from the weaker wall next to them: diameter, thickness and metal, less 30%
   for the rivets. Fins break at their root. In the game: Build, tab "Joints".
-- **Drone joints** come from screw sizes, tape and blade roots in `assets/drone/kestrel.json`. In the game: "How much force breaks it".
-- **Known values**: M3 screws of class 8.8 (ISO 898-1, 4,020 N), 3M tape SJ3533N (15.2 N/cm2 sliding), handbook metals.
-- **Estimates**: carbon, panels, glass fibre, blade nylon, rubber, how springy each part is, firm clay soil (it gives way at 1.03 MPa).
-
-| Drone joint, 0.3 kg cargo | Push at the far end that breaks it |
-|---|---|
-| Propeller blade | 20 N |
-| Battery strap | 87 N |
-| Camera mount | 93 N |
-| Cargo strap | 117 N |
-| Leg | 157 N |
-| Arm | 488 N |
-| Motor | 2,897 N |
+- **Estimates**: carbon, panels, glass fibre, rubber, how springy each part is, firm clay soil (it gives way at 1.03 MPa).
 
 | Rocket | Way down | Hits at | Joints broken |
 |---|---|---|---|
@@ -169,7 +135,7 @@ The paths of Uranus and Neptune follow the centre of mass of the system, not the
 2. **High orbits come out lopsided** for engines that can only be lit once or twice, because the climb uses one long burn.
 3. **Drag** agrees with measured rockets within about 15% away from the speed of sound and is up to 35% too high close to it.
 4. Rockets do not collide with cliffs, buildings, trees or their own dropped stages.
-5. **Game controllers** were only tested with a simulated one.
+5. **The one-file game** was only tried in Chromium on Linux: not in Firefox or Edge, and not on a real Windows computer.
 6. **Frame rate on a real graphics card** was never measured. The limits per frame are 250,000 triangles, 200 draws and 0.3 ms of processor time.
 7. **Heating** only warns: hot parts keep their strength. By our formulas Space Shot (411 C on fibre that stands 127 C) and Tandem (344 C on aluminium that
    stands 177 C) get too hot on the way up. Not tuned away; a cork cover on own parts helps.
@@ -181,7 +147,7 @@ The paths of Uranus and Neptune follow the centre of mass of the system, not the
 Folded legs moving the balance point, choice of time step, better search for steered rockets, thrust by height for imported motors, folding in the air, collisions with buildings and cliffs.
 
 ## Log
-- **2026-12-27** Assets, atmosphere, flight core, part kit, path planning, interiors, weights, playable app, drone, joints that break,
+- **2026-12-27** Assets, atmosphere, flight core, part kit, path planning, interiors, weights, playable app, joints that break,
   graphics steps, new UI, part maker.
 - **2026-12-28** More part kinds, exact widths with an optional switch, own drag from shape, many flights at once, search for a better
   design, opening and saving other programs' files, flutter, flying on in orbit, side boosters, command line, cliff coast, space view.
@@ -253,3 +219,7 @@ Folded legs moving the balance point, choice of time step, better search for ste
 - **2026-12-28** Textures are filtered 4x along the way they lean from the camera by default (`view/sharp.ts`); less where a graphics card cannot.
 - **2026-12-28** **Fault mended:** the g the crew feels was only engine and air, so it read 0 on the pad. It now holds every push but gravity: the pad, the rail, parachutes, side boosters and the ground after a landing. `core/tests/felt.rs` checks it against the motion itself, in all three directions: the largest gap over two whole flights is 0.04 g, for the moment a parachute fills, and comes from comparing neighbouring steps.
 - **2026-12-28** The timeline measured height from the balance point and the readings from the pad, 30 m apart on Meridian. Both now start at zero (`FlightLog.above`).
+- **2026-12-28** Playable by anyone: `npm run release` packs the whole game into one page that opens with a double click, without a network, with a
+  guide. New players start with First Flight ready on the pad. Own rockets are kept on a shelf and can be saved to a file. The picture starts by the
+  kind of graphics card and follows how fast it runs, and can be set by hand. After a flight the next achievement is offered.
+- **2026-12-28** The four-fan craft and everything for it is gone (owner). Its code is in the history before this entry.

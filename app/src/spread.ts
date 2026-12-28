@@ -88,7 +88,7 @@ export const results: { id: string; name: string; unit: string; of(o: Outcome): 
   { id: 'height', name: 'Highest point', unit: 'm', of: o => o.apogee_m },
   { id: 'speed', name: 'Top speed', unit: 'm/s', of: o => o.max_speed_m_s },
   { id: 'mach', name: 'Top Mach number', unit: '', of: o => o.max_mach },
-  { id: 'pressure', name: 'Most air pressure', unit: 'kPa', of: o => o.max_pressure_pa / 1000 },
+  { id: 'pressure', name: 'Hardest push of the air', unit: 'kPa', of: o => o.max_pressure_pa / 1000 },
   { id: 'felt', name: 'Most felt', unit: 'g', of: o => o.max_felt_g },
   { id: 'rail', name: 'Speed off the rail', unit: 'm/s', of: o => o.rail_exit_m_s },
   { id: 'touch', name: 'Landing speed', unit: 'm/s', of: o => landed(o)?.speed_m_s ?? null },

@@ -31,7 +31,7 @@ export class Heights {
     }
     for (let k = 0; k < n * n; k++) h[k] = h[k]! - t.pad_m;
   }
-  /** The raised pad standing there, which the yard lies below; null at the drone's field. */
+  /** The raised pad standing there, which the yard lies below. */
   mound: (typeof MOUNDS)['big'] | null = null;
   /** Height above the top of the pad, m, this far east and south of it. */
   rise(east: number, south: number): number {
@@ -404,7 +404,7 @@ export class Terra {
   update(camera: THREE.PerspectiveCamera, origin: { x: number; y: number; z: number }, ground: number, sun: { x: number; y: number; z: number }) {
     const g = this.heights; if (!g) return;
     g.mound = Object.values(MOUNDS).find(m => m.high === -ground) ?? null;
-    // The launch place belongs to the rocket's pad, not to the drone's field. It is painted once the land is known.
+    // The launch place is painted once the land is known.
     this.u.uMarked.value = g.mound ? 1 : 0;
     if (g.mound && (!this.painted || this.paintedFor !== g.mound)) { this.paintedFor = g.mound; this.lay(); }
     this.u.uDeep.value = ground; this.mesh.position.set(-origin.x, -origin.y, -origin.z);

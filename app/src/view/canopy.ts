@@ -2,7 +2,7 @@
 // Also a picture of where trees stand, from which the ground under them takes its shade.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { dice } from '../field.ts';
+import { dice } from '../spots.ts';
 import { dress } from './surface.ts';
 
 /** Many small leaves over dark ones, repeating. Alpha marks the gaps: at the edge of a crown they are seen through. */

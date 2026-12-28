@@ -1,6 +1,6 @@
 // Pictures for the cliff coast, painted in code once: the pad's slabs and sides, the road, and crowns of trees.
 import * as THREE from 'three';
-import { dice } from '../field.ts';
+import { dice } from '../spots.ts';
 
 function sheet(w: number, h: number, draw: (x: CanvasRenderingContext2D, rnd: () => number) => void, seed: number, repeat = false): THREE.CanvasTexture {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')!, dice(seed));

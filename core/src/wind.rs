@@ -105,7 +105,7 @@ const WAVES: usize = 40;
 const NUMBERS: [f64; 2] = [5e-5, 1.0];
 
 /// Gusts with the strength and size of the Dryden model (MIL-F-8785C): waves of many lengths standing in the air, which
-/// drift past with the wind. A rocket meets them as it climbs through, a drone as they blow by. The same seed gives the
+/// drift past with the wind. A rocket meets them as it climbs through. The same seed gives the
 /// same gusts.
 #[derive(Clone, Debug)]
 pub struct Gusts {

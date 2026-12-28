@@ -135,7 +135,7 @@ export function buildScreen(app: App, root: HTMLElement) {
     let at = fitsAt(p, all, near, loose()) ? near : placeFor(p, all, near, loose()), fits = true;
     if (at < 0 && !isSurface(p)) { at = all.length ? near : 0; fits = false; }
     if (!fits && picked === null && parts.get(all.at(-1)?.part ?? '')?.category === 'engine' && !p.separates) at = Math.max(1, all.length - 1);
-    if (at < 0) { app.say(`No part in this rocket is the right width for ${p.display}.`); return; }
+    if (at < 0) { app.say(`No part in this rocket has the right width for ${p.display}.`); return; }
     void restack(`adding ${p.display}`, it => {
       if (isSurface(p)) { it[at]!.surface = it[at]!.surface.filter(s => parts.get(s.part)!.category !== p.category); it[at]!.surface.push({ part: p.id, offset_y_m: Math.min(0.03, parts.get(it[at]!.part)!.length_m - footOf(p)) }); }
       else it.splice(at, 0, { part: p.id, surface: [] });
@@ -227,7 +227,7 @@ export function buildScreen(app: App, root: HTMLElement) {
           } }),
           iconButton('bin', `Remove ${f.display}`, () => void restack(`removing ${f.display}`, x => { x[i]!.surface.splice(k, 1); })));
       }),
-      iconButton('close', 'Let go of this part', () => select(null), { class: 'icon last' }));
+      iconButton('close', 'Unselect this part', () => select(null), { class: 'icon last' }));
   }
 
   /** The rocket as a row of cards, nose first. */
@@ -253,7 +253,7 @@ export function buildScreen(app: App, root: HTMLElement) {
   function drawFacts() {
     looseBox.checked = loose();
     const { report: r, layout: l, problems: bad } = store.facts, v = r?.volume, first = r?.firing_order[0];
-    if (!store.items.length) { chip.classList.remove('bad'); chip.replaceChildren(icon('plus') as unknown as Node, 'An empty base. Add a part, or make your own.'); facts.replaceChildren(h('p', { class: 'hint' }, 'Nothing here yet. Add a part first.')); return; }
+    if (!store.items.length) { chip.classList.remove('bad'); chip.replaceChildren(icon('plus') as unknown as Node, h('span', {}, 'An empty base. Add a part, or ', h('button', { type: 'button', class: 'link', onclick: () => app.rockets() }, 'open a ready rocket'), '.')); facts.replaceChildren(h('p', { class: 'hint' }, 'Nothing here yet. Add a part first.')); return; }
     const c = flown && flown !== 'going' ? flown : null;
     const warn = bad.length || !c ? null : !c.lifted ? ['It does not lift off', 'The engines push less than the rocket weighs.']
       : c.turned_s !== null ? [`It turns over ${num(c.turned_s)} seconds into the flight`, `${c.least ? `At Mach ${short(c.least.mach)} the air pushes ${c.least.widths < 0 ? `${short(-c.least.widths)} body widths ahead of` : `only ${short(c.least.widths)} body widths behind`} the balance point. ` : ''}Fins grip less at high speed. Make them larger, or move weight forward. The button Improve this rocket can try for you.`]
@@ -264,7 +264,7 @@ export function buildScreen(app: App, root: HTMLElement) {
     const sum = v ? v.hardware_m3 + v.propellant_m3 + Math.max(v.empty_m3, 0) : 1;
     facts.replaceChildren(h('dl', {},
       one('Weight', v ? mass(v.total_kg) : '–'), one('Height', `${short(l.length_m)} m`),
-      one('Push at liftoff', first ? `${short(first.twr)}×` : '–', first ? 'its weight' : undefined), one('Speed it can add', r ? `${short(r.ideal_delta_v_m_s / 1000)} km/s` : '–'),
+      one('Push at liftoff', first ? `${short(first.twr)}×` : '–', first ? 'its weight' : undefined), one('Speed in the tanks', r ? `${short(r.ideal_delta_v_m_s / 1000)} km/s` : '–'),
       ...(flown && flown !== 'going' ? [one('Flies up to', flown.orbit ? 'orbit' : flown.lifted ? far(flown.height_m) : 'stays down'), one('Fastest', `${num(flown.speed_m_s)} m/s`, `Mach ${short(flown.mach)}`), one('Most felt', `${short(flown.felt_g)} g`), one('Least stability', flown.least ? short(flown.least.widths) : '–', flown.least ? 'widths, on the way up' : 'steered')] : flown ? [one('Flies up to', '…')] : []),
       one('Empty weight', v ? mass(v.dry_kg) : '–'), one('Stability', first ? `${short(first.static_margin_cal)}` : '–', first ? (first.steers ? 'widths, steered' : first.static_margin_cal >= 0.995 ? 'widths, stable' : 'widths, may tumble') : undefined),
       ...(first?.flutter_m_s ? [one('Fins may shake from', `${num(first.flutter_m_s)} m/s`, first.flutter_m_s < 340 ? 'thicker fins hold longer' : undefined)] : [])),
@@ -334,7 +334,7 @@ export function buildScreen(app: App, root: HTMLElement) {
         const long = s.stack.reduce((a, id) => a + parts.get(id)!.length_m, 0), set = s.set_stage ?? {}, own = all.filter(e => e.side === null && e.stage === n);
         return h('div', {}, h('b', {}, `Stage ${store.design.build.stages.length - n}`), h('div', { class: 'setrow' }, setField(`stage-kg-${n}`, 'Empty weight, kg', set.dry_kg, 'added up', 1e7, put('dry_kg')), setField(`stage-balance-${n}`, 'Balance from its foot, m', set.balance_m, 'worked out', long, put('balance_m')), setField(`stage-cd-${n}`, 'Drag coefficient', set.cd, short(own.reduce((a, e) => a + e.cd, 0)), 20, put('cd')), finishField(`stage-finish-${n}`, set.rough_m, 'Ordinary paint', put('rough_m'))));
       }))),
-      h('div', { class: 'shares' }, h('div', { class: 'row' }, speedPick.el, h('button', { type: 'button', class: 'better', onclick: () => airTable.open() }, store.design.build.air ? 'Air table in use' : 'Use an air table')), store.design.build.air && h('p', { class: 'hint' }, 'The rocket flies with your table. The shares below are still our own.'), h('table', {}, h('thead', {}, h('tr', {}, head.map(t => h('th', { scope: 'col' }, t)))), h('tbody', {}, ...all.map(e => h('tr', {}, h('td', {}, called(e)), h('td', {}, mass(e.mass_kg)), h('td', {}, `${short(e.balance_m)} m`), h('td', {}, `${num(100 * e.cd / cd)}%`),
+      h('div', { class: 'shares' }, h('div', { class: 'row' }, speedPick.el, h('button', { type: 'button', class: 'better', onclick: () => airTable.open() }, store.design.build.air ? 'Air table in use' : 'Use my own drag table')), store.design.build.air && h('p', { class: 'hint' }, 'The rocket flies with your table. The shares below are still our own.'), h('table', {}, h('thead', {}, h('tr', {}, head.map(t => h('th', { scope: 'col' }, t)))), h('tbody', {}, ...all.map(e => h('tr', {}, h('td', {}, called(e)), h('td', {}, mass(e.mass_kg)), h('td', {}, `${short(e.balance_m)} m`), h('td', {}, `${num(100 * e.cd / cd)}%`),
         h('td', {}, Math.abs(e.lift) < 1e-6 ? '–' : `${e.lift * (e.pressure_m! - cg) >= 0 ? '+' : '−'}${short(Math.abs(e.lift * (e.pressure_m! - cg) / lift / wide))}`), turns && h('td', {}, e.spins ? short(Math.abs(e.spins) * 100) : '–'))),
         h('tr', {}, h('td', {}, 'Whole rocket'), h('td', {}, mass(kg)), h('td', {}, `${short(cg)} m`), h('td', {}, `Cd ${short(cd)}`), h('td', {}, short((cp - cg) / wide)), turns && h('td', {}, short(Math.abs(spin) * 100)))))));
   }

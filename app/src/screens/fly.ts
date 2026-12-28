@@ -3,7 +3,7 @@ import type { FlightEvent, Heading, LaunchRequest, Look, SkyBody } from '../cont
 import type { App } from '../main.ts';
 import type { CameraMode } from '../view/view.ts';
 import { between, damage, headline, place, request } from '../flight.ts';
-import { award, outcome, standing } from '../missions.ts';
+import { award, nextUp, outcome, standing } from '../missions.ts';
 import { ruleWords } from './rules.ts';
 import { groundMap, spaceMap } from './spacemap.ts';
 import { FlightLog, sense, timeline, type Reading } from './timeline.ts';
@@ -33,13 +33,13 @@ export function flyScreen(app: App, root: HTMLElement) {
   /** Said once on the way up. */
   const marks: [number, string][] = [[12_000, '12 km: above the weather'], [50_000, '50 km: the sky is black by day'], [100_000, '100 km: this is space'], [420_000, '420 km: as high as the Space Station'], [2_000_000, '2,000 km: end of low Earth orbit'], [35_786_000, '35,786 km: satellites here stand still over one place']];
   // The readings, as a card at the side. Where there is no room for it the panel shows the first few.
-  const c = { alt: cell('Height', true), climb: cell('Climbing'), over: cell('Across'), speed: cell('Speed'), mach: cell('Mach'), g: cell('Crew feels'), q: cell('Air pressure'), weight: cell('Weight'), push: cell('Throttle'), lean: cell('Lean'), spin: cell('Spin'), orbit: cell('Orbit if engines stop') };
-  const few = { alt: cell('Height'), speed: cell('Speed'), climb: cell('Climbing'), g: cell('Crew feels') }, high = gauge(), rate = gauge(true);
+  const c = { alt: cell('Height', true), climb: cell('Climbing'), over: cell('Sideways'), speed: cell('Speed'), mach: cell('Mach'), g: cell('Felt on board'), q: cell('Push of the air'), weight: cell('Weight'), push: cell('Throttle'), lean: cell('Lean'), spin: cell('Spin'), orbit: cell('Orbit if engines stop') };
+  const few = { alt: cell('Height'), speed: cell('Speed'), climb: cell('Climbing'), g: cell('Felt on board') }, high = gauge(), rate = gauge(true);
   const fuel = h('div', { class: 'tanks', 'aria-label': 'Propellant left' }), orbitRow = h('div', { class: 'cells' }, c.orbit.el);
   /** On a narrow window only one card is open at a time. `at_`: the look on show. */
   const alone = (d: HTMLDetailsElement) => { if (d.open && innerWidth < 760) (d === maps ? readings : maps).open = false; }; let at_ = 0;
   const readings: HTMLDetailsElement = h('details', { class: 'panel tray', ontoggle: () => { alone(readings); if (root.hidden) return; show(); const l = looks[at_]; if (l) readout(l, sense(l, looks[at_ - 1])); fit(); } }, h('summary', {}, 'Readings'),
-    h('div', { class: 'cells one' }, c.alt.el, high.el), h('div', { class: 'cells' }, c.climb.el, c.over.el, rate.el), h('div', { class: 'cells' }, c.speed.el, c.g.el, c.mach.el, c.q.el), h('div', { class: 'cells' }, c.weight.el, c.push.el, c.lean.el, c.spin.el), fuel, orbitRow);
+    h('div', { class: 'cells one' }, c.alt.el, high.el), h('div', { class: 'cells' }, c.climb.el, c.over.el, rate.el), fuel, h('div', { class: 'cells' }, c.speed.el, c.g.el, c.mach.el, c.q.el), h('div', { class: 'cells' }, c.weight.el, c.push.el, c.lean.el, c.spin.el), orbitRow);
   const read = h('div', { class: 'cells read', 'aria-label': 'Instruments' }, few.alt.el, few.speed.el, few.climb.el, few.g.el);
   const line = timeline(t => seek(t));
   /** Move the replay to this second and hold it there. */
@@ -48,8 +48,10 @@ export function flyScreen(app: App, root: HTMLElement) {
   const again = (on: boolean) => { if (replaying === on || state !== 'done') return; replaying = on; show(); fit(); };
   const fromStart = () => { again(true); shown = 0; told = events.length; view.fire.clear(); setPause(false); };
   const playPause = () => { if (state === 'done' && paused && shown >= looks.at(-1)!.time_s - 0.05) fromStart(); else { if (paused) again(true); setPause(!paused); } };
-  const state_ = document.getElementById('sub')!, tell = () => { const t = state === 'wait' ? spaceStart() ? 'Ready, in orbit' : 'Ready on the pad' : state === 'count' ? 'Countdown' : (log.at(shown)?.name ?? 'On the pad') + (state === 'done' ? replaying ? ', replay' : '' : paused ? ', paused' : warp > 1 ? `, time ${num(warp)}×` : ''); if (state_.textContent !== t) state_.textContent = t; };
-  const cams = choice<CameraMode>('Camera', [['chase', 'Follow'], ['ground', 'From the ground'], ['onboard', 'On board'], ['lens', 'Moon behind']], m => setCam(m));
+  const state_ = document.getElementById('sub')!, tell = () => { const t = state === 'wait' ? !store.items.length ? 'No rocket yet' : store.facts?.problems.length ? 'Not ready to fly' : spaceStart() ? 'Ready, in orbit' : 'Ready on the pad' : state === 'count' ? 'Countdown' : (log.at(shown)?.name ?? 'On the pad') + (state === 'done' ? replaying ? ', replay' : '' : paused ? ', paused' : warp > 1 ? `, time ${num(warp)}×` : ''); if (state_.textContent !== t) state_.textContent = t; };
+  const cams = choice<CameraMode>('Camera', [['chase', 'Follow'], ['ground', 'From the ground'], ['onboard', 'On board'], ['lens', 'With the Moon']], m => setCam(m));
+  /** Of use only once the sky is dark. */
+  const far_ = cams.el.children[3] as HTMLElement; ['Behind the rocket (key 1)', 'From where people stand (key 2)', 'From a camera on the rocket (key 3)', 'Through a long lens with the Moon behind (key 4)'].forEach((t, i) => { (cams.el.children[i] as HTMLElement).title = t; });
   // Through a long lens, from beside the rocket. Only once the sky is dark.
   const gaze = h('select', { class: 'gaze short', 'aria-label': 'Look at', hidden: true, onchange: () => { view.gazeAt = gaze.value || null; view.redraw(); } }, h('option', { value: '' }, 'Look at…'), ['Sun', 'Moon', 'Earth', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'].map(n => h('option', { value: n }, n)));
   const noGaze = () => { gaze.value = ''; view.gazeAt = null; };
@@ -99,7 +101,7 @@ export function flyScreen(app: App, root: HTMLElement) {
   const roam = h('div', { class: 'row roam' }, h('span', { class: 'hint' }, 'Nose points'), aims.el, h('label', { class: 'inline', for: 'boost-by' }, 'Change speed by, m/s ', by), burn, home, toMoon, land);
   const pause = iconButton('pause', 'Pause', () => playPause());
   const mute = iconButton('sound', 'Sound off', () => { sound.on = ambience.on = !sound.on; hear(0, false); mute.replaceChildren(icon(sound.on ? 'sound' : 'mute') as unknown as Node); mute.setAttribute('aria-label', sound.on ? 'Sound off' : 'Sound on'); mute.title = sound.on ? 'Sound off' : 'Sound on'; });
-  const go = h('button', { type: 'button', class: 'primary', onclick: () => launch() }, 'Launch');
+  const go = h('button', { type: 'button', class: 'primary', title: 'Space bar', onclick: () => launch() }, 'Launch');
   // Side boosters are many and alike: only those that come back are worth a look.
   const isSide = (i: number) => { const b = view.moment!.bodies[i]!, all = store.facts!.layout.stages; return b.stages[1] > all.length || !!all[b.stages[0]]?.side; };
   const others = () => { const back = !!(store.design.program?.stages_return && store.design.program.sides_keep); return view.moment ? view.moment.bodies.flatMap((_, i) => i && (back || !isSide(i)) ? [i] : []) : []; };
@@ -122,7 +124,7 @@ export function flyScreen(app: App, root: HTMLElement) {
   /** From here on the flight is the player's own. */
   const stepIn = () => { byHand = true; expected = null; };
   const setPause = (p: boolean) => { paused = p; pause.replaceChildren(icon(p ? 'play' : 'pause') as unknown as Node); pause.setAttribute('aria-label', p ? 'Play' : 'Pause'); pause.title = p ? 'Play' : 'Pause'; };
-  const show = () => { root.dataset.state = state; go.hidden = state !== 'wait'; pause.hidden = speeds.el.hidden = state === 'wait' || state === 'count'; hands.hidden = state !== 'fly'; card.hidden = state !== 'done' || replaying; prev.hidden = next.hidden = state !== 'done'; result.hidden = !replaying; line.el.classList.toggle('low', !card.hidden); speeds.el.hidden = !card.hidden; crashRow.hidden = state !== 'wait' || !store.facts?.layout.parts.some(p => p.part.recovery?.length); legs.hidden = !store.facts?.layout.parts.some(p => p.part.legs?.folds); plates.hidden = !store.facts?.layout.parts.some(p => p.part.brakes); if (state !== 'fly') plates.setAttribute('aria-pressed', 'false'); roam.hidden = !roaming || state !== 'fly'; for (const b of [...speeds.el.children].slice(5)) (b as HTMLElement).hidden = !roaming;  readings.hidden = maps.hidden = !card.hidden; read.hidden = readings.open || readings.hidden; tell(); drawMap(); };
+  const show = () => { root.dataset.state = state; view.calm = state === 'wait'; go.hidden = state !== 'wait'; pause.hidden = state === 'wait' || state === 'count'; hands.hidden = state !== 'fly'; card.hidden = state !== 'done' || replaying; prev.hidden = next.hidden = state !== 'done'; result.hidden = !replaying; line.el.classList.toggle('low', !card.hidden); speeds.el.hidden = !card.hidden || state === 'wait' || state === 'count'; far_.hidden = state === 'wait' || state === 'count' || gaze.hidden; crashRow.hidden = state !== 'wait' || !store.facts?.layout.parts.some(p => p.part.recovery?.length); legs.hidden = !store.facts?.layout.parts.some(p => p.part.legs?.folds); plates.hidden = !store.facts?.layout.parts.some(p => p.part.brakes); if (state !== 'fly') plates.setAttribute('aria-pressed', 'false'); roam.hidden = !roaming || state !== 'fly'; for (const b of [...speeds.el.children].slice(5)) (b as HTMLElement).hidden = !roaming;  readings.hidden = maps.hidden = !card.hidden; read.hidden = readings.open || readings.hidden; tell(); drawMap(); };
   /** The result is put away and the flight is seen again. */
   let replaying = false;
 
@@ -131,6 +133,7 @@ export function flyScreen(app: App, root: HTMLElement) {
     state = 'wait'; roaming = replaying = byHand = mapped = false; expected = null; due = null; burnAt = Infinity; map.set(null); sky = null; noGaze(); gaze.hidden = true; looks = []; events = []; told = passed = 0; shown = 0; fastest = 50; log = newLog(); warp = 1; at_ = 0; ended = slowed = false; speeds.set(1); setPause(false); title.textContent = ''; view.fire.clear(); show();
     go.disabled = true;
     const bad = store.facts.problems;
+    if (!store.items.length) { title.replaceChildren('There is no rocket on the pad yet. ', h('button', { type: 'button', class: 'link', onclick: () => void app.quick() }, 'Take First Flight'), ' or ', h('button', { type: 'button', class: 'link', onclick: () => app.rockets() }, 'open another'), '.'); view.moment = null; return; }
     if (bad.length) { title.textContent = bad[0]!; view.moment = null; return; }
     try {
       if (store.facts.steers && !store.design.path && !spaceStart()) { app.busy('Estimating the path'); await app.plan(); app.busy(null); }
@@ -199,7 +202,7 @@ export function flyScreen(app: App, root: HTMLElement) {
     view.moment = between(a, b, Math.min(1, Math.max(0, (shown - a.time_s) / Math.max(b.time_s - a.time_s, 1e-6)))); view.moment.sky = sky;
     if (shown > before) for (const e of events) if (e.type === 'touchdown' && e.water && e.time_s > before && e.time_s <= shown) view.splashAt(e.body, e.speed_m_s);
     // High up the planets come out. They move so little that a look a second is enough.
-    if (state === 'fly' && (b.bodies[0]!.telemetry?.height_m ?? 0) > 9000 && !(gaze.hidden = false) && performance.now() - skyAsked > 1000) { skyAsked = performance.now(); void core.sky('live').then(s => { if (mine === visit) sky = s; }, () => {}); }
+    if (state === 'fly' && (b.bodies[0]!.telemetry?.height_m ?? 0) > 9000 && !(far_.hidden = gaze.hidden = false) && performance.now() - skyAsked > 1000) { skyAsked = performance.now(); void core.sky('live').then(s => { if (mine === visit) sky = s; }, () => {}); }
     at_ = shown >= b.time_s - 1e-6 ? hi : lo; const near = looks[at_]!, t = near.bodies[0]!.telemetry, r = sense(near, near === b ? a : looks[lo - 1]);
     if (shown >= burnAt) { burnAt = Infinity; warp = Math.min(warp, 5); speeds.set(warp); }
     // Nobody should miss the landing: back to real speed shortly before it. Faster again is one click away.
@@ -269,7 +272,7 @@ export function flyScreen(app: App, root: HTMLElement) {
   }
 
   /** Names the part, how hot it got and what it stands. */
-  const heated = (k: NonNullable<Look['summary']['skin']>) => { const p = store.facts.layout.parts.find(p => p.stage === k.stage && p.index === k.index && p.surface === k.surface)?.part, c = (x: number) => `${num(x - 273.15)} °C`; return `${p?.display ?? 'one part'}, ${c(k.hottest_k)}; ${k.hottest_k > k.stands_k ? 'more than' : 'stands'} ${k.hottest_k > k.stands_k ? 'the ' : ''}${c(k.stands_k)}${k.hottest_k > k.stands_k ? ' it stands' : ''}`; };
+  const heated = (k: NonNullable<Look['summary']['skin']>) => { const p = store.facts.layout.parts.find(p => p.stage === k.stage && p.index === k.index && p.surface === k.surface)?.part, c = (x: number) => `${num(x - 273.15)} °C`; return `${p?.display ?? 'one part'}, ${c(k.hottest_k)}; ${k.hottest_k > k.stands_k ? 'more than' : 'can take'} ${k.hottest_k > k.stands_k ? 'the ' : ''}${c(k.stands_k)}${k.hottest_k > k.stands_k ? ' it can take' : ''}`; };
   function finish() {
     if (record && flights[0] !== record) flights = [record, ...flights].slice(0, 6);
     const l = looks.at(-1)!, s = l.summary, o = events.find(e => e.type === 'orbit'), d = events.find(e => e.type === 'touchdown' && !e.body), moon = events.find(e => e.type === 'moon_landing' && !e.body), struck = events.find(e => e.type === 'hit_body' && !e.body), no = events.some(e => e.type === 'no_liftoff');
@@ -281,14 +284,15 @@ export function flyScreen(app: App, root: HTMLElement) {
     const tank = looks.findLast(x => !x.bodies[0]!.down)?.bodies[0]!.propellant_kg ?? 0;
     // What the climb measured says nothing about a flight that began in orbit.
     const climb: [string, string][] = spaceStart() ? [] : [...(o?.type === 'orbit' && !d ? [['Orbit', `${num(o.low_m / 1000)} by ${num(o.high_m / 1000)} km`], ['Tilt to the equator', `${num(o.inclination_deg, 1)}°`]] as [string, string][] : [['Highest point', far(s.apogee_m)] as [string, string]]),
-      ['Top speed', `${num(s.max_speed_m_s)} m/s`], ['Most the crew felt in flight', `${num(s.max_felt_acceleration_m_s2 / 9.80665, 1)} g`], ['Most air pressure', `${short(s.max_dynamic_pressure_pa / 1000)} kPa`],
-      ...(s.max_flutter > 0 ? [['Fins', s.max_flutter >= 1 ? `may shake: ${num(s.max_flutter * 100)}% of the speed they stand` : `reached ${num(s.max_flutter * 100)}% of the speed where they may shake`]] as [string, string][] : []),
+      ['Top speed', `${num(s.max_speed_m_s)} m/s`], ['Most felt on board', `${num(s.max_felt_acceleration_m_s2 / 9.80665, 1)} g`], ['Hardest push of the air', `${short(s.max_dynamic_pressure_pa / 1000)} kPa`],
+      ...(s.max_flutter > 0 ? [['Fins', s.max_flutter >= 1 ? `may shake: ${num(s.max_flutter * 100)}% of the speed they can take` : `reached ${num(s.max_flutter * 100)}% of the speed where they may shake`]] as [string, string][] : []),
       ...(s.skin && s.skin.hottest_k > 320 ? [['Hottest skin', heated(s.skin)]] as [string, string][] : []), ...(s.shield_m ? [['Heat shield', `${short(s.shield_m[0] * 1000)} of ${num(s.shield_m[1] * 1000)} mm charred away`]] as [string, string][] : [])];
     const back = standing(l, events), rows: [string, string][] = [...climb,
       ...(struck?.type === 'hit_body' ? [['Speed at the hit', `${num(struck.speed_m_s)} m/s`]] as [string, string][] : []),
       ...(moon?.type === 'moon_landing' ? [['Speed on touching the Moon', `${num(moon.speed_m_s, 1)} m/s`], ['Propellant left', `${num(tank)} kg`]] as [string, string][] : []),
       ...(d?.type === 'touchdown' ? [['Touchdown speed', `${num(d.speed_m_s, 1)} m/s`], ['Distance from the pad', far(Math.abs(end[0]))]] as [string, string][] : []), ...(back.count ? [[back.count > 1 ? 'Dropped stages' : 'Dropped stage', back.count > 1 ? `${back.count} stand, at most ${num(back.speed_m_s, 1)} m/s at touchdown` : `stands, ${num(back.speed_m_s, 1)} m/s at touchdown`]] as [string, string][] : []), ['Flight time', clock(l.time_s, false)]];
-    card.replaceChildren(h('h2', {}, name),  h('dl', {}, rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))), joints ? damage(joints, l.bodies[0]!.landing!.pieces.reduce((n, p) => n + p.folds.length, 0)) : '', won.length ? h('p', { class: 'won' }, icon('check') as unknown as Node, `Achievement: ${won.map(m => m.name).join(', ')}`) : '', h('div', { class: 'row' }, l.in_orbit && !d && !moon && !struck && h('button', { type: 'button', class: 'primary', onclick: flyOn }, 'Fly on'),
+    const onward = nextUp();
+    card.replaceChildren(h('h2', {}, name),  h('dl', {}, rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))), joints ? damage(joints, l.bodies[0]!.landing!.pieces.reduce((n, p) => n + p.folds.length, 0)) : '', won.length ? h('p', { class: 'won' }, icon('check') as unknown as Node, `Achievement: ${won.map(m => m.name).join(', ')}`) : '', onward && h('p', { class: 'onward' }, h('span', {}, h('b', {}, `Next: ${onward.name}. `), onward.text), ' ', h('button', { type: 'button', class: 'link', onclick: () => void app.aim(onward.id) }, 'Open a rocket for it')) || '', h('div', { class: 'row' }, l.in_orbit && !d && !moon && !struck && h('button', { type: 'button', class: 'primary', onclick: flyOn }, 'Fly on'),
       h('button', { type: 'button', class: l.in_orbit && !d && !moon && !struck ? '' : 'primary', onclick: () => void ready() }, 'Fly again'), h('button', { type: 'button', onclick: () => graphs.show(flights) }, 'Graphs'), h('button', { type: 'button', onclick: () => app.go('path') }, 'Edit path'), h('button', { type: 'button', onclick: () => app.go('build') }, 'Edit rocket'),
       h('button', { type: 'button', onclick: fromStart }, 'Replay'))); fit();
   }

@@ -1,7 +1,7 @@
 // What grows and lies between the grass and the trees: herbs, ferns, flowers, low shrubs and small rocks. Like the grass it
 // follows the camera and comes back in the same places, so each kind costs one draw call.
 import * as THREE from 'three';
-import { dice } from '../field.ts';
+import { dice } from '../spots.ts';
 import { patches, field } from './grass.ts';
 import { Coat, dress } from './surface.ts';
 

@@ -10,7 +10,7 @@ const KEY = 'superior.design.v1';
 const copy = <T>(v: T): T => structuredClone(v);
 
 export function fromPreset(id: string): Design {
-  const p = presets.find(x => x.id === id) ?? presets[0]!;
+  const p = presets.find(x => x.id === id) ?? presets.find(x => x.id === 'meridian')!;
   const f = p.flight;
   return {
     name: p.name, from: p.id, build: copy({ stages: p.stages }), site: f?.site ?? 'wadi_rum', wind: 'light', gusts: 'none', gust_seed: 1, weather: null,
@@ -24,7 +24,7 @@ export const emptyDesign = (): Design => ({ ...fromPreset('first_flight'), name:
 /** Bring in a design without losing the parts the player has made. */
 export const withOwn = (d: Design, own: Sketch[]): Design => ({ ...d, own: [...d.own, ...own.filter(o => !d.own.some(x => x.id === o.id))] });
 /** To send to someone: only the own parts that are in it. */
-export function forSharing(d: Design): Design {
+export function forSharing({ shelf: _, ...d }: Design): Design {
   const used = new Set(allItems(d.build).flatMap(i => [i.part, ...i.surface.map(s => s.part)]));
   return { ...d, own: d.own.filter(o => used.has(o.id)) };
 }
@@ -55,7 +55,7 @@ export function readDesign(raw: unknown): Design | null {
     }
     const air = cleanAir(d.build?.air), base = fromPreset(typeof d.from === 'string' ? d.from : 'meridian');
     const out = { ...base, ...d, name: String(d.name ?? base.name).slice(0, 60), build: { stages, ...(sides.length && { sides }), ...(d.build?.loose === true && { loose: true }), ...(air && { air }) }, own } as Design & { stages?: unknown };
-    delete out.stages;
+    delete out.stages; if (typeof out.shelf !== 'string') delete out.shelf;
     if (!sites.some(s => s.id === out.site)) out.site = base.site;
     if (!['calm', 'light', 'jet_stream'].includes(out.wind)) out.wind = base.wind;
     if (!['none', 'light', 'moderate', 'severe'].includes(out.gusts)) out.gusts = 'none';

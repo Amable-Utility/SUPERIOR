@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Site } from '../contract.ts';
-import { TREES, dice, spotsAt, type Spot, type Tree } from '../field.ts';
+import { TREES, dice, spotsAt, type Spot, type Tree } from '../spots.ts';
 import { chart, meadow, type Floor } from './grass.ts';
 import { undergrowth } from './herbs.ts';
 import { canopy, glow, lobed, round, spire } from './canopy.ts';
@@ -51,7 +51,7 @@ export class Cards {
 }
 const p3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-/** One tree of size 1. `level` 0 is for close up, 2 for far away. It stays inside the shape that the drone can hit. */
+/** One tree of size 1. `level` 0 is for close up, 2 for far away. */
 export function tree(kind: Tree, level: number, shape = 0): THREE.BufferGeometry {
   const c = new Cards(), rnd = dice(41 + kind.length * 7), [low, high, wide] = TREES[kind].crown, r = TREES[kind].trunk[2] * 0.75, sides = [7, 5, 3][level]!;
   if (kind === 'palm') {

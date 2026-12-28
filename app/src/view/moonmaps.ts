@@ -4,7 +4,7 @@
 // much paler or darker its dust is; the graphics card and this file read the same numbers.
 import * as THREE from 'three';
 import type { V3 } from '../contract.ts';
-import { dice } from '../field.ts';
+import { dice } from '../spots.ts';
 import { assetUrl } from '../kit.ts';
 
 const MOON_R = 1_737_400;

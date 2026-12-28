@@ -1,4 +1,4 @@
-// Starts everything and moves between the main menu, the rocket's three screens and the drone.
+// Starts everything and moves between the main menu, the rocket's three screens.
 import './style.css';
 import './view/sharp.ts';
 import type { Estimate, Motor, Sketch } from './contract.ts';
@@ -6,9 +6,9 @@ import { Core } from './core.ts';
 import { caseOf, presets } from './kit.ts';
 import { request } from './flight.ts';
 import { buildScreen } from './screens/build.ts';
-import { droneScreen } from './screens/drone.ts';
 import { flyScreen } from './screens/fly.ts';
 import { farther } from './missions.ts';
+import { drop, keep, kept } from './shelf.ts';
 import { missionsWindow } from './screens/missions.ts';
 import { solarWindow } from './screens/solar.ts';
 import { menuScreen } from './screens/menu.ts';
@@ -23,7 +23,7 @@ import { h, iconButton, mass, short, toClipboard } from './ui.ts';
 import { blow, padWind } from './view/site.ts';
 import { View } from './view/view.ts';
 
-export type Mode = 'menu' | 'build' | 'path' | 'fly' | 'drone';
+export type Mode = 'menu' | 'build' | 'path' | 'fly';
 interface Screen { enter(): void; leave(): void; resize(): void; key?(k: string): boolean }
 export interface App {
   readonly core: Core; readonly store: Store; readonly view: View;
@@ -35,6 +35,12 @@ export interface App {
   /** Save the view as a picture. */
   photo(): Promise<void>;
   plan(): Promise<Estimate>;
+  /** The small ready-made rocket, on the pad and ready to launch. */
+  quick(): Promise<void>;
+  /** The window with all rockets. */
+  rockets(): void;
+  /** Opens a rocket that can earn this achievement. */
+  aim(mission: string): Promise<void>;
 }
 
 /** Keeps the design when the page is updated while open. */
@@ -54,18 +60,17 @@ async function start(given: unknown) {
   try { view = new View(at('scene') as HTMLCanvasElement); } catch { throw new Error('This browser has no 3D graphics (WebGL 2) switched on, and the simulator needs it.'); }
   view.hills.survey = (site, at) => core.land({ latitude_deg: site.latitude_deg, longitude_deg: site.longitude_deg, altitude_m: site.altitude_m, wind: 'calm', surface: site.surface }, at);
 
-  const roots = { menu: at('menu-screen'), build: at('build'), path: at('path'), fly: at('fly'), drone: at('drone') };
+  const roots = { menu: at('menu-screen'), build: at('build'), path: at('path'), fly: at('fly') };
   let mode: Mode = 'menu', sayTimer = 0;
   const toast = at('toast'), work = at('work');
   const app: App = {
     core, store, view,
     async go(next) {
       if (next !== mode) screens[mode].leave();
-      const rocket = next !== 'menu' && next !== 'drone';
+      const rocket = next !== 'menu';
       mode = next; document.body.dataset.mode = next;
       for (const [k, r] of Object.entries(roots)) r.hidden = k !== next;
       for (const b of tabs) b.setAttribute('aria-current', b.dataset.go === next ? 'page' : 'false');
-      if (rocket && view.flyer) view.backToPad(store.site);
       if (rocket && !first) {
         boot.hidden = false; boot.classList.remove('bad');
         try { await openFile(); } catch (e) { fail(e); return; }
@@ -73,8 +78,11 @@ async function start(given: unknown) {
       }
       title(); screens[next].enter();
     },
-    say(text) { toast.textContent = text; toast.classList.add('on'); clearTimeout(sayTimer); sayTimer = window.setTimeout(() => toast.classList.remove('on'), 2600 + text.length * 45); },
+    say(text) { toast.textContent = text; try { toast.hidePopover(); toast.showPopover(); } catch { /* older browsers: it lies under open windows */ } toast.classList.add('on'); clearTimeout(sayTimer); sayTimer = window.setTimeout(() => toast.classList.remove('on'), 2600 + text.length * 45); },
     busy(text) { work.textContent = text ?? ''; work.classList.toggle('on', !!text); },
+    async quick() { await put(fromPreset('first_flight')); await app.go('fly'); },
+    rockets() { rockets(); },
+    async aim(id) { await goals.start(id); },
     async photo() { const p = await view.photo(); app.say(p ? await saveFile(fileName(store.design.name, 'png'), p) : 'The picture could not be taken.'); },
     async plan() {
       const d = store.design, q = request(app);
@@ -91,11 +99,13 @@ async function start(given: unknown) {
   const objSize = h('select', { id: 'obj-size' }, [[1, 'Life size'], [10, '1 to 10'], [24, '1 to 24'], [48, '1 to 48'], [100, '1 to 100'], [200, '1 to 200']].map(([v, t]) => h('option', { value: v, selected: v === 100 }, t)));
   /** What became of a file, line by line. */
   function report(title: string, lines: string[]) {
-    const d = h('dialog', { class: 'told', 'aria-label': title, onclose: () => d.remove() }, h('h2', {}, title), h('ul', {}, lines.map(t => h('li', {}, t))), h('div', { class: 'row ends' }, h('button', { type: 'button', class: 'primary', onclick: () => d.close() }, 'Good'))); document.body.append(d); d.showModal();
+    const d = h('dialog', { class: 'told', 'aria-label': title, onclose: () => d.remove() }, h('h2', {}, title), h('ul', {}, lines.map(t => h('li', {}, t))), h('div', { class: 'row ends' }, h('button', { type: 'button', class: 'primary', onclick: () => d.close() }, 'Close'))); document.body.append(d); d.showModal();
   }
-  const opener = h('input', { type: 'file', multiple: true, accept: '.ork,.eng,.rse,.gz,.zip,.xml,.txt', hidden: true, onchange: async () => {
+  const opener = h('input', { type: 'file', multiple: true, accept: '.json,.ork,.eng,.rse,.gz,.zip,.xml,.txt', hidden: true, onchange: async () => {
     const files = [...opener.files ?? []].filter(f => f.size < 50_000_000); opener.value = ''; if (!files.length) return; menu.close();
     const lines: string[] = [], motors: Motor[] = []; let ork: Opened | null = null;
+    // One of our own designs.
+    if (files.length === 1 && /\.(json|txt)$/i.test(files[0]!.name)) { const d = readDesign(await files[0]!.text()); if (d) { load(d); app.say(`${d.name} is on the base.`); return; } if (/json$/i.test(files[0]!.name)) { report('This did not work', [`${files[0]!.name} is not a rocket design.`]); return; } }
     // Motors first, so that a design opened with them finds them.
     for (const f of files.filter(f => /\.(eng|rse)(\.txt)?$/i.test(f.name))) try { motors.push(...readMotors(await f.text())); } catch (e) { lines.push(`${f.name}: ${(e as Error).message}`); }
     if (motors.length) stock(motors);
@@ -121,16 +131,20 @@ async function start(given: unknown) {
     }
     report(ork ? 'Design opened' : motors.length ? 'Motors opened' : 'This did not work', lines);
   } });
-  const put = async (d: ReturnType<typeof fromPreset>) => { await store.edit('opening another rocket', x => { delete x.program; Object.assign(x, withOwn(d, x.own)); }); view.frame(); };
+  const put = async (d: ReturnType<typeof fromPreset>) => { if (keep(store.design)) app.say(`${store.design.name} is kept under Rockets, Your rockets.`); await store.edit('opening another rocket', x => { delete x.program; delete x.shelf; Object.assign(x, withOwn(d, x.own)); }); view.frame(); };
   const load = (d: ReturnType<typeof fromPreset>) => { menu.close(); void put(d).then(() => { if (mode !== 'build') void app.go(mode); }); };
   const goals = missionsWindow(app, put), solar = solarWindow(app, () => mode === 'fly' ? view.moment?.time_s ?? 0 : 0);
-  menu.append(h('h2', {}, 'Open a rocket'), h('div', { class: 'presets' }, h('button', { type: 'button', onclick: () => load(emptyDesign()) }, h('b', {}, 'Empty base'), h('span', {}, 'Start with nothing and build your own, with ready parts or parts you make.')), presets.map(p => h('button', { type: 'button', onclick: () => load(fromPreset(p.id)) }, h('b', {}, p.name), h('span', {}, p.description))), h('button', { type: 'button', onclick: () => load(farther()) }, h('b', {}, 'Meridian with a lander'), h('span', {}, 'Our moon rocket with a lander for one on top. It can go from the pad to the ground of the Moon.'))),
-    h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => opener.click() }, 'Open a file'), opener, h('span', { class: 'hint' }, 'Rocket designs (.ork) and thrust curves of motors (.eng, .rse).')),
+  const mine = h('div', { class: 'presets kept' }), mineBox = h('section', {}, h('h2', {}, 'Your rockets'), h('p', { class: 'hint' }, 'A rocket you built is kept here by itself when you open another one.'), mine);
+  const drawMine = () => { const all = kept(); mineBox.hidden = !all.length; mine.replaceChildren(...all.map(k => h('div', {}, h('button', { type: 'button', onclick: () => load(k.design) }, h('b', {}, k.name), h('span', {}, `${k.design.build.stages.length} ${k.design.build.stages.length === 1 ? 'stage' : 'stages'}, kept ${new Date(k.at).toLocaleDateString()}`)), iconButton('close', `Delete ${k.name}`, () => { if (confirm(`Delete ${k.name}? This cannot be undone.`)) { drop(k.id); drawMine(); } })))); };
+  const rockets = () => { code.value = ''; drawMine(); if (!menu.open) menu.showModal(); menu.scrollTop = 0; };
+  menu.append(mineBox, h('h2', {}, 'Open a rocket'), h('div', { class: 'presets' }, h('button', { type: 'button', onclick: () => load(emptyDesign()) }, h('b', {}, 'Empty base'), h('span', {}, 'Start with nothing and build your own, with ready parts or parts you make.')), presets.map(p => h('button', { type: 'button', onclick: () => load(fromPreset(p.id)) }, h('b', {}, p.name), h('span', {}, p.description))), h('button', { type: 'button', onclick: () => load(farther()) }, h('b', {}, 'Meridian with a lander'), h('span', {}, 'Our moon rocket with a lander for one on top. It can go from the pad to the ground of the Moon.'))),
+    h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => opener.click() }, 'Open a file'), opener, h('span', { class: 'hint' }, 'Designs saved here (.json), rocket designs (.ork) and thrust curves of motors (.eng, .rse).')),
     h('details', { class: 'guide' }, h('summary', {}, 'How to build your first rocket'), h('ol', {}, firstRocket.map(([a, b]) => h('li', {}, h('b', {}, a), ' ', b)))),
-    h('h2', {}, 'Save or share a design'), h('p', { class: 'hint' }, 'Your design is kept in this browser. To keep it elsewhere or send it to someone, copy its text. To open one, paste its text here.'), code,
-    h('div', { class: 'row' }, h('button', { type: 'button', onclick: async () => { code.value = JSON.stringify({ schema: 'superior/build@1', ...forSharing(store.design) }); code.select(); app.say(await toClipboard(code.value) ? 'Design copied.' : 'Copy the selected text to keep it.'); } }, 'Copy this design'),
+    h('h2', {}, 'Save or share a design'), h('p', { class: 'hint' }, 'Your rockets are kept in this browser. To keep one elsewhere or send it to someone, save it to a file. They open it with Open a file. Or copy its text, and paste it here to open it.'), code,
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', onclick: async () => { if (!store.items.length) { app.say('Nothing on the base yet.'); return; } app.say(await saveFile(fileName(store.design.name, 'json'), JSON.stringify({ schema: 'superior/build@1', ...forSharing(store.design) }, null, 1))); } }, 'Save to a file'),
+      h('button', { type: 'button', onclick: async () => { code.value = JSON.stringify({ schema: 'superior/build@1', ...forSharing(store.design) }); code.select(); app.say(await toClipboard(code.value) ? 'Design copied.' : 'Copy the selected text to keep it.'); } }, 'Copy this design'),
       h('button', { type: 'button', onclick: () => { const d = readDesign(code.value); if (d) load(d); else app.say('That text is not a rocket design.'); } }, 'Open pasted design'), h('button', { type: 'button', onclick: () => menu.close() }, 'Close')),
-    h('h2', {}, 'Save files'), h('p', { class: 'hint' }, 'The outer shape of the whole rocket, for 3D printing and drawing programs. In millimetres.'),
+    h('details', { class: 'guide' }, h('summary', {}, 'For 3D printing and other programs'), h('p', { class: 'hint' }, 'The outer shape of the whole rocket, for 3D printing and drawing programs. In millimetres.'),
     h('div', { class: 'row' }, h('label', { class: 'inline', for: 'obj-size' }, 'Size', objSize), (['STL', 'OBJ'] as const).map(kind => h('button', { type: 'button', onclick: async () => { if (!store.items.length) { app.say('Nothing on the base yet.'); return; } const text = await saveFile(fileName(store.design.name, kind.toLowerCase()), (kind === 'STL' ? stlFile : objText)(view.rocket.bodies(), Number(objSize.value), view.rocket.group)); menu.close(); app.say(text); } }, `Save the shape (${kind})`))),
     h('div', { class: 'row' }, h('button', { type: 'button', onclick: async () => {
       if (!store.items.length) { app.say('Nothing on the base yet.'); return; }
@@ -138,21 +152,22 @@ async function start(given: unknown) {
     } }, 'Save as .ork'), h('button', { type: 'button', onclick: async () => {
       const list = store.facts.layout?.engines.flatMap(e => { const x = e.engine, own = store.design.own.find(o => o.id === x.id)?.engine?.motor, [wide, long] = caseOf(x.id); return own ? [own] : x.thrust_curve_s_N && x.propellant_mass_kg ? [{ name: x.display, maker: 'Superior', diameter_m: wide, length_m: long, propellant_kg: x.propellant_mass_kg, loaded_kg: x.loaded_mass_kg ?? x.propellant_mass_kg * 1.2, curve: x.thrust_curve_s_N }] : []; }) ?? [];
       if (!list.length) { app.say('This rocket has no solid motor.'); return; } const text = await saveFile(fileName(`${store.design.name} motors`, 'eng'), writeEng(list)); menu.close(); app.say(text);
-    } }, 'Save its motors (.eng)')));
+    } }, 'Save its motors (.eng)'))));
   menu.addEventListener('click', e => { if (e.target === menu) menu.close(); });
-  at('bar').append(h('button', { type: 'button', class: 'rockets', onclick: () => { code.value = ''; menu.showModal(); } }, 'Rockets'), h('button', { type: 'button', onclick: () => goals.open() }, 'Achievements'), h('button', { type: 'button', onclick: () => void solar.open() }, 'Solar system'), undo, redo);
-  const plainName = h('span', { hidden: true }, 'Drone test'), sub = at('sub'); at('bar-name').append(name, plainName);
+  at('bar').append(h('button', { type: 'button', class: 'rockets', onclick: () => rockets() }, 'Rockets'), h('button', { type: 'button', onclick: () => goals.open() }, 'Achievements'), h('button', { type: 'button', onclick: () => void solar.open() }, 'Solar system'), undo, redo);
+  const sub = at('sub'); at('bar-name').append(name);
   const title = () => {
-    const drone = mode === 'drone', f = store.facts; name.hidden = drone; plainName.hidden = !drone;
-    sub.textContent = drone ? 'Four fans, one battery' : f && !f.layout.parts.length ? 'Empty base' : f ? `${f.report?.volume ? mass(f.report.volume.total_kg) + ', ' : ''}${short(f.layout.length_m)} m tall, ${f.layout.stages.length} ${f.layout.stages.length === 1 ? 'stage' : 'stages'}` : '';
+    const f = store.facts;
+    sub.textContent = f && !f.layout.parts.length ? 'Empty base' : f ? `${f.report?.volume ? mass(f.report.volume.total_kg) + ', ' : ''}${short(f.layout.length_m)} m tall, ${f.layout.stages.length} ${f.layout.stages.length === 1 ? 'stage' : 'stages'}` : '';
   };
   const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-go]')];
-  for (const b of tabs) b.addEventListener('click', () => { if (b.dataset.go !== mode) void app.go(b.dataset.go as Mode); });
+  for (const b of tabs) // Let go of the button, so that the keys go to the screen.
+    b.addEventListener('click', () => { b.blur(); if (b.dataset.go !== mode) void app.go(b.dataset.go as Mode); });
 
   const tip = at('tip');
   view.onHover = (text, x, y) => { tip.textContent = text ?? ''; tip.hidden = !text || mode !== 'build'; tip.style.transform = `translate(${Math.min(x + 14, innerWidth - 180)}px,${y + 14}px)`; };
 
-  const screens: Record<Mode, Screen> = { menu: menuScreen(app, roots.menu), drone: droneScreen(app, roots.drone), build: buildScreen(app, roots.build), path: pathScreen(app, roots.path), fly: flyScreen(app, roots.fly) };
+  const screens: Record<Mode, Screen> = { menu: menuScreen(app, roots.menu), build: buildScreen(app, roots.build), path: pathScreen(app, roots.path), fly: flyScreen(app, roots.fly) };
   let drawn = '';
   const show = async () => {
     blow(store.design.wind, padWind(store.design.weather, store.site.altitude_m));
@@ -178,9 +193,9 @@ async function start(given: unknown) {
   window.addEventListener('resize', () => screens[mode].resize());
   window.addEventListener('keydown', e => {
     const typing = /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName) && (e.target as HTMLInputElement).type !== 'range';
-    const rocket = mode !== 'menu' && mode !== 'drone';
+    const rocket = mode !== 'menu';
     if (typing || menu.open) return;
-    if (!rocket) { if (!e.ctrlKey && !e.metaKey && !e.altKey && !(mode === 'drone' && (e.target as HTMLElement).tagName === 'BUTTON' && [' ', 'Enter'].includes(e.key)) && screens[mode].key?.(e.key)) e.preventDefault(); return; }
+    if (!rocket) { if (!e.ctrlKey && !e.metaKey && !e.altKey && screens[mode].key?.(e.key)) e.preventDefault(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) store.redo(); else store.undo(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); store.redo(); }
     else if (!e.ctrlKey && !e.metaKey && (e.target as HTMLElement).tagName !== 'BUTTON' && screens[mode].key?.(e.key)) e.preventDefault();

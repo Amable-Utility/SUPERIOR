@@ -1,9 +1,9 @@
 // The one 3D picture behind every screen.
+import { Pace, softwareCard, type Picture } from './picture.ts';
 import * as THREE from 'three';
-import type { BodyPose, DroneLook, Layout, Moment, Site, V3, SkyBody } from '../contract.ts';
+import type { BodyPose, Layout, Moment, Site, V3, SkyBody } from '../contract.ts';
 import { Holes } from './holes.ts';
 import { SEA, coastAt } from './coastline.ts';
-import { DroneModel } from './drone.ts';
 import { corners } from './corners.ts';
 import { Fire } from './fire.ts';
 import { blast } from './grass.ts';
@@ -18,7 +18,7 @@ import { LandingAid } from './landing.ts';
 import { GROUND, SHADOW, castAll } from './outline.ts';
 import { Pictures } from './pictures.ts';
 import { Rocket } from './rocket.ts';
-import { Field, Place } from './site.ts';
+import { Place } from './site.ts';
 import { EARTH_R, Sky } from './sky.ts';
 import { Space } from './space.ts';
 import { Splash } from './splash.ts';
@@ -41,8 +41,6 @@ export class View {
   readonly rocket = new Rocket();
   readonly place = new Place();
   readonly fire = new Fire();
-  readonly drone = new DroneModel();
-  readonly field = new Field();
   readonly sky: Sky; private space: Space;
   readonly hills: Hills;
   /** The land of a real place, where the site is one. */
@@ -56,7 +54,7 @@ export class View {
   private light: Light = lightAt(0, 0.6);
   private lit = ''; private litAt = 0; private capture: 'no' | 'steps' | 'now' = 'no';
   /** Models whose dark corners still have to be worked out. */
-  private corners = { rocket: false, place: -1, drone: false };
+  private corners = { rocket: false, place: -1 };
   moment: Moment | null = null;
   /** The ring and grid of a landing. `descends`: the body on show comes down on its engine. */
   readonly aid = new LandingAid(); descends = false;
@@ -65,11 +63,7 @@ export class View {
   gazeAt: string | null = null;
   /** The planets as seen now, in the view's axes, and where the Sun stood when first told. */
   private seen: SkyBody[] | null = null; private sunFirst: THREE.Vector3 | null = null;
-  /** The drone right now. While it is set, the picture shows the flying field instead of the pad. */
-  flyer: DroneLook | null = null;
-  /** Lean of the drone's camera, radians. Down is negative. */
-  gaze = -0.15;
-  private behind = 0; private step = 0;
+  private step = 0;
   mode: CameraMode = 'orbit';
   yaw = 0.6; pitch = 0.08; dist = 200; private wantDist = 200;
   /** Height on the rocket that the camera looks at while it stands on the pad. */
@@ -84,7 +78,11 @@ export class View {
   private shadowed = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.42 }));
   private live = false;
   private dirty = true;
-  private quality = 2; private slow = 0; private quick = 0;
+  private quality = 2; private pace: Pace;
+  /** Nothing moves that matters, so the picture may stop for a moment. */
+  calm = false;
+  /** The browser draws without the graphics card. */
+  readonly software: boolean;
   private lastT = 0; private clock = 0;
   private frames = new Set<(dt: number) => void>();
   onPick: ((part: number | null) => void) | null = null;
@@ -102,13 +100,15 @@ export class View {
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048);
     // The map is made again only when what it shows has changed.
     this.sun.shadow.autoUpdate = false; this.sun.shadow.camera.layers.set(SHADOW);
-    this.scene.add(this.splash.group, this.sky.mesh, this.space.group, this.hills.mesh, this.terra.mesh, this.flora.group, this.flora.base, this.sun, this.sun.target, this.rocket.group, this.place.group, this.fire.group, this.drone.group, this.field.group);
+    this.scene.add(this.splash.group, this.sky.mesh, this.space.group, this.hills.mesh, this.terra.mesh, this.flora.group, this.flora.base, this.sun, this.sun.target, this.rocket.group, this.place.group, this.fire.group);
     // Hides whatever dug itself into the ground: it writes only depth, after the ground and before the wreck.
     const lid = new THREE.Mesh(this.shadowed.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })); lid.renderOrder = -1; this.shadowed.add(lid);
     this.scene.add(this.holes.group, this.aid.mesh);
     this.shadowed.receiveShadow = true; this.shadowed.visible = false; this.scene.add(this.shadowed);
-    this.drone.group.visible = this.field.group.visible = false;
-    this.setQuality(location.search === '?test' ? 0 : matchMedia('(pointer: coarse)').matches ? 1 : 2);
+    const gl = r.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), card = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
+    this.software = softwareCard(card); this.pace = new Pace(card, matchMedia('(pointer: coarse)').matches);
+    if (location.search === '?test') { this.pace.choice = 'light'; this.pace.step = 0; }
+    this.setQuality(this.pace.step);
     this.listen();
     new ResizeObserver(() => this.redraw()).observe(canvas);
     requestAnimationFrame(t => this.tick(t));
@@ -119,9 +119,12 @@ export class View {
   onFrame(fn: (dt: number) => void) { this.frames.add(fn); return () => { this.frames.delete(fn); }; }
   setInsets(i: Insets) { this.insets = i; this.redraw(); }
 
+  get picture(): Picture { return this.pace.choice; }
+  setPicture(p: Picture) { this.pace.choose(p); this.setQuality(this.pace.step); this.redraw(); }
+
   private setQuality(q: number) {
     this.quality = q; this.sky.quality(q); if (q < 2) this.post.rest(); this.terra?.setQuality(q); if (this.site) void this.terra.set(this.site, q); this.fire.amount = [0.4, 0.7, 1][q]!; this.fire.soft(q > 0);
-    skin.uDetail.value = q; this.place.shade.quality(q); this.field.shade.quality(q);
+    skin.uDetail.value = q; this.place.shade.quality(q);
     this.sun.shadow.mapSize.setScalar(q ? 2048 : 1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.shaded = '';
   }
 
@@ -144,7 +147,7 @@ export class View {
     this.yaw = kind === 'cliffs' ? 3.55 : 0.6; this.pitch = kind === 'cliffs' ? 0.17 : 0.08;
   }
   /** How far the drawn ground lies above the level ground that the flight core knows. */
-  private drawn(x: number, z: number) { return this.terra.on ? this.terra.at(x, z) : this.facing === 'cliffs' && !this.flyer ? this.place.floor(x, z) : this.hills.at(x, z); }
+  private drawn(x: number, z: number) { return this.terra.on ? this.terra.at(x, z) : this.facing === 'cliffs' ? this.place.floor(x, z) : this.hills.at(x, z); }
   /** Where on Earth this is, for the sun and the ground. */
   private stand(site: Site) {
     this.face(site);
@@ -154,20 +157,7 @@ export class View {
   setTime(t: TimeOfDay) { this.time = t; saveTime(t); this.turnSun(); this.redraw(); }
   /** Where the Sun stands at the start. The Earth turns under it while a flight goes on. */
   private sunStart = this.sunDir; private spring = this.sunDir;
-  private turnSun() { this.sunDir = this.spring = this.sunStart = sunAt(this.latitude, this.time, this.facing === 'cliffs'); this.place.shade.stale(); this.field.shade.stale(); this.lit = this.shaded = ''; }
-
-  /** Go to the flying field, or back to the pad with null. */
-  async setField(site: Site | null, look: DroneLook | null) {
-    const on = !!site && !!look;
-    if (on !== !!this.flyer) (on ? this.place : this.field).shade.free();
-    if (on) { this.stand(site); if (!this.flyer) { this.yaw = 0; this.pitch = 0.3; this.dist = this.wantDist = 2.2; } }
-    this.flyer = look; this.shaded = '';
-    this.drone.group.visible = this.field.group.visible = on; this.rocket.group.visible = this.place.group.visible = this.fire.group.visible = !on;
-    this.redraw();
-    if (on) { await this.field.set(site); this.redraw(); }
-  }
-  /** After the field: the pad's own ground and light again. */
-  backToPad(site: Site) { void this.setField(null, null); this.stand(site); this.mode = 'orbit'; this.facing = ''; this.face(site); this.frame(true); }
+  private turnSun() { this.sunDir = this.spring = this.sunStart = sunAt(this.latitude, this.time, this.facing === 'cliffs'); this.place.shade.stale(); this.lit = this.shaded = ''; }
 
   /** Show the whole rocket on the pad. */
   frame(jump = false) {
@@ -205,7 +195,6 @@ export class View {
   watch = 0;
   setMode(mode: CameraMode) {
     this.mode = mode;
-    if (this.flyer) { this.yaw = 0; this.pitch = 0.3; this.wantDist = 2.2; this.redraw(); return; }
     const l = this.rocket.layout;
     if (l && mode === 'chase') {
       // The rocket and as much again of its flame, in the part of the page that is free.
@@ -221,14 +210,14 @@ export class View {
     c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); down.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; gap = 0; });
     c.addEventListener('pointermove', e => {
       const was = down.get(e.pointerId);
-      if (!was) { if (e.pointerType === 'mouse' && !this.flyer) this.onHover?.(this.rocket.inside(this.ray(e.clientX, e.clientY)), e.clientX, e.clientY); return; }
+      if (!was) { if (e.pointerType === 'mouse') this.onHover?.(this.rocket.inside(this.ray(e.clientX, e.clientY)), e.clientX, e.clientY); return; }
       const dx = e.clientX - was.x, dy = e.clientY - was.y;
       down.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved += Math.abs(dx) + Math.abs(dy);
       if (down.size === 2) {
         const [a, b] = [...down.values()] as [{ x: number; y: number }, { x: number; y: number }], g = Math.hypot(a.x - b.x, a.y - b.y);
         if (gap) this.zoom(gap / g); gap = g; this.slide(dy / 2);
       } else if (e.buttons & 6 || e.shiftKey) this.slide(dy);
-      else { this.swing = null; this.yaw -= dx * 0.006; this.pitch = clamp(this.pitch + dy * 0.005, this.moment && !this.flyer ? -1.4 : -0.05, 1.5); }
+      else { this.swing = null; this.yaw -= dx * 0.006; this.pitch = clamp(this.pitch + dy * 0.005, this.moment ? -1.4 : -0.05, 1.5); }
       this.redraw();
     });
     const up = (e: PointerEvent) => {
@@ -255,7 +244,7 @@ export class View {
     r.setFromCamera(new THREE.Vector2((x - b.left) / b.width * 2 - 1, 1 - (y - b.top) / b.height * 2), this.camera);
     return r;
   }
-  zoom(k: number) { if (this.flyer) { this.wantDist = clamp(this.wantDist * k, 0.7, 25); this.redraw(); return; } const l = (this.shown?.length_m ?? this.rocket.layout?.length_m) || 5; this.wantDist = clamp(this.wantDist * k, l * 0.03 + 0.4, this.mode === 'chase' ? l * 60 + 2000 : l * 12 + 60); this.redraw(); }
+  zoom(k: number) { const l = (this.shown?.length_m ?? this.rocket.layout?.length_m) || 5; this.wantDist = clamp(this.wantDist * k, l * 0.03 + 0.4, this.mode === 'chase' ? l * 60 + 2000 : l * 12 + 60); this.redraw(); }
   private slide(px: number) {
     if (this.mode !== 'orbit') return;
     const l = (this.shown?.length_m ?? this.rocket.layout?.length_m) || 5;
@@ -269,9 +258,7 @@ export class View {
     const settle = Math.abs(this.wantDist / this.dist - 1) > 0.002 || Math.abs(this.wantLook - this.look) > this.dist * 0.0005;
     if (this.held || (!this.live && !this.dirty && !settle)) return;
     this.dirty = false;
-    // Too slow for a while: draw less. Smooth for long: draw more again, once.
-    if (this.live && real > 45 && real < 1500) { this.quick = 0; if (++this.slow > 25 && this.quality) { this.setQuality(this.quality - 1); this.slow = 0; } }
-    else if (real < 20) { this.slow = Math.max(0, this.slow - 0.5); this.quick++; }
+    if (this.live && this.pace.frame(real, this.calm)) this.setQuality(this.pace.step);
     this.clock += dt; this.step = dt;
     // The eye takes a moment to get used to new light.
     this.renderer.toneMappingExposure += (this.light.exposure - this.renderer.toneMappingExposure) * Math.min(1, dt * 3);
@@ -323,7 +310,6 @@ export class View {
     cam.aspect = w / h;
     const i = this.insets;
     cam.setViewOffset(w, h, (i.right - i.left) / 2, (i.bottom - i.top) / 2, w, h);
-    if (this.flyer) { this.shadowed.visible = false; this.aid.hide(); return this.arrangeDrone(this.flyer); }
 
     // Where the ground is: straight below the rocket by its real height, whatever the shape of the Earth.
     let up = v(0, 1, 0), centre = v(0, groundY - EARTH_R, 0), target = v(0, this.look, 0);
@@ -451,7 +437,7 @@ export class View {
 
   /** The ring on the ground below a rocket that comes down on its engine. On the Earth it lies as high as the concrete round the pad. */
   private guide(b: BodyPose | undefined, l: Layout | null, o: V3, moon: V3 | null, up: V3, east: V3, south: V3, groundY: number, w: number, h: number) {
-    const m = this.moment; if (!m || !b || !l || !this.descends || b.landing || this.flyer) { this.aid.hide(); return; }
+    const m = this.moment; if (!m || !b || !l || !this.descends || b.landing) { this.aid.hide(); return; }
     const R = moon ? 1_737_400 : EARTH_R, p = b.position, flat = (x: number, z: number) => groundY + 0.36 + this.drawn(x, z) - (x * x + z * z) / (2 * R);
     const under = moon ? add(moon, up, R + this.space.ground(sub(p, moon))) : v(p.x, flat(p.x, p.z), p.z);
     const high = moon ? (a: number, c: number) => { const d = add(add(sub(under, moon), east, a), south, c); return R + this.space.ground(d) - len(d); } : (a: number, c: number) => flat(p.x + east.x * a + south.x * c, p.z + east.z * a + south.z * c) - under.y;
@@ -473,7 +459,7 @@ export class View {
   /** Rings and foam round what floats, and the spray on its way. */
   private water(origin: V3) {
     const l = this.rocket.layout;
-    if (!this.moment || !l || this.flyer) { this.splash.clear(); this.wet.clear(); }
+    if (!this.moment || !l) { this.splash.clear(); this.wet.clear(); }
     else {
       this.splash.lift();
       this.moment.bodies.forEach((b, i) => {
@@ -511,24 +497,20 @@ export class View {
     this.relight(H, r);
     // Behind the Moon there is no Sun.
     const toMoon = moon && sub(moon, eye); if (toMoon && dot(toMoon, s) > 0 && len(cross(toMoon, s)) < 1_737_400) this.sun.intensity = 0;
-    this.space.update(this.north(), this.flyer ? s : this.spring, r, this.flyer ? 0 : H, moon && sub(moon, eye), this.renderer.toneMappingExposure, this.renderer.getPixelRatio(), () => this.redraw(), this.moment?.bodies[0] && !this.flyer ? sub(this.moment.bodies[0].position, eye) : null,
-      this.flyer ? null : this.seen, cam, this.renderer.domElement.height, this.flyer ? null : this.gazeAt);
+    this.space.update(this.north(), this.spring, r, H, moon && sub(moon, eye), this.renderer.toneMappingExposure, this.renderer.getPixelRatio(), () => this.redraw(), this.moment?.bodies[0] ? sub(this.moment.bodies[0].position, eye) : null,
+      this.seen, cam, this.renderer.domElement.height, this.gazeAt);
     // The air in between, for models and hills.
     const mu = dot(r, s); air.uAirAt.value.copy(u.uPad.value); air.uAirAt.value.y = H; air.uDrift.value.set(8, 5).multiplyScalar(this.clock); air.uMist.value = this.quality ? mist(this.time, this.surface) : 0; air.uAirH.value = H; air.uAirUp.value.set(r.x, r.y, r.z); this.upHere.set(r.x, r.y, r.z); air.uAirTo.value.set(s.x, s.y, s.z); air.uAirSun.value.set(...sunlight(H, mu)).multiplyScalar(SUN); air.uAirDim.value = SUN * 0.045 * smooth(-0.1, 0.2, mu);
-    const wide = this.rocket.layout?.diameter_m ?? 1, soot = !this.flyer && this.place.ground_y ? this.moment ? smooth(-1, 4, this.moment.time_s) * 0.3 + 0.7 : 0.7 : 0;
+    const wide = this.rocket.layout?.diameter_m ?? 1, soot = this.place.ground_y ? this.moment ? smooth(-1, 4, this.moment.time_s) * 0.3 + 0.7 : 0.7 : 0;
     skin.uHome.value.set(-target.x, groundY - target.y, -target.z); skin.uScorch.value.set(Math.max(2.6, wide * 2.4), soot, -groundY);
-    this.push(groundY); skin.uTime.value = this.clock; this.hills.sink(groundY); this.hills.mesh.position.set(-target.x, -target.y, -target.z); this.terra.update(cam, target, this.flyer ? 0 : groundY, s); this.flora.update(this.terra, target, this.flyer ? 0 : groundY, eye.x, eye.y, eye.z, Math.tan(fov * Math.PI / 360) / 0.45); this.flora.group.visible &&= !this.flyer; this.flora.base.visible &&= !this.flyer;
-    (this.flyer ? this.field : this.place).grove?.update(eye.x, eye.y, eye.z, Math.tan(fov * Math.PI / 360) / 0.45);
+    this.push(groundY); skin.uTime.value = this.clock; this.hills.sink(groundY); this.hills.mesh.position.set(-target.x, -target.y, -target.z); this.terra.update(cam, target, groundY, s); this.flora.update(this.terra, target, groundY, eye.x, eye.y, eye.z, Math.tan(fov * Math.PI / 360) / 0.45);
+    this.place.grove?.update(eye.x, eye.y, eye.z, Math.tan(fov * Math.PI / 360) / 0.45);
     return [e, H];
   }
-  /** Air along the ground, from the engines or the drone's fans, lays the grass flat around it. */
+  /** Air along the ground, from the engines, lays the grass flat around it. */
   private push(groundY: number) {
-    const f = this.flyer, b = this.moment?.bodies[0];
-    if (f) {
-      // Speed of the air below fans that hold this much, by momentum theory, over 0.45 m2 of fans.
-      const speed = Math.sqrt(f.fans.reduce((a, x) => a + Math.max(x.thrust_n, 0), 0) / (2 * 1.2 * 0.45)), high = Math.max(f.position.y, 0);
-      blast.value.set(f.position.x, f.position.z, clamp(speed / 6, 0, 0.85) * smooth(4, 0.3, high), 1.1 + high * 0.7);
-    } else if (b?.engine_on) {
+    const b = this.moment?.bodies[0];
+    if (b?.engine_on) {
       const wide = this.rocket.layout?.diameter_m ?? 1, high = Math.max(b.position.y - groundY, 0);
       blast.value.set(b.position.x, b.position.z, Math.exp(-high / (wide * 25)), wide * 14 + high * 0.4);
     } else blast.value.z = 0;
@@ -544,21 +526,15 @@ export class View {
     const out = smooth(2e4, 9e4, H); this.scene.environmentIntensity = 1 + 0.4 * out;
     this.sun.color.setRGB(l.sun[0] / most * (1 - 0.05 * out), l.sun[1] / most * (1 - 0.02 * out), l.sun[2] / most); this.sun.intensity = most * (1 - 0.28 * out);
     u.uBlue.value.set(...l.sky); air.uAirBlue.value.set(...l.sky);
-    for (const s of [this.place.shade, this.field.shade]) { s.light(l.share); s.glow.value.set(...l.sun).multiplyScalar(Math.max(dot(up, this.sunDir), 0)).add(u.uBlue.value).multiplyScalar(1 / Math.PI); }
+    { const s = this.place.shade; s.light(l.share); s.glow.value.set(...l.sun).multiplyScalar(Math.max(dot(up, this.sunDir), 0)).add(u.uBlue.value).multiplyScalar(1 / Math.PI); }
     this.shadowed.material.opacity = veil(l.share);
-    this.fire.lit(l.white); this.drone.lit(l.white); this.place.lit(l.white);
+    this.fire.lit(l.white); this.place.lit(l.white);
     if (jump) this.renderer.toneMappingExposure = l.exposure;
     this.capture = jump ? 'now' : 'steps';
   }
   /** Once after something was built: see corners.ts. */
   private shapeCorners() {
     const looks = this.quality ? 48 : 24, l = this.rocket.layout;
-    if (this.flyer) {
-      if (this.corners.drone) return; this.corners.drone = true;
-      const g = this.drone.group, at = g.position.clone(), turned = g.quaternion.clone(); g.position.set(0, 0, 0); g.quaternion.identity();
-      corners(this.renderer, this.scene, [g], 0.12, looks);
-      g.position.copy(at); g.quaternion.copy(turned); g.updateMatrixWorld(true); return;
-    }
     if (!l || this.moment?.bodies[1] || !this.corners.rocket && this.corners.place === this.place.version) return;
     const o = this.origin, was = this.place.group.visible; this.rocket.pose(null, v()); this.place.group.position.set(0, 0, 0); this.place.group.visible = true; this.scene.updateMatrixWorld(true);
     if (this.corners.rocket) corners(this.renderer, this.scene, this.rocket.bodies(), l.diameter_m * 1.5, looks);
@@ -571,41 +547,6 @@ export class View {
     const s = this.sunDir, c = this.sun.shadow.camera;
     this.sun.position.set(s.x * span * 3, s.y * span * 3, s.z * span * 3); this.sun.target.position.set(0, 0, 0);
     if (c.right !== span || c.far !== far) { c.left = c.bottom = -span; c.right = c.top = span; c.near = span * 0.5; c.far = far; c.updateProjectionMatrix(); this.sun.shadow.normalBias = span / 900; }
-  }
-
-  private arrangeDrone(l: DroneLook): boolean {
-    const p = l.position, q = l.attitude, up = v(0, 1, 0), dt = this.step, centre = v(0, -EARTH_R, 0), heading = l.heading_deg * Math.PI / 180;
-    const free = l.mode === 'manual' && l.phase === 'flying';
-    let eye: V3, target = p, camUp = up, fov = 55, near = 0.03;
-    if (this.mode === 'onboard') {
-      eye = add(p, turn(q, v(0, -0.055, -0.17)));
-      // The camera hangs level, except in manual flight, where it is fixed to the frame.
-      const h = heading, t = this.gaze, ahead = free ? turn(q, v(0, Math.sin(0.3), -Math.cos(0.3))) : v(Math.sin(h) * Math.cos(t), Math.sin(t), -Math.cos(h) * Math.cos(t));
-      target = add(eye, ahead, 2); if (free) camUp = turn(q, up);
-      fov = 78;
-    } else if (this.mode === 'ground') {
-      // Where the pilot stands.
-      eye = v(0.6, 1.7, 5); const d = len(sub(p, eye));
-      fov = clamp(2 * Math.atan(Math.max(1.6, d * 0.13) / d) * 180 / Math.PI * this.dist / 2.2, 1.5, 65);
-    } else {
-      let turnBy = (heading - this.behind) % (Math.PI * 2); if (turnBy > Math.PI) turnBy -= Math.PI * 2; if (turnBy < -Math.PI) turnBy += Math.PI * 2;
-      this.behind += turnBy * (calm.matches ? 1 : 1 - Math.exp(-dt * 4.5));
-      const a = this.behind + Math.PI + this.yaw;
-      target = add(p, v(0, 0.05, 0));
-      eye = add(target, v(Math.sin(a) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(a) * Math.cos(this.pitch)), this.dist);
-      // It pulls away a little as it speeds up.
-      eye = add(eye, l.velocity, -0.035);
-    }
-    this.shoot(eye, target, camUp, up, centre, this.mode === 'onboard' ? 0.06 : 0.25, fov, near, 0, this.clock);
-    const o = this.origin;
-    this.drone.pose(l, o, dt, this.clock, this.gaze, this.mode === 'onboard');
-    this.field.group.position.set(-o.x, -o.y, -o.z);
-    this.shapeCorners(); this.field.shade.update(this.renderer, this.field.group, 0, this.sunDir);
-    // The sun's rays are parallel, so the drone's shadow falls inside the same narrow beam however high it is.
-    const high = Math.max(0, p.y), far = 8 * 1.35 ** Math.ceil(Math.log(1 + high / this.sunDir.y / 4) / Math.log(1.35));
-    this.shine(l.pieces ? 3 : this.mode === 'onboard' ? 2.6 : 1, far); this.sun.shadow.camera.layers.enable(GROUND);
-    this.sun.shadow.needsUpdate = true;
-    return true;
   }
 
   /** Where the ears are: metres from the pad, y above the ground. */

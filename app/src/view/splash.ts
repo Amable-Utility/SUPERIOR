@@ -3,7 +3,7 @@
 // says where the few splashes are and how old. Places are in pad axes, m, as for everything else on the Earth.
 import * as THREE from 'three';
 import type { V3 } from '../contract.ts';
-import { dice } from '../field.ts';
+import { dice } from '../spots.ts';
 import { EARTH_R } from './sky.ts';
 
 /** Splashes and floating things at once, and flecks to a splash. 2 * 4 * 450 + 2 * 8 = 3,616 triangles at most. */

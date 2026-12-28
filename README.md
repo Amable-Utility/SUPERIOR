@@ -1,7 +1,7 @@
 # SUPERIOR
 
 A 3D build-a-rocket simulator that runs in the browser. Build a rocket from parts, or draw your own parts, plan its path, launch it, and
-see why it flew as it did. Or fly a four-fan drone with a game controller or the keyboard.
+see why it flew as it did.
 
 A game and simulator for play and learning with virtual designs. It is not a tool for designing real hardware.
 
@@ -23,6 +23,12 @@ Run the game. This also compiles the flight core, and prints the address to open
 
 ```bash
 cd app && npm install && npm run dev
+```
+
+Make the single file for players, `app/release/out/SUPERIOR.zip`:
+
+```bash
+npm run release
 ```
 
 Build it into `app/dist`, then look at the result. This build needs a web server, which the second command starts:

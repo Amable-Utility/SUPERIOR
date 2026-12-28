@@ -4,7 +4,6 @@
 //! `weather`, `environment` and `body`. `tests/world.rs` checks it against textbook answers.
 //! Rockets sit on top: `rocket`, `propulsion`, `aero`. `path` is the route a player draws and
 //! `guidance` steers along it. `world` flies them.
-//! `drone` is the other thing that flies: four fans, a battery and a flight controller in the same world.
 //! `breakup` is what happens when something hits the ground: stiff pieces held by joints that can break.
 //! `fold` says where the walls of those pieces fold in.
 //! `spread` flies one rocket many times with small differences.
@@ -17,7 +16,6 @@ pub mod body;
 pub mod brakes;
 pub mod breakup;
 pub mod drag;
-pub mod drone;
 pub mod earth;
 pub mod effects;
 pub mod environment;
