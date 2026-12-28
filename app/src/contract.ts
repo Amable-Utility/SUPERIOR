@@ -272,6 +272,7 @@ export type FlightEvent = { time_s: number; body: number } & (
   | { type: 'parachute'; index: number }
   | { type: 'touchdown'; speed_m_s: number }
   | { type: 'moon_landing'; speed_m_s: number }
+  | { type: 'rule'; index: number }
   | { type: 'broke'; joint: number }
 );
 
@@ -314,6 +315,21 @@ export interface LaunchRequest {
   azimuth_deg: number;
   /** False leaves them packed: a crash test. */
   parachutes?: boolean;
+  program?: Program;
+}
+
+// ---- control rules (core/src/rules.rs) ----
+
+export type Watch = 'time_s' | 'height_m' | 'climb_m_s' | 'speed_m_s' | 'mach' | 'pressure_pa' | 'felt_g' | 'propellant' | 'since_burnout_s' | 'since_staging_s' | 'since_top_s';
+export interface When { what: Watch; above: boolean; value: number }
+export type Act = { type: 'ignite' | 'shutdown' | 'stage' | 'deploy_parachute' | 'end' } | { type: 'throttle'; level: number } | { type: 'hold_speed'; m_s: number } | { type: 'spin'; deg_s: number };
+export interface Rule { when: When[]; act: Act }
+export interface Program {
+  rules: Rule[];
+  /** Let go in the air instead of from the pad. Only rockets without steering. */
+  start: { height_m: number; speed_m_s: number } | null;
+  stages_by_rule: boolean;
+  parachutes_by_rule: boolean;
 }
 
 // ---- many flights with small differences ----
@@ -387,7 +403,7 @@ export interface Part {
   engine_check?: { mass_kg: number; shapes_alone_kg: number; source: string };
   /** A new stage begins at this part. */
   separates?: boolean;
-  recovery?: { id: string; count?: number; diameter_m: number; cd: number; deploy?: { event: string; altitude_m?: number } }[];
+  recovery?: { id: string; count?: number; diameter_m: number; cd: number; strip_m?: [number, number] | null; deploy?: { event: string; altitude_m?: number } }[];
   crew?: number;
   crew_limit_g?: number;
   fins?: { count: number; root_chord_m: number; tip_chord_m: number; span_m: number; sweep_length_m?: number; thickness_m?: number; planar?: boolean; cant_deg?: number; edge?: 'square' | 'rounded' | 'airfoil'; tube?: boolean };
@@ -470,7 +486,8 @@ export interface Motor {
   guessed?: boolean;
 }
 /** `at_m` above the ground on the way down, or at the top of the flight without it. */
-export interface Canopy { diameter_m: number; cd: number; at_m?: number | null; kg?: number }
+/** `strip_m`: a streamer, length and width. */
+export interface Canopy { diameter_m: number; cd: number; strip_m?: [number, number] | null; at_m?: number | null; kg?: number }
 export interface Sketch {
   id: string;
   name: string;
@@ -531,6 +548,8 @@ export interface Design {
   path: Path | null;
   /** For rockets that cannot steer: lean of the launch rail. 90 is straight up. */
   rail_elevation_deg: number;
+  /** Control rules and a start in the air. Missing: the usual flight. */
+  program?: Program;
   /** Only the densities the player changed. */
   densities: Record<string, number>;
   /** Parts the player made, used here or not. */

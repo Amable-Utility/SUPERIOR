@@ -26,6 +26,8 @@ mod beside;
 use beside::{Dropped, SideBurn};
 mod orbit;
 pub use orbit::Heading;
+mod program;
+pub use program::{AirStart, Program};
 
 /// Length of one step. Fixed, so a flight always repeats exactly.
 pub const DT: f64 = 1.0 / 240.0;
@@ -166,6 +168,10 @@ pub enum EventKind {
     Touchdown {
         speed_m_s: f64,
     },
+    /// One of the player's own rules acted.
+    Rule {
+        index: usize,
+    },
     /// A joint gave way on the ground.
     Broke {
         joint: usize,
@@ -290,6 +296,7 @@ pub struct World {
     heading: Option<Heading>,
     /// Speed still to gain in a measured burn.
     boost_left: Option<f64>,
+    orders: program::Orders,
     tick: u64,
 }
 
@@ -348,6 +355,7 @@ impl World {
             flying_on: false,
             heading: None,
             boost_left: None,
+            orders: program::Orders::default(),
             tick: 0,
         };
         world.bodies[0].state = world.on_rail(0.0, 0.0, 0.0);
@@ -410,7 +418,9 @@ impl World {
 
     /// Everything has come to rest.
     pub fn finished(&self) -> bool {
-        self.in_orbit && !self.flying_on || self.bodies.iter().all(|b| b.phase == Phase::Down)
+        self.orders.ended
+            || self.in_orbit && !self.flying_on
+            || self.bodies.iter().all(|b| b.phase == Phase::Down)
     }
 
     /// Queue commands. They take effect at the start of the next step, never during one.
@@ -424,6 +434,8 @@ impl World {
         for c in std::mem::take(&mut self.commands) {
             self.obey(c);
         }
+        self.follow_rules();
+        self.roll();
         if self.flying_on {
             self.hold();
             self.notice_return();
@@ -557,6 +569,9 @@ impl World {
     }
 
     fn emit(&mut self, body: usize, kind: EventKind) {
+        if body == 0 {
+            self.remember(&kind);
+        }
         self.events.push(Event { time_s: self.time(), body, kind });
     }
 
@@ -612,8 +627,10 @@ impl World {
             return;
         }
         let m = self.rocket.mass(stages.clone(), &self.left);
-        let e = &self.rocket.stages[stages.end - 1].engine;
         let burn = Burn { share: 1.0, running: true };
+        let now = self.thrust(0, &burn, 0.0, here.air.pressure_pa);
+        self.hold_the_speed(&here, now, m.mass);
+        let (b, e) = (&self.bodies[0], &self.rocket.stages[stages.end - 1].engine);
         let own = self.thrust(0, &burn, 0.0, here.air.pressure_pa);
         let beside = self.side_thrust(0.0, here.air.pressure_pa);
         let thrust = own + beside;
@@ -675,7 +692,9 @@ impl World {
         let b = &self.bodies[0];
         let more = self.rocket.stages[..b.stages.end - 1].iter().any(|s| s.engine.class() != Class::None);
         let engine = self.rocket.stages[b.stages.end - 1].engine.class() != Class::None;
-        let lit = engine && matches!(b.ignition, Ignition::Ready | Ignition::Burning);
+        let lit = engine
+            && (matches!(b.ignition, Ignition::Ready | Ignition::Burning)
+                || b.ignition == Ignition::Stopped && b.restarts > 0 && self.may_light_again());
         self.in_orbit || self.sides_lit() || self.guide.is_some() && (lit || more && self.autopilot.staging)
     }
 

@@ -1,10 +1,12 @@
 // Path: say where to go, let the core estimate the curve, then shape it by hand. Every change is test-flown.
+import { rulesWindow } from './rules.ts';
 import { weatherWindow } from './tables.ts';
 import type { Gusts, Estimate, Path, Wind } from '../contract.ts';
 import type { App } from '../main.ts';
 import { timePick } from './time.ts';
 import { sites } from '../kit.ts';
 import { choice, far, h, num, short, clock } from '../ui.ts';
+import { cleanProgram } from '../rules.ts';
 import { flyTest, request, type TestFlight } from '../flight.ts';
 
 type P = [number, number];
@@ -47,6 +49,12 @@ export function pathScreen(app: App, root: HTMLElement) {
   const limit = field('crew-limit', 'Most the crew may feel', 'g', { min: 1.5, max: 20, step: 0.5 }, x => void store.edit('the g limit', d => { d.limit_g = x; }).then(guess));
   const noLimit = h('input', { type: 'checkbox', id: 'no-limit', onchange: () => void store.edit('the g limit', d => { d.limit_g = noLimit.checked ? null : 4; }).then(guess) });
   const rail = field('rail', 'Lean of the launch rail', '° (90 is straight up)', { min: 60, max: 90, step: 0.5 }, x => void store.edit('the launch rail', d => { d.rail_elevation_deg = x; }).then(fly));
+  // In the air there is no rail to lean on: any direction will do.
+  const from = h('select', { id: 'start-from', onchange: () => void setStart(from.value === 'air' ? { height_m: 10_000, speed_m_s: 200 } : null) }, h('option', { value: 'pad' }, 'the launch rail'), h('option', { value: 'air' }, 'an aircraft in the air'));
+  const fromHigh = field('start-height', 'Let go at', 'm above the site', { min: 10, max: 60000, step: 100 }, x => void setStart({ ...store.design.program!.start!, height_m: x })), fromFast = field('start-speed', 'Flying at', 'm/s', { min: 0, max: 1500, step: 5 }, x => void setStart({ ...store.design.program!.start!, speed_m_s: x }));
+  const setStart = (start: { height_m: number; speed_m_s: number } | null) => store.edit('the start', d => { const p = cleanProgram({ ...d.program, start }); if (p) d.program = p; else delete d.program; if (!start) d.rail_elevation_deg = Math.max(60, d.rail_elevation_deg); }).then(refresh).then(fly);
+  const fromRow = h('label', { class: 'field', for: 'start-from' }, h('span', {}, 'It starts from'), from);
+  const rules = rulesWindow(app, () => void refresh().then(fly)), ownRules = h('button', { type: 'button', class: 'wide', onclick: () => rules.open() }, 'Control rules');
   const site = h('select', { id: 'site', onchange: () => void store.edit('the launch site', d => { d.site = site.value; }).then(guess) }, sites.map(s => h('option', { value: s.id }, s.name)));
   const wind = h('select', { id: 'wind', onchange: () => void store.edit('the wind', d => { d.wind = wind.value as Wind; }).then(guess) }, ([['calm', 'No wind'], ['light', 'Light wind'], ['jet_stream', 'Strong wind up high']] as const).map(([v, t]) => h('option', { value: v }, t)));
   const gusts = h('select', { id: 'gusts', onchange: () => void store.edit('the gusts', d => { d.gusts = gusts.value as Gusts; }).then(fly) }, ([['none', 'None'], ['light', 'Light'], ['moderate', 'Moderate'], ['severe', 'Severe']] as const).map(([v, t]) => h('option', { value: v }, t)));
@@ -56,8 +64,8 @@ export function pathScreen(app: App, root: HTMLElement) {
   const again = h('button', { type: 'button', class: 'wide', onclick: () => void guess() }, 'Estimate the path again');
   const steerOnly = h('div', { class: 'group' }, goal.el, height.el, limit.el, h('label', { class: 'check', for: 'no-limit' }, noLimit, 'No limit'), again);
   const result = h('div', { class: 'result', role: 'status' });
-  const settings = h('div', { class: 'plan' }, result, steerOnly, h('div', { class: 'group' }, rail.el, h('div', { class: 'heading' }, head.el, toMoon),
-    h('label', { class: 'field', for: 'site' }, h('span', {}, 'Launch from'), site), h('div', { class: 'field gusts' }, h('span', {}, 'Wind'), wind, realDay), h('div', { class: 'field gusts' }, h('span', {}, 'Gusts'), gusts, otherDay), h('label', { class: 'field', for: day.id }, h('span', {}, 'Time of day'), day)));
+  const settings = h('div', { class: 'plan' }, result, steerOnly, h('div', { class: 'group' }, fromRow, fromHigh.el, fromFast.el, rail.el, h('div', { class: 'heading' }, head.el, toMoon),
+    h('label', { class: 'field', for: 'site' }, h('span', {}, 'Launch from'), site), h('div', { class: 'field gusts' }, h('span', {}, 'Wind'), wind, realDay), h('div', { class: 'field gusts' }, h('span', {}, 'Gusts'), gusts, otherDay), h('label', { class: 'field', for: day.id }, h('span', {}, 'Time of day'), day), ownRules));
 
   // ---- the chart ----
   const canvas = h('canvas', { tabindex: 0, 'aria-label': 'Flight path: distance across, height up. Drag the points to shape it.' });
@@ -212,7 +220,8 @@ export function pathScreen(app: App, root: HTMLElement) {
 
   async function refresh() {
     const d = store.design, st = store.facts.steers;
-    steerOnly.hidden = !st; rail.el.hidden = st; tools.el.hidden = bin.hidden = !st;
+    steerOnly.hidden = !st; rail.el.hidden = fromRow.hidden = st; toMoon.hidden = !st; const air = st ? null : d.program?.start; from.value = air ? 'air' : 'pad'; fromHigh.el.hidden = fromFast.el.hidden = !air; if (air) { fromHigh.i.value = String(air.height_m); fromFast.i.value = String(air.speed_m_s); } rail.i.min = air ? '-90' : '60'; rail.el.querySelector('span')!.textContent = air ? 'Nose points' : 'Lean of the launch rail'; rail.el.querySelector('em')!.textContent = air ? '° above level' : '° (90 is straight up)';
+    ownRules.textContent = d.program?.rules.length ? `Control rules (${d.program.rules.length})` : 'Control rules'; tools.el.hidden = bin.hidden = !st;
     goal.set(d.goal.aim); height.i.value = String(Math.round(d.goal.height_m / 100) / 10); head.i.value = String(d.azimuth_deg);
     limit.i.value = d.limit_g === null ? '' : String(d.limit_g); limit.i.disabled = d.limit_g === null; noLimit.checked = d.limit_g === null; rail.i.value = String(d.rail_elevation_deg);
     site.value = d.site; wind.value = d.wind; wind.disabled = !!d.weather?.winds.length; wind.title = wind.disabled ? 'The measured wind is in use' : ''; realDay.textContent = d.weather ? 'Weather is set' : 'Real weather'; gusts.value = d.gusts; otherDay.hidden = d.gusts === 'none'; day.value = app.view.time; say();

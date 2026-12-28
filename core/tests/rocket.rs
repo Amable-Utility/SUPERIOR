@@ -11,10 +11,6 @@ fn close(what: &str, got: f64, want: f64, rel: f64) {
     assert!((got - want).abs() <= rel * want.abs(), "{what}: got {got}, want {want}");
 }
 
-fn read(path: &str) -> String {
-    std::fs::read_to_string(format!("{}/../assets/{path}", env!("CARGO_MANIFEST_DIR"))).unwrap()
-}
-
 fn json(text: &str) -> Value {
     serde_json::from_str(text).unwrap()
 }

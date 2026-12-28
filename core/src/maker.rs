@@ -202,7 +202,11 @@ impl Motor {
 /// One of several parachutes in a bay.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 pub struct Canopy {
+    #[serde(default)]
     pub diameter_m: f64,
+    /// A streamer: length and width of the ribbon. Its drag factor counts on the whole flat ribbon.
+    #[serde(default)]
+    pub strip_m: Option<[f64; 2]>,
     pub cd: f64,
     /// Opens on the way down at this height above the ground. At the top of the flight if there is none.
     #[serde(default)]
@@ -598,9 +602,23 @@ impl Sketch {
                         return Err("a parachute can be 20 cm to 60 m wide".into());
                     }
                     chutes = vec![
-                        Canopy { diameter_m: small, cd: 0.785, at_m: None, kg: None },
-                        Canopy { diameter_m: self.chute_m, cd: 2.2, at_m: Some(500.0), kg: None },
+                        Canopy { diameter_m: small, cd: 0.785, strip_m: None, at_m: None, kg: None },
+                        Canopy {
+                            diameter_m: self.chute_m,
+                            cd: 2.2,
+                            strip_m: None,
+                            at_m: Some(500.0),
+                            kg: None,
+                        },
                     ];
+                }
+                for c in &mut chutes {
+                    let Some([long, wide]) = c.strip_m else { continue };
+                    if !(0.05..=100.0).contains(&long) || !(0.01..=5.0).contains(&wide) || wide > long {
+                        return Err("a streamer can be 5 cm to 100 m long and 1 cm to 5 m wide".into());
+                    }
+                    // The round cloth of the same area.
+                    c.diameter_m = (4.0 * long * wide / PI).sqrt();
                 }
                 let good = |c: &Canopy| {
                     (0.03..=60.0).contains(&c.diameter_m)
@@ -618,14 +636,19 @@ impl Sketch {
                 let known: f64 =
                     chutes.iter().filter_map(|c| c.kg).map(|kg| kg.clamp(0.0, 1e4) / nylon).sum();
                 let cloth: f64 = chutes.iter().filter(|c| c.kg.is_none()).map(round).sum();
-                if (cloth * (CLOTH_M + LINES_M) + known) * PACKED > inside {
+                // A streamer hangs on one short line, which weighs next to nothing.
+                let lines: f64 =
+                    chutes.iter().filter(|c| c.kg.is_none() && c.strip_m.is_none()).map(round).sum();
+                if (cloth * CLOTH_M + lines * LINES_M + known) * PACKED > inside {
                     return Err(
                         "the parachutes do not fit inside. Make the part larger, or the parachute smaller"
                             .into(),
                     );
                 }
                 put("parachutes", "ripstop_nylon", cloth * CLOTH_M + known, length / 2.0);
-                put("lines", "aramid_cord", cloth * LINES_M, length / 2.0);
+                if lines > 0.0 {
+                    put("lines", "aramid_cord", lines * LINES_M, length / 2.0);
+                }
                 let pull: f64 = chutes.iter().map(|c| c.cd * round(c)).sum();
                 facts.lands_kg = Some(0.5 * AIR * 64.0 * pull / G0);
                 let last = chutes.len() - 1;
@@ -639,7 +662,7 @@ impl Sketch {
                                 Some(m) => json!({ "event": "descent_below_agl", "altitude_m": m }),
                             };
                             json!({ "id": if i == last { "main" } else { "drogue" }, "diameter_m": c.diameter_m,
-                                "cd": c.cd, "deploy": deploy })
+                                "cd": c.cd, "deploy": deploy, "strip_m": c.strip_m })
                         })
                         .collect::<Vec<_>>()
                 );
@@ -690,6 +713,10 @@ impl Sketch {
                 let m3 = self.load_kg / density(material)?;
                 if m3 > inside {
                     return Err("this load does not fit inside. Make the part larger, or carry less".into());
+                }
+                if self.kind == Kind::Rcs {
+                    // Cold gas: per weight of bottles and valves, as much as in the small ring of the catalogue.
+                    part["thrusters"] = json!({ "count": 8, "thrust_N": 0.63 * self.load_kg, "total_impulse_ns": 208.0 * self.load_kg });
                 }
                 put(what, material, m3, length * if self.kind == Kind::Escape { 0.75 } else { 0.5 });
             }

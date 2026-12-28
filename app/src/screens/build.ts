@@ -277,7 +277,7 @@ export function buildScreen(app: App, root: HTMLElement) {
   let flown: Climb | 'going' | null = null, flyTurn = 0, flyKey = '', flyTimer = 0;
   function flyAhead() {
     const d = store.design, f = store.facts, ready = !!f.report?.firing_order.length && !f.problems.length && (!f.steers || !!d.path) && !!items().length;
-    const key = ready ? JSON.stringify([d.build, d.own, d.densities, d.site, d.wind, d.gusts, d.gust_seed, d.weather, d.rail_elevation_deg, d.azimuth_deg, d.path, d.limit_g]) : '';
+    const key = ready ? JSON.stringify([d.build, d.own, d.densities, d.site, d.wind, d.gusts, d.gust_seed, d.weather, d.rail_elevation_deg, d.azimuth_deg, d.path, d.limit_g, d.program]) : '';
     if (key === flyKey) return; flyKey = key; const mine = ++flyTurn; clearTimeout(flyTimer); flown = ready ? 'going' : null;
     if (!ready) return;
     flyTimer = window.setTimeout(async () => {

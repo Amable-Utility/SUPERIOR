@@ -24,6 +24,23 @@ function moveOut(root: THREE.Object3D, f: { count: number; planar?: boolean }, b
   });
 }
 
+/** A streamer: a ribbon that flutters above what it slows down. */
+function ribbon(long: number, wide: number): THREE.Mesh {
+  const n = 48, g = new THREE.PlaneGeometry(wide, long, 1, n), m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xe2571e, roughness: 0.8, side: THREE.DoubleSide })), p = g.attributes.position as THREE.BufferAttribute;
+  m.castShadow = true; m.frustumCulled = false; let phase = 0, last = 0;
+  m.userData.wave = (speed: number) => {
+    const now = performance.now() / 1000, dt = Math.min(0.05, now - last); last = now; phase += dt * Math.min(30, 4 + speed * 1.2);
+    // The wave grows towards the loose end and runs along with the air.
+    for (let i = 0; i <= n; i++) for (let j = 0; j < 2; j++) {
+      const s = i / n, k = i * 2 + j, a = Math.sin(s * long / Math.max(wide * 5, long / 5) * Math.PI * 2 - phase) * wide * (0.1 + 0.7 * s) , t = Math.sin(s * 5 - phase * 0.6) * 0.7 * s, side = (j ? 0.5 : -0.5) * wide;
+      p.setXYZ(k, side * Math.cos(t), s * long, a + side * Math.sin(t));
+    }
+    p.needsUpdate = true; g.computeVertexNormals();
+  };
+  (m.userData.wave as (v: number) => void)(5);
+  return m;
+}
+
 export class Rocket {
   readonly group = new THREE.Group();
   layout: Layout | null = null;
@@ -110,6 +127,7 @@ export class Rocket {
         const group = new THREE.Group(); group.visible = false;
         this.chutes.push({ stage: p.stage, index, group });
         this.group.add(group);
+        if (r.strip_m) { group.add(ribbon(...r.strip_m)); return; }
         const n = r.count ?? 1;
         void model(`models/recovery/parachute_${index ? 'main' : 'drogue'}.glb`).then(m => {
           for (let c = 0; c < n; c++) {
@@ -226,8 +244,8 @@ export class Rocket {
       const top = this.layout.stages[b.stages[0]]!.top_m - (b.escape_tower ? 0 : this.tower.length && b.stages[0] === 0 ? this.towerLength() : 0);
       const at = sub(add(b.position, turn(b.attitude, v(0, top, 0))), origin), speed = len(b.velocity);
       const up = speed > 1 ? unit(scale(b.velocity, -1)) : v(0, 1, 0);
-      if (b === bodies![0]) this.canopy_m = this.layout.parts.filter(p => p.stage === c.stage).reduce((a, p) => { const r = p.part.recovery?.[c.index]; return r ? r.diameter_m * (c.index ? 2.35 : 1.6) : a; }, 0);
-      c.group.visible = true;
+      if (b === bodies![0]) this.canopy_m = this.layout.parts.filter(p => p.stage === c.stage).reduce((a, p) => { const r = p.part.recovery?.[c.index]; return r ? r.strip_m ? r.strip_m[0] : r.diameter_m * (c.index ? 2.35 : 1.6) : a; }, 0);
+      c.group.visible = true; for (const m of c.group.children) (m.userData.wave as ((speed: number) => void) | undefined)?.(speed);
       c.group.position.set(at.x, at.y, at.z);
       c.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(up.x, up.y, up.z));
     }

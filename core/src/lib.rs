@@ -7,6 +7,7 @@
 //! `drone` is the other thing that flies: four fans, a battery and a flight controller in the same world.
 //! `breakup` is what happens when something hits the ground: stiff pieces held by joints that can break.
 //! `spread` flies one rocket many times with small differences.
+//! `rules` are the player's own: when something is so, do something.
 //! `joints` works out how strong those of a rocket are.
 
 pub mod aero;
@@ -27,6 +28,7 @@ pub mod moon;
 pub mod path;
 pub mod propulsion;
 pub mod rocket;
+pub mod rules;
 pub mod sides;
 pub mod spread;
 pub mod weather;

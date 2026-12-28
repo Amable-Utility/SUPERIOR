@@ -473,3 +473,31 @@ test('the first rocket of the guide flies and lands gently', async () => {
   assert.deepEqual(s.facts.problems, []); const first = s.facts.report!.firing_order[0]!; assert.ok(first.static_margin_cal > 1 && first.static_margin_cal < 3, `${first.static_margin_cal}`);
   const f = await flight.flyTest({ core, store: s } as never, () => true); assert.ok(f!.lifted && f!.end.apogee_m > 1000 && f!.landed!.speed_m_s < 9, JSON.stringify([f!.end, f!.landed]));
 });
+
+test('control rules: kept in a design, cleaned from files, and obeyed in flight', async () => {
+  const s = new shop.Store(core, shop.fromPreset('hybrid_hauler')); await s.refresh();
+  const program = { rules: [{ when: [{ what: 'speed_m_s', above: true, value: 100 }], act: { type: 'shutdown' } }, { when: [{ what: 'nonsense', above: true, value: 1 }], act: { type: 'stage' } }, { when: [], act: { type: 'end' } }, { when: [{ what: 'since_top_s', value: 2 }], act: { type: 'end' } }], start: null };
+  const d = shop.readDesign(JSON.stringify({ ...s.design, program }))!;
+  assert.deepEqual(d.program!.rules.map(r => r.act.type), ['shutdown', 'end']);
+  assert.equal(shop.readDesign(JSON.stringify({ ...s.design, program: { rules: 'x' } }))!.program, undefined);
+  await s.edit('test', x => { x.program = d.program; });
+  const t = (await flight.flyTest({ store: s, core } as never, () => true))!;
+  assert.ok(Math.abs(t.end.max_speed_m_s - 100) < 1, `${t.end.max_speed_m_s}`);
+  assert.equal(t.landed, null);
+  await s.edit('test', x => { x.program = { ...d.program!, rules: [], start: { height_m: 5000, speed_m_s: 100 } }; });
+  const up = (await flight.flyTest({ store: s, core } as never, () => true))!;
+  assert.ok(up.lifted && up.track[0]![1] > 4900 && up.landed);
+});
+
+test('a streamer falls faster than a parachute, and survives OpenRocket files', async () => {
+  const s = new shop.Store(core, shop.fromPreset('first_flight')); await s.refresh();
+  const bay = (chutes: object[]) => ({ ...own('own_ribbon', 'Ribbon', 'recovery', { outline_m: [[0, 0.1524], [0.5, 0.1524]], chute_m: 1, chutes }) });
+  const land = async (chutes: object[]) => {
+    await s.keep(bay(chutes) as never); await s.restack('test', x => { x.find(i => ['recovery_bay', 'own_ribbon'].includes(i.part))!.part = 'own_ribbon'; });
+    assert.deepEqual(s.facts.problems, []); return (await flight.flyTest({ store: s, core } as never, () => true))!.landed!.speed_m_s;
+  };
+  const strip = await land([{ diameter_m: 1, cd: 0.3, strip_m: [6, 0.6] }]), kg = s.facts.report!.firing_order[0]!.burnout_mass_kg;
+  const steady = Math.sqrt(2 * kg * 9.79 / (1.06 * 0.3 * 3.6));
+  assert.ok(Math.abs(strip / steady - 1) < 0.12, `${strip} m/s, by hand ${steady}`);
+  assert.ok(await land([{ diameter_m: 3, cd: 0.8 }]) < strip / 2);
+});

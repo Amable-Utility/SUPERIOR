@@ -20,6 +20,9 @@ players need, never for code.
 | The Moon's place and pull | Two-body ellipse from its state on the day; its pull less the pull on the Earth itself (third body) | Vallado, *Fundamentals of Astrodynamics*, ch. 8; mean radius and GM from the IAU and the DE440 ephemeris |
 | Going to the Moon | Launch plane through the Moon's place on arrival; the burn is found by flying trial paths | our own search |
 | How bright the Moon is | Lommel-Seeliger law, scaled to the measured brightness by phase, albedo 0.12 | Allen, *Astrophysical Quantities*; Lane and Irvine 1973 |
+| Keeping a speed by throttle | The push that brings the speed back within about a second, plus weight and drag along the way | our own |
+| Roll thrusters | A quarter of the nozzles push one way round, at the body's radius, until the gas is used up | torque = inertia x angular acceleration |
+| Streamers | Drag factor on the whole flat ribbon, 0.3 unless set | rule of thumb from model rocketry; measured ones range widely |
 | Lift and where it acts | Slender bodies and thin fins, with their help for each other | Barrowman 1967 (NASA NTRS 20010047838) |
 | Lift of the body when it flies sideways | Cross flow | Allen and Perkins, NACA 1048 (1951) |
 | Friction | Turbulent all along, never below the limit set by the roughness | Prandtl and Schlichting, as in Barrowman 1967 |

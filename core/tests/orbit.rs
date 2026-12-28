@@ -5,7 +5,7 @@ mod real;
 use superior_core::atmosphere::Atmosphere;
 use superior_core::environment::Environment;
 use superior_core::path::{Goal, estimate};
-use superior_core::rocket::{Build, Catalog, Fins, Rocket};
+use superior_core::rocket::{Build, Fins, Rocket};
 use superior_core::world::{Command, EventKind, Heading, LaunchPad, World};
 
 fn rocket(id: &str) -> Rocket {

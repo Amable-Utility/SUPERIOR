@@ -11,6 +11,7 @@ export function request(app: App): LaunchRequest {
     build: d.build, site: { latitude_deg: site.latitude_deg, longitude_deg: site.longitude_deg, altitude_m: site.altitude_m, wind: d.wind, surface: site.surface, gusts: d.gusts, gust_seed: d.gust_seed, weather: d.weather, sun_longitude_deg: sunLongitude(site.longitude_deg, app.view?.time ?? 'morning', site.scenery === 'cliffs') },
     path: steers ? d.path : null, limit_g: d.limit_g, rail_length_m: steers ? 1 : Math.max(site.rail_length_m, facts.layout.length_m * 0.9),
     elevation_deg: steers ? 90 : d.rail_elevation_deg, azimuth_deg: steers ? 0 : d.azimuth_deg,
+    ...(d.program && { program: { ...d.program, start: steers ? null : d.program.start } }),
   };
 }
 
@@ -46,7 +47,7 @@ export async function flyTest(app: App, wanted: () => boolean): Promise<TestFlig
   const curve = q.path ? await core.curve(q.path) : [];
   let l = await core.launch('test', q);
   await core.command('test', { type: 'ignite' });
-  const out: TestFlight = { track: [[0, 0, 0]], marks: [], end: l.summary, time_s: 0, lifted: false, off_m: 0, orbit: null, landed: null };
+  const out: TestFlight = { track: [q.program?.start ? [...place(l), 0] : [0, 0, 0]], marks: [], end: l.summary, time_s: 0, lifted: !!q.program?.start, off_m: 0, orbit: null, landed: null };
   for (let i = 0; i < 1500; i++) {
     l = await core.run('test', l.time_s < 30 ? 0.5 : l.time_s < 900 ? 2 : 10);
     if (!wanted()) return null;

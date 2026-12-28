@@ -4,11 +4,7 @@ mod real;
 
 use superior_core::drag;
 use superior_core::math::interp;
-use superior_core::rocket::{Build, Catalog};
-
-fn read(path: &str) -> String {
-    std::fs::read_to_string(format!("{}/../assets/{path}", env!("CARGO_MANIFEST_DIR"))).unwrap()
-}
+use superior_core::rocket::Build;
 
 /// Nothing is adjusted to pass this. It records how far off the shape alone is.
 #[test]
@@ -52,7 +48,7 @@ fn shape_against_the_tables() {
 /// Finish, edges and tables a player brings along.
 #[test]
 fn surface_edges_and_tables() {
-    use superior_core::rocket::{Build, Catalog};
+    use superior_core::rocket::Build;
     let path = format!("{}/../assets/builds/first_flight.json", env!("CARGO_MANIFEST_DIR"));
     let text = std::fs::read_to_string(path).unwrap();
     let with = |change: &dyn Fn(&mut Build)| {

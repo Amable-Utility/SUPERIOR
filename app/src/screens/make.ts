@@ -120,7 +120,10 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
       if (!c.length) list.push(field('Main parachute, m wide', number(s.chute_m!, 0.2, 60, 0.5, x => { s.chute_m = x; }), true));
       c.forEach((p, i) => {
         const when = select([['top', 'At the top'], ['low', 'Lower']], p.at_m ? 'low' : 'top', v => { if (v === 'low') p.at_m = 300; else delete p.at_m; });
-        list.push(field(`Parachute ${i + 1}, m`, number(p.diameter_m, 0.03, 60, 0.1, x => { p.diameter_m = x; delete p.kg; s.chute_m = Math.max(...c.map(q => q.diameter_m)); })), field('Drag factor', number(p.cd, 0.01, 5, 0.05, x => { p.cd = x; })), field('Opens', when, !p.at_m));
+        const what = select([['round', 'Parachute'], ['strip', 'Streamer']], p.strip_m ? 'strip' : 'round', v => { delete p.kg; if (v === 'strip') { p.strip_m = [1.5, 0.15]; p.cd = 0.3; } else { delete p.strip_m; p.cd = 0.8; p.diameter_m = Math.max(0.2, p.diameter_m); } });
+        list.push(field(`Number ${i + 1}`, what, true));
+        if (p.strip_m) { const b = p.strip_m, size = (k: 0 | 1, x: number) => { b[k] = x; delete p.kg; p.diameter_m = Math.sqrt(b[0] * b[1] * 4 / Math.PI); }; list.push(field('Ribbon, m long', number(b[0], 0.05, 100, 0.1, x => size(0, x))), field('m wide', number(b[1], 0.01, 5, 0.01, x => size(1, x)))); }
+        list.push(!p.strip_m && field('m across', number(p.diameter_m, 0.03, 60, 0.1, x => { p.diameter_m = x; delete p.kg; s.chute_m = Math.max(...c.map(q => q.diameter_m)); })), field('Drag factor', number(p.cd, 0.01, 5, 0.05, x => { p.cd = x; })), field('Opens', when, !p.at_m));
         if (p.at_m) list.push(field('Below, m', number(p.at_m, 1, 100000, 50, x => { p.at_m = x; })));
       });
       if (c.length) list.push(h('div', { class: 'row long' }, c.length < 6 && h('button', { type: 'button', onclick: () => { c.push({ diameter_m: s.chute_m!, cd: 0.8, at_m: 150 }); changed(); } }, 'Add one'), c.length > 1 && h('button', { type: 'button', onclick: () => { c.pop(); changed(); } }, 'Remove the last')));

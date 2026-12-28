@@ -215,10 +215,21 @@ pub struct Rocket {
     /// z, as a share of thrust). 1 and 0 unless a flight is made to differ on purpose.
     pub lift: f64,
     pub engine_lean: [f64; 2],
+    /// Small thrusters that turn it about its long axis, by stage.
+    pub rollers: Vec<Roller>,
     /// Every part in its place, for when it comes apart. Empty for the reference rockets.
     pub sections: Vec<Section>,
     /// Boosters and pods beside the lowest stage.
     pub sides: Vec<Side>,
+}
+
+/// Thrusters of one part that can push around the body.
+#[derive(Clone, Copy, Debug)]
+pub struct Roller {
+    pub stage: usize,
+    pub torque_n_m: f64,
+    /// How long they can push, where the part's gas is known. Endless otherwise.
+    pub seconds: f64,
 }
 
 /// What a finished rocket is filled with, and the weight that follows from it.
@@ -1023,6 +1034,7 @@ impl Catalog {
         let mut recovery = None;
         let mut escape_tower = None;
         let mut capsule = false;
+        let mut rollers = vec![];
         let mut outline = vec![(0.0, 0.0)];
         let mut shoulders = vec![];
         let (mut volume, mut fin_m3) = (Volume::default(), 0.0);
@@ -1091,6 +1103,12 @@ impl Catalog {
                     dry.push(lump);
                 }
                 capsule |= p.category == "capsule" && si == 0;
+                if let Some(t) = &p.thrusters {
+                    // Nozzles look up, down, left and right: a quarter of them push one way round.
+                    let force = t.thrust_n * f64::from(t.count) / 4.0;
+                    let seconds = t.total_impulse_ns.map_or(f64::INFINITY, |i| i / force);
+                    rollers.push(Roller { stage: si, torque_n_m: force * radius, seconds });
+                }
                 let base = station + length;
                 for t in &p.tanks {
                     let depth = t.length_m * bs.fill;
@@ -1213,6 +1231,7 @@ impl Catalog {
             volume: Some(volume),
             lift: 1.0,
             engine_lean: [0.0; 2],
+            rollers,
             escape_tower,
             capsule,
             drag: vec![],
@@ -1326,6 +1345,7 @@ impl Catalog {
             volume: None,
             lift: 1.0,
             engine_lean: [0.0; 2],
+            rollers: vec![],
             escape_tower: None,
             capsule: false,
             drag: self.drag(&v.aero_table)?,
@@ -1405,6 +1425,14 @@ impl Fins {
 // ---- file formats ----
 
 #[derive(Clone, Debug, Deserialize)]
+struct Thrusters {
+    count: u32,
+    #[serde(rename = "thrust_N")]
+    thrust_n: f64,
+    total_impulse_ns: Option<f64>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
 struct Part {
     id: String,
     display: String,
@@ -1419,6 +1447,8 @@ struct Part {
     /// A smooth nose rather than a cone.
     #[serde(default)]
     pointed: bool,
+    #[serde(default)]
+    thrusters: Option<Thrusters>,
     #[serde(default)]
     tanks: Vec<Tank>,
     grain: Option<Grain>,

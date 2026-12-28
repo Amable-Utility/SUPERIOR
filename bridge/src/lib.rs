@@ -15,7 +15,7 @@ use superior_core::path::{Goal, Path, estimate};
 use superior_core::rocket::{Build, Catalog};
 use superior_core::spread::{Spread, draw, fly};
 use superior_core::weather::Measured;
-use superior_core::world::{Command, LaunchPad, World};
+use superior_core::world::{Command, LaunchPad, Program, World};
 
 /// Longest slice of flight one question may ask for, s.
 const LONGEST_RUN_S: f64 = 300.0;
@@ -109,6 +109,8 @@ enum Question {
         /// False leaves them packed: a crash test.
         #[serde(default = "yes")]
         parachutes: bool,
+        #[serde(default)]
+        program: Program,
     },
     /// Some of many flights with small differences. `total` and `seed` fix what every flight is like, so that several
     /// threads can share the work.
@@ -120,6 +122,8 @@ enum Question {
         rail_length_m: f64,
         elevation_deg: f64,
         azimuth_deg: f64,
+        #[serde(default)]
+        program: Program,
         spreads: Vec<Spread>,
         seed: u32,
         total: usize,
@@ -283,6 +287,7 @@ impl Bridge {
                 elevation_deg,
                 azimuth_deg,
                 parachutes,
+                program,
             } => {
                 let rocket = self.catalog.assemble(&build).map_err(|e| e.join("; "))?;
                 let mut world = World::new(
@@ -292,6 +297,7 @@ impl Bridge {
                 );
                 world.autopilot.limit_g = limit_g;
                 world.autopilot.parachutes = parachutes;
+                world.program(&program)?;
                 if let Some(p) = path {
                     world.follow(&p)?;
                 }
@@ -306,6 +312,7 @@ impl Bridge {
                 rail_length_m,
                 elevation_deg,
                 azimuth_deg,
+                program,
                 spreads,
                 seed,
                 total,
@@ -324,6 +331,7 @@ impl Bridge {
                     let pad = pad(&site, rail_length_m, elevation_deg, azimuth_deg);
                     let mut world = t.world(rocket.clone(), environment(&day)?, pad);
                     world.autopilot.limit_g = limit_g;
+                    world.program(&program)?;
                     if let Some(p) = &path {
                         world.follow(p)?;
                     }

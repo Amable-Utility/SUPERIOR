@@ -2,6 +2,7 @@
 import { renamed } from './renamed.ts';
 import type { Core } from './core.ts';
 import type { BuildStage, Design, Facts, Made, Path, Sketch } from './contract.ts';
+import { cleanProgram } from './rules.ts';
 import { cleanAir, cleanWeather } from './tables.ts';
 import { allItems, cleanSet, engines, inWords, keepOwn, layOut, parts, presets, sideItems, sites, toBuild, toItems, toSide, type Item } from './kit.ts';
 
@@ -31,7 +32,7 @@ const isLine = (l: unknown) => Array.isArray(l) && l.every(p => Array.isArray(p)
 /** Only the outer form is looked at here. The flight core judges the rest. */
 const isSketch = (o: Sketch) => !!o && /^own_[a-z0-9]{1,30}$/.test(o.id) && typeof o.name === 'string' && ['nose', 'tube', 'tank', 'engine', 'recovery', 'fins', 'wings', 'capsule', 'escape', 'avionics', 'payload', 'rcs'].includes(o.kind)
   && isLine(o.outline_m)
-  && (!o.chutes || Array.isArray(o.chutes) && o.chutes.length > 0 && o.chutes.length <= 6 && o.chutes.every(c => c && Number.isFinite(c.diameter_m) && Number.isFinite(c.cd)))
+  && (!o.chutes || Array.isArray(o.chutes) && o.chutes.length > 0 && o.chutes.length <= 6 && o.chutes.every(c => c && Number.isFinite(c.diameter_m) && Number.isFinite(c.cd) && (!c.strip_m || c.strip_m.length === 2 && c.strip_m.every(Number.isFinite))))
   && (!o.engine?.motor || typeof o.engine.motor.name === 'string' && Array.isArray(o.engine.motor.curve) && o.engine.motor.curve.length > 1 && isLine(o.engine.motor.curve));
 
 /** Saved or pasted designs may be old or damaged. Null if this is not one. */
@@ -57,6 +58,7 @@ export function readDesign(raw: unknown): Design | null {
     if (!['calm', 'light', 'jet_stream'].includes(out.wind)) out.wind = base.wind;
     if (!['none', 'light', 'moderate', 'severe'].includes(out.gusts)) out.gusts = 'none';
     out.weather = cleanWeather(out.weather);
+    const program = cleanProgram(out.program); if (program) out.program = program; else delete out.program;
     if (!Number.isInteger(out.gust_seed) || out.gust_seed < 0 || out.gust_seed > 1e9) out.gust_seed = 1;
     if (!['orbit', 'height'].includes(out.goal?.aim) || !Number.isFinite(out.goal.height_m)) out.goal = base.goal;
     for (const k of ['azimuth_deg', 'rail_elevation_deg'] as const) if (!Number.isFinite(out[k])) out[k] = base[k];

@@ -159,8 +159,7 @@ The 436 km between plan and flight come from the plan: it flies the rocket as a 
 8. The Moon is a smooth ball for landings, its far side is a mirror picture of the near side, and small craters are made up.
 
 ## To do
-Streamers, a start in the air, stopping at a set time, own control rules, roll thrusters, choice of time step, better search for
-steered rockets, thrust by height for imported motors, helicopter and gliding recovery, water landings, wrecks that slide and fold.
+Landing on the engine (Moon and Earth), choice of time step, better search for steered rockets, thrust by height for imported motors, helicopter and gliding recovery, water landings, wrecks that slide and fold.
 
 ## Log
 - **2026-12-27** Assets, atmosphere, flight core, part kit, path planning, interiors, weights, playable app, drone, joints that break,
@@ -171,3 +170,6 @@ steered rockets, thrust by height for imported motors, helicopter and gliding re
   minerals; own capsules, lander, booster, tower and hall. Old saved designs open with the new parts.
 - **2026-12-28** The Moon: gravity, movement, true size and brightness, "To the Moon" on the Path and Fly screens, "Stay at the Moon", a map of
   the path to come, and a camera far away that shows the Moon behind the rocket at its true size.
+- **2026-12-28** Control rules (Path screen): "when the speed is at least 100 m/s, stop the engine". Eleven things to watch, eight things to do, each
+  rule acts once. With them: keeping a speed by throttle, roll thrusters, ending a flight at a set moment, staging and parachutes by hand.
+  Rockets without steering can start from an aircraft in the air. Streamers beside parachutes, also in OpenRocket files.

@@ -3,6 +3,7 @@ import type { FlightEvent, Heading, Look } from '../contract.ts';
 import type { App } from '../main.ts';
 import type { CameraMode } from '../view/view.ts';
 import { between, damage, headline, place, request } from '../flight.ts';
+import { ruleWords } from './rules.ts';
 import { spaceMap } from './spacemap.ts';
 import { choice, clock, far, h, icon, iconButton, num, short } from '../ui.ts';
 import { BEACH_M, Rumble, ambience } from '../sound.ts';
@@ -143,7 +144,7 @@ export function flyScreen(app: App, root: HTMLElement) {
     if (shown >= burnAt) { burnAt = Infinity; warp = Math.min(warp, 5); speeds.set(warp); }
     // Nobody should miss the landing: back to real speed shortly before it. Faster again is one click away.
     if (state === 'fly' && !slowed && warp > 1 && t && t.climb_m_s < -2 && t.height_m < -t.climb_m_s * (3 + warp * 0.15)) { slowed = true; warp = 1; speeds.set(1); }
-    while (told < events.length && events[told]!.time_s <= shown + 0.02) { const t = headline(events[told]!); if (t) say(t); if (events[told]!.type === 'liftoff') sound.start(); told++; }
+    while (told < events.length && events[told]!.time_s <= shown + 0.02) { const e = events[told]!, t = e.type === 'rule' ? ruleWords(store.design.program, e.index) : headline(e); if (t) say(t); if (events[told]!.type === 'liftoff') sound.start(); told++; }
     if (t && passed < marks.length && t.climb_m_s > 0 && t.height_m > marks[passed]![0]) say(marks[passed++]![1]);
     const thrust = a.bodies.reduce((s, x) => s + (x.engine_on ? 1 : 0), 0);
     sound.set(thrust && !paused ? store.facts.layout.diameter_m : 0, view.listener, Math.exp(-Math.max(view.moment.height_m, 0) / 7200), view.mode === 'onboard', view.ears.y);
@@ -157,7 +158,7 @@ export function flyScreen(app: App, root: HTMLElement) {
   function readout(l: Look) {
     const t = l.bodies[0]!.telemetry; if (!t) return;
     // The core measures from the balance point. On the pad that should read zero.
-    const first = looks[0]!.bodies[0]!, whole = l.bodies[0]!.stages[1] === first.stages[1], up = Math.max(0, t.height_m - (whole ? first.telemetry?.height_m ?? 0 : 0)), km = up >= 10_000;
+    const first = looks[0]!.bodies[0]!, whole = l.bodies[0]!.stages[1] === first.stages[1], up = Math.max(0, t.height_m - (whole ? (first.telemetry?.height_m ?? 0) - (looks[0]!.events.some(e => e.type === 'liftoff') ? store.design.program?.start?.height_m ?? 0 : 0) : 0)), km = up >= 10_000;
     c.alt.set(km ? short(up / 1000) : num(up), km ? 'km' : 'm');
     c.speed.set(num(t.speed_m_s), 'm/s'); c.g.set(num(t.felt_g, 1), 'g'); c.mach.set(t.altitude_m > 100_000 ? '–' : num(t.mach, 2), ''); c.q.set(short(t.dynamic_pressure_pa / 1000), 'kPa');
     const m = t.moon, there = m?.orbit_m;

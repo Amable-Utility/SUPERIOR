@@ -5,7 +5,7 @@ mod real;
 use superior_core::breakup::{Contact, How, Joint, Piece, Rig, Solid, Strength, Wreck, depth};
 use superior_core::environment::Environment;
 use superior_core::math::{Quat, Vec3, vec3};
-use superior_core::rocket::{Build, Catalog, Rocket};
+use superior_core::rocket::{Build, Rocket};
 use superior_core::world::{BodyView, Command, EventKind, LaunchPad, World};
 
 const DT: f64 = 1.0 / 240.0;

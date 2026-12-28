@@ -5,7 +5,7 @@ mod real;
 use core::f64::consts::PI;
 use superior_core::environment::Environment;
 use superior_core::maker::Sketch;
-use superior_core::rocket::{Build, Catalog};
+use superior_core::rocket::Build;
 use superior_core::world::{Command, LaunchPad, World};
 
 fn sketch(more: &str) -> Sketch {
