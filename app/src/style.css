@@ -159,7 +159,7 @@ dialog.wide { width: min(780px, calc(100vw - 24px)); }
 .rules { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 8px; }
 .rules > li { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 10px; }
 .rules > li > div:first-child { display: grid; gap: 6px; flex: 1; min-width: 0; }
-.sheet .row > select { width: auto; }
+.sheet .row > select, .controls .gaze { width: auto; }
 .rules .none { border-style: dashed; }
 .cond { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .cond > span { width: 3em; color: var(--soft); }

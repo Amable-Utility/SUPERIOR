@@ -168,6 +168,11 @@ pub enum EventKind {
     /// This rocket cannot come down on its engine here and now.
     NoLanding,
     /// It touched the Moon, this fast.
+    /// It ran into the Sun or another planet.
+    HitBody {
+        name: &'static str,
+        speed_m_s: f64,
+    },
     MoonLanding {
         speed_m_s: f64,
     },
@@ -1077,9 +1082,24 @@ impl World {
         true
     }
 
+    /// Other planets and the Sun are solid balls without air. What touches them is gone.
+    fn on_planet(&mut self, i: usize) -> bool {
+        let (b, time) = (&self.bodies[i], self.time() + DT);
+        let far = self.environment.moon.as_ref().filter(|_| b.phase == Phase::Flying);
+        let Some((name, speed_m_s)) = far.and_then(|m| m.struck(b.state.position, b.state.velocity, time)) else {
+            return false;
+        };
+        let still = self.environment.planet_attitude(time).conj();
+        let rest = (still.rotate(self.tail(b)), still * b.state.attitude);
+        let b = &mut self.bodies[i];
+        (b.rest, b.phase, b.ignition) = (rest, Phase::Down, Ignition::Spent);
+        self.emit(i, EventKind::HitBody { name, speed_m_s });
+        true
+    }
+
     /// Notice events and records at the end of a step.
     fn watch(&mut self, i: usize) {
-        if self.on_moon(i) {
+        if self.on_moon(i) || self.on_planet(i) {
             return;
         }
         let b = self.bodies[i].clone();

@@ -141,6 +141,14 @@ impl Moon {
         planets::on_map(self.turned_back(position), time_s)
     }
 
+    /// The Sun or planet whose surface this place is below, and the speed against it. Only looked for far from here.
+    pub fn struck(&self, position: Vec3, velocity: Vec3, time_s: f64) -> Option<(&'static str, f64)> {
+        if position.norm() < VERY_FAR {
+            return None;
+        }
+        planets::struck(self.turned_back(position), self.turned_back(velocity), time_s)
+    }
+
     /// The Sun and the planets from a place given from the Earth's middle.
     pub fn sky(&self, position: Vec3, time_s: f64) -> Vec<planets::Seen> {
         let mut all = planets::seen(self.turned_back(position), time_s);
