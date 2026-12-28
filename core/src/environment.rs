@@ -21,6 +21,8 @@ pub struct Environment {
     pub gusts: Option<Gusts>,
     /// Time of the step being worked out. Gusts blow past with it.
     pub clock_s: f64,
+    /// Share of the usual density. 1 on an ordinary day.
+    pub thicker: f64,
 }
 
 /// Conditions at one place and time. Vectors are in the non-rotating frame.
@@ -47,6 +49,7 @@ impl Environment {
             land: None,
             gusts: None,
             clock_s: 0.0,
+            thicker: 1.0,
         })
     }
 
@@ -97,7 +100,7 @@ impl Environment {
         Surroundings {
             altitude_m,
             compass,
-            air: self.atmosphere.at(altitude_m),
+            air: crate::spread::thicken(self.atmosphere.at(altitude_m), self.thicker),
             air_velocity: ground_velocity + wind,
             ground_velocity,
             gravity: self.planet.gravity(position),

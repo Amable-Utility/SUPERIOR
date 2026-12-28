@@ -120,6 +120,7 @@ fn surfaces(r: &Rocket, stages: Range<usize>, mach: f64) -> impl Iterator<Item =
     });
     let fins = r.stages[stages].iter().flat_map(move |s| &s.fins);
     body.chain(fins.map(move |f| fin_surface(f, r.area, mach)))
+        .map(move |s| Surface { slope: s.slope * r.lift, ..s })
 }
 
 /// Lift of a set of fins per radian, as an area: multiply by the dynamic pressure to get N.

@@ -260,6 +260,19 @@ export interface LaunchRequest {
   parachutes?: boolean;
 }
 
+// ---- many flights with small differences ----
+
+export type Quantity = 'wind_speed' | 'wind_turn_deg' | 'air_density' | 'rail_tilt_deg' | 'rail_turn_deg' | 'dry_weight' | 'balance_m' | 'drag' | 'lift' | 'thrust' | 'impulse'
+  | 'engine_lean_deg' | 'fin_turn_deg' | 'staging_late_s' | 'parachute_late_s' | 'parachute_drag' | 'parachute_fails';
+export interface Spread { what: Quantity; shape: 'normal' | 'even' | 'log_normal'; size: number }
+export type Trial = Record<Exclude<Quantity, 'engine_lean_deg' | 'parachute_fails'>, number> & { engine_lean_deg: [number, number]; parachute_fails: boolean };
+export interface Outcome {
+  trial: Trial; lifted: boolean; orbit: boolean;
+  /** Body 0 carries the nose, the others are dropped stages in the order they fell off. */
+  places: { body: number; east_m: number; north_m: number; speed_m_s: number }[];
+  apogee_m: number; apogee_time_s: number; time_s: number; max_speed_m_s: number; max_mach: number; max_pressure_pa: number; max_felt_g: number; rail_exit_m_s: number; max_angle_deg: number;
+}
+
 /** 'live' is the flight on screen. 'test' is a quick run that shows where an edited path leads. */
 export type Slot = 'live' | 'test';
 

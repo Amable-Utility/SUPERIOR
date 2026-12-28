@@ -5,6 +5,7 @@ import { finPoints } from '../view/own.ts';
 import { request } from '../flight.ts';
 import { climb, type Climb } from '../improve.ts';
 import { improveWindow } from './improve.ts';
+import { spreadWindow } from './spread.ts';
 import { fileName, objText, saveFile } from '../save.ts';
 import { cleanSet, ownShapes, setOf, fitsAt, goodWeight, isSurface, isOwn, partList, parts, placeFor, toBuild, toItems, type Item } from '../kit.ts';
 import { force } from '../flight.ts';
@@ -31,7 +32,7 @@ export function buildScreen(app: App, root: HTMLElement) {
   const fitBox = h('input', { type: 'checkbox', id: 'part-fits', checked: true, onchange: () => { onlyFits = fitBox.checked; drawParts(); } });
   const makeOne = h('button', { type: 'button', class: 'tool make', onclick: () => make(null) }, icon('plus') as unknown as Node, 'Make a part');
   const filters = h('div', { class: 'row filters' }, makeOne, pickKind, find, h('label', { class: 'check', for: 'part-fits' }, fitBox, 'Only what fits'));
-  const facts = h('div', { class: 'facts' }), stack = h('ol', { class: 'cards stack' }), rocket = h('div', { class: 'whole' }, h('div', {}, h('button', { type: 'button', class: 'better', onclick: () => improver.open() }, 'Improve this rocket'), facts), stack), stuff = h('div', { class: 'grid stuff' }), seams = h('div', { class: 'grid seams' }), balance = h('div', { class: 'balance' });
+  const facts = h('div', { class: 'facts' }), stack = h('ol', { class: 'cards stack' }), rocket = h('div', { class: 'whole' }, h('div', {}, h('button', { type: 'button', class: 'better', onclick: () => improver.open() }, 'Improve this rocket'), ' ', h('button', { type: 'button', class: 'better', onclick: () => many.open() }, 'Many flights'), facts), stack), stuff = h('div', { class: 'grid stuff' }), seams = h('div', { class: 'grid seams' }), balance = h('div', { class: 'balance' });
   const tabs = choice<Tab>('Show', [['parts', 'Parts'], ['rocket', 'Rocket'], ['balance', 'Air and balance'], ['stuff', 'Materials'], ['seams', 'Joints']], t => { dock.dataset.tab = t; tabs.set(t); shut(false); if (t === 'rocket') drawStack(); if (t === 'balance') void drawBalance(); });
   const cut = h('button', { type: 'button', class: 'tool', 'aria-pressed': 'false', 'aria-label': 'Look inside', title: 'Look inside', onclick: async () => {
     const on = !view.rocket.isOpen;
@@ -247,6 +248,7 @@ export function buildScreen(app: App, root: HTMLElement) {
       drawFacts();
     }, 350);
   }
+  const many = spreadWindow(app);
   const improver = improveWindow(app, () => { flyTurn++; flyKey = ''; }, () => { flyAhead(); drawFacts(); });
 
   function drawStuff() {

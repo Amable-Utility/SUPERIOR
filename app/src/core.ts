@@ -1,6 +1,6 @@
 // The flight core. It runs in its own thread so that a long flight never holds up drawing.
 import type {
-  Build, Command, Effect, DroneLook, DroneOrder, DroneReport, Estimate, FlyMode, Goal, LaunchRequest, Loading, Look, Made, Path, Report, Sketch, Slot, Solid, Sticks, Weights,
+  Build, Command, Effect, DroneLook, DroneOrder, DroneReport, Estimate, FlyMode, Goal, LaunchRequest, Loading, Look, Made, Outcome, Path, Report, Sketch, Slot, Solid, Spread, Sticks, Weights,
 } from './contract.ts';
 import wasmUrl from '@core-wasm?url';
 import { startEngine } from './engine.ts';
@@ -9,7 +9,7 @@ const address = () => new URL(wasmUrl, document.baseURI).href;
 
 type Send = (question: string) => Promise<string>;
 
-function inThread(): Promise<Send> {
+function inThread(): Promise<[Send, () => void]> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
     const waiting = new Map<number, (answer: string) => void>();
@@ -21,7 +21,7 @@ function inThread(): Promise<Send> {
         waiting.get(m.data[0])?.(m.data[1]);
         waiting.delete(m.data[0]);
       } else if (m.data === 'ready') {
-        resolve(q => new Promise(done => { waiting.set(++next, done); worker.postMessage([next, q]); }));
+        resolve([q => new Promise(done => { waiting.set(++next, done); worker.postMessage([next, q]); }), () => worker.terminate()]);
       } else reject(new Error(m.data.failed));
     };
   });
@@ -30,11 +30,13 @@ function inThread(): Promise<Send> {
 /** A refusal rejects with an Error in plain words. */
 export class Core {
   private readonly send: Send;
-  constructor(send: Send) { this.send = send; }
+  /** Ends its thread. Null when it runs in the page itself. */
+  readonly stop: (() => void) | null;
+  constructor(send: Send, stop: (() => void) | null = null) { this.send = send; this.stop = stop; }
 
   static async start(): Promise<Core> {
     try {
-      return new Core(await inThread());
+      return new Core(...await inThread());
     } catch {
       // Some browsers refuse threads inside a frame. Slower, but it works.
       const ask = await startEngine(address());
@@ -65,6 +67,8 @@ export class Core {
   land = (site: LaunchRequest['site'], at: [number, number][]) => this.ask<number[]>({ ask: 'land', site, at });
   launch = (slot: Slot, q: LaunchRequest) => this.ask<Look>({ ask: 'launch', slot, ...q });
   /** Fly on by this much, at most 60 s a call. */
+  /** Flights `from` up to `from + count` of many with small differences. */
+  spread = (q: LaunchRequest & { spreads: Spread[]; seed: number; total: number; from: number; count: number }) => this.ask<Outcome[]>({ ask: 'spread', ...q });
   run = (slot: Slot, seconds: number) => this.ask<Look>({ ask: 'run', slot, seconds });
   droneReport = (loading: Loading, site: LaunchRequest['site']) => this.ask<DroneReport>({ ask: 'drone_report', loading, site });
   /** A drone on the ground with a full battery. */

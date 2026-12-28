@@ -12,10 +12,12 @@ use superior_core::land::Land;
 use superior_core::maker::{Made, Sketch};
 use superior_core::path::{Goal, Path, estimate};
 use superior_core::rocket::{Build, Catalog};
+use superior_core::spread::{Spread, draw, fly};
 use superior_core::world::{Command, LaunchPad, World};
 
 /// Longest slice of flight one question may ask for, s.
 const LONGEST_RUN_S: f64 = 60.0;
+const MOST_FLIGHTS: usize = 10_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -97,6 +99,22 @@ enum Question {
         /// False leaves them packed: a crash test.
         #[serde(default = "yes")]
         parachutes: bool,
+    },
+    /// Some of many flights with small differences. `total` and `seed` fix what every flight is like, so that several
+    /// threads can share the work.
+    Spread {
+        build: Build,
+        site: Site,
+        path: Option<Path>,
+        limit_g: Option<f64>,
+        rail_length_m: f64,
+        elevation_deg: f64,
+        azimuth_deg: f64,
+        spreads: Vec<Spread>,
+        seed: u32,
+        total: usize,
+        from: usize,
+        count: usize,
     },
     Run {
         slot: Slot,
@@ -248,6 +266,39 @@ impl Bridge {
                 }
                 self.worlds.insert(slot, world);
                 self.look(slot)
+            }
+            Question::Spread {
+                build,
+                site,
+                path,
+                limit_g,
+                rail_length_m,
+                elevation_deg,
+                azimuth_deg,
+                spreads,
+                seed,
+                total,
+                from,
+                count,
+            } => {
+                if !(1..=MOST_FLIGHTS).contains(&total) || from + count > total {
+                    return Err(format!("between 1 and {MOST_FLIGHTS} flights"));
+                }
+                let rocket = self.catalog.assemble(&build).map_err(|e| e.join("; "))?;
+                let trials = draw(&spreads, seed, total)?;
+                let mut all = vec![];
+                for (i, t) in trials.into_iter().enumerate().skip(from).take(count) {
+                    // Every flight has its own gusts, as every day does.
+                    let day = Site { gust_seed: site.gust_seed.wrapping_add(i as u32), ..site.clone() };
+                    let pad = pad(&site, rail_length_m, elevation_deg, azimuth_deg);
+                    let mut world = t.world(rocket.clone(), environment(&day)?, pad);
+                    world.autopilot.limit_g = limit_g;
+                    if let Some(p) = &path {
+                        world.follow(p)?;
+                    }
+                    all.push(fly(world, t));
+                }
+                to_json(all)
             }
             Question::Run { slot, seconds } => {
                 let world = self.worlds.get_mut(&slot).ok_or("nothing is on the pad")?;

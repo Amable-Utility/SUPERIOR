@@ -6,6 +6,7 @@
 //! `guidance` steers along it. `world` flies them.
 //! `drone` is the other thing that flies: four fans, a battery and a flight controller in the same world.
 //! `breakup` is what happens when something hits the ground: stiff pieces held by joints that can break.
+//! `spread` flies one rocket many times with small differences.
 //! `joints` works out how strong those of a rocket are.
 
 pub mod aero;
@@ -25,5 +26,6 @@ pub mod math;
 pub mod path;
 pub mod propulsion;
 pub mod rocket;
+pub mod spread;
 pub mod wind;
 pub mod world;

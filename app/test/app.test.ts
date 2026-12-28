@@ -325,3 +325,20 @@ test('with precision fitting off, any widths join, and the choice is saved with 
   assert.ok(Math.abs(s.facts.layout.parts.find(x => x.surface)!.out_m! - (1.78 - 0.3048) / 2) < 1e-9);
   await s.edit('test', d => { delete d.build.loose; }); assert.match(s.facts.problems.join(), /304\.8 mm and 1\.78 m/);
 });
+
+test('many flights: shared out in any way they come out the same, and the numbers add up', async () => {
+  const m = await vite.ssrLoadModule('/src/spread.ts') as typeof import('../src/spread.ts');
+  const s = new shop.Store(core, shop.fromPreset('first_flight')); await s.refresh();
+  const app = { core, store: s } as unknown as import('../src/main.ts').App, q = flight.request(app), spreads = [{ what: 'wind_speed' as const, shape: 'normal' as const, size: 0.3 }, { what: 'impulse' as const, shape: 'normal' as const, size: 0.05 }];
+  const all = await core.spread({ ...q, spreads, seed: 3, total: 12, from: 0, count: 12 }), part = await core.spread({ ...q, spreads, seed: 3, total: 12, from: 7, count: 2 });
+  assert.deepEqual(part, all.slice(7, 9));
+  assert.ok(all.every(o => o.lifted && o.places.length === 1));
+  const { list } = m.deciders(all, spreads, o => o.apogee_m); assert.equal(list[0]!.what, 'impulse'); assert.ok(list[0]!.much > 0.9);
+  const lines = m.manyCsv(all).trim().split('\r\n'); assert.equal(lines.length, 13); assert.ok(lines.every(l => l.split(',').length === lines[0]!.split(',').length));
+  // A line of points at 45 degrees: all of the scatter lies along it.
+  const a = m.area([[0, 0], [1, 1], [2, 2], [3, 3]]); assert.ok(Math.abs(a.turn - Math.PI / 4) < 1e-9 && a.wide < 1e-6 && Math.abs(a.long - Math.sqrt(10 / 3)) < 1e-9);
+  assert.ok(Math.abs(m.reach(0.5) - 1.17741) < 1e-5);
+  // Printed in textbooks: 0 of 10 means at most 27.8 %.
+  assert.ok(Math.abs(m.sure(0, 10)[1] - 0.2775) < 1e-3);
+  await assert.rejects(core.spread({ ...q, spreads, seed: 3, total: 0, from: 0, count: 0 }));
+});

@@ -122,6 +122,8 @@ fn calisto(fin_thickness_m: f64) -> Rocket {
         ],
         parachute_station: nose,
         volume: None,
+        lift: 1.0,
+        engine_lean: [0.0; 2],
         sections: vec![],
     }
 }

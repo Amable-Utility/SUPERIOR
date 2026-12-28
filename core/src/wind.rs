@@ -58,6 +58,14 @@ impl Wind {
         [k * e, k * n, 0.0]
     }
 
+    /// Stronger or weaker by this share, and turned clockwise as seen from above.
+    pub fn change(&mut self, share: f64, turn_deg: f64) {
+        let (s, c) = (sin(turn_deg.to_radians()), cos(turn_deg.to_radians()));
+        for [e, n] in &mut self.velocity {
+            (*e, *n) = (share * (*e * c + *n * s), share * (*n * c - *e * s));
+        }
+    }
+
     fn profile(&self, h: f64) -> [f64; 2] {
         let i = self.height_m.partition_point(|x| *x <= h);
         if i == 0 {

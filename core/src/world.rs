@@ -47,11 +47,13 @@ pub struct Autopilot {
     pub staging_delay_s: f64,
     /// Shut the middle engine of an odd cluster, or throttle back, when the push exceeds this many g.
     pub limit_g: Option<f64>,
+    /// Parachutes come out this long after they are due.
+    pub parachute_late_s: f64,
 }
 
 impl Default for Autopilot {
     fn default() -> Self {
-        Self { staging: true, parachutes: true, staging_delay_s: 0.5, limit_g: None }
+        Self { staging: true, parachutes: true, staging_delay_s: 0.5, limit_g: None, parachute_late_s: 0.0 }
     }
 }
 
@@ -193,6 +195,8 @@ struct Body {
     released: usize,
     released_at: f64,
     past_apogee: bool,
+    /// Since when the next parachute has been due.
+    due_at: Option<f64>,
     region: Region,
     /// Sideways share of thrust, body x and z.
     swivel: [f64; 2],
@@ -222,6 +226,8 @@ struct Burn {
 pub struct World {
     pub environment: Environment,
     pub autopilot: Autopilot,
+    /// False stops everything where it touches the ground, without working out what breaks.
+    pub crashes: bool,
     rocket: Rocket,
     pad: LaunchPad,
     /// Rail foot, planet-fixed.
@@ -268,6 +274,7 @@ impl World {
             released: 0,
             released_at: 0.0,
             past_apogee: false,
+            due_at: None,
             region: environment.atmosphere.region(environment.ground_m),
             swivel: [0.0, 0.0],
             landing: None,
@@ -277,6 +284,7 @@ impl World {
             rocket,
             environment,
             autopilot: Autopilot::default(),
+            crashes: true,
             pad,
             foot,
             pad_compass: c,
@@ -313,6 +321,23 @@ impl World {
         let p = self.bodies[0].state.position;
         let height = self.environment.planet.locate(p).0 - self.environment.ground_m;
         self.guide.as_ref().map(|g| g.place(still.rotate(p), height))
+    }
+
+    /// Hand over the events since the last time.
+    pub fn take_events(&mut self) -> Vec<Event> {
+        std::mem::take(&mut self.events)
+    }
+
+    /// Where the tail of a body is from the pad: metres east and north.
+    pub fn from_pad(&self, body: usize) -> [f64; 2] {
+        let b = &self.bodies[body];
+        let tail = if b.phase == Phase::Down {
+            b.rest.0
+        } else {
+            self.environment.planet_attitude(self.time()).conj().rotate(self.tail(b))
+        };
+        let d = tail - self.foot;
+        [d.dot(self.pad_compass.east), d.dot(self.pad_compass.north)]
     }
 
     pub fn rocket(&self) -> &Rocket {
@@ -731,7 +756,7 @@ impl World {
         let nozzle = self.rocket.stages[stages.end - 1].back - m0.station;
         let jet_damping = (flow * nozzle * nozzle + (m1.transverse - m0.transverse) / DT).max(0.0);
 
-        let swivel = b.swivel;
+        let (swivel, lean) = (b.swivel, self.rocket.engine_lean);
         let mut settling = aero::settling_rate(&self.rocket, stages.clone(), &m0, &here.air, speed);
         let canopy = self.canopy(i, speed);
         let line = m0.station - self.rocket.parachute_station;
@@ -751,7 +776,7 @@ impl World {
             let through_air = s.attitude.conj().rotate(s.velocity - here.air_velocity);
             let mut air = aero::air_load(&self.rocket, stages.clone(), cg, &here.air, through_air, s.spin);
             let thrust = self.thrust(i, burn, share, here.air.pressure_pa);
-            let [x, z] = swivel;
+            let [x, z] = [swivel[0] + lean[0], swivel[1] + lean[1]];
             let push = vec3(x, libm::sqrt(1.0 - x * x - z * z), z) * thrust;
             air.force += push;
             air.torque += vec3(0.0, cg - self.rocket.stages[stages.end - 1].back, 0.0).cross(push);
@@ -849,7 +874,12 @@ impl World {
                 Deploy::DescentBelowAgl { altitude_m } => height < altitude_m,
             });
             if due {
-                self.release(i);
+                let time = self.time();
+                let since = *self.bodies[0].due_at.get_or_insert(time);
+                if time - since >= self.autopilot.parachute_late_s {
+                    self.bodies[0].due_at = None;
+                    self.release(i);
+                }
             }
         }
         if climb >= 0.0 || height > self.rocket.length + crate::land::HIGHEST {
@@ -861,7 +891,7 @@ impl World {
             let speed_m_s = over_ground.norm();
             self.bodies[i].rest = (still.rotate(self.tail(&b)), still * b.state.attitude);
             self.bodies[i].phase = Phase::Down;
-            if !self.rocket.sections.is_empty() {
+            if self.crashes && !self.rocket.sections.is_empty() {
                 self.land(i, still);
             }
             if i == 0 {

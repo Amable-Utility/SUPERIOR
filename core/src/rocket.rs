@@ -170,6 +170,10 @@ pub struct Rocket {
     pub parachute_station: f64,
     /// Added up once, when the parts are joined. Flights read weights from here on, never volumes.
     pub volume: Option<Volume>,
+    /// Share of the lift that follows from the shape, and how far the engines point off the long axis (body x and
+    /// z, as a share of thrust). 1 and 0 unless a flight is made to differ on purpose.
+    pub lift: f64,
+    pub engine_lean: [f64; 2],
     /// Every part in its place, for when it comes apart. Empty for the reference rockets.
     pub sections: Vec<Section>,
 }
@@ -950,6 +954,8 @@ impl Catalog {
             shoulders,
             outline,
             volume: Some(volume),
+            lift: 1.0,
+            engine_lean: [0.0; 2],
             escape_tower,
             capsule,
             drag: vec![],
@@ -1024,6 +1030,8 @@ impl Catalog {
             shoulders,
             outline: tidy(outline),
             volume: None,
+            lift: 1.0,
+            engine_lean: [0.0; 2],
             escape_tower: None,
             capsule: false,
             drag: self.drag(&v.aero_table)?,
