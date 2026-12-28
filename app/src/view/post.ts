@@ -7,7 +7,11 @@ const vertex = 'varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_
 const depth = /* glsl */`
 uniform sampler2D uDepth; uniform mat4 uProj, uInv; varying vec2 vUv;
 /* The point seen at this place of the picture, as the camera sees it, m. */
-vec3 at_(vec2 uv) { vec4 p = uInv * vec4(uv * 2.0 - 1.0, textureLod(uDepth, uv, 0.0).x * 2.0 - 1.0, 1.0); return p.xyz / p.w; }`;
+vec3 at_(vec2 uv) {
+  // Looked up at the middle of a dot and placed there too, or level ground seen aslant would shade itself in bands.
+  ivec2 size = textureSize(uDepth, 0), i = clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1); vec2 mid = (vec2(i) + .5) / vec2(size);
+  vec4 p = uInv * vec4(mid * 2.0 - 1.0, texelFetch(uDepth, i, 0).x * 2.0 - 1.0, 1.0); return p.xyz / p.w;
+}`;
 
 /** Half size, eight looks around each point. Red: how open it is. Green and blue: its distance, for the smoothing. */
 const occlusion = depth + /* glsl */`
