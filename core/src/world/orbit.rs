@@ -1,0 +1,200 @@
+//! Flying on in orbit: turning, measured burns, and long steps while nothing pushes.
+
+use super::*;
+
+/// Fastest the small thrusters turn it. Their propellant is not counted.
+const TURN_RATE: f64 = 0.035;
+/// Above this the air's pull is so small and even that steps of seconds are exact enough.
+const COAST_ABOVE_M: f64 = 150e3;
+const COAST_TICKS: u64 = 1200;
+/// Air pushes harder than this than small thrusters can.
+const THRUSTERS_HOLD_PA: f64 = 50.0;
+
+/// Which way the nose points.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Heading {
+    Forward,
+    Backward,
+    /// Across the orbit, towards the side its north is on.
+    North,
+    South,
+    Outward,
+    Inward,
+}
+
+impl World {
+    pub fn flying_on(&self) -> bool {
+        self.flying_on
+    }
+
+    /// The player takes over in orbit.
+    pub(super) fn fly_on(&mut self) {
+        if self.in_orbit && !self.flying_on {
+            self.flying_on = true;
+            self.guide = None;
+            self.heading = Some(Heading::Forward);
+        }
+    }
+
+    /// Light the engine until it has changed the speed by this much.
+    pub(super) fn boost(&mut self, by_m_s: f64) {
+        if self.flying_on && by_m_s > 0.0 && by_m_s.is_finite() {
+            self.ignite();
+            if self.bodies[0].ignition == Ignition::Burning {
+                self.boost_left = Some(by_m_s);
+            }
+        }
+    }
+
+    /// Engine off: many ticks at once for what is high up, one by one for the rest.
+    pub fn run(&mut self, seconds: f64) {
+        let end = self.time() + seconds - 1e-9;
+        while self.time() < end && (!self.finished() || self.commands.contains(&Command::FlyOn)) {
+            let far = self.time() + COAST_TICKS as f64 * DT <= end + 2e-9;
+            if self.flying_on && far && self.commands.is_empty() && self.coasts(0) {
+                let start = self.tick;
+                for i in 0..self.bodies.len() {
+                    self.tick = start;
+                    if self.coasts(i) {
+                        self.coast(i);
+                        continue;
+                    }
+                    while self.tick < start + COAST_TICKS && self.bodies[i].phase != Phase::Down {
+                        self.environment.clock_s = self.time();
+                        self.advance(i);
+                        self.tick += 1;
+                    }
+                }
+                self.tick = start + COAST_TICKS;
+                self.environment.clock_s = self.time();
+            } else {
+                self.step();
+            }
+        }
+    }
+
+    fn coasts(&self, i: usize) -> bool {
+        let b = &self.bodies[i];
+        b.phase == Phase::Flying
+            && b.ignition != Ignition::Burning
+            && self.environment.planet.locate(b.state.position).0 > COAST_ABOVE_M
+    }
+
+    /// One long step: gravity, and the thin air's pull on its widest cross-section.
+    fn coast(&mut self, i: usize) {
+        let h = COAST_TICKS as f64 * DT;
+        self.environment.clock_s = self.time();
+        let s = self.bodies[i].state;
+        let mass = self.rocket.mass(self.bodies[i].stages.clone(), &self.left).mass;
+        // Molecules hit it one by one up here and stick for a moment: a drag coefficient near 2.2.
+        let area = 2.2 * self.rocket.area / mass;
+        let pull = |p: Vec3, v: Vec3| {
+            let here = self.environment.at(p);
+            let wind = v - here.air_velocity;
+            here.gravity - wind * (0.5 * here.air.density_kg_m3 * wind.norm() * area)
+        };
+        let (p, v) = (s.position, s.velocity);
+        let a1 = pull(p, v);
+        let (v2, p2) = (v + a1 * (h / 2.0), p + v * (h / 2.0));
+        let a2 = pull(p2, v2);
+        let (v3, p3) = (v + a2 * (h / 2.0), p + v2 * (h / 2.0));
+        let a3 = pull(p3, v3);
+        let (v4, p4) = (v + a3 * h, p + v3 * h);
+        let a4 = pull(p4, v4);
+        let mut next = State {
+            position: p + (v + (v2 + v3) * 2.0 + v4) * (h / 6.0),
+            velocity: v + (a1 + (a2 + a3) * 2.0 + a4) * (h / 6.0),
+            ..s
+        };
+        if i == 0
+            && let Some(want) = self.wanted(&next)
+        {
+            next.attitude = turned(next.attitude, want, TURN_RATE * h);
+            next.spin = Vec3::ZERO;
+        } else if s.spin.norm() > 1e-9 {
+            next.attitude = (s.attitude * Quat::about(s.spin.unit(), s.spin.norm() * h)).unit();
+        }
+        self.bodies[i].state = next;
+        self.tick += COAST_TICKS - 1;
+        self.watch(i);
+        self.tick += 1;
+    }
+
+    fn wanted(&self, s: &State) -> Option<Vec3> {
+        let ahead = s.velocity.unit();
+        let side = s.position.cross(s.velocity).unit();
+        Some(match self.heading? {
+            Heading::Forward => ahead,
+            Heading::Backward => -ahead,
+            Heading::North => side,
+            Heading::South => -side,
+            Heading::Outward => ahead.cross(side),
+            Heading::Inward => side.cross(ahead),
+        })
+    }
+
+    /// Small thrusters turn the nose where it should point, and burns end on time. Every short step.
+    pub(super) fn hold(&mut self) {
+        let s = self.bodies[0].state;
+        let here = self.environment.at(s.position);
+        let wind = (s.velocity - here.air_velocity).norm();
+        if self.bodies[0].phase != Phase::Flying {
+            return;
+        }
+        if here.air.dynamic_pressure(wind) < THRUSTERS_HOLD_PA
+            && let Some(want) = self.wanted(&s)
+        {
+            let nose = s.attitude.rotate(vec3(0.0, 1.0, 0.0));
+            let across = nose.cross(want);
+            let angle = libm::atan2(across.norm(), nose.dot(want));
+            let axis =
+                if across.norm() > 1e-9 { across.unit() } else { s.attitude.rotate(vec3(1.0, 0.0, 0.0)) };
+            // Slower the closer it gets, so that it does not swing past.
+            let rate = angle.min(TURN_RATE);
+            self.bodies[0].state.spin = s.attitude.conj().rotate(axis * rate);
+        }
+        if let Some(left) = self.boost_left {
+            if self.bodies[0].ignition != Ignition::Burning {
+                self.boost_left = None;
+                return;
+            }
+            let burn = Burn { share: 1.0, running: true };
+            let push = self.thrust(0, &burn, 0.0, here.air.pressure_pa);
+            let m = self.rocket.mass(self.bodies[0].stages.clone(), &self.left).mass;
+            let left = left - push / m * DT;
+            self.boost_left = Some(left);
+            let solid =
+                matches!(self.rocket.stages[self.bodies[0].stages.end - 1].engine.kind, Kind::Solid { .. });
+            if left <= 0.0 && !solid {
+                self.boost_left = None;
+                self.bodies[0].ignition = Ignition::Stopped;
+                self.emit(0, EventKind::BoostEnd);
+            }
+        }
+    }
+
+    /// Low enough to fall back: from here on it is a descent like any other.
+    pub(super) fn notice_return(&mut self) {
+        let s = self.bodies[0].state;
+        if self.in_orbit && self.flying_on && self.bodies[0].ignition != Ignition::Burning {
+            let height = self.environment.planet.locate(s.position).0;
+            if height < LOWEST_ORBIT_M && s.velocity.dot(s.position) < 0.0 {
+                self.in_orbit = false;
+                self.emit(0, EventKind::Entry);
+            }
+        }
+    }
+}
+
+/// The attitude with the nose turned towards `want`, by this angle at most.
+fn turned(attitude: Quat, want: Vec3, most: f64) -> Quat {
+    let nose = attitude.rotate(vec3(0.0, 1.0, 0.0));
+    let across = nose.cross(want);
+    let angle = libm::atan2(across.norm(), nose.dot(want));
+    if angle < 1e-9 {
+        return attitude;
+    }
+    let axis = if across.norm() > 1e-9 { across.unit() } else { attitude.rotate(vec3(1.0, 0.0, 0.0)) };
+    (Quat::about(axis, angle.min(most)) * attitude).unit()
+}

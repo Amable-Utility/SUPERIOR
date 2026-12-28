@@ -23,10 +23,20 @@ players need, never for code.
 | Height of the bumps | Table 4-1. "Ordinary paint", 60 µm, is what we count with unless told otherwise | Barrowman 1967; Niskanen 2009 for ordinary paint |
 | Noses, steps, blunt ends | Handbook curves by shape and speed | Hoerner 1965, collected in Niskanen 2009 |
 | Fin edges | Square: pushed by 85 % of the full stagnation pressure in front, full suction behind. Rounded: the handbook curve in front, half the suction behind. Sharp behind: none | Hoerner 1965, collected in Niskanen 2009 |
+| Speed where plate fins may begin to flutter | Solid plates only, one material. The average width of the fin stands in for the width, because a plate does not get thinner towards its tip (our choice; for a fin of even width it is the printed formula) | Martin, NACA TN 4197 (1958) |
+| Stiffness against shear | Metals and plastic from Poisson's ratio; wood from table 5-1; paper 0.387 times its stiffness; woven glass and carbon typical values | Wood Handbook 2010; Baum 1981 |
 | Table a player brings | Drag replaces ours. Lift: ours is scaled and moved as a whole until it agrees, so that turning is still damped. Straight lines between rows, the end values beyond them | Our own method |
 
 A table a player brings counts for the complete rocket. Once a stage has dropped, our own values take over, because the table says
 nothing about what is left.
+
+## In orbit
+| What | Method | Source |
+|---|---|---|
+| Coasting above 150 km | Steps of 5 s with the same gravity (J2 to J6) and thin air as everywhere else | Runge and Kutta, 4th order |
+| Pull of the thinnest air | Drag coefficient 2.2 on the widest cross-section | Usual value for satellites, Vallado |
+| Turning | Up to 2 degrees a second. The propellant of the small thrusters is not counted | Our choice |
+| Come down | The slowing that puts the low point 40 km up, from the energy of both orbits | Textbook (vis-viva) |
 
 ## Files from other programs
 | What | Method | Source |

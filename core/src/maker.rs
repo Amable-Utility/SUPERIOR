@@ -53,6 +53,24 @@ pub const STIFFNESS: [(&str, f64); 20] = [
     ("abs_plastic", 2.3e9),
 ];
 
+/// Stiffness against shear as a share of `STIFFNESS`. The same all round: 1 / (2 (1 + Poisson's ratio)).
+pub fn shear_share(material: &str) -> f64 {
+    match material {
+        // Wood gives easily across its fibres: Wood Handbook 2010, table 5-1, the weaker of the two planes.
+        "balsa" => 0.037,
+        "basswood" => 0.046,
+        "birch" => 0.068,
+        // Woven at 0 and 90 degrees: only the resin holds against shear. Typical values, about 4 to 5 GPa.
+        "carbon_fibre" | "carbon_nomex_panel" => 0.08,
+        "fiberglass_panel" => 0.18,
+        // Paper: 0.387 times the stiffness (Baum 1981).
+        "cardboard" => 0.387,
+        "abs_plastic" => 0.36,
+        "titanium" => 0.37,
+        _ => 0.38,
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
@@ -845,6 +863,7 @@ fn same_as(p: &[(f64, f64)]) -> Fins {
         set_drag_m2: None,
         edge: Edge::Rounded,
         rough_m: None,
+        shear_pa: None,
     }
 }
 

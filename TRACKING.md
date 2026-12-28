@@ -303,3 +303,14 @@ Weights are ours, paths are planned by the core and flown in calm air.
   Engines of own make can carry a measured motor; recovery bays up to six parachutes with own opening heights. New wall materials: carbon fibre,
   birch, basswood, balsa, cardboard, ABS plastic. Parts may now be as small as model rockets. First try against two stored OpenRocket flights:
   3.7 % and 1.9 % lower than theirs, untouched. RockSim and RASAero designs are left out for lack of a public description or a sample.
+- **2026-12-28** **Flying on in orbit**: point the nose, burn for a set change of speed, coast at up to 1,500 times real speed, drop stages, come down
+  and land. Long steps agree with short ones within 1 m after 2,340 km. A burn of 100 m/s forward raised the orbit as the formula says.
+  Heating on the way back is not modelled. The Saturn V's capsule still carries its service module and 17 t of unused propellant down, so it lands at 18.9 m/s (18.96 by hand for 26.3 t
+  under its parachutes) instead of about 9. The real one drops that module first; ours cannot yet.
+- **2026-12-28** **Fin flutter** (NACA TN 4197, plates only), as a warning. First try used the fin's width at the body: a real team's fins (LV3.1, Mach 1.1
+  in its own simulation) came out at 2.8 times their limit. The report assumes thickness in step with width, which a plate does not have, so
+  the average width now stands in: 1.3 times. Nothing else was changed. That design's true fins are not the plain glass fibre its file names, as
+  their set weight shows. Our small and large fin sets are thin too: they may shake from 143 and 319 m/s. Left as they are.
+- **2026-12-28** Command line (`app/tools/fly.mjs`) and a first-rocket guide, in the game and in `docs/FIRST_ROCKET.md`. Followed step by step in
+  the browser: the first wording gave a rocket that turned over, so it now names sizes, and a test flies that rocket (8 km, lands at 6.1 m/s).
+  The part maker has boxes for the widest point and length of a body, and for the foot and height of a fin: the whole shape follows.

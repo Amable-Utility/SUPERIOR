@@ -78,9 +78,10 @@ code for all of it: theirs is under the GPL.
 | Compare two designs or flights side by side | OpenRocket | Have, for flights of the same visit |
 | Open and save OpenRocket files | OpenRocket | Have, see below. Saved files are tested by reading them again here, not yet in OpenRocket itself |
 | Open RockSim and RASAero designs | OpenRocket | **Missing**: no public description of either file and no sample to check against. A sample from a player would help |
-| Running from code or the command line | RocketPy, openMotor | **Missing** as a public feature; the core is a separate library already |
-| Bending of fins and body in flight, fin flutter | Mostly add-ons | **Missing**; fits with the folding work |
-| Orbits, transfers, Moon | GMAT, Orekit, Tudat | **Partly**: reaching orbit, not flying on |
+| Running from code or the command line | RocketPy, openMotor | Have: `app/tools/fly.mjs`, one flight or many, results as text, table or JSON. The core is a Rust library of its own |
+| Fin flutter | Mostly add-ons | Have for plate fins: the speed where it may begin, on the Build screen and in flight. Fins do not tear off yet |
+| Bending of fins and body in flight | Mostly add-ons | **Missing**; fits with the folding work |
+| Orbits, transfers, Moon | GMAT, Orekit, Tudat | **Partly**: flying on around the Earth, turning, measured burns, coming home. No other planets, no meeting another craft |
 | Inside of solid motors | openMotor | **Not planned, see below** |
 
 ## OpenRocket files

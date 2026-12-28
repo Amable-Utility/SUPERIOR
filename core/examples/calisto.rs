@@ -67,6 +67,8 @@ fn calisto(fin_thickness_m: f64) -> Rocket {
         tube: false,
         set_drag_m2: None,
         edge: Edge::Rounded,
+        // The material is not given, so there is no flutter speed.
+        shear_pa: None,
         rough_m: None,
     };
     let (nose, boat, boat_long, end) = (0.55829, NOSE_TIP + 1.194656, 0.060, 0.0435);

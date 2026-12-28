@@ -98,6 +98,9 @@ export function headline(e: FlightEvent): string | null {
     case 'separation': return e.body ? null : 'Stage separation';
     case 'escape_tower_away': return 'Escape tower away';
     case 'orbit': return 'In orbit';
+    case 'boost_end': return 'Burn complete';
+    case 'entry': return 'Back into the air';
+    case 'flutter': return e.body ? null : 'The fins may begin to shake';
     case 'apogee': return e.body ? null : 'Highest point';
     case 'parachute': return e.body ? null : e.index ? 'Main parachutes open' : 'First parachute open';
     case 'touchdown': return e.body ? 'A dropped stage hit the ground' : 'Touchdown';

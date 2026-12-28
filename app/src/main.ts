@@ -13,6 +13,7 @@ import { Store, emptyDesign, forSharing, fromPreset, readDesign, withOwn } from 
 import { fitsName, readMotors, shelf, stock, writeEng } from './motor.ts';
 import { readOrk, writeOrk, type Opened } from './ork.ts';
 import { opened, readFlight } from './record.ts';
+import { firstRocket } from './guide.ts';
 import { fileName, objText, saveFile, stlFile } from './save.ts';
 import { h, iconButton, mass, short, toClipboard } from './ui.ts';
 import { blow, padWind } from './view/site.ts';
@@ -119,6 +120,7 @@ async function start(given: unknown) {
   const load = (d: ReturnType<typeof fromPreset>) => { menu.close(); void store.edit('opening another rocket', x => { Object.assign(x, withOwn(d, x.own)); }).then(() => { view.frame(); if (mode !== 'build') void app.go(mode); }); };
   menu.append(h('h2', {}, 'Open a rocket'), h('div', { class: 'presets' }, h('button', { type: 'button', onclick: () => load(emptyDesign()) }, h('b', {}, 'Empty base'), h('span', {}, 'Start with nothing and build your own, with ready parts or parts you make.')), presets.map(p => h('button', { type: 'button', onclick: () => load(fromPreset(p.id)) }, h('b', {}, p.name), h('span', {}, p.description)))),
     h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => opener.click() }, 'Open a file'), opener, h('span', { class: 'hint' }, 'OpenRocket designs (.ork) and thrust curves of motors (.eng, .rse).')),
+    h('details', { class: 'guide' }, h('summary', {}, 'How to build your first rocket'), h('ol', {}, firstRocket.map(([a, b]) => h('li', {}, h('b', {}, a), ' ', b)))),
     h('h2', {}, 'Save or share a design'), h('p', { class: 'hint' }, 'Your design is kept in this browser. To keep it elsewhere or send it to someone, copy its text. To open one, paste its text here.'), code,
     h('div', { class: 'row' }, h('button', { type: 'button', onclick: async () => { code.value = JSON.stringify({ schema: 'superior/build@1', ...forSharing(store.design) }); code.select(); app.say(await toClipboard(code.value) ? 'Design copied.' : 'Copy the selected text to keep it.'); } }, 'Copy this design'),
       h('button', { type: 'button', onclick: () => { const d = readDesign(code.value); if (d) load(d); else app.say('That text is not a rocket design.'); } }, 'Open pasted design'), h('button', { type: 'button', onclick: () => menu.close() }, 'Close')),

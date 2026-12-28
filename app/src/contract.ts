@@ -120,6 +120,8 @@ export interface StageReport {
   static_margin_cal: number;
   static_margin_cal_burnout: number;
   inertia_transverse_kg_m2: number;
+  /** Airspeed near the ground at which its fins begin to flutter. Null if they are hollow or there are none. */
+  flutter_m_s: number | null;
 }
 /** `firing_order[0]` is the stage that lifts off. `stage` counts from the nose. */
 export interface Report { length_m: number; ideal_delta_v_m_s: number; volume: Volume | null; joints: { above: PartPlace; below: PartPlace; holds: Strength }[]; firing_order: StageReport[] }
@@ -168,7 +170,12 @@ export type Command =
   | { type: 'throttle'; level: number }
   | { type: 'shutdown' }
   | { type: 'stage' }
-  | { type: 'deploy_parachute' };
+  | { type: 'deploy_parachute' }
+  /** The three below only count in orbit. */
+  | { type: 'fly_on' }
+  | { type: 'point'; to: Heading }
+  | { type: 'boost'; by_m_s: number };
+export type Heading = 'forward' | 'backward' | 'north' | 'south' | 'outward' | 'inward';
 
 export interface Telemetry {
   latitude_deg: number;
@@ -216,6 +223,8 @@ export interface BodyView {
   escape_tower: boolean;
   mass_kg: number;
   propellant_kg: number;
+  /** The engine is off and can be lit. */
+  can_light: boolean;
   telemetry: Telemetry | null;
   /** From the first touch of the ground on. `ground` is that place. Broken joints come first. */
   landing: { ground: V3; pieces: PieceView[]; joints: JointLoad[] } | null;
@@ -232,6 +241,9 @@ export type FlightEvent = { time_s: number; body: number } & (
   | { type: 'engine_out'; left: number }
   | { type: 'escape_tower_away' }
   | { type: 'orbit'; low_m: number; high_m: number; inclination_deg: number }
+  | { type: 'boost_end' }
+  | { type: 'entry' }
+  | { type: 'flutter'; stage: number; speed_m_s: number }
   | { type: 'region'; region: string }
   | { type: 'apogee'; height_m: number }
   | { type: 'parachute'; index: number }
@@ -251,6 +263,8 @@ export interface Summary {
   max_angle_of_attack_deg: number;
   max_entry_g: number;
   touchdown_speed_m_s: number | null;
+  /** Highest airspeed as a share of the speed at which a fin begins to flutter. */
+  max_flutter: number;
 }
 
 export interface Look {

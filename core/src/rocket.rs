@@ -94,6 +94,25 @@ pub struct Fins {
     /// Height of the bumps on its surface, m. None is ordinary paint.
     #[serde(skip)]
     pub rough_m: Option<f64>,
+    /// Stiffness against shear of a fin that is one solid plate, Pa. None: hollow, or not known.
+    #[serde(skip)]
+    pub shear_pa: Option<f64>,
+}
+
+impl Fins {
+    /// Airspeed at which bending and twisting feed each other: Martin, NACA TN 4197 (1958), for solid plates of even
+    /// thickness. The number holds the quarter-chord offset of the balance axis and air's ratio of heats, 1.4.
+    pub fn flutter_speed(&self, air: &crate::atmosphere::Air) -> Option<f64> {
+        let shear = self.shear_pa.filter(|_| self.thickness > 0.0 && self.span > 0.0 && self.root > 0.0)?;
+        let slender = 2.0 * self.span / (self.root + self.tip);
+        // The report means wings that get thinner towards the tip as they get narrower. A plate does not: its
+        // resistance to twisting goes with its width, so the average width stands in.
+        let thin = 2.0 * self.thickness / (self.root + self.tip);
+        let taper = self.tip / self.root;
+        let load = 24.0 * 0.25 * 1.4 / PI * air.pressure_pa * slender * slender * slender * (taper + 1.0)
+            / (2.0 * thin * thin * thin * (slender + 2.0));
+        Some(air.speed_of_sound_m_s * sqrt(shear / load))
+    }
 }
 
 /// How the front and rear edges of fins are shaped.
@@ -229,6 +248,14 @@ impl Volume {
     }
 }
 
+/// Shear stiffness of a set of fins, if their weight says that they are solid plates of one material.
+fn plate_shear(f: &Fins, p: &Part) -> Option<f64> {
+    let m = p.made_of.first().filter(|_| !f.tube && !f.planar)?;
+    let plates = f64::from(f.count) * f.span * (f.root + f.tip) / 2.0 * f.thickness;
+    let stiff = crate::maker::STIFFNESS.iter().find(|s| s.0 == m.material)?.1;
+    ((m.volume_m3 / plates - 1.0).abs() < 0.25).then(|| stiff * crate::maker::shear_share(&m.material))
+}
+
 /// Volume of the body turned around its axis, as a row of slices of a cone.
 fn body_volume(outline: &[(f64, f64)]) -> f64 {
     outline
@@ -290,6 +317,7 @@ impl Rocket {
     /// What the builder screen shows, stage by stage in firing order.
     pub fn report(&self) -> Report {
         let mut rocket = self.clone();
+        let sea = crate::atmosphere::Atmosphere::earth().at(0.0);
         let full = self.full_tanks();
         let mut delta_v = 0.0;
         let mut stages: Vec<StageReport> = vec![];
@@ -328,6 +356,11 @@ impl Rocket {
                 static_margin_cal: (cp - loaded.station) / (2.0 * self.radius),
                 static_margin_cal_burnout: (cp - empty.station) / (2.0 * self.radius),
                 inertia_transverse_kg_m2: loaded.transverse,
+                flutter_m_s: self.stages[..=i]
+                    .iter()
+                    .flat_map(|s| &s.fins)
+                    .filter_map(|f| f.flutter_speed(&sea))
+                    .reduce(f64::min),
             });
             rocket.escape_tower = None;
         }
@@ -392,6 +425,8 @@ pub struct StageReport {
     pub static_margin_cal: f64,
     pub static_margin_cal_burnout: f64,
     pub inertia_transverse_kg_m2: f64,
+    /// Airspeed at which its fins would begin to flutter in the air of the average sea level.
+    pub flutter_m_s: Option<f64>,
 }
 
 // ---- builds: assets/builds/*.json ----
@@ -975,6 +1010,7 @@ impl Catalog {
                     f.body_radius += (host.diameter_m - p.fits.unwrap_or(p.diameter_m)) / 2.0;
                 }
                 f.rough_m = s.set.rough_m.or(bs.set_stage.rough_m);
+                f.shear_pa = plate_shear(&f, p);
                 let own = s.set.cd.map(|cd| cd * PI * f.body_radius * f.body_radius);
                 f.set_drag_m2 = if bs.set_stage.cd.is_some() { Some(0.0) } else { own };
                 let mut lump = fin_lump(&f, mass);

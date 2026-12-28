@@ -21,6 +21,9 @@ use libm::{cos, sin};
 use serde::{Deserialize, Serialize};
 use std::ops::Range;
 
+mod orbit;
+pub use orbit::Heading;
+
 /// Length of one step. Fixed, so a flight always repeats exactly.
 pub const DT: f64 = 1.0 / 240.0;
 /// Below this the air is thick enough to pull a rocket down within one turn, however fast it goes.
@@ -71,6 +74,16 @@ pub enum Command {
     /// Drop the lowest stage and light the next.
     Stage,
     DeployParachute,
+    /// Take over in orbit. The flight then goes on until it comes down.
+    FlyOn,
+    /// In orbit: turn the nose this way and keep it there.
+    Point {
+        to: Heading,
+    },
+    /// In orbit: light the engine until the speed has changed by this much.
+    Boost {
+        by_m_s: f64,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -116,6 +129,15 @@ pub enum EventKind {
         high_m: f64,
         inclination_deg: f64,
     },
+    /// A measured burn in orbit is over.
+    BoostEnd,
+    /// Out of orbit and into the air.
+    Entry,
+    /// The air is fast enough to make fins of this stage shake themselves apart.
+    Flutter {
+        stage: usize,
+        speed_m_s: f64,
+    },
     Region {
         region: Region,
     },
@@ -153,6 +175,8 @@ pub struct Summary {
     /// Hardest deceleration on the way down.
     pub max_entry_g: f64,
     pub touchdown_speed_m_s: Option<f64>,
+    /// Highest airspeed as a share of the speed at which a fin begins to flutter.
+    pub max_flutter: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -243,6 +267,10 @@ pub struct World {
     summary: Summary,
     guide: Option<Guide>,
     in_orbit: bool,
+    flying_on: bool,
+    heading: Option<Heading>,
+    /// Speed still to gain in a measured burn.
+    boost_left: Option<f64>,
     tick: u64,
 }
 
@@ -296,6 +324,9 @@ impl World {
             summary: Summary::default(),
             guide: None,
             in_orbit: false,
+            flying_on: false,
+            heading: None,
+            boost_left: None,
             tick: 0,
         };
         world.bodies[0].state = world.on_rail(0.0, 0.0, 0.0);
@@ -358,7 +389,7 @@ impl World {
 
     /// Everything has come to rest.
     pub fn finished(&self) -> bool {
-        self.in_orbit || self.bodies.iter().all(|b| b.phase == Phase::Down)
+        self.in_orbit && !self.flying_on || self.bodies.iter().all(|b| b.phase == Phase::Down)
     }
 
     /// Queue commands. They take effect at the start of the next step, never during one.
@@ -372,7 +403,11 @@ impl World {
         for c in std::mem::take(&mut self.commands) {
             self.obey(c);
         }
-        if let (true, Some(t)) = (self.autopilot.staging, self.bodies[0].burnout_at)
+        if self.flying_on {
+            self.hold();
+            self.notice_return();
+        }
+        if let (true, Some(t)) = (self.autopilot.staging && !self.flying_on, self.bodies[0].burnout_at)
             && self.bodies[0].stages.len() > 1
             && self.time() - t >= self.autopilot.staging_delay_s
         {
@@ -407,6 +442,10 @@ impl World {
             Command::Stage => {}
             Command::DeployParachute if b.phase == Phase::Flying => self.release(0),
             Command::DeployParachute => {}
+            Command::FlyOn => self.fly_on(),
+            Command::Point { to } if self.flying_on => self.heading = Some(to),
+            Command::Point { .. } => {}
+            Command::Boost { by_m_s } => self.boost(by_m_s),
         }
     }
 
@@ -463,7 +502,7 @@ impl World {
         self.bodies.push(lower);
         let dropped = self.bodies.len() - 1;
         self.emit(0, EventKind::Separation { dropped });
-        if !self.bodies[0].past_apogee {
+        if !self.bodies[0].past_apogee && !self.flying_on {
             self.ignite();
         }
     }
@@ -850,7 +889,7 @@ impl World {
             if height > s.apogee_m {
                 (s.apogee_m, s.apogee_time_s) = (height, time);
             }
-            if !b.past_apogee {
+            if !b.past_apogee && !self.flying_on {
                 s.max_speed_m_s = s.max_speed_m_s.max(over_ground.norm());
                 s.max_mach = s.max_mach.max(here.air.mach(v));
                 s.max_dynamic_pressure_pa = s.max_dynamic_pressure_pa.max(here.air.dynamic_pressure(v));
@@ -864,13 +903,31 @@ impl World {
         if b.phase != Phase::Flying {
             return;
         }
+        if i == 0 {
+            let v = (b.state.velocity - here.air_velocity).norm();
+            for stage in b.stages.clone() {
+                let onset = self.rocket.stages[stage]
+                    .fins
+                    .iter()
+                    .filter_map(|f| f.flutter_speed(&here.air))
+                    .fold(f64::INFINITY, f64::min);
+                let first = self.summary.max_flutter < 1.0;
+                self.summary.max_flutter = self.summary.max_flutter.max(v / onset);
+                if first && v >= onset {
+                    self.emit(i, EventKind::Flutter { stage, speed_m_s: v });
+                }
+            }
+        }
         if !b.past_apogee && climb <= 0.0 && !(i == 0 && self.still_pushing()) {
             self.bodies[i].past_apogee = true;
             self.emit(i, EventKind::Apogee { height_m: height });
         }
         if i == 0 && self.autopilot.parachutes && self.bodies[0].past_apogee {
             let due = self.rocket.parachutes.get(b.released).is_some_and(|p| match p.deploy {
-                Deploy::Apogee => true,
+                // From orbit there is no top of the flight. It waits until the fall is slower than sound.
+                Deploy::Apogee => {
+                    !self.flying_on || here.air.mach((b.state.velocity - here.air_velocity).norm()) < 1.0
+                }
                 Deploy::DescentBelowAgl { altitude_m } => height < altitude_m,
             });
             if due {
@@ -1052,6 +1109,11 @@ impl World {
             escape_tower: b.stages.start == 0 && self.rocket.escape_tower.is_some(),
             mass_kg: m.mass,
             propellant_kg: self.left[b.stages.end - 1],
+            can_light: match b.ignition {
+                Ignition::Ready => self.rocket.stages[b.stages.end - 1].engine.class() != Class::None,
+                Ignition::Stopped => b.restarts > 0,
+                _ => false,
+            },
             telemetry,
         }
     }
@@ -1131,6 +1193,8 @@ pub struct BodyView {
     pub escape_tower: bool,
     pub mass_kg: f64,
     pub propellant_kg: f64,
+    /// The engine is off and can be lit.
+    pub can_light: bool,
     pub telemetry: Option<Telemetry>,
     /// From the first touch of the ground on.
     pub landing: Option<LandingView>,

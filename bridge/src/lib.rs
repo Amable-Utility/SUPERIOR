@@ -314,10 +314,7 @@ impl Bridge {
                 if !(0.0..=LONGEST_RUN_S).contains(&seconds) {
                     return Err("that is too long to run at once".into());
                 }
-                let end = world.time() + seconds - 1e-9;
-                while world.time() < end && !world.finished() {
-                    world.step();
-                }
+                world.run(seconds);
                 self.look(slot)
             }
             Question::Command { slot, command } => {

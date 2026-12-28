@@ -136,6 +136,17 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
       if (v === 'tube') { f.tube = true; f.count = 6; f.span_m = round(Math.min(widestTube(s.fits_m!, 6), s.fits_m!) - 0.0005, 0.001); f.root_chord_m = round(f.span_m * 1.5, 0.001); s.wall_m = Math.min(s.wall_m, Math.max(0.0005, f.span_m / 60)); } else if (f.tube) { delete f.tube; f.count = 4; }
     }), true));
     list.push(wings ? field('Thickness, mm', number(s.thick_m! * 1000, 1, 5000, 5, x => { s.thick_m = x / 1000; })) : field(f.tube ? 'Tubes' : 'Fins', number(f.count, 1, 8, 1, x => { f.count = Math.round(x); })), field('Body width, m', number(s.fits_m!, 0.008, 20, 0.1, x => { s.fits_m = x; })), field('Lean, degrees', number(f.cant_deg ?? 0, -20, 20, 0.5, x => { f.cant_deg = x; })), field('Edges', select([['rounded', 'Rounded'], ['square', 'Square'], ['airfoil', 'Round in front, sharp behind']], f.edge ?? 'rounded', v => { f.edge = v as 'rounded'; }), true)); }
+    if (s.fins) {
+      // Like the two for bodies below: the whole shape follows.
+      const f = s.fins, free = s.fin_outline_m, foot = free ? free.at(-1)![0] : f.root_chord_m, high = free ? Math.max(...free.map(q => q[1])) : f.span_m;
+      list.unshift(field(f.tube ? 'Length, m' : 'Foot, m', number(foot, 0.005, 30, 0.1, x => { const k = x / foot; f.root_chord_m = x; if (!f.tube) { f.tip_chord_m = round(f.tip_chord_m * k, 1e-5); f.sweep_length_m = round(f.sweep_length_m * k, 1e-5); } for (const q of free ?? []) q[0] = q[0] === foot ? x : round(q[0] * k, 1e-5); })),
+        field(f.tube ? 'Tube width, m' : 'Height, m', number(high, 0.003, 15, 0.1, x => { f.span_m = x; for (const q of free ?? []) q[1] = q[1] === high ? x : round(q[1] * x / high, 1e-5); })));
+    }
+    if (s.outline_m.length) {
+      // Both change the whole shape, not one point of it.
+      const wide = 2 * Math.max(...s.outline_m.map(p => p[1])), long = s.outline_m.at(-1)![0];
+      list.unshift(field('Widest, m', number(wide, 0.008, 20, 0.1, x => { for (const p of s.outline_m) p[1] = p[1] === wide / 2 ? x / 2 : round(p[1] * x / wide, 1e-5); if (s.engine) roomy(s); })), field('Length, m', number(long, 0.01, 60, 0.1, x => { for (const p of s.outline_m) p[0] = p[0] === long ? x : round(p[0] * x / long, 1e-5); })));
+    }
     list.push(field('Material', select(metals, s.material, v => { s.material = v; }), true), field(s.fins && !s.fins.tube && s.kind !== 'wings' ? 'Thickness, mm' : 'Wall, mm', number(s.wall_m * 1000, 0.2, 500, 0.5, x => { s.wall_m = x / 1000; })), field('Colour', select(colours, s.finish, v => { s.finish = v; })));
     if (!s.fins) { const b = h('input', { type: 'checkbox', checked: s.smooth, onchange: () => { s.smooth = b.checked; changed(); } }); list.push(h('label', { class: 'check' }, b, 'Rounded')); }
     if (s.kind === 'tube') { const b = h('input', { type: 'checkbox', checked: !!s.separates, onchange: () => { s.separates = b.checked; changed(); } }); list.push(h('label', { class: 'check' }, b, 'Splits here')); }

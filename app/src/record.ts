@@ -49,7 +49,7 @@ export class Flight {
   add(l: Look) {
     const t = l.bodies[0]!.telemetry, last = this.rows.at(-1);
     if (t && (!last || l.time_s - last[0]! > 0.0399)) this.rows.push(columns.map(c => c.of(t, l)));
-    for (const e of l.events as FlightEvent[]) { const name = !e.body && ['burnout', 'separation', 'apogee', 'parachute', 'touchdown', 'engine_stop', 'orbit'].includes(e.type) && headline(e); if (name) this.marks.push({ time_s: e.time_s, name }); }
+    for (const e of l.events as FlightEvent[]) { const name = !e.body && ['burnout', 'separation', 'apogee', 'parachute', 'touchdown', 'engine_stop', 'orbit', 'boost_end', 'entry', 'flutter'].includes(e.type) && headline(e); if (name) this.marks.push({ time_s: e.time_s, name }); }
   }
   csv(): string {
     const digits = (x: number) => !Number.isFinite(x) ? '' : String(Number(x.toPrecision(8)));

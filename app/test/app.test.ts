@@ -431,3 +431,16 @@ test('OpenRocket designs and motor files, read and written', async () => {
   }
   await assert.rejects(() => ork.readOrk(new TextEncoder().encode('<a/>'), [])); await assert.rejects(() => ork.readOrk(new Uint8Array([0x50, 0x4b, 1, 2]), []));
 });
+
+test('the first rocket of the guide flies and lands gently', async () => {
+  const { fresh } = await vite.ssrLoadModule('/src/screens/make.ts') as typeof import('../src/screens/make.ts');
+  const nose = fresh('nose', 0.1, 'own_1'), bay = fresh('recovery', 0.1, 'own_2'), engine = fresh('engine', 0.1, 'own_3'), fins = fresh('fins', 0.1, 'own_4');
+  nose.outline_m = nose.outline_m.map(([x, r]) => [x / 0.18 * 0.5, r]); nose.wall_m = bay.wall_m = engine.wall_m = 0.0015;
+  bay.outline_m = [[0, 0.05], [0.8, 0.05]]; bay.chute_m = 1.6;
+  engine.engine = { like: 'solid_n2501', exit_diameter_m: 0.095, count: 1 }; engine.outline_m = [[0, 0.05], [1, 0.05]];
+  fins.fins = { ...fins.fins!, root_chord_m: 0.2, tip_chord_m: 0.1, span_m: 0.12, sweep_length_m: 0.1 };
+  const own = [nose, bay, engine, fins], made = await core.ownParts(own); assert.ok(made.every(m => 'part' in m), JSON.stringify(made.filter(m => !('part' in m))));
+  const s = new shop.Store(core, { ...shop.emptyDesign(), own, build: { stages: [{ stack: ['own_1', 'own_2', 'own_3'], surface: [{ part: 'own_4', on: 2, offset_y_m: 0 }] }] } }); await s.refresh();
+  assert.deepEqual(s.facts.problems, []); const first = s.facts.report!.firing_order[0]!; assert.ok(first.static_margin_cal > 1 && first.static_margin_cal < 3, `${first.static_margin_cal}`);
+  const f = await flight.flyTest({ core, store: s } as never, () => true); assert.ok(f!.lifted && f!.end.apogee_m > 1000 && f!.landed!.speed_m_s < 9, JSON.stringify([f!.end, f!.landed]));
+});

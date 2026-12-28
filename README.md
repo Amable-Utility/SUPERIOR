@@ -11,6 +11,8 @@ Virtual designs only: not a tool for designing real hardware.
 |---|---|
 | [SUPERIOR.md](SUPERIOR.md) | Goal, decisions, development order |
 | [TRACKING.md](TRACKING.md) | Status, accuracy checks, known issues |
+| [docs/FIRST_ROCKET.md](docs/FIRST_ROCKET.md) | Your first rocket, step by step |
+| [docs/METHODS.md](docs/METHODS.md) | Every formula and who published it |
 | [docs/TECH_STACK.md](docs/TECH_STACK.md) | Stack and how the physics step works |
 | [docs/SOURCES.md](docs/SOURCES.md) | Where every number comes from |
 | [assets/README.md](assets/README.md) | Asset conventions and the build file format |
@@ -36,6 +38,13 @@ Run the game (Node, and Rust with the `wasm32-unknown-unknown` target):
 
 ```bash
 cd app && npm install && npm run dev
+```
+
+Fly a design from the command line, without the game's window. It takes a design saved in the game, an OpenRocket file, or the
+name of a ready-made rocket. Run it without a design to see every option (a table of the flight, many flights, wind):
+
+```bash
+cd app && node tools/fly.mjs two_step --csv flight.csv
 ```
 
 Fly the reference rockets and compare them with their sources:
