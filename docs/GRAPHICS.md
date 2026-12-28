@@ -48,6 +48,10 @@ surfaces and land. Volumetrics cost the most, so they get what is left of the bu
 - Time of day: early morning, morning, midday or evening. The sun's place follows from the launch site's latitude, on a day when
   day and night are equally long. It does not change how anything flies. There is no night yet.
 - Shadows of trees, rocks and buildings are drawn once from above (`shade.ts`).
+- At a real launch place the things that stand still are in those pictures too. Over the level yard the flat sheet lays their
+  shadows; from 300 m out the ground itself reads the wide picture along the Sun's rays (`terra.ts`), which also says how high
+  the thing reaches, so that hills above it stay lit. The tall things near the mound are one extra shape in the Sun's shadow
+  map, for the mound's top and sides. Under a landed rocket the sheet takes the shape of the ground.
 - Dark corners are worked out once after something is built, from 48 directions (`corners.ts`).
 
 ## How step 2 works

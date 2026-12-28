@@ -91,6 +91,25 @@ function reddened(o: THREE.Object3D) {
   });
 }
 
+/** Moves vertices of a model so that it stands on a raised pad. The shapes are copied first: other places use them as made. */
+function reshape(o: THREE.Object3D, to: (p: THREE.Vector3) => void) {
+  // The walkway turns by itself and stays as it is.
+  o.children.filter(c => c.name !== 'arm').forEach(c => c.traverse(x => {
+    const m = x as THREE.Mesh; if (!m.isMesh) return;
+    const g = m.geometry.clone(), at = g.attributes.position!, p = new THREE.Vector3();
+    for (let i = 0; i < at.count; i++) { p.fromBufferAttribute(at, i); to(p); at.setXYZ(i, p.x, p.y, p.z); }
+    g.computeBoundingBox(); g.computeBoundingSphere(); m.geometry = g;
+  }));
+}
+/** The launch platform of a real place is set into the pad: what would hang below it is drawn up into a slab that
+ * bridges the trench. */
+const setIn = (p: THREE.Vector3) => { if (p.y < DECK_M - 1.5) p.y = DECK_M - 1.5; };
+/** Over the cliff coast's pad the legs keep their length, but move out to either side of the trench, and the deck
+ * grows to cover them. */
+const astride = (p: THREE.Vector3) => { const leg = p.y < 8.3 || Math.abs(p.y - 8.6) < 0.05; if (leg && p.x < -15 || p.x < -22.5 && p.y < DECK_M + 1.5) p.x -= 5; else if (leg && Math.abs(p.x) < 5.5) p.x += 5; };
+/** Concrete blocks under the four feet of a tower, their tops a little above the pad. */
+function footings(x: number, y: number, half: number, size: number) { return mesh([-1, 1].flatMap(a => [-1, 1].map(b => box(size, size * 0.35, size, x + a * half, y + size * 0.175, b * half))), concrete); }
+
 export class Place {
   version = 0;
   /** Vapour around a rocket that waits, where the scenery has it. */
@@ -138,13 +157,14 @@ export class Place {
     let low: number;
     if (big && cliffs) {
       low = -DECK_M - MOUNDS.big.high;
-      jobs.push(put('models/scenery/launch_tower.glb', HOLE_M, -DECK_M, 0).then(m => { reddened(m); if (mine === this.turnNo) this.arm = m.getObjectByName('arm') as THREE.Group ?? null; }));
+      jobs.push(put('models/scenery/launch_tower.glb', HOLE_M, -DECK_M, 0).then(m => { reddened(m); reshape(m, astride); if (mine === this.turnNo) this.arm = m.getObjectByName('arm') as THREE.Group ?? null; }));
       g.add(...mound(size, low));
     } else if (big) {
       low = -DECK_M - 2;
-      jobs.push(put('models/scenery/launch_tower.glb', HOLE_M, -DECK_M, 0).then(m => { if (mine === this.turnNo) this.arm = m.getObjectByName('arm') as THREE.Group ?? null; }));
+      // On a real place the platform's top lies just above the pad's.
+      jobs.push(put('models/scenery/launch_tower.glb', HOLE_M, -DECK_M + (site.terrain ? 0.1 : 0), 0).then(m => { if (site.terrain) reshape(m, setIn); if (mine === this.turnNo) this.arm = m.getObjectByName('arm') as THREE.Group ?? null; }));
       // The concrete hill of the pad, with a trench for the flames running north to south.
-      if (site.terrain) { low = -MOUNDS.big.high; g.add(...mound('big', low)); }
+      if (site.terrain) { low = -MOUNDS.big.high; g.add(...mound('big', low), footings(HOLE_M + 11, 0, 7.2, 3)); }
       const h = 2, side = (s: number) => box(62, h, 130, HOLE_M + s * 42 - 10.3, low + h / 2, 0);
       if (!site.terrain) g.add(mesh([side(-1), side(1), box(190, 0.3, 190, 0, low + 0.16, 0)], concrete), mesh([box(22, 0.1, 130, 0, low + 0.4, 0)], dark), footprint(190, 190, low));
     } else if (mid) {
@@ -157,11 +177,14 @@ export class Place {
       if (!cliffs && !site.terrain) g.add(mesh([box(60, 0.3, 60, 0, low + 0.16, 0)], concrete), footprint(60, 60, low));
       const half = Math.max(1.1, wide * 0.55), t = tower(layout.length_m * 0.98 - low, half, wide * 1.4 + half, low);
       t.position.x = wide * 2.1 + half; g.add(t);
+      if (site.terrain) g.add(footings(t.position.x, 0, half, half * 0.7));
       // The ground lies lower than the pad's top.
       if (cliffs || site.terrain) { low -= MOUNDS.mid.high; g.add(...mound(size, low)); }
     } else {
       const base = -1;
-      jobs.push(put('models/scenery/launch_pad.glb', 0, base, 0, -Math.PI / 4), put('models/scenery/windsock.glb', 9, base, 6));
+      // On a real place the pad's top is at the rocket's foot: the stand is pressed flat on it instead of being buried.
+      const top = site.terrain ? 0 : base;
+      jobs.push(put('models/scenery/launch_pad.glb', 0, site.terrain ? -0.87 : base, 0, -Math.PI / 4).then(m => { if (site.terrain) reshape(m, p => { if (p.y < 1) p.y = 1 + (p.y - 1) * 0.1; }); }), put('models/scenery/windsock.glb', 9, top, 6));
       low = site.terrain ? -MOUNDS.small.high : cliffs ? base - MOUNDS.small.high : base;
       if (cliffs) {
         // A red mast beside the raised pad.
@@ -174,7 +197,7 @@ export class Place {
       this.coast ??= new Coast(this.sky!, this.puff);
       const c = this.coast.around(size, layout.length_m); c.group.position.y = low; g.add(c.group); taken = c.taken; near = c.near; this.raised = MOUNDS[size];
       this.vapour = vapour(this.puff, wide); g.add(this.vapour);
-    } else if (site.terrain && site.surface === 'coast') jobs.push(put('models/scenery/assembly_hall.glb', 620, low, 260, Math.PI / 2));
+    } else if (site.terrain && site.surface === 'coast') jobs.push(put('models/scenery/assembly_hall.glb', 620, low, 260, Math.PI / 2).then(still));
     else if (site.surface === 'coast') jobs.push(put('models/scenery/assembly_hall.glb', -5000, low, 180, Math.PI / 2));
     else if (site.surface !== 'concrete' && !site.terrain) jobs.push(put('models/scenery/hangar.glb', -70, low, -50, 0.9).then(still), put('models/scenery/ground_station.glb', 46, low, -42, 0.4).then(still));
     // The real places grow their own plants (flora).
@@ -186,7 +209,7 @@ export class Place {
     this.group.clear(); this.version++;
     // The tower and the pad cast real shadows, plants and far buildings do not.
     g.traverse(o => { if (o.castShadow && !(o instanceof THREE.InstancedMesh) && Math.abs(o.getWorldPosition(new THREE.Vector3()).x) < 300 && !o.layers.isEnabled(STILL)) o.layers.enable(GROUND); });
-    this.shade.mesh.position.y = low + 0.02;
+    this.shade.mesh.position.y = low + 0.02; this.shade.reach.value = site.terrain ? 300 : 1e6;
     this.group.add(g, this.shade.mesh); this.shade.stale();
     this.fine = []; g.traverse(o => { if (o.name === 'fine') this.fine.push(o); });
   }

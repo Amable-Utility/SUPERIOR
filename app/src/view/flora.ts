@@ -4,7 +4,7 @@ import { dice, type Spot } from '../spots.ts';
 import { bud, canopy, lobed } from './canopy.ts';
 import { chart, meadow } from './grass.ts';
 import { Cards, Crowd, crown, material, rock, sprigMaterial, sprigs, tree } from './plants.ts';
-import { RING_M, kit } from './base.ts';
+import { RING_M, casting, kit } from './base.ts';
 import type { Terra } from './terra.ts';
 import { MOUNDS } from '../ground.ts';
 import { Coat, dress, skin } from './surface.ts';
@@ -39,7 +39,7 @@ export class Flora {
 
   private build(terra: Terra, low: number) {
     this.group.clear(); this.base.clear(); this.crowds = []; this.turf = []; this.low = low; this.last.set(1e9, 0, 0);
-    if (terra.heights!.mound) this.base.add(kit(terra, terra.heights!.mound === MOUNDS.big ? 'big' : terra.heights!.mound === MOUNDS.mid ? 'mid' : 'small', this.length, low));
+    if (terra.heights!.mound) this.base.add(casting(kit(terra, terra.heights!.mound === MOUNDS.big ? 'big' : terra.heights!.mound === MOUNDS.mid ? 'mid' : 'small', this.length, low)));
     if (terra.place !== 0) { this.desert(terra, low); return; }
     const rnd = dice(907), g = this.group, pad = terra.heights!.mound ?? MOUNDS.big;
     const slope = (x: number, z: number) => Math.hypot(terra.at(x + 12, z) - terra.at(x - 12, z), terra.at(x, z + 12) - terra.at(x, z - 12)) / 24;

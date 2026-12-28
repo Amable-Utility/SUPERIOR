@@ -6,6 +6,9 @@ import { dice } from '../spots.ts';
 import { MOUNDS, type Size } from '../ground.ts';
 import { Heap, painted } from './scenery.ts';
 import type { Terra } from './terra.ts';
+import { GROUND } from './outline.ts';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { still } from './shade.ts';
 
 type Point = [number, number];
 /** Roads of crushed stone, tracks and bare earth, soot, and mown turf or water. */
@@ -199,6 +202,19 @@ function house(h: Heap, x: number, z: number, w: number, high: number, deep: num
 }
 
 /** What stands on the land there, for a rocket of this size and length, m. `low` is the height of the yard. */
+/** The tall things near the mound also throw real shadows, onto its top and sides: all of them in one shape that only
+ * the sun sees, so that it costs one draw. The rest is only in the ground's shadow picture. */
+export function casting(kit: THREE.Group): THREE.Group {
+  const shapes: THREE.BufferGeometry[] = [];
+  for (const o of kit.children) {
+    if (Math.max(Math.abs(o.position.x), Math.abs(o.position.z)) >= 170) continue;
+    const mine: THREE.BufferGeometry[] = []; o.traverse(m => { if (m instanceof THREE.Mesh) mine.push(m.geometry); });
+    if (!mine.some(g => { g.computeBoundingBox(); return g.boundingBox!.max.y > 30; })) continue;
+    o.userData.real = true; shapes.push(...mine.map(g => g.clone().translate(o.position.x, o.position.y, o.position.z)));
+  }
+  if (shapes.length) { const m = new THREE.Mesh(mergeGeometries(shapes), painted); m.castShadow = true; m.layers.set(GROUND); kit.add(m); }
+  return kit;
+}
 export function kit(terra: Terra, size: Size, length: number, low: number): THREE.Group {
   const out = new THREE.Group();
   const rnd = dice(61), big = size === 'big', small = size === 'small';
@@ -207,6 +223,7 @@ export function kit(terra: Terra, size: Size, length: number, low: number): THRE
     // Where all of a cluster is slender there is nothing to leave out.
     const h = new Heap(); h.whole = whole; build(h);
     const o = h.mesh(painted, false); o.position.set(x, low + terra.at(x, z), z); out.add(o);
+    still(o);
   };
   const corner: Point = big ? [90, 84] : size === 'mid' ? [44, 44] : [19, 19];
   /** A light mast, a house behind its bank, pipes on trestles and a row of lying tanks: the same kit everywhere. */

@@ -227,3 +227,7 @@ Folded legs moving the balance point, choice of time step, better search for ste
   flight lost its numbers (`breakup.rs`: air never takes away more speed than there is, `a_part_of_one_gram_survives_a_crash_as_numbers`). The typeface now
   comes with the game, so nothing waits for another server. The page says so when it cannot start, when the land does not load and when the core stops.
   A hard landing is called "Crashed" in the line of the flight. The twelfth, a hard edge under a rocket landed on a slope, is with the graphics.
+- **2026-12-28** **Shadows of the launch places fixed**: kit and hall cast them from the real Sun on the yard, the mound and the measured ground; the tower
+  stands on footings on the big pad instead of in it (over the cliff coast its legs straddle the trench); the sheet under a landed rocket follows the slope
+  and no longer cuts holes in the ground. Still: a rocket's long shadow ends about 500 m from the pad, and a frame that redraws the Sun's map at Kauai takes
+  200 draws (199 before).
