@@ -8,7 +8,14 @@ import { SUN } from './light.ts';
 import { cross, len, scale, unit } from './math.ts';
 
 const MOON_R = 1_737_400, WIDE = 3200, TOP = 2500;
-const vertex = /* glsl */`
+/** Gentle hills, m: none within 150 m of the camera, so that what lands stands on flat ground, and none at the rim. */
+const hills = /* glsl */`
+float lump_(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + 1.0, vec2(127.1, 311.7)))) * 43758.5453);
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
+float hill_(vec2 p) { return (lump_(p / 620.0) - .38) * 72.0 + (lump_(p / 230.0 + 9.0) - .45) * 20.0; }
+`;
+const vertex = hills + /* glsl */`
 uniform vec2 uAt; varying vec2 vUv; varying vec3 vWay, vNormal_;
 #include <common>
 void main() {
@@ -16,7 +23,9 @@ void main() {
 #ifdef USE_INSTANCING
   p = (instanceMatrix * vec4(p, 1.0)).xyz; vNormal_ = mat3(instanceMatrix) * normal;
 #else
-  p.y -= dot(p.xz, p.xz) / ${2 * MOON_R}.0; vNormal_ = vec3(0.0, 1.0, 0.0);
+  float away_ = length(p.xz), rise_ = smoothstep(150.0, 700.0, away_) * smoothstep(${WIDE * 0.95}.0, ${WIDE * 0.45}.0, away_);
+  vec2 q_ = uAt + p.xz; float h_ = hill_(q_); p.y = h_ * rise_ - dot(p.xz, p.xz) / ${2 * MOON_R}.0;
+  vNormal_ = vec3((h_ - hill_(q_ + vec2(12.0, 0.0))) / 12.0 * rise_, 1.0, (h_ - hill_(q_ + vec2(0.0, 12.0))) / 12.0 * rise_);
 #endif
   vec4 w = modelMatrix * vec4(p, 1.0); vUv = uAt + p.xz; vWay = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w;
 }`;
@@ -25,17 +34,38 @@ const fragment = /* glsl */`
 uniform vec2 uAt; uniform vec3 uSun, uE, uU, uF; uniform float uShow, uTone; varying vec2 vUv; varying vec3 vWay, vNormal_;
 vec3 rnd(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(rnd(i).x, rnd(i + vec2(1, 0)).x, f.x), mix(rnd(i + vec2(0, 1)).x, rnd(i + 1.0).x, f.x), f.y); }
-// Craters with soft rims, at most one to a cell: their slopes, and in z how fresh their dust is.
+// Craters, at most one to a cell, of every age: most are old and worn soft and wide, some sharp, a few fresh and pale.
+// Gives their slopes, and in z what that does to the brightness of the dust.
 vec3 craters(vec2 p) {
   vec2 cell = floor(p - .5); vec3 sum = vec3(0.0);
   for (int i = 0; i < 4; i++) {
     vec2 c = cell + vec2(i & 1, i >> 1); vec3 h = rnd(c); vec2 q = p - c - .25 - .5 * h.xy;
-    float size = .12 + .3 * h.z * h.z, r = length(q) / size;
+    float age = fract(h.x * 13.0 + h.y * 7.0), size = .08 + .36 * h.z * h.z, r = length(q) / size;
     if (r < 1.8) {
-      // Down into the bowl, up to the rim and gently down outside it.
-      float slope = r < 1.0 ? r * r * r * 1.3 - r * .25 : -1.05 * (1.8 - r) / .8 * smoothstep(1.8, 1.0, r);
-      sum += vec3(q / max(length(q), 1e-4) * slope * smoothstep(0.0, .25, r) * (.25 + .55 * fract(h.x * 7.0)), (1.8 - r) * (fract(h.y * 9.0) - .6) * .35);
+      // No rim is a true circle.
+      r *= 1.0 + (noise(q / size * 2.3 + h.xy * 40.0) - .5) * (.18 + .2 * age);
+      float old = smoothstep(.3, .8, age), fresh = 1.0 - smoothstep(.05, .16, age);
+      // Down into the bowl, up to the rim and gently down outside it. Old ones are only a shallow dish.
+      float sharp = r < 1.0 ? r * r * r * 1.3 - r * .25 : -1.05 * max(1.8 - r, 0.0) / .8 * smoothstep(1.8, 1.0, r);
+      float worn = r < 1.0 ? r * (1.0 - r * r) * 1.1 : 0.0;
+      float deep = mix(.25 + .5 * fract(h.x * 7.0), .9, fresh);
+      sum += vec3(q / max(length(q), 1e-4) * mix(sharp, worn, old) * smoothstep(0.0, .25, r) * deep, (1.8 - r) * mix((fract(h.y * 9.0) - .6) * .3 * (1.0 - old), .34, fresh) + .05 * old * step(r, .7));
     }
+  }
+  return sum;
+}
+// Young strikes: a sharp bowl, a pale collar, and rays of thrown out dust running far.
+vec3 struck(vec2 p) {
+  vec2 cell = floor(p - .5); vec3 sum = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    vec2 c = cell + vec2(i & 1, i >> 1); vec3 h = rnd(c + 31.0); if (h.z < .55) continue;
+    vec2 q = p - c - .4 - .2 * h.xy; float big = .028 + .045 * fract(h.z * 17.0), d = length(q), r = d / big;
+    if (d > .65) continue;
+    float a = atan(q.y, q.x), ray = smoothstep(.52, .82, noise(vec2(a * 6.0 + h.x * 40.0, d * 3.0))) * .7 + smoothstep(.55, .85, noise(vec2(a * 17.0 + h.y * 40.0, d * 9.0))) * .45;
+    // The angle jumps from one side to the other due west: fade the rays there.
+    ray *= smoothstep(3.14159, 2.7, abs(a));
+    sum.z += (exp(-r * r / 6.0) * .8 + ray * exp(-r / 6.0) * 1.7 * smoothstep(.65, .4, d)) * smoothstep(.8, 1.3, r);
+    if (r < 1.8) sum.xy += q / max(d, 1e-4) * (r < 1.0 ? r * r * r * 1.3 - r * .25 : -1.05 * (1.8 - r) / .8) * smoothstep(0.0, .25, r) * .8;
   }
   return sum;
 }
@@ -44,14 +74,17 @@ void main() {
 #ifndef STONE
   float cell = 70.0;
   for (int i = 0; i < 5; i++) { float seen = smoothstep(.22, .05, foot / cell); if (seen > 0.0) slope += craters(vUv / cell + float(i) * 37.1) * seen; cell *= .27; }
+  for (int i = 0; i < 2; i++) { float big = i == 0 ? 190.0 : 1100.0, seen = smoothstep(.06, .012, foot / big); if (seen > 0.0) slope += struck(vUv / big + float(i) * 5.7) * seen; }
+  // The ground rolls gently.
+  for (int i = 0; i < 2; i++) { float wide = i == 0 ? 130.0 : 41.0; vec2 p = vUv / wide + float(i) * 3.3; float a = noise(p); slope.xy -= vec2(noise(p + vec2(.2, 0.0)) - a, noise(p + vec2(0.0, .2)) - a) * (i == 0 ? 1.1 : .55) * smoothstep(wide * .2, wide * .05, foot); }
   // Grain: clods and pebbles down to a finger's width.
   float size = .9;
   for (int i = 0; i < 4; i++) {
     float seen = smoothstep(.7, .2, foot / size); if (seen <= 0.0) break;
     vec2 p = vUv / size + float(i) * 11.7; float a = noise(p); slope.xy -= vec2(noise(p + vec2(.35, 0.0)) - a, noise(p + vec2(0.0, .35)) - a) * 1.3 * seen; tone *= 1.0 + (a - .5) * .28 * seen; size *= .33;
   }
-  tone *= (.86 + .28 * noise(vUv / 23.0)) * clamp(1.0 + slope.z, .7, 1.4);
-  vec3 n = normalize(uE * -slope.x + uU + uF * -slope.y);
+  tone *= (.86 + .28 * noise(vUv / 23.0)) * clamp(1.0 + slope.z, .7, 1.75);
+  vec3 n = normalize(uE * (vNormal_.x - slope.x) + uU + uF * (vNormal_.z - slope.y));
 #else
   vec3 n = normalize(mat3(uE, uU, uF) * vNormal_); tone *= .8 + .5 * noise(vUv * 19.0);
 #endif
@@ -95,7 +128,7 @@ export class Regolith {
     this.u = { uSun: sun, uE: { value: new THREE.Vector3(1, 0, 0) }, uU: { value: new THREE.Vector3(0, 1, 0) }, uF: { value: new THREE.Vector3(0, 0, 1) }, uAt: { value: new THREE.Vector2() }, uShow: { value: 1 }, uTone: { value: 1 } };
     const look = (stone: boolean) => new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: vertex, fragmentShader: fragment, defines: stone ? { STONE: '' } : {}, transparent: true });
     this.ground = new THREE.Mesh(disc(), look(false)); this.stones = new THREE.InstancedMesh(stoneShape(), look(true), STONES);
-    this.shade = new THREE.Mesh(this.ground.geometry, new THREE.ShadowMaterial({ opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
+    this.shade = new THREE.Mesh(this.ground.geometry, new THREE.ShadowMaterial({ opacity: 0.66, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
     this.shade.receiveShadow = true; this.stones.castShadow = true;
     for (const [i, m] of [this.ground, this.stones, this.shade].entries()) { m.frustumCulled = false; m.renderOrder = -97 + i; this.group.add(m); }
     this.group.visible = false;

@@ -157,7 +157,9 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   float mu = dot(up, uSun); vec3 sunny = sunlight(0.0, mu) * SUN * (uVol > .5 && uH < 30000.0 && !uAll ? mix(1.0, gaps_(p, uSun), smoothstep(500.0, 1800.0, away) * smoothstep(60000.0, 30000.0, away)) : 1.0), blue = uBlue * smoothstep(-.12, .1, mu);
   vec3 deep_ = mix(vec3(.004, .018, .036), vec3(.007, .030, .046), rough), shallow = vec3(.05, .13, .12);
   if (uLand == 4) { deep_ = mix(vec3(.005, .034, .048), vec3(.010, .058, .066), noise(vec3(p.xz / 260.0, 1.0)) * .7 + rough * .3); shallow = vec3(.030, .175, .150); }
-  if (uLand == 4) { float patch_ = fbm(vec3(p.xz / 1900.0 + 17.0, 0.0), 3); deep_ *= .55 + .9 * smoothstep(.3, .7, patch_); foam_ *= .25 + 1.3 * smoothstep(.32, .68, noise(vec3(p.xz / 83.0, uTime * .02))); foam_ = max(foam_, smoothstep(.80, .9, noise(vec3(p.xz / 9.0, uTime * .35))) * smoothstep(.55, .72, noise(vec3(p.xz / 230.0, uTime * .02))) * (1.0 - smoothstep(2.0, 9.0, foot)) * .7); }
+  if (uLand == 4) { float patch_ = fbm(vec3(p.xz / 1900.0 + 17.0, 0.0), 3); deep_ *= .55 + .9 * smoothstep(.3, .7, patch_); foam_ *= .25 + 1.3 * smoothstep(.32, .68, noise(vec3(p.xz / 83.0, uTime * .02))); float windy = smoothstep(.55, .72, noise(vec3(p.xz / 230.0, uTime * .02))) * (1.0 - smoothstep(1.0, 5.0, foot));
+    if (windy > 0.0) { vec2 q = mat2(.8, -.6, .6, .8) * p.xz; q += (vec2(noise(vec3(q / 3.7, 3.0)), noise(vec3(q / 3.7, 8.0))) - .5) * 5.0;
+      float crest = noise(vec3(q.x / 3.2, q.y / 11.0, uTime * .35)) * .66 + noise(vec3(q / 1.3, uTime * .6)) * .34; foam_ = max(foam_, smoothstep(.70, .86, crest) * windy * .55); } }
   vec3 sea = mix(mix(deep_, shallow, shoal_), vec3(.62, .64, .64), foam_) * (sunny * max(mu, 0.0) + blue) / 3.1416;
   // Small waves near by, a broad shine from afar.
   vec3 wave = vec3(noise(vec3(p.xz / 5.0, uTime * .6)) - .5, 0.0, noise(vec3(p.zx / 5.0, uTime * .5 + 9.0)) - .5) * .35 / (1.0 + foot * .5);
@@ -227,13 +229,15 @@ float heaps_(vec3 m, vec3 n, vec3 w, float cover, float foot) {
   if (uOct > 3) s += mix(.5, noise(n * 1500.0 + w * 34.0), 1.0 - smoothstep(700.0, 3500.0, foot)) * .12;
   if (uOct > 4) s += mix(.5, noise(n * 6500.0 + w * 110.0), 1.0 - smoothstep(150.0, 800.0, foot)) * .06;
   if (uOct <= 4) s += .03 * float(5 - uOct);
-  float thick = (s - (.70 - cover * .34)) * 3.2;
+  float thick = (s - (.70 - cover * .34)) * 2.7;
   // Where the cover is broken it stands in separate heaps with sea between them.
   float cells = (1.0 - smoothstep(1500.0, 6000.0, foot)) * (1.0 - smoothstep(.15, .8, thick)) * smoothstep(-.75, -.1, thick);
   if (cells > 0.0) {
     // Two sizes, the second turned against the first, so that they do not line up into a net.
     float c = noise(n * 1300.0 + w * 90.0) * .55 + noise(n.zxy * 3100.0 + w.yzx * 160.0) * .45;
-    thick += (smoothstep(.46, .66, c) - .5) * .85 * cells;
+    // Here small and close, there few and large.
+    c += (noise(m * 420.0 + w * 26.0) - .5) * .42;
+    thick += (smoothstep(.40, .74, c) - .5) * .72 * cells;
   }
   return thick;
 }
@@ -327,7 +331,11 @@ void main() {
         vec3 to = uPlanet * d, level_ = to - n * dot(to, n), lift = -level_ * clamp(thick + .35, 0.0, 1.0) * 9000.0 / R * min(1.0 / max(abs(dot(d, up)), .25), 3.0) * aslant;
         thick = max(thick, heaps_(m + lift, n + lift, w, cover, foot) - .1);
       }
-      float dense = smoothstep(.0, .38, thick), light_ = .36 + .5 * clamp(thick, 0.0, 1.0);
+      // Thin at the edges and seen through there; grey where thin, white only where it is piled up.
+      float deep = smoothstep(-.1, 1.0, thick), dense = smoothstep(-.24, .7, thick);
+      dense *= .4 + .6 * smoothstep(-.15, .55, thick);
+      float light_ = .34 + .52 * deep;
+      if (uOct > 3) light_ *= .8 + .4 * noise(m * 240.0 + w * 15.0);
       // Sides towards the sun are bright, the far sides shaded, more so as the sun sinks.
       if (uSteps > 8 && thick > -.3) light_ += clamp(thick - heaps_(m + side * .0009 / max(mu + .25, .25), n + side * .0009 / max(mu + .25, .25), w, cover, foot), -.55, .55) * .45;
       float thin = 0.0;
@@ -335,14 +343,17 @@ void main() {
         // High streaks of ice, drawn out from west to east.
         float streak = noise(m * vec3(34.0, 34.0, 80.0) + w * 6.0) * .55 + noise(m * vec3(110.0, 110.0, 420.0) + w * 16.0) * .3 + noise(m * vec3(400.0, 400.0, 1500.0) + w * 40.0) * .15;
         thin = smoothstep(.47, .80, streak) * smoothstep(.34, .66, noise(n * 9.0 + 3.0)) * (.62 + .3 * storm_);
+        // Veils between the heaps.
+        float veil = smoothstep(.46, .78, noise(m * vec3(46.0, 46.0, 66.0) + w * 5.0) * .68 + noise(m * 170.0 + w * 17.0) * .32);
+        thin = max(thin, veil * (.14 + .32 * smoothstep(.04, .5, cover)));
       }
       float both = dense + thin * (1.0 - dense);
       a = mix(a, both, afar); bright = mix(bright, (light_ * dense + .5 * thin * (1.0 - dense)) / max(both, .001), afar);
       // Their shadows on sea and land, long where the sun is low.
-      if (hit && uSteps > 8 && mu > -.02 && !uAll) col *= 1.0 - .52 * afar * smoothstep(.0, .55, heaps_(m + side * .0011 / max(mu, .06), n + side * .0011 / max(mu, .06), w, cover, foot)) * smoothstep(-.02, .12, mu);
+      if (hit && uSteps > 8 && mu > -.02 && !uAll) col *= 1.0 - .34 * afar * smoothstep(-.1, .8, heaps_(m + side * .0011 / max(mu, .06), n + side * .0011 / max(mu, .06), w, cover, foot)) * smoothstep(-.02, .12, mu);
     }
     if (a > .003) {
-      vec3 c = sunlight(DECK, mu) * SUN / 3.1416 * bright + uBlue * .28 * smoothstep(-.1, .2, mu);
+      vec3 c = sunlight(DECK, mu) * SUN / 3.1416 * bright * mix(vec3(1.0), mix(vec3(.80, .89, 1.08), vec3(1.0), smoothstep(.3, .78, bright)), afar) + uBlue * .28 * smoothstep(-.1, .2, mu);
       vec3 haze = pow(T, vec3(clamp(tc / max(t1, 1.0), 0.0, 1.0)));
       if (!hit) haze = exp(-(BR * HR + BM * HM) * .33 / max(abs(b), .03));
       col = mix(col, c * haze + S * (1.0 - haze.b) , a * .93);

@@ -9,7 +9,7 @@ interface Kind { near: number; far: number; tall: number; wide: number; tufts: [
 const MOWN: Kind = { near: 13, far: 48, tall: 0.15, wide: 0.015, tufts: [1400, 4200], bare: '.02, .34', sway: 2.2, card: 0.55 };
 const DRY: Kind = { near: 13, far: 48, tall: 0.145, wide: 0.015, tufts: [800, 1500], bare: '.44, .66', sway: 2.2, card: 0.4 };
 /** On open land nobody cuts it. It stands knee high, and is seen from further off. */
-const WILD: Kind = { near: 24, far: 104, tall: 0.42, wide: 0.03, tufts: [700, 9000], bare: '.10, .36', sway: 0.75, card: 1.5 };
+const WILD: Kind = { near: 24, far: 104, tall: 0.42, wide: 0.03, tufts: [700, 6300], bare: '.10, .36', sway: 0.75, card: 1.84 };
 
 /** One tuft: so many blades, each a strip that narrows to a point. `parts` is how often a blade bends. */
 function tuft(blades: number, parts: number, wide: number, spread: number, seed: number): THREE.BufferGeometry {
@@ -127,7 +127,7 @@ export function field(g: THREE.BufferGeometry, m: THREE.Material, count: number,
 /** Grass for a place at this height. `share` thins it out where little can be spent, 1 is the full amount. */
 export function meadow(dry: boolean, low: number, floor: Floor | null = null, share = 1, map = chart(floor)): THREE.Object3D[] {
   const k = dry ? DRY : floor ? WILD : MOWN, size = k.tall / MOWN.tall;
-  const near = field(tuft(8, 2, k.wide, 0.2 * Math.sqrt(size), 31), material(dry, k, k.near, map), Math.round(k.tufts[0] * share), k.near, k.tall, low, 17);
+  const near = field(tuft(k === WILD ? 7 : 8, 2, k === WILD ? k.wide * 1.12 : k.wide, 0.2 * Math.sqrt(size), 31), material(dry, k, k.near, map), Math.round(k.tufts[0] * share), k.near, k.tall, low, 17);
   const far = field(sheets(k.card), material(dry, k, k.far, map, true), Math.round(k.tufts[1] * share), k.far, k.tall * 1.15, low, 29);
   near.receiveShadow = true; return [near, far];
 }

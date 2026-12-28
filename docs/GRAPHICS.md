@@ -212,3 +212,13 @@ on meadow; close up the crowns show their facets; firs look a little like stars 
 `view.ts`); the Moon's ground has no hills, its craters look alike and stones cast only simple shadows; from the ground of the Moon at a
 low sun it is very dark. On Earth, heaps seen straight down still look blotchy, clouds near the edge stay flat, and a cyclone is seen only
 when one happens to be below.
+
+## Headroom, leaves, softer clouds (2026-12-28)
+
+- The worst view of the cliff coast went from 249,200 to about 217,500 triangles: fewer, wider far tufts of grass, plainer
+  stones and far crowns (ten faces), rocks turn plain sooner. About 450 more trees stand where the ground is painted as wood.
+- Crowns are lit as one round body, let sunlight through, and have loose bunches of leaves standing out of them close by.
+  Palms have narrow fronds and are stars from above.
+- Clouds from orbit have soft edges, grey thin parts, veils between them and lighter shadows.
+- Whitecaps were value noise on a square grid; they are turned, warped and stretched now.
+- The Moon close by has low hills beyond 150 m, worn and fresh craters, and young ones with bright rays.

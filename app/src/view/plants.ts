@@ -6,7 +6,7 @@ import type { Site } from '../contract.ts';
 import { TREES, dice, spotsAt, type Spot, type Tree } from '../field.ts';
 import { chart, meadow, type Floor } from './grass.ts';
 import { undergrowth } from './herbs.ts';
-import { canopy, lobed, round, spire } from './canopy.ts';
+import { canopy, glow, lobed, round, spire } from './canopy.ts';
 import { STILL } from './shade.ts';
 import { Coat, dress, skin } from './surface.ts';
 
@@ -27,7 +27,7 @@ function paint(kind: Picture, dry: boolean): THREE.Texture {
 const kept = new Map<string, THREE.MeshStandardMaterial>();
 function material(kind: Picture, dry: boolean, extra: { sway?: number }) {
   const key = kind + dry; let m = kept.get(key);
-  if (!m) { m = new THREE.MeshStandardMaterial({ map: paint(kind, dry), alphaTest: 0.4, roughness: 0.95, side: THREE.DoubleSide }); dress(m, extra); kept.set(key, m); }
+  if (!m) { m = new THREE.MeshStandardMaterial({ map: paint(kind, dry), alphaTest: kind === 'frond' ? 0.55 : 0.4, roughness: 0.95, side: THREE.DoubleSide }); dress(m, extra); kept.set(key, m); }
   return m;
 }
 
@@ -55,11 +55,11 @@ function tree(kind: Tree, level: number, shape = 0): THREE.BufferGeometry {
   const c = new Cards(), rnd = dice(41 + kind.length * 7), [low, high, wide] = TREES[kind].crown, r = TREES[kind].trunk[2], sides = [7, 5, 3][level]!;
   if (kind === 'palm') {
     const bend = [0, 0.05, 0.16, 0.2]; c.trunk(bend.map((b, i) => p3(b, i / 3 * 3.95, 0)), [r * 1.15, r * 0.85, r * 0.8, r], sides);
-    const n = [26, 17, 11][level]!, parts = [4, 2, 2][level]!, top = p3(0.2, 3.95, 0);
+    const n = [15, 11, 9][level]!, parts = [4, 2, 2][level]!, top = p3(0.2, 3.95, 0);
     for (let i = 0; i < n; i++) {
-      const a = i * 2.39996, lift = 1.25 - i / n * 1.8, long = wide * (0.85 + rnd() * 0.25), out = p3(Math.cos(a), 0, Math.sin(a)), side = p3(-Math.sin(a), 0, Math.cos(a)), half = 0.42 + 0.1 * level;
+      const a = i * 2.39996, lift = 1.35 - i / n * 2.0 + (rnd() - 0.5) * 0.7, long = wide * (0.72 + rnd() * 0.55), out = p3(Math.cos(a), 0, Math.sin(a)), side = p3(-Math.sin(a), 0, Math.cos(a)), half = 0.17 + 0.05 * level;
       const at = (t: number) => top.clone().addScaledVector(out, long * t * (1 - 0.12 * t)).add(p3(0, long * (lift * t - 1.05 * t * t), 0));
-      for (let s = 0; s < parts; s++) { const t0 = s / parts, t1 = (s + 1) / parts, e = [at(t0), at(t0), at(t1), at(t1)].map((p, j) => p.addScaledVector(side, (j === 0 || j === 3 ? -1 : 1) * half)); c.quad(e, e.map(p => p.clone().sub(top).add(p3(0, 0.9, 0)).normalize()), [[0.15, t0], [1, t0], [1, t1], [0.15, t1]]); }
+      for (let s = 0; s < parts; s++) { const t0 = s / parts, t1 = (s + 1) / parts, e = [at(t0), at(t0), at(t1), at(t1)].map((p, j) => p.addScaledVector(side, (j === 0 || j === 3 ? -1 : 1) * half * (0.45 + 0.75 * Math.sin(Math.PI * Math.min(0.92, 0.12 + (j < 2 ? t0 : t1) * 0.8))))); c.quad(e, e.map(p => p.clone().sub(top).add(p3(0, 0.6, 0)).normalize().addScaledVector(side, i % 2 ? 0.55 : -0.55).normalize()), [[0.15, t0], [1, t0], [1, t1], [0.15, t1]]); }
     }
     return c.done();
   }
@@ -76,6 +76,26 @@ function crown(kind: Tree, level: number, shape: number): THREE.BufferGeometry {
   const [low, high, wide] = TREES[kind].crown;
   if (kind === 'pine') return spire(low, high, wide, [6, 4, 3][level]!, [16, 12, 8][level]!, 0.8, 5);
   return round(low + (shape ? 0 : 0.15), high - (shape ? 0 : 0.3), wide * (shape ? 0.86 : 1), [6, 5, 3][level]!, level ? 0 : 1, 0.8, 3 + shape * 4, level === 2);
+}
+
+/** Loose bunches of leaves standing out of a broad crown: they break its outline close up. */
+function sprigs(level: number, shape: number): THREE.BufferGeometry {
+  const c = new Cards(), rnd = dice(211 + shape * 31), [low, high, wide] = TREES.oak.crown, mid = p3(0, low + (high - low) * 0.45, 0), n = [44, 12][level]!;
+  for (let i = 0; i < n; i++) {
+    const h = 0.95 - (i + 0.5) / n * 1.45, a = i * 2.39996 + rnd(), side = Math.sqrt(1 - h * h), out = 0.84 + rnd() * 0.2;
+    c.leaf(p3(Math.cos(a) * side * wide * out, mid.y + h * (high - low) * 0.52 * out, Math.sin(a) * side * wide * out), [0.75, 1.15][level]! * (0.75 + rnd() * 0.5), mid, rnd);
+  }
+  return c.done();
+}
+let sprigLeaves: THREE.MeshStandardMaterial[] = [];
+function sprigMaterial(dry: boolean): THREE.MeshStandardMaterial {
+  let m = sprigLeaves[+dry];
+  if (!m) {
+    m = sprigLeaves[+dry] = new THREE.MeshStandardMaterial({ map: paint('leaf', dry), alphaTest: 0.4, roughness: 1, side: THREE.DoubleSide, color: 0x9aa488 }); dress(m, { sway: 0.012 });
+    const inner = m.onBeforeCompile, name = m.customProgramCacheKey(), mine = m;
+    m.onBeforeCompile = (s, r) => { inner.call(mine, s, r); glow(s); }; m.customProgramCacheKey = () => name + ' sprig';
+  }
+  return m;
 }
 
 /** A weathered boulder of size 1, about 1.7 m wide and 0.9 m high. */
@@ -103,9 +123,10 @@ function shadow(kind: string): THREE.BufferGeometry {
 /** Many of the same thing. Which level each one gets follows from its distance to the camera. */
 class Crowd {
   readonly levels: THREE.InstancedMesh[]; private at: THREE.Matrix4[]; private tint: THREE.Color[];
-  private spots: Spot[]; private edges: [number, number];
-  constructor(g: THREE.Group, kind: string | null, shapes: THREE.BufferGeometry[], m: THREE.Material, spots: Spot[], low: number, edges: [number, number]) {
-    const rnd = dice(5 + spots.length); this.spots = spots; this.edges = edges;
+  private spots: Spot[]; private edges: [number, number]; private drop: boolean;
+  /** `drop`: beyond the last shape there is nothing at all. */
+  constructor(g: THREE.Group, kind: string | null, shapes: THREE.BufferGeometry[], m: THREE.Material, spots: Spot[], low: number, edges: [number, number], drop = false) {
+    const rnd = dice(5 + spots.length); this.spots = spots; this.edges = edges; this.drop = drop;
     this.at = spots.map(p => new THREE.Matrix4().compose(p3(p.x, low, p.z), new THREE.Quaternion().setFromAxisAngle(p3(0, 1, 0), p.turn), p3(p.size, p.size, p.size)));
     // Some young and yellow, some old and dark.
     this.tint = spots.map(() => { const l = 0.7 + rnd() * 0.55, warm = rnd(); return new THREE.Color(l * (0.8 + warm * 0.55), l, l * (1.15 - warm * 0.5)); });
@@ -115,7 +136,7 @@ class Crowd {
   }
   sort(x: number, y: number, z: number, zoom: number) {
     const n = this.levels.map(() => 0);
-    this.spots.forEach((p, i) => { const d = Math.hypot(p.x - x, y, p.z - z) * zoom / p.size, k = Math.min(d < this.edges[0] ? 0 : d < this.edges[1] ? 1 : 2, this.levels.length - 1), m = this.levels[k]!, j = n[k]!++; m.setMatrixAt(j, this.at[i]!); m.setColorAt(j, this.tint[i]!); });
+    this.spots.forEach((p, i) => { const d = Math.hypot(p.x - x, y, p.z - z) * zoom / p.size, far = d < this.edges[0] ? 0 : d < this.edges[1] ? 1 : 2; if (this.drop && far >= this.levels.length) return; const k = Math.min(far, this.levels.length - 1), m = this.levels[k]!, j = n[k]!++; m.setMatrixAt(j, this.at[i]!); m.setColorAt(j, this.tint[i]!); });
     this.levels.forEach((m, k) => { m.count = n[k]!; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; });
   }
 }
@@ -138,8 +159,9 @@ export class Grove {
           const some = kind === 'oak' ? mine.filter((_, i) => i % 2 === shape) : mine; if (!some.length) continue;
           this.crowds.push(new Crowd(g, kind, [0, 1, 2].map(k => tree(kind, k, shape)), wood, some, low, edges));
           if (kind !== 'palm') this.crowds.push(new Crowd(g, null, [0, 1, 2].map(k => crown(kind, k, shape)), canopy(dry, 0.012), some, low, edges));
+          if (kind === 'oak') this.crowds.push(new Crowd(g, null, [0, 1].map(k => sprigs(k, shape)), sprigMaterial(dry), some, low, edges, true));
         } }
-      if (name === 'rock') for (let s = 0; s < 3; s++) this.crowds.push(new Crowd(g, 'rock', [0, 1, 2].map(k => rock(s, k)), stone, all.filter((_, i) => i % 3 === s), low, [14, 60]));
+      if (name === 'rock') for (let s = 0; s < 3; s++) this.crowds.push(new Crowd(g, 'rock', [0, 1, 2].map(k => rock(s, k)), stone, all.filter((_, i) => i % 3 === s), low, [12, 34]));
       if (name === 'shrub') for (const m of bushes(dry, all, low)) { g.add(m); this.thinned.push([m as THREE.InstancedMesh, all.length]); }
     }
     if (grass && site.surface !== 'dry_lakebed') { const map = chart(floor); this.turf = meadow(dry, low, floor, 1, map); g.add(...this.turf); if (floor) { this.herbs = undergrowth(low, map); g.add(...this.herbs); } }
