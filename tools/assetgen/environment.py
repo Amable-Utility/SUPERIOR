@@ -221,20 +221,18 @@ def surfaces():
 
 
 def sites():
-    def s(i, name, lat, lon, alt, rail, ground, prov, scenery=None):
+    def s(i, name, lat, lon, alt, rail, ground, prov, scenery=None, terrain=None):
         return {"id": i, "name": name, "latitude_deg": lat, "longitude_deg": lon,
                 "altitude_m": alt, "rail_length_m": rail, "surface": ground, "provenance": prov,
-                **({"scenery": scenery} if scenery else {})}
+                **({"scenery": scenery} if scenery else {}),
+                **({"terrain": terrain} if terrain else {})}
     return {"schema": "superior/sites@1", "sites": [
-        s("florida_north", "Florida coast, north pad", 28.6082, -80.6041, 3, 1.0, "coast",
-          "coordinates to about 100 m"),
-        s("florida_south", "Florida coast, south pad", 28.4394, -80.5733, 3, 1.0, "coast",
-          "coordinates to about 100 m"),
-        s("dry_lake", "Dry lake, Oregon", 42.977692, -120.028189, 1299, 9.8, "dry_lakebed",
-          "coordinates to about 100 m"),
-        s("high_desert", "High desert, New Mexico", 32.940664, -106.921705,
-          1401, 9.8, "desert_soil",
-          "coordinates to about 100 m"),
+        s("kauai", "Kauaʻi, Hawaii: under the Nā Pali cliffs", 22.078, -159.762, 2, 9.8, "coast",
+          "Copernicus DEM GLO-30 and Sentinel-2, tools/terrain.py; not a real pad", terrain="kauai"),
+        s("alvord", "Alvord Desert, Oregon: dry lake under Steens Mountain", 42.55, -118.47, 1220, 9.8, "dry_lakebed",
+          "Copernicus DEM GLO-30 and Sentinel-2, tools/terrain.py; not a real pad", terrain="alvord"),
+        s("wadi_rum", "Wadi Rum, Jordan: red valley between cliffs", 29.55, 35.42, 958, 9.8, "desert_soil",
+          "Copernicus DEM GLO-30 and Sentinel-2, tools/terrain.py; not a real pad", terrain="wadi_rum"),
         s("cliff_coast", "Cliff coast (invented)", 39.6, 142.0, 35, 9.8, "coast",
           "estimated: not a real launch site; a mid-latitude east-facing coast with invented scenery", "cliffs"),
         s("sea_level_test", "Sea-level reference pad", 0.0, 0.0, 0, 9.8, "concrete",

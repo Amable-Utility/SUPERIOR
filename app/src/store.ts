@@ -13,7 +13,7 @@ export function fromPreset(id: string): Design {
   const p = presets.find(x => x.id === id) ?? presets[0]!;
   const f = p.flight;
   return {
-    name: p.name, from: p.id, build: copy({ stages: p.stages }), site: f?.site ?? 'high_desert', wind: 'light', gusts: 'none', gust_seed: 1, weather: null,
+    name: p.name, from: p.id, build: copy({ stages: p.stages }), site: f?.site ?? 'wadi_rum', wind: 'light', gusts: 'none', gust_seed: 1, weather: null,
     goal: f ? (f.aim === 'orbit' ? { aim: 'orbit', height_m: f.height_m } : { aim: 'height', height_m: f.height_m, stop_speed_m_s: f.stop_speed_m_s ?? null })
       : { aim: 'height', height_m: 100_000 },
     azimuth_deg: f?.azimuth_deg ?? 90, limit_g: f?.limit_g ?? null, path: null, rail_elevation_deg: 86, densities: {}, own: [],

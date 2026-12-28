@@ -152,6 +152,7 @@ export function flyScreen(app: App, root: HTMLElement) {
     if (state === 'wait') return;
     const mine = visit, last = looks.at(-1)!;
     feed(mine);
+    const before = shown;
     if (!paused) shown = Math.min(last.time_s, shown + dt * warp);
     // Find the two looks around the time on screen.
     let lo = 0, hi = looks.length - 1;
@@ -159,6 +160,7 @@ export function flyScreen(app: App, root: HTMLElement) {
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (looks[m]!.time_s <= shown) lo = m; else hi = m; }
     const a = looks[lo]!, b = looks[hi]!;
     view.moment = between(a, b, Math.min(1, Math.max(0, (shown - a.time_s) / Math.max(b.time_s - a.time_s, 1e-6)))); view.moment.sky = sky;
+    if (shown > before) for (const e of events) if (e.type === 'touchdown' && e.water && e.time_s > before && e.time_s <= shown) view.splashAt(e.body, e.speed_m_s);
     // High up the planets come out. They move so little that a look a second is enough.
     if (state === 'fly' && (b.bodies[0]!.telemetry?.height_m ?? 0) > 9000 && !(gaze.hidden = false) && performance.now() - skyAsked > 1000) { skyAsked = performance.now(); void core.sky('live').then(s => { if (mine === visit) sky = s; }, () => {}); }
     const near = shown >= b.time_s - 1e-6 ? b : a, t = near.bodies[0]!.telemetry;

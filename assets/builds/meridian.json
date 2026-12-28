@@ -48,7 +48,7 @@
   }
  ],
  "flight": {
-  "site": "florida_north",
+  "site": "kauai",
   "aim": "orbit",
   "height_m": 190000,
   "azimuth_deg": 75,

@@ -93,6 +93,13 @@ uses the average of both sideways inertias. Only the main engine steers. A table
 The folds are an estimate that looks right, not a simulation of the metal. They do not weaken the part, and nothing folds in the air.
 Hard ground, water, buildings and trees do not count as such yet: everything lands on firm soil.
 
+## Real land
+
+Three launch sites have measured heights within 20 km of the pad (`core/src/land.rs`, `Grid`), read between four points 32 m apart. Changed on
+purpose: the ground is level within 180 m of the pad and as measured from 700 m, and over the last 2.5 km before the edge it goes over into the smooth
+planet. The sea is what lies at zero height and joins the edge of the map, so low land inland stays dry. Rockets touch the mountains, also on
+the way up. Checked: Steens Mountain comes out at 2,961 m (published 2,967 m) and Jabal Ram at 1,730 m (published 1,734 m).
+
 ## Limits we know of
 See "Known errors" in `TRACKING.md`. Drag near and above the speed of sound can be 10 to 35 % off.
 
@@ -141,7 +148,7 @@ touch. Checked by hand in `core/tests/water.rs`: floating depth, speed left afte
 Our estimates: flat ends are wet all over after 20% of their radius; bobbing dies out with 10% of critical damping; torn off parts that are open at an
 end fill in about 4 s. Left out: waves, leaks through crushed walls, and walls that fold from the blow of the water.
 
-Where the sea is: near a coastal site, a drawn shoreline that the picture shares. Elsewhere, a map in cells of half a degree, read from the picture of
+Where the sea is: near a coastal site, its measured shore or, at the invented cliff coast, a drawn one. Elsewhere, a map in cells of half a degree, read from the picture of
 the Earth (`tools/sea.py`). White sea ice counts as land, and the far sea lies as high as the launch site.
 
 ## Heat from fast air

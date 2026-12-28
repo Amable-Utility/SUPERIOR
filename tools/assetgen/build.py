@@ -184,19 +184,19 @@ def builds():
         ("lantern", "Lantern", "One crew member, one short trip to the edge of space.", "SUPERIOR",
          [{"stack": ["escape_lantern", "capsule_lantern"]},
           stage(["lantern_instruments", "lantern_tank_fuel", "lantern_tank_oxidizer", "engine_flint"], "fins_lantern")],
-         {"site": "florida_south", "aim": "height", "height_m": 180000, "stop_speed_m_s": 1950, "azimuth_deg": 100, "limit_g": None}),
+         {"site": "kauai", "aim": "height", "height_m": 180000, "stop_speed_m_s": 1950, "azimuth_deg": 100, "limit_g": None}),
         ("meridian", "Meridian", "Our moon rocket: three stages to orbit, with a lander aboard.", "SUPERIOR",
          [{"stack": ["escape_meridian", "capsule_meridian", "service_meridian"]},
           {"stack": ["adapter_meridian_lander", "meridian_instruments", "meridian3_tank_fuel", "meridian3_tank_oxidizer", "engine_cobalt"]},
           {"stack": ["interstage_meridian3", "meridian2_tank_fuel", "meridian2_tank_oxidizer", "engine_cobalt_cluster"]},
           stage(["interstage_meridian2", "meridian1_tank_oxidizer", "meridian1_intertank", "meridian1_tank_fuel", "engine_basalt_cluster"], "fins_meridian",
                 offset=3.2)],
-         {"site": "florida_north", "aim": "orbit", "height_m": 190000, "azimuth_deg": 75, "limit_g": 4}),
+         {"site": "kauai", "aim": "orbit", "height_m": 190000, "azimuth_deg": 75, "limit_g": 4}),
         ("tandem", "Tandem", "Two crew on one solid booster, with a small hydrogen stage to reach orbit.", "SUPERIOR",
          [{"stack": ["capsule_tandem"]},
           {"stack": ["adapter_320_320", "tandem_tank_fuel", "tandem_tank_oxidizer", "engine_quartz"]},
           {"stack": ["adapter_320_390", "booster_onyx"]}],
-         {"site": "florida_north", "aim": "orbit", "height_m": 200000, "azimuth_deg": 90, "limit_g": 6})]
+         {"site": "kauai", "aim": "orbit", "height_m": 200000, "azimuth_deg": 90, "limit_g": 6})]
     for bid, name, blurb, stages in starters:
         b = {"schema": "superior/build@1", "id": bid, "name": name, "description": blurb,
              "author": "SUPERIOR", "based_on": None, "stages": stages}

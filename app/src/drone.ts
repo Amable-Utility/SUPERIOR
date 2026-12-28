@@ -16,9 +16,9 @@ export const machine = kestrel as unknown as {
 };
 
 export interface DroneSetup { loading: Loading; wind: Wind; site: string; mode: FlyMode }
-const names: Record<string, string> = { florida_north: 'Florida coast', dry_lake: 'Dry lake bed', high_desert: 'Desert' };
+const names: Record<string, string> = { kauai: 'Kauaʻi', alvord: 'Alvord Desert', wadi_rum: 'Wadi Rum' };
 export const places = sites.filter(s => s.id in names).map(s => ({ ...s, name: names[s.id]! }));
-const fresh = (): DroneSetup => ({ loading: { battery: 'long', battery_at: [0, 0.013], cargo_kg: 0, cargo_at: [0, 0] }, wind: 'light', site: 'florida_north', mode: 'steady' });
+const fresh = (): DroneSetup => ({ loading: { battery: 'long', battery_at: [0, 0.013], cargo_kg: 0, cargo_at: [0, 0] }, wind: 'light', site: 'kauai', mode: 'steady' });
 
 const KEY = 'superior.drone.v1';
 const within = (v: unknown, [x, z]: [number, number], other: [number, number]): [number, number] => {
@@ -45,7 +45,7 @@ export function saveSetup(s: DroneSetup) { try { localStorage.setItem(KEY, JSON.
 
 export function siteFor(s: DroneSetup): LaunchRequest['site'] {
   const p = places.find(x => x.id === s.site)!;
-  return { latitude_deg: p.latitude_deg, longitude_deg: p.longitude_deg, altitude_m: p.altitude_m, wind: s.wind, surface: p.surface };
+  return { latitude_deg: p.latitude_deg, longitude_deg: p.longitude_deg, altitude_m: p.altitude_m, wind: s.wind, surface: p.surface, terrain: p.terrain };
 }
 /** Where the battery has to sit to bring the balance point to the middle, or as near as it can get. */
 export function balanced(l: Loading, mass_kg: number, battery_kg: number, off: [number, number, number]): [number, number] {

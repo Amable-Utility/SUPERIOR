@@ -24,14 +24,14 @@
   {
    "path": "builds/lantern.json",
    "kind": "data",
-   "bytes": 1888,
-   "sha256": "3b7157a10ee0eb98caee822347ff6310c0b82519b22053d0f78600e6756b87d8"
+   "bytes": 1880,
+   "sha256": "96b82e74d9c98e758de32a73ed71b0c563eecf83a89032a86fae1222031548f1"
   },
   {
    "path": "builds/meridian.json",
    "kind": "data",
-   "bytes": 4139,
-   "sha256": "e5e9a7d21cf3623764b13118dd863afffbe245ee2a2003d1c96f4642e1985b98"
+   "bytes": 4131,
+   "sha256": "d7e9cc797a12a770c02729a3ce7702377807a4b2d51c7938b227f734f9b042ca"
   },
   {
    "path": "builds/space_shot.json",
@@ -42,8 +42,8 @@
   {
    "path": "builds/tandem.json",
    "kind": "data",
-   "bytes": 2103,
-   "sha256": "3eac19822e27214aad99513039e05e0d142ac5ed21b258f6c1758ae6ae63c4a5"
+   "bytes": 2095,
+   "sha256": "30a8874e9227b9b51fc75c4c43df5a278870b22ebe6b60f5853e18e8a0d4dadf"
   },
   {
    "path": "builds/two_step.json",
@@ -90,8 +90,8 @@
   {
    "path": "environment/sites.json",
    "kind": "data",
-   "bytes": 1629,
-   "sha256": "93553c831fc07b128ee5075fa2621d435a90cbdfe60b0811b2dff95d397be655"
+   "bytes": 1638,
+   "sha256": "a29252e1543da507ee1c49e9b197e82882c6d2df76c8da6aad731ba93994a9bd"
   },
   {
    "path": "environment/surfaces.json",
@@ -1996,6 +1996,42 @@
    "kind": "picture",
    "bytes": 3784148,
    "sha256": "4962d3e81282f2f57115529ca9e230bc18441aa0b64f4cef16f2c2c5f187b89e"
+  },
+  {
+   "path": "terrain/alvord.json",
+   "kind": "data",
+   "bytes": 2194782,
+   "sha256": "3ced4de409f284592d07c2b6270a6e3dff05b3f2309c8f58b42cf28f01e4a0ee"
+  },
+  {
+   "path": "terrain/alvord_colour.webp",
+   "kind": "picture",
+   "bytes": 1051546,
+   "sha256": "c9ffe0f489f69d4fc2d8061a60f70db371054eaa818df2bb7fb751072237211b"
+  },
+  {
+   "path": "terrain/kauai.json",
+   "kind": "data",
+   "bytes": 993956,
+   "sha256": "ce63b6211436d093c0d5fff51beae62586a0dc4d6a9490b6afd98bd22d369ab5"
+  },
+  {
+   "path": "terrain/kauai_colour.webp",
+   "kind": "picture",
+   "bytes": 965958,
+   "sha256": "ce88c5c40d682dc7dcb47da70d34210cdf02045436fb15728e2a776482bca50d"
+  },
+  {
+   "path": "terrain/wadi_rum.json",
+   "kind": "data",
+   "bytes": 2669613,
+   "sha256": "abe3fb573c065609120627395c699c5ac92a44f8c5a2582a60a1adca50cc2104"
+  },
+  {
+   "path": "terrain/wadi_rum_colour.webp",
+   "kind": "picture",
+   "bytes": 1134664,
+   "sha256": "ddbb360f8b6f9ad3950703841731fd481bd1cde5662db5e1ed8273ee95c3572a"
   }
  ]
 }

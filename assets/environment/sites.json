@@ -2,44 +2,37 @@
  "schema": "superior/sites@1",
  "sites": [
   {
-   "id": "florida_north",
-   "name": "Florida coast, north pad",
-   "latitude_deg": 28.6082,
-   "longitude_deg": -80.6041,
-   "altitude_m": 3,
-   "rail_length_m": 1.0,
+   "id": "kauai",
+   "name": "Kaua\u02bbi, Hawaii: under the N\u0101 Pali cliffs",
+   "latitude_deg": 22.078,
+   "longitude_deg": -159.762,
+   "altitude_m": 2,
+   "rail_length_m": 9.8,
    "surface": "coast",
-   "provenance": "coordinates to about 100 m"
+   "provenance": "Copernicus DEM GLO-30 and Sentinel-2, tools/terrain.py; not a real pad",
+   "terrain": "kauai"
   },
   {
-   "id": "florida_south",
-   "name": "Florida coast, south pad",
-   "latitude_deg": 28.4394,
-   "longitude_deg": -80.5733,
-   "altitude_m": 3,
-   "rail_length_m": 1.0,
-   "surface": "coast",
-   "provenance": "coordinates to about 100 m"
-  },
-  {
-   "id": "dry_lake",
-   "name": "Dry lake, Oregon",
-   "latitude_deg": 42.977692,
-   "longitude_deg": -120.028189,
-   "altitude_m": 1299,
+   "id": "alvord",
+   "name": "Alvord Desert, Oregon: dry lake under Steens Mountain",
+   "latitude_deg": 42.55,
+   "longitude_deg": -118.47,
+   "altitude_m": 1220,
    "rail_length_m": 9.8,
    "surface": "dry_lakebed",
-   "provenance": "coordinates to about 100 m"
+   "provenance": "Copernicus DEM GLO-30 and Sentinel-2, tools/terrain.py; not a real pad",
+   "terrain": "alvord"
   },
   {
-   "id": "high_desert",
-   "name": "High desert, New Mexico",
-   "latitude_deg": 32.940664,
-   "longitude_deg": -106.921705,
-   "altitude_m": 1401,
+   "id": "wadi_rum",
+   "name": "Wadi Rum, Jordan: red valley between cliffs",
+   "latitude_deg": 29.55,
+   "longitude_deg": 35.42,
+   "altitude_m": 958,
    "rail_length_m": 9.8,
    "surface": "desert_soil",
-   "provenance": "coordinates to about 100 m"
+   "provenance": "Copernicus DEM GLO-30 and Sentinel-2, tools/terrain.py; not a real pad",
+   "terrain": "wadi_rum"
   },
   {
    "id": "cliff_coast",

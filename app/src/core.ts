@@ -4,6 +4,7 @@ import type { Ahead, MapPlanet, SkyBody, Trip,
 } from './contract.ts';
 import wasmUrl from '@core-wasm?url';
 import { startEngine } from './engine.ts';
+import { terrain } from './terrain.ts';
 
 const address = () => new URL(wasmUrl, document.baseURI).href;
 
@@ -44,7 +45,17 @@ export class Core {
     }
   }
 
+  /** The land of real places, handed to the core before the first question about them. */
+  private readonly maps = new Map<string, Promise<void>>();
+  private map(id: string) {
+    let m = this.maps.get(id);
+    if (!m) { m = terrain(id).then(async t => { await this.ask<null>({ ask: 'terrain', id, ...t }); }); m.catch(() => this.maps.delete(id)); this.maps.set(id, m); }
+    return m;
+  }
+
   private async ask<T>(question: object): Promise<T> {
+    const real = (question as { site?: { terrain?: string } }).site?.terrain;
+    if (real) await this.map(real);
     const a = JSON.parse(await this.send(JSON.stringify(question))) as { ok: T } | { error: string };
     if ('error' in a) throw new Error(a.error);
     return a.ok;

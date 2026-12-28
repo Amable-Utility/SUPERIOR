@@ -79,6 +79,8 @@ export interface Site {
   surface: string;
   /** Scenery of its own, drawn in place of the plain ground of its kind. */
   scenery?: 'cliffs';
+  /** A real place: `assets/terrain/<name>.json` holds its measured heights, `<name>_colour.webp` its colour from above. */
+  terrain?: string;
 }
 
 export interface Path {
@@ -336,7 +338,7 @@ export interface Look {
 
 export interface LaunchRequest {
   build: Build;
-  site: Pick<Site, 'latitude_deg' | 'longitude_deg' | 'altitude_m'> & { wind: Wind; surface?: string; gusts?: Gusts; gust_seed?: number; weather?: Weather | null; sun_longitude_deg?: number };
+  site: Pick<Site, 'latitude_deg' | 'longitude_deg' | 'altitude_m'> & { wind: Wind; surface?: string; terrain?: string; gusts?: Gusts; gust_seed?: number; weather?: Weather | null; sun_longitude_deg?: number };
   /** Null flies without steering, straight off the rail. */
   path: Path | null;
   limit_g: number | null;
@@ -639,7 +641,7 @@ export interface BodyPose {
   /** Side boosters still fixed to it. */
   sides: { set: number; on: boolean }[];
   /** Once it has touched the ground. */
-  landing: { ground: V3; pieces: PieceView[] } | null;
+  landing: { ground: V3; pieces: PieceView[]; water: 'afloat' | 'sunk' | null } | null;
 }
 
 /** One instant of a flight, ready to draw. */

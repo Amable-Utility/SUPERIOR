@@ -10,7 +10,8 @@ const now: Record<number, string> = {
   'engine_opal', 0x55a6000c: 'stage_garnet', 0x8922276: 'engine_halo', 0xcfb695eb: 'wing_dart', 0xfb091d94: 'adapter_160_200', 0x6500a872: 'adapter_200_320', 0x4e23b3c2: 'adapter_160_320', 0xbffb7aa3: 'adapter_320_390',
   0xc40cca10: 'adapter_320_320', 0xd41e2c61: 'adapter_320_420', 0x7008bed6: 'adapter_420_390', 0xb338656e: 'adapter_320_700', 0x450d4feb: 'adapter_700_880', 0x7eaa63cd: 'adapter_700_390', 0x1487585f: 'lantern', 0x8fe1d5c7:
   'meridian', 0x8945be31: 'tandem', 0x14226d78: 'basalt', 0x9f3fca5d: 'cobalt', 0xd94bdd4f: 'glacier', 0x4ced1ca: 'quartz', 0x1a24b581: 'flint', 0x39150662: 'garnet', 0xcb41525f: 'amber', 0xb82f658e: 'opal', 0xa0b87165:
-  'topaz', 0xd23ce036: 'onyx', 0x4c049025: 'halo', 0x8eb49b9: 'carbon_sandwich', 0xe2c20ac9: 'aramid_cord', 0xee5fc9a0: 'florida_north', 0x460289b0: 'florida_south', 0xf11c02a3: 'dry_lake', 0xf5b00b85: 'high_desert',
+  'topaz', 0xd23ce036: 'onyx', 0x4c049025: 'halo', 0x8eb49b9: 'carbon_sandwich', 0xe2c20ac9: 'aramid_cord', 0xee5fc9a0: 'kauai', 0x460289b0: 'kauai', 0xf11c02a3: 'alvord', 0xf5b00b85: 'wadi_rum',
+  0x48007c62: 'kauai', 0xcaf88e24: 'kauai', 0xfc0d72e8: 'alvord', 0xcb9f3527: 'wadi_rum',
 };
 function mark(s: string) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0; return h; }
 /** The same saved text with today's names. The names a player gave are left alone. */

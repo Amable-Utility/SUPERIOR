@@ -93,7 +93,7 @@ test('damaged designs are refused or repaired', () => {
   for (const bad of ['', 'x', '{}', '[]', 'null', '{"build":{"stages":[]}}', '{"build":{"stages":[{"stack":["nonsense"]}]}}']) assert.equal(shop.readDesign(bad), null, bad);
   const d = { ...shop.fromPreset('meridian'), site: 'moon', wind: 3, path: { points: 'x' }, densities: { steel: 'heavy' }, goal: null };
   const r = shop.readDesign(JSON.stringify(d))!;
-  assert.equal(r.site, 'florida_north'); assert.equal(r.wind, 'light'); assert.equal(r.path, null); assert.deepEqual(r.densities, {}); assert.equal(r.goal.aim, 'orbit');
+  assert.equal(r.site, 'kauai'); assert.equal(r.wind, 'light'); assert.equal(r.path, null); assert.deepEqual(r.densities, {}); assert.equal(r.goal.aim, 'orbit');
 });
 
 test('designs saved before the parts were renamed still open, and names given by a player stay', async () => {
@@ -520,7 +520,7 @@ test('from an orbit round the Moon to its ground, by itself', async () => {
     if (e?.type === 'moon_landing') { assert.ok(e.speed_m_s < 4, `${e.speed_m_s}`); assert.ok(lean < 5, `${lean} degrees`); return; }
     // Upright: the nose points away from the middle of the Moon, whose direction does not turn with the Earth.
     const at = s.site.latitude_deg * Math.PI / 180, north = v(0, Math.sin(at), -Math.cos(at)), to = about(unit(b.telemetry!.moon!.to_m), north, -7.292115e-5 * l.time_s);
-    lean = Math.acos(-dot(turn(b.attitude_scene, v(0, 1, 0)), to)) * 180 / Math.PI;
+    lean = Math.acos(Math.min(1, -dot(turn(b.attitude_scene, v(0, 1, 0)), to))) * 180 / Math.PI;
   }
   assert.fail('it never came down');
 });
@@ -589,4 +589,18 @@ test('fast air heats the skin, and cork is weighed', async () => {
   const tube = own('own_corked', 'Corked', 'tube', { outline_m: [[0, 0.5], [2, 0.5]] }), [bare, corked] = await core.ownParts([tube, { ...tube, id: 'own_corked2', cork_m: 0.01 }]);
   const kg = (m: typeof bare) => 'part' in m! ? m.facts.weight_kg : NaN;
   assert.ok(Math.abs(kg(corked) - kg(bare) - 2 * Math.PI * 0.4985 * 2 * 0.01 * 480) < 0.3, `${kg(bare)} ${kg(corked)}`);
+});
+
+test('the launch sites are real places: their peaks, shores and level pads', async () => {
+  const { sites } = kit, by = (id: string) => sites.find(s => s.id === id)!, ask = (id: string, at: [number, number][]) => { const s = by(id); return core.land({ latitude_deg: s.latitude_deg, longitude_deg: s.longitude_deg, altitude_m: s.altitude_m, wind: 'calm', surface: s.surface, terrain: s.terrain }, at); };
+  // Steps east and south from the pad to a place on the map, good to some ten metres over this distance.
+  const to = (id: string, lat: number, lon: number): [number, number] => { const s = by(id); return [(lon - s.longitude_deg) * 111_320 * Math.cos(s.latitude_deg * Math.PI / 180), (s.latitude_deg - lat) * 110_900]; };
+  // Highest ground near by: printed heights belong to a point the grid may miss, and Jabal Ram's place is only known to a minute of arc.
+  const top = async (id: string, lat: number, lon: number, wide = 32) => { const [x, z] = to(id, lat, lon), at: [number, number][] = []; for (let i = -16; i <= 16; i++) for (let k = -16; k <= 16; k++) at.push([x + i * wide, z + k * wide]); return Math.max(...await ask(id, at)) + by(id).altitude_m; };
+  // Published: Steens Mountain 2,967 m (USGS), Jabal Ram 1,734 m.
+  const steens = await top('alvord', 42.6365, -118.5768), rum = await top('wadi_rum', 29 + 34.5 / 60, 35.4, 64);
+  console.log(`# Steens Mountain ${steens.toFixed(0)} m, Jabal Ram ${rum.toFixed(0)} m`);
+  assert.ok(Math.abs(steens - 2967) < 15, `Steens ${steens}`); assert.ok(Math.abs(rum - 1734) < 25, `Ram ${rum}`);
+  for (const id of ['kauai', 'alvord', 'wadi_rum']) for (const h of await ask(id, [[0, 0], [100, 0], [0, -150], [-170, 0]])) assert.ok(Math.abs(h) < 1e-6, `${id} ${h}`);
+  const [sea, ridge] = await ask('kauai', [[-6000, 0], [9000, -6000]]); assert.ok(Math.abs(sea! + 1.4) < 0.7, `sea ${sea}`); assert.ok(ridge! > 500, `ridge ${ridge}`);
 });

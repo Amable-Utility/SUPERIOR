@@ -2,6 +2,7 @@
 //! follows too; everywhere else a map of the Earth in cells of half a degree.
 
 use crate::earth::{Compass, Planet};
+use crate::land::Grid;
 use crate::math::Vec3;
 use libm::{asin, atan2, exp, sin, sqrt};
 use std::f64::consts::PI;
@@ -12,12 +13,14 @@ const NEAR: f64 = 40_000.0;
 /// How far the sea lies below the cliffs of the invented coast, m.
 const CLIFFS: f64 = 35.0;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug)]
 enum Shore {
     /// No sea near the site.
     None,
     Beach,
     Cliffs,
+    /// The sea of a measured map of the land.
+    Measured(&'static Grid),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -95,16 +98,27 @@ impl Sea {
         Self { foot, compass: planet.locate(foot).1, shore }
     }
 
+    /// The sea of a real place, by the name its heights were learned under.
+    pub fn measured(planet: &Planet, latitude_deg: f64, longitude_deg: f64, ground_m: f64, id: &str) -> Option<Self> {
+        let shore = Shore::Measured(Grid::known(id)?);
+        let foot = planet.position(latitude_deg, longitude_deg, ground_m);
+        Some(Self { foot, compass: planet.locate(foot).1, shore })
+    }
+
     /// Height of the sea's surface above the level of the site, for a place in the planet-fixed frame. `None` on land.
     pub fn level(&self, position: Vec3) -> Option<f64> {
         let p = position - self.foot;
         let (east, south) = (p.dot(self.compass.east), -p.dot(self.compass.north));
         if p.dot(self.compass.up) > -50_000.0 && sqrt(east * east + south * south) < NEAR {
-            return match self.shore {
-                Shore::None => None,
-                Shore::Beach => (east > beach(south)).then_some(0.0),
-                Shore::Cliffs => (east > cliffs(south)).then_some(-CLIFFS),
+            let drawn = match self.shore {
+                Shore::None => Some(None),
+                Shore::Beach => Some((east > beach(south)).then_some(0.0)),
+                Shore::Cliffs => Some((east > cliffs(south)).then_some(-CLIFFS)),
+                Shore::Measured(g) => g.sea(east, south),
             };
+            if let Some(level) = drawn {
+                return level;
+            }
         }
         let far = position.norm().max(1.0);
         // The rest of the planet lies as high as the site, so the sea does too.
