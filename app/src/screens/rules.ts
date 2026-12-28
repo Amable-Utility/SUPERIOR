@@ -9,12 +9,12 @@ const empty = (): Program => ({ rules: [], start: null, stages_by_rule: false, p
 
 export function rulesWindow(app: App, done: () => void) {
   const { store } = app; let p = empty();
-  const list = h('ol', { class: 'rules' }), drops = h('input', { type: 'checkbox', onchange: () => { p.stages_by_rule = !drops.checked; } }), opens = h('input', { type: 'checkbox', onchange: () => { p.parachutes_by_rule = !opens.checked; } });
+  const list = h('ol', { class: 'rules' }), drops = h('input', { type: 'checkbox', onchange: () => { p.stages_by_rule = !drops.checked; } }), opens = h('input', { type: 'checkbox', onchange: () => { p.parachutes_by_rule = !opens.checked; } }), returns = h('input', { type: 'checkbox', onchange: () => { p.stages_return = returns.checked; } });
   const sample = h('select', { 'aria-label': 'Add an example', onchange: () => { const x = examples[Number(sample.value)]; sample.value = ''; if (!x) return; const { rules = [], ...rest } = structuredClone(x.program); Object.assign(p, rest); p.rules = [...p.rules, ...rules].slice(0, 24); draw(); } }, h('option', { value: '' }, 'Add an example'), examples.map((x, i) => h('option', { value: i, title: x.hint }, x.name)));
   const d = h('dialog', { class: 'sheet wide', 'aria-label': 'Control rules' }, h('div', { class: 'row' }, h('h2', {}, 'Control rules'), h('div', { class: 'row ends' }, iconButton('close', 'Close', () => d.close()))),
     h('p', { class: 'hint' }, 'When something is so, do something. Every rule acts once, the first time all its conditions are true together.'), list,
     h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => { p.rules.push({ when: [{ what: 'height_m', above: true, value: 1000 }], act: makeAct('throttle') }); draw(); } }, 'Add a rule'), sample),
-    h('label', { class: 'check' }, drops, 'Drop empty stages by itself'), h('label', { class: 'check' }, opens, 'Open the parachutes by itself'),
+    h('label', { class: 'check' }, drops, 'Drop empty stages by itself'), h('label', { class: 'check' }, opens, 'Open the parachutes by itself'), h('label', { class: 'check' }, returns, 'Dropped stages land on their engines, if they have propellant left'),
     h('div', { class: 'row' }, h('div', { class: 'row ends' }, h('button', { type: 'button', onclick: () => d.close() }, 'Cancel'), h('button', { type: 'button', class: 'primary', onclick: () => {
       const next = cleanProgram(p), before = store.design.program; d.close(); if (JSON.stringify(next) === JSON.stringify(before)) return;
       void store.edit('the control rules', x => { if (next) x.program = next; else delete x.program; }).then(done);
@@ -31,7 +31,7 @@ export function rulesWindow(app: App, done: () => void) {
     return h('li', {}, h('div', {}, conditions, h('div', { class: 'cond' }, h('span', {}, 'then'), pick<Act['type']>('What to do', (Object.keys(acts) as Act['type'][]).map(k => [k, acts[k].name]), r.act.type, t => { r.act = makeAct(t); }), v !== null && number('How much', v * a.times!, x => { r.act = makeAct(r.act.type, x / a.times!); }, { min: a.min, max: a.max }), v !== null && h('em', {}, a.unit!))),
       h('div', { class: 'row' }, r.when.length < 4 && iconButton('plus', 'Add a condition', () => { r.when.push({ what: 'climb_m_s', above: true, value: 0 }); draw(); }), n > 0 && iconButton('up', 'Move up', () => { p.rules.splice(n - 1, 0, ...p.rules.splice(n, 1)); draw(); }), iconButton('bin', 'Remove this rule', () => { p.rules.splice(n, 1); draw(); })));
   }
-  function draw() { drops.checked = !p.stages_by_rule; opens.checked = !p.parachutes_by_rule; list.replaceChildren(...(p.rules.length ? p.rules.map(row) : [h('li', { class: 'none hint' }, 'No rules yet. The rocket follows its path, drops empty stages and opens its parachutes by itself.')])); }
+  function draw() { drops.checked = !p.stages_by_rule; opens.checked = !p.parachutes_by_rule; returns.checked = !!p.stages_return; list.replaceChildren(...(p.rules.length ? p.rules.map(row) : [h('li', { class: 'none hint' }, 'No rules yet. The rocket follows its path, drops empty stages and opens its parachutes by itself.')])); }
   return { open() { p = structuredClone(store.design.program) ?? empty(); draw(); d.showModal(); } };
 }
 /** What a rule did, for the line above the flight. */

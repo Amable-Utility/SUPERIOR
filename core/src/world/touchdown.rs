@@ -43,7 +43,7 @@ impl World {
     /// The player asks for a landing. Only near the Moon, and with an engine that can be stopped.
     pub(super) fn begin_landing(&mut self) {
         if self.over_moon(0).is_none_or(|o| o.r.norm() > REACH) {
-            return self.begin_home();
+            return self.begin_home(0);
         }
         let b = &self.bodies[0];
         let e = &self.rocket.stages[b.stages.end - 1].engine;
@@ -52,7 +52,7 @@ impl World {
             return;
         };
         self.boost_left = None;
-        self.legs_out();
+        self.legs_out(0);
         self.descent = Some(if lowest(&o) < 0.0 { Descent::Fall } else { Descent::Lower });
     }
 
@@ -171,7 +171,7 @@ impl World {
                     self.descent = Some(Descent::Fall);
                 } else if !burning && turned {
                     self.bodies[0].throttle = high;
-                    self.ignite();
+                    self.ignite(0);
                 }
             }
             Descent::Fall => {
@@ -183,7 +183,7 @@ impl World {
                 let stop = if o.v.norm() > 100.0 { STAND_UP_M } else { HOVER_M };
                 if looks && !drops && self.stops_at(&o, self.planned()) < f64::from(stop) {
                     self.bodies[0].throttle = self.planned();
-                    self.ignite();
+                    self.ignite(0);
                     self.descent = Some(Descent::Brake(stop));
                 }
             }

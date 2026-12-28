@@ -23,6 +23,7 @@ export const examples: { name: string; hint: string; program: Partial<Program> }
   { name: 'Coast before the next stage', hint: 'Drop the empty stage 5 seconds late', program: { stages_by_rule: true, rules: [{ when: [{ what: 'since_burnout_s', above: true, value: 5 }], act: { type: 'stage' } }] } },
   { name: 'Steady climb', hint: 'Keep 200 m/s with the throttle', program: { rules: [{ when: [{ what: 'speed_m_s', above: true, value: 200 }], act: { type: 'hold_speed', m_s: 200 } }] } },
   { name: 'Hop and land', hint: 'Needs an engine that swivels and can push with less than the rocket weighs', program: { rules: [{ when: [{ what: 'height_m', above: true, value: 500 }], act: { type: 'land' } }] } },
+  { name: 'Bring the first stage back', hint: 'Drops it with a third of its propellant left, for the way down', program: { stages_by_rule: true, stages_return: true, rules: [{ when: [{ what: 'propellant', above: false, value: 0.35 }], act: { type: 'stage' } }] } },
   { name: 'Turn round at 2,000 m', hint: 'Needs air brakes, and a rocket that would go higher without them', program: { rules: [{ when: [{ what: 'since_burnout_s', above: true, value: 0 }], act: { type: 'top_at', m: 2000 } }] } },
   { name: 'Stop the spin', hint: 'Needs a part with thrusters', program: { rules: [{ when: [{ what: 'since_burnout_s', above: true, value: 1 }], act: { type: 'spin', deg_s: 0 } }] } },
 ];
@@ -43,6 +44,6 @@ export function cleanProgram(raw: unknown): Program | undefined {
   const rules = (Array.isArray(p.rules) ? p.rules : []).filter((r: Rule) => Array.isArray(r?.when) && r.when.length > 0 && r.when.length <= 4 && r.when.every(good) && r.act?.type in acts && (amount(r.act) === null || Number.isFinite(amount(r.act))))
     .slice(0, 24).map(r => ({ when: r.when.map(w => ({ what: w.what, above: w.above !== false, value: w.value })), act: makeAct(r.act.type, amount(r.act) ?? undefined) }));
   const start = cleanStart(p.start);
-  const out: Program = { rules, start, stages_by_rule: p.stages_by_rule === true, parachutes_by_rule: p.parachutes_by_rule === true };
-  return rules.length || start || out.stages_by_rule || out.parachutes_by_rule ? out : undefined;
+  const out: Program = { rules, start, stages_by_rule: p.stages_by_rule === true, parachutes_by_rule: p.parachutes_by_rule === true, ...(p.stages_return === true && { stages_return: true }) };
+  return rules.length || start || out.stages_by_rule || out.parachutes_by_rule || out.stages_return ? out : undefined;
 }

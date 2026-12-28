@@ -183,6 +183,8 @@ export class View {
     this.wantDist = Math.max(p.part.length_m, p.part.diameter_m * 1.2) * 0.75 / free / Math.tan(FOV * Math.PI / 360);
     this.redraw();
   }
+  /** Which body the camera follows. 0 is the one with the nose. */
+  watch = 0;
   setMode(mode: CameraMode) {
     this.mode = mode;
     if (this.flyer) { this.yaw = 0; this.pitch = 0.3; this.wantDist = 2.2; this.redraw(); return; }
@@ -290,7 +292,7 @@ export class View {
     const { clientWidth: w, clientHeight: h } = this.canvas; if (!w || !h) return false;
     const ratio = Math.min(devicePixelRatio, [0.8, 1.5, 2][this.quality]!), size = this.renderer.getSize(new THREE.Vector2());
     if (size.x !== w || size.y !== h || this.renderer.getPixelRatio() !== ratio) { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); }
-    const cam = this.camera, l = this.rocket.layout, groundY = this.place.ground_y, m = this.moment && { ...this.moment, bodies: this.moment.bodies.map(b => this.settle(b, groundY)) }, b = m?.bodies[0];
+    const cam = this.camera, l = this.rocket.layout, groundY = this.place.ground_y, m = this.moment && { ...this.moment, bodies: this.moment.bodies.map(b => this.settle(b, groundY)) }, first = m?.bodies[0], b = m?.bodies[this.watch] ?? first;
     cam.aspect = w / h;
     const i = this.insets;
     cam.setViewOffset(w, h, (i.right - i.left) / 2, (i.bottom - i.top) / 2, w, h);
@@ -308,7 +310,7 @@ export class View {
       this.canopy += (this.rocket.canopy_m - this.canopy) * 0.04;
       if (this.mode === 'chase') target = add(target, v(0, 1, 0), this.canopy * 0.45);
       up = upAt(this.axes, m.latitude_deg, m.longitude_deg);
-      centre = add(b.position, up, -(EARTH_R + m.height_m - groundY * (1 - smooth(1500, 6000, len(b.position)))));
+      centre = add(b.position, up, -(EARTH_R + m.height_m + dot(sub(b.position, first!.position), up) - groundY * (1 - smooth(1500, 6000, len(b.position)))));
       if (b.landing) {
         // Look at where most of what is left lies, not at one part that flew far, and stand on the ground it hit.
         const all = b.landing.pieces.filter(p => !p.surface).map(p => this.rocket.middle(p)).filter(p => p !== null), half = (k: 'x' | 'y' | 'z') => all.map(p => p[k]).sort((a, b) => a - b)[all.length >> 1]!, mid = v(half('x'), half('y'), half('z'));

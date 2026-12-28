@@ -56,7 +56,7 @@ fn it_turns_round_where_it_was_told_to() {
         let want = free * share;
         let (top, _) = fly(Some(Act::TopAt { m: want }), wind);
         println!("{wind}: told {want:.0} m, turned round at {top:.1} m");
-        assert!((top - want).abs() < 10.0);
+        assert!((top - want).abs() < 1.0);
     }
 }
 

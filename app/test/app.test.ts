@@ -532,9 +532,9 @@ test('missions: the suggested rockets can do them, and not by standing still', a
     return outcome(s.design, s.facts.layout.parts.reduce((n, p) => n + (p.part.crew ?? 0), 0), looks, events, Math.abs(flight.place(l)[0]));
   };
   const lean = (deg: number, azimuth: number) => (d: import('../src/contract.ts').Design) => ({ ...d, rail_elevation_deg: deg, azimuth_deg: azimuth });
-  for (const [id, change] of [['up_down', null], ['air', null], ['space', null], ['crew', null], ['orbit', null], ['home', lean(85, 240)], ['hop', null], ['exact', null]] as const) {
+  for (const [id, change] of [['up_down', null], ['air', null], ['space', null], ['crew', null], ['orbit', null], ['home', lean(85, 240)], ['hop', null], ['exact', null], ['both', null]] as const) {
     const m = missions.find(x => x.id === id)!, o = await fly((change ?? (d => d))(m.design()));
     assert.ok(m.done(o), `${id} ${JSON.stringify(o)}`);
   }
-  assert.equal(missions.filter(m => m.done({ start: 'pad', crew: 1, top_m: 0, felt_g: 1, orbit: null, landed: null, round_moon: false, moon_m_s: null })).length, 0);
+  assert.equal(missions.filter(m => m.done({ start: 'pad', crew: 1, top_m: 0, felt_g: 1, orbit: null, landed: null, back: { count: 0, speed_m_s: 0 }, round_moon: false, moon_m_s: null })).length, 0);
 });

@@ -13,6 +13,8 @@ export interface Outcome {
   /** Touchdown on Earth. */
   landed: { speed_m_s: number; away_m: number; whole: boolean; /** Upright, without a parachute. */ stands: boolean } | null;
   /** Been in a closed path round the Moon that clears its ground. */
+  /** Dropped stages that stand on the ground in one piece, and the speed of the fastest of them at touchdown. */
+  back: { count: number; speed_m_s: number };
   round_moon: boolean;
   moon_m_s: number | null;
 }
@@ -34,6 +36,12 @@ const hopper = (): Design => ({
   build: { loose: true, stages: [{ stack: ['capsule_lantern', 'tank_storable', 'engine_jasper'], surface: [{ part: 'own_hopperlegs', on: 1, offset_y_m: 0.05 }] }] },
   program: program({ rules: [{ when: [{ what: 'height_m', above: true, value: 500 }], act: { type: 'land' } }] }),
 });
+/** A small rocket on a first stage that comes back. */
+const pair = (): Design => {
+  const d = hopper(), top = fromPreset('first_flight').build.stages[0]!;
+  return { ...d, name: 'Two ways home', wind: 'light', goal: { aim: 'height', height_m: 3000 }, build: { loose: true, stages: [top, { stack: ['interstage', 'tank_storable', 'engine_jasper'], surface: [{ part: 'own_hopperlegs', on: 1, offset_y_m: 0.05 }] }] },
+    program: program({ stages_by_rule: true, stages_return: true, rules: [{ when: [{ what: 'speed_m_s', above: true, value: 45 }], act: { type: 'hold_speed', m_s: 45 } }, { when: [{ what: 'height_m', above: true, value: 500 }], act: { type: 'stage' } }] }) };
+};
 const soft = (o: Outcome, m_s: number) => !!o.landed && o.landed.whole && o.landed.speed_m_s <= m_s, pad = (o: Outcome) => o.start === 'pad';
 
 export const missions: Mission[] = [
@@ -44,6 +52,7 @@ export const missions: Mission[] = [
   { id: 'space', name: 'Edge of space', text: 'Climb above 100 km from the ground.', help: 'Space Shot is made for this.', design: () => fromPreset('space_shot'), done: o => pad(o) && o.top_m > 100_000 },
   { id: 'crew', name: 'A crew in space', text: 'Take someone above 100 km and bring them down in one piece, at 12 m/s or slower.', help: 'Lantern carries one person.', design: () => fromPreset('lantern'), done: o => pad(o) && o.crew > 0 && o.top_m > 100_000 && soft(o, 12) },
   { id: 'hop', name: 'Hop', text: 'Climb above 500 m and stand on the ground again, on the engine alone, at 3 m/s or slower.', help: 'Hopper has a control rule for it. The engine has to swivel, and push with less than the rocket weighs.', design: hopper, done: o => pad(o) && o.top_m > 500 && !!o.landed?.stands && soft(o, 3) },
+  { id: 'both', name: 'Two ways home', text: 'Drop the first stage and have it land standing, on its engine. Climb above 2 km with the rest and land that in one piece too.', help: 'Control rules, on the Path screen: the first stage climbs gently, lets go at 500 m and comes back.', design: pair, done: o => pad(o) && o.top_m > 2000 && soft(o, 9) && o.back.count > 0 && o.back.speed_m_s <= 3 },
   { id: 'orbit', name: 'Into orbit', text: 'Reach an orbit that stays above 150 km.', help: 'Tandem gets two people there.', design: () => fromPreset('tandem'), done: o => pad(o) && !!o.orbit && o.orbit.low_m >= 150_000 },
   { id: 'lander', name: 'Moon landing', text: 'From an orbit round the Moon, touch down at 4 m/s or slower.', help: 'Press Land here, or try it by hand.', design: lander, done: o => o.moon_m_s !== null && o.moon_m_s <= 4 },
   { id: 'round_moon', name: 'Round the Moon', text: 'Leave from Earth and enter an orbit round the Moon.', help: 'With Meridian: set the heading to the Moon on the Path screen. In orbit, choose Fly on, then To the Moon. When close, Stay at the Moon.', design: () => fromPreset('meridian'), done: o => pad(o) && o.round_moon },
@@ -52,12 +61,17 @@ export const missions: Mission[] = [
 
 const upright = (q: Look['bodies'][0]['attitude_scene']) => 1 - 2 * (q.x * q.x + q.z * q.z) > 0.95;
 
+export function standing(last: Look, events: FlightEvent[]) {
+  const speeds = last.bodies.flatMap((b, body) => { const e = events.find(e => e.type === 'touchdown' && e.body === body); return body && b.down && e?.type === 'touchdown' && b.parachute === null && upright(b.attitude_scene) && !b.landing?.joints.some(j => j.broke) ? [e.speed_m_s] : []; });
+  return { count: speeds.length, speed_m_s: Math.max(0, ...speeds) };
+}
 export function outcome(d: Design, crew: number, looks: Look[], events: FlightEvent[], away_m: number): Outcome {
   const last = looks.at(-1)!, start = d.program?.start?.at ?? 'pad', orbit = events.find(e => e.type === 'orbit'), down = events.find(e => e.type === 'touchdown' && !e.body), moon = events.find(e => e.type === 'moon_landing' && !e.body);
   return {
     start, crew, top_m: last.summary.apogee_m, felt_g: last.summary.max_felt_acceleration_m_s2 / 9.80665,
     orbit: orbit?.type === 'orbit' ? { low_m: orbit.low_m, high_m: orbit.high_m } : null,
     landed: down?.type === 'touchdown' ? { speed_m_s: down.speed_m_s, away_m, whole: !events.some(e => e.type === 'broke' && !e.body) && !last.bodies[0]!.landing?.joints.some(j => j.broke), stands: last.bodies[0]!.parachute === null && upright(last.bodies[0]!.attitude_scene) } : null,
+    back: standing(last, events),
     round_moon: looks.some(l => { const o = l.bodies[0]!.telemetry?.moon?.orbit_m; return !!o && o[0] > 0 && o[1] > 0; }),
     moon_m_s: moon?.type === 'moon_landing' ? moon.speed_m_s : null,
   };

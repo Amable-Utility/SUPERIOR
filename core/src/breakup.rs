@@ -701,7 +701,7 @@ impl Wreck {
         let c = &self.clumps[clump];
         let (mass, back) = (c.tensor.mass(), c.attitude.conj());
         let mut touched = false;
-        let mut drags = 0.0;
+        let mut drags = vec![0.0; n];
         let mut feet: Vec<Vec3> = vec![];
         for o in outside.iter().filter(|o| c.pieces.contains(&o.piece)) {
             pushes[o.piece].0 += o.force;
@@ -782,7 +782,7 @@ impl Wreck {
                 };
                 let force = out_here * push - slide * hold;
                 feet.push(arm);
-                drags += ROLLS * push * arm.norm();
+                drags[i] += ROLLS * push * arm.norm();
                 if crumples && force.norm() > blow.0.norm() {
                     blow.0 = force;
                 }
@@ -803,9 +803,14 @@ impl Wreck {
             c.pieces.iter().fold((Vec3::ZERO, Vec3::ZERO), |a, &i| (a.0 + pushes[i].0, a.1 + pushes[i].1));
         let mut torque = about - c.balance.cross(force);
         let turning = c.tensor.momentum(c.spin);
-        if drags > 0.0 && turning.norm() > 1e-12 {
-            // It slows the turning, and never turns it round.
-            torque += turning * (-drags.min(0.25 * turning.norm() / dt) / turning.norm());
+        let all: f64 = drags.iter().sum();
+        if all > 0.0 && turning.norm() > 1e-12 {
+            // It slows the turning, and never turns it round. The joints feel it from the pieces that touch.
+            let slows = turning * (-all.min(0.25 * turning.norm() / dt) / turning.norm());
+            torque += slows;
+            for (p, by) in pushes.iter_mut().zip(&drags) {
+                p.1 += slows * (by / all);
+            }
         }
         let felt = force * (1.0 / mass);
         let speeding = c.tensor.yields(torque - c.spin.cross(c.tensor.momentum(c.spin)));

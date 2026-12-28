@@ -163,7 +163,7 @@ The 436 km between plan and flight come from the plan: it flies the rocket as a 
 8. The Moon is a smooth ball for landings, its far side is a mirror picture of the near side, and small craters are made up.
 
 ## To do
-Landing a dropped booster on its engine (only the part with the nose can do it now), legs on side boosters, folded legs moving the balance point, choice of time step, better search for steered rockets, thrust by height for imported motors, helicopter and gliding recovery, water landings, folding in the air, collisions with buildings and cliffs.
+Side boosters that land, folded legs moving the balance point, choice of time step, better search for steered rockets, thrust by height for imported motors, helicopter and gliding recovery, water landings, folding in the air, collisions with buildings and cliffs.
 
 ## Log
 - **2026-12-27** Assets, atmosphere, flight core, part kit, path planning, interiors, weights, playable app, drone, joints that break,
@@ -191,3 +191,8 @@ Landing a dropped booster on its engine (only the part with the nose can do it n
   3 km up, with and without legs and wind, touch down at 1.8 m/s and upright (`core/tests/home.rs`). First tries as they came: 5.4 m/s, because the
   plan for braking left out the push that braking itself takes; then legs that broke because they were too weak for the rocket, as the
   part maker's own number had said.
+- **2026-12-28** Air brakes as a part kind, with the rule "turn round at". The mission "On the mark" uses them and is proven: 2,000 m in the app.
+- **2026-12-28** Dropped first stages land on their engines ("Two ways home", proven). First tries as they came: the stack tumbled because an engine that
+  swivels does not steer without a path; then because a wide body without tail fins cannot be held past 70 m/s in a wind, so it now climbs at 45 m/s;
+  then the open legs turned the stage over, because the safe speed only counted fins. **Fault found in the crash physics**: the friction that slows
+  a rolling wreck was missing from the loads on the joints, and appeared as a bend at the topmost joint that nothing caused. Put right.

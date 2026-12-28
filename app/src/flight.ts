@@ -102,15 +102,15 @@ export function headline(e: FlightEvent): string | null {
     case 'engine_out': return 'Middle engine stopped, to go easy on the crew';
     case 'separation': return e.body ? null : 'Stage separation';
     case 'escape_tower_away': return 'Escape tower away';
-    case 'legs_out': return 'Landing legs out';
-    case 'no_landing': return 'This engine cannot set it down here';
+    case 'legs_out': return e.body ? 'Dropped stage: landing legs out' : 'Landing legs out';
+    case 'no_landing': return e.body ? 'The dropped stage cannot land: its engine cannot set it down' : 'This engine cannot set it down here';
     case 'orbit': return 'In orbit';
     case 'boost_end': return 'Burn complete';
     case 'entry': return 'Back into the air';
     case 'flutter': return e.body ? null : 'The fins may begin to shake';
     case 'apogee': return e.body ? null : 'Highest point';
     case 'parachute': return e.body ? null : e.index ? 'Main parachutes open' : 'First parachute open';
-    case 'touchdown': return e.body ? 'A dropped part hit the ground' : 'Touchdown';
+    case 'touchdown': return e.body ? e.speed_m_s < 3 ? 'Dropped stage has landed' : 'A dropped part hit the ground' : 'Touchdown';
     case 'moon_landing': return e.body ? 'A dropped part hit the Moon' : 'On the Moon';
     case 'broke': return e.body ? null : 'It is breaking apart';
     default: return null;

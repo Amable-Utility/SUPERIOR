@@ -110,3 +110,16 @@ stand while the foot also slides (friction 0.7). "Catches at 3 m/s" is the rocke
 together can take. In the air every tube feels the flow across it, with a drag coefficient of 1.1. Left out: the balance point does not move
 when legs swing out, the ground is level, and legs do not touch the launch pad.
 
+A dropped first stage can do the same. It waits 2 s for the rest to get away, lights its engine at the least push, turns upright and comes down as above. The
+engine leans against the turning force of the air, which gyroscopes would show, and the speed is kept so low that a lean of ten degrees, with the legs
+out, takes at most half of what the engine can hold. Left out: the exhaust of the stage above, and side boosters coming back. There are no
+thrusters or steering fins for the way down, so the engine burns all the way; that costs propellant and suits stages dropped low.
+
+## Air brakes
+
+Plates hinged at their upper edge open up to 80 degrees. The push on a plate is square to it and falls with the sine of its angle to the wind, so the
+drag area is n x width x length x 1.17 x sin^2(angle) (flat plate: Hoerner, Fluid-Dynamic Drag, 1965), times the pressure of air brought to a stop,
+which grows with the Mach number. To turn round at a chosen height, the rocket flies ahead as a point ten times a second, with its own drag and
+that of the plates, and halves the range of openings until the top fits. In `core/tests/brakes.rs` it turns round within 1 m of the height it was told.
+Left out: air thrown from the plates onto the body and fins, and plates that bend. The part maker says from which speed they would.
+

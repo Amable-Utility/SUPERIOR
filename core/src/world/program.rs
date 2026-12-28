@@ -15,6 +15,8 @@ pub struct Program {
     /// The rocket does not drop its stages, or open its parachutes, by itself.
     pub stages_by_rule: bool,
     pub parachutes_by_rule: bool,
+    /// Stages that are dropped with propellant left come down on their engines.
+    pub stages_return: bool,
 }
 
 /// Another beginning than on the pad.
@@ -60,6 +62,7 @@ pub(super) struct Orders {
 impl World {
     pub fn program(&mut self, p: &Program) -> Result<(), String> {
         self.orders.rules = Rules::new(p.rules.clone())?;
+        self.returns = p.stages_return;
         if p.stages_by_rule {
             self.autopilot.staging = false;
         }

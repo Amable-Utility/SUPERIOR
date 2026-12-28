@@ -37,6 +37,8 @@ mod touchdown;
 /// Length of one step. Fixed, so a flight always repeats exactly.
 pub const DT: f64 = 1.0 / 240.0;
 /// Below this the air is thick enough to pull a rocket down within one turn, however fast it goes.
+/// A dropped stage waits this long before it lights its engine again, s.
+const CLEAR_S: f64 = 2.0;
 const LOWEST_ORBIT_M: f64 = 100e3;
 
 #[derive(Clone, Copy, Debug)]
@@ -265,6 +267,9 @@ struct Body {
     landing: Option<Box<Landing>>,
     /// A side booster by itself.
     dropped: Option<Dropped>,
+    /// Coming down on Earth on the engine, and when a dropped stage begins with that.
+    home: bool,
+    back_at: Option<f64>,
 }
 
 /// A body since it touched the ground, in a flat world around that place.
@@ -325,8 +330,8 @@ pub struct World {
     orders: program::Orders,
     /// A landing on the Moon that is under way.
     descent: Option<touchdown::Descent>,
-    /// Coming down on Earth on the engine.
-    home: bool,
+    /// Dropped stages come down on their engines.
+    returns: bool,
     tick: u64,
 }
 
@@ -363,6 +368,8 @@ impl World {
             swivel: [0.0, 0.0],
             landing: None,
             dropped: None,
+            home: false,
+            back_at: None,
         };
         let mut world = Self {
             left: rocket.full_tanks(),
@@ -387,7 +394,7 @@ impl World {
             boost_left: None,
             orders: program::Orders::default(),
             descent: None,
-            home: false,
+            returns: false,
             tick: 0,
         };
         world.bodies[0].state = world.on_rail(0.0, 0.0, 0.0);
@@ -489,6 +496,7 @@ impl World {
         {
             self.separate();
         }
+        self.bring_back();
         for i in 0..self.bodies.len() {
             self.advance(i);
         }
@@ -502,7 +510,7 @@ impl World {
         let engine = &self.rocket.stages[b.stages.end - 1].engine;
         let solid = matches!(engine.kind, Kind::Solid { .. });
         match c {
-            Command::Ignite => self.ignite(),
+            Command::Ignite => self.ignite(0),
             Command::Throttle { level } => {
                 let [low, high] = engine.throttle;
                 // NaN fails the comparison and is ignored.
@@ -534,7 +542,7 @@ impl World {
                 self.boost(by_m_s);
             }
             Command::Land => self.begin_landing(),
-            Command::Legs => self.legs_out(),
+            Command::Legs => self.legs_out(0),
             Command::Brakes { level } => {
                 self.orders.top_at_m = None;
                 self.orders.brakes = level.clamp(0.0, 1.0);
@@ -542,9 +550,9 @@ impl World {
         }
     }
 
-    fn ignite(&mut self) {
+    fn ignite(&mut self, i: usize) {
         let time_s = self.time();
-        let b = &mut self.bodies[0];
+        let b = &mut self.bodies[i];
         if matches!(self.rocket.stages[b.stages.end - 1].engine.kind, Kind::None) {
             return;
         }
@@ -557,7 +565,7 @@ impl World {
             let first = b.ignition == Ignition::Ready && b.stages.end == self.rocket.stages.len();
             b.ignition = Ignition::Burning;
             let stage = b.stages.end - 1;
-            self.events.push(Event { time_s, body: 0, kind: EventKind::Ignition { stage } });
+            self.events.push(Event { time_s, body: i, kind: EventKind::Ignition { stage } });
             if first {
                 self.light_sides();
             }
@@ -595,13 +603,17 @@ impl World {
         upper.throttle = engine.throttle[1];
         upper.engines = engine.count;
         lower.ignition = Ignition::Spent;
+        if self.returns && self.left[split] > self.unusable(split) {
+            lower.ignition = Ignition::Stopped;
+            lower.back_at = Some(self.time() + CLEAR_S);
+        }
         lower.released = 0;
         self.bodies[0] = upper;
         self.bodies.push(lower);
         let dropped = self.bodies.len() - 1;
         self.emit(0, EventKind::Separation { dropped });
         if !self.bodies[0].past_apogee && !self.flying_on {
-            self.ignite();
+            self.ignite(0);
         }
     }
 
@@ -634,6 +646,10 @@ impl World {
         }
         if i == 0 {
             self.steer();
+        } else if self.bodies[i].home && self.bodies[i].ignition == Ignition::Burning {
+            let here = self.environment.at(self.bodies[i].state.position);
+            let m = self.rocket.mass(self.bodies[i].stages.clone(), &self.left);
+            self.steer_home(i, &here, &m);
         }
         let stage = self.bodies[i].stages.end - 1;
         let burn = self.plan_burn(i);
@@ -696,8 +712,8 @@ impl World {
                 self.bodies[0].throttle = level.clamp(e.throttle[0], e.throttle[1]);
             }
         }
-        if self.home {
-            return self.steer_home(&here, &m);
+        if self.bodies[0].home {
+            return self.steer_home(0, &here, &m);
         }
         let b = &self.bodies[0];
         let Some(mut guide) = self.guide.take() else { return };
@@ -813,7 +829,7 @@ impl World {
         };
         if empty {
             let time = self.time() + DT;
-            self.home &= i != 0;
+            self.bodies[i].home = false;
             self.bodies[i].ignition = Ignition::Spent;
             self.bodies[i].burnout_at = Some(time);
             self.emit(i, EventKind::Burnout { stage });
@@ -1087,7 +1103,7 @@ impl World {
         if (i == 0 || b.dropped.is_some())
             && self.autopilot.parachutes
             && self.bodies[i].past_apogee
-            && !(i == 0 && self.home)
+            && !self.bodies[i].home
         {
             let due = self.ship(&b).parachutes.get(b.released).is_some_and(|p| match p.deploy {
                 // From orbit there is no top of the flight. It waits until the fall is slower than sound.

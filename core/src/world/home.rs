@@ -19,8 +19,8 @@ const HELD: f64 = 0.5;
 const LEGS_AT_S: f64 = 4.0;
 
 impl World {
-    pub(super) fn begin_home(&mut self) {
-        let b = &self.bodies[0];
+    pub(super) fn begin_home(&mut self, i: usize) {
+        let b = &self.bodies[i];
         let e = &self.rocket.stages[b.stages.end - 1].engine;
         let here = self.environment.at(b.state.position);
         let m = self.rocket.mass(b.stages.clone(), &self.left);
@@ -29,37 +29,67 @@ impl World {
         let most = e.thrust(b.burn_time.max(5.0), e.throttle[1], here.air.pressure_pa) * f64::from(b.engines);
         let weight = m.mass * here.gravity.norm();
         let steers = e.gimbal_deg > 0.0 && !matches!(e.kind, Kind::Solid { .. } | Kind::None);
-        if b.phase != Phase::Flying || !steers || least > 0.9 * weight || most < 1.2 * weight || self.in_orbit
+        if b.phase != Phase::Flying
+            || !steers
+            || least > 0.9 * weight
+            || most < 1.2 * weight
+            || i == 0 && self.in_orbit
         {
-            return self.emit(0, EventKind::NoLanding);
+            return self.emit(i, EventKind::NoLanding);
         }
-        self.guide = None;
-        self.orders.hold_speed = None;
+        if i == 0 {
+            self.guide = None;
+            self.orders.hold_speed = None;
+        }
         if b.ignition != Ignition::Burning {
-            self.ignite();
+            self.ignite(i);
         }
-        self.home = self.bodies[0].ignition == Ignition::Burning;
-        if !self.home {
-            self.emit(0, EventKind::NoLanding);
+        self.bodies[i].home = self.bodies[i].ignition == Ignition::Burning;
+        if !self.bodies[i].home {
+            self.emit(i, EventKind::NoLanding);
+        }
+    }
+
+    /// Dropped stages that are to come back light their engines once the rest is out of the way.
+    pub(super) fn bring_back(&mut self) {
+        for i in 1..self.bodies.len() {
+            if self.bodies[i].back_at.is_some_and(|t| self.time() >= t) {
+                self.bodies[i].back_at = None;
+                self.begin_home(i);
+            }
         }
     }
 
     /// The legs of what still flies together swing out, if any are folded.
-    pub(super) fn legs_out(&mut self) {
-        let stages = self.bodies[0].stages.clone();
+    pub(super) fn legs_out(&mut self, i: usize) {
+        let stages = self.bodies[i].stages.clone();
         let mut any = false;
         for l in self.rocket.stages[stages].iter_mut().flat_map(|s| &mut s.legs) {
             any |= !l.out;
             l.out = true;
         }
         if any {
-            self.emit(0, EventKind::LegsOut);
+            self.emit(i, EventKind::LegsOut);
         }
     }
 
+    /// Torque of the air that turns it round, falling tail first at 1 m/s and leaning ten degrees, with its legs out.
+    fn turned_by_air(&self, i: usize, here: &Surroundings, cg: f64) -> f64 {
+        let stages = self.bodies[i].stages.clone();
+        let flow = vec3(0.17, -0.985, 0.0);
+        let mut torque =
+            aero::air_load(&self.rocket, stages.clone(), cg, &here.air, flow, Vec3::ZERO).torque.z;
+        for l in self.rocket.stages[stages].iter().flat_map(|s| &s.legs).filter(|l| !l.out) {
+            let open = crate::legs::Legs { out: true, ..l.clone() };
+            let by = |l: &crate::legs::Legs| l.air(here.air.density_kg_m3, flow, Vec3::ZERO, cg).1.z;
+            torque += by(&open) - by(l);
+        }
+        -torque
+    }
+
     /// Every step with the engine burning: how hard to push, and where to point.
-    pub(super) fn steer_home(&mut self, here: &Surroundings, m: &MassProperties) {
-        let b = &self.bodies[0];
+    pub(super) fn steer_home(&mut self, i: usize, here: &Surroundings, m: &MassProperties) {
+        let b = &self.bodies[i];
         let up = here.compass.up;
         let v = b.state.velocity - here.ground_velocity;
         let sink = -v.dot(up);
@@ -68,12 +98,12 @@ impl World {
         let gap = (self.lowest_point(b) - self.environment.rise(still.rotate(b.state.position))).max(0.0);
         let g = here.gravity.norm();
         if gap < LEGS_AT_S * sink + 5.0 {
-            self.legs_out();
+            self.legs_out(i);
         }
-        let b = &self.bodies[0];
+        let b = &self.bodies[i];
         let e = &self.rocket.stages[b.stages.end - 1].engine;
         if sink > 0.0 && v.dot(v) + 2.0 * g * gap < DROP * DROP {
-            self.bodies[0].ignition = Ignition::Stopped;
+            self.bodies[i].ignition = Ignition::Stopped;
             return;
         }
         let push =
@@ -81,11 +111,10 @@ impl World {
         let [low, high] = e.throttle;
         let (least, most) = (push(low), push(high));
         let arm = self.rocket.stages[b.stages.end - 1].back - m.station;
-        // Falling tail first, fins turn it round. Only as fast as the engine can hold against that.
-        let (slope, at) = aero::centre_of_pressure(&self.rocket, b.stages.clone(), 0.3);
-        let turns = (slope * self.rocket.area * (at - m.station) * 0.17).max(1e-6);
+        // Falling tail first, fins and open legs turn it round. Only as fast as the engine can hold against that.
+        let turns = self.turned_by_air(i, here, m.station).max(1e-6);
         let holds = HELD * g * m.mass * sin(e.gimbal_deg.to_radians()) * arm;
-        let safe = libm::sqrt(2.0 * holds / turns / here.air.density_kg_m3.max(1e-3));
+        let safe = libm::sqrt(holds / turns);
         let brake = (PLANNED * (most - g)).max(0.5);
         let plan = SET_DOWN + libm::sqrt(2.0 * brake * (gap - 1.0).max(0.0));
         let want = plan.min(safe);
@@ -100,8 +129,18 @@ impl World {
         let aim = up * lift.max(1.0) + aside;
         let level = low + (high - low) * ((aim.norm() - least) / (most - least)).clamp(0.0, 1.0);
         let aim_body = b.state.attitude.conj().rotate(aim.unit());
-        let turn = swivel(aim_body, b.state.spin, e.gimbal_deg, push(level) * m.mass * arm, m.transverse);
-        self.bodies[0].throttle = level;
-        self.bodies[0].swivel = turn;
+        let hold = push(level) * m.mass * arm;
+        let mut turn = swivel(aim_body, b.state.spin, e.gimbal_deg, hold, m.transverse);
+        // The turning force of the air shows in the readings of the gyroscopes. The engine leans against it.
+        let wind = b.state.attitude.conj().rotate(b.state.velocity - here.air_velocity);
+        let air =
+            aero::air_load(&self.rocket, b.stages.clone(), m.station, &here.air, wind, b.state.spin).torque;
+        turn = [turn[0] - air.z / hold, turn[1] + air.x / hold];
+        let (size, limit) = (libm::hypot(turn[0], turn[1]), sin(e.gimbal_deg.to_radians()));
+        if size > limit {
+            turn = turn.map(|x| x * limit / size);
+        }
+        self.bodies[i].throttle = level;
+        self.bodies[i].swivel = turn;
     }
 }

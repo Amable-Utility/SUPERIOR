@@ -345,6 +345,8 @@ export interface Program {
   start: Start | null;
   stages_by_rule: boolean;
   parachutes_by_rule: boolean;
+  /** Stages dropped with propellant left land on their engines. */
+  stages_return?: boolean;
 }
 
 // ---- many flights with small differences ----
