@@ -15,7 +15,8 @@ function tidy(m: Motor): Motor {
   while (c.length > 2 && c.at(-1)![1] === 0 && c.at(-2)![1] === 0) c.pop();
   if (c.length && c.at(-1)![1] > 0) c.push([c.at(-1)![0] + 0.001, 0]);
   if (known < 2 || c.length < 3 || !(m.diameter_m > 0 && m.length_m > 0 && m.propellant_kg > 0 && m.loaded_kg > m.propellant_kg)) throw new Error(`The motor ${m.name || 'in this file'} is not complete.`);
-  return { ...m, name: m.name.slice(0, 60), maker: m.maker.slice(0, 40), curve: c.slice(0, 1900) };
+  const { exit_m, ...rest } = m;
+  return { ...rest, ...(exit_m! > 0 && exit_m! <= 1.5 * m.diameter_m && { exit_m }), name: m.name.slice(0, 60), maker: m.maker.slice(0, 40), curve: c.slice(0, 1900) };
 }
 
 /** One line of name, width mm, length mm, delays, propellant kg, loaded kg, maker, then lines of seconds and newtons. */
@@ -59,6 +60,43 @@ export function standIn(name: string, maker: string, diameter_m: number, length_
   // Ordinary composite motors: about 200 s, and half their weight is propellant.
   const kg = push / (200 * 9.80665), t = push / thrust;
   return { name, maker, diameter_m, length_m, propellant_kg: kg, loaded_kg: 2 * kg, curve: [[0, 0], [0.01, thrust], [t, thrust], [t + 0.01, 0]], guessed: true };
+}
+
+/** Usual case widths by letter, in metres. */
+const cases: [string, number][] = [['C', 0.018], ['D', 0.024], ['G', 0.029], ['I', 0.038], ['K', 0.054], ['M', 0.075], ['N', 0.098], ['O', 0.152]];
+/** Only from a name such as K550: a case as wide as is usual for the letter, and long enough for the propellant. */
+export function fromName(text: string, diameter_m?: number): Motor | null {
+  const name = text.trim().slice(0, 60), letter = name.toUpperCase().match(/([A-T])\d/)?.[1]; if (!letter) return null;
+  const wide = diameter_m && diameter_m > 0.005 && diameter_m <= 1 ? diameter_m : cases.find(c => letter <= c[0])?.[1] ?? 0.2, m = standIn(name, '', wide, 1); if (!m) return null;
+  // Six tenths of the case are propellant of 1,700 kg/m³.
+  return { ...m, length_m: Math.max(2 * wide, Number((m.propellant_kg / (1700 * 0.6 * Math.PI / 4 * wide ** 2)).toFixed(3))) };
+}
+
+/** The open collection of certified motors, kept by volunteers. Asked only when the player presses the button. */
+const COLLECTION = 'https://www.thrustcurve.org/api/v1/';
+export interface Found { id: string; name: string; maker: string; diameter_m: number; length_m: number; push_ns: number; thrust_n: number; propellant_kg: number; loaded_kg: number; letter: string }
+type Ask = (url: string, init?: RequestInit) => Promise<Response>;
+async function collection(ask: Ask, what: string, q: Record<string, unknown>): Promise<Record<string, unknown>[]> {
+  let r: Response; try { r = await ask(COLLECTION + what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(q), signal: AbortSignal.timeout(20_000) }); } catch { throw new Error('ThrustCurve.org cannot be reached from here. Get the motor’s .eng or .rse file from its page and open it instead'); }
+  if (!r.ok) throw new Error(`ThrustCurve.org answered with an error (${r.status}). Try again later`);
+  const a = await r.json() as { results?: unknown; error?: unknown }; if (typeof a.error === 'string' && a.error) throw new Error(`ThrustCurve.org says: ${a.error.slice(0, 200)}`);
+  return Array.isArray(a.results) ? a.results.filter(x => x && typeof x === 'object') as Record<string, unknown>[] : [];
+}
+const text = (v: unknown) => typeof v === 'string' ? v.slice(0, 60) : '';
+export async function searchMotors(name: string, ask: Ask = fetch.bind(globalThis)): Promise<Found[]> {
+  const t = name.trim(), common = t.toUpperCase().match(/[A-T]\d+/)?.[0], letter = /^[a-t]$/i.test(t) ? t.toUpperCase() : null;
+  const rows = await collection(ask, 'search.json', { ...(letter ? { impulseClass: letter } : common ? { commonName: common } : { designation: t }), maxResults: 60 });
+  return rows.map(r => ({ id: text(r.motorId), name: text(r.designation) || text(r.commonName), maker: text(r.manufacturerAbbrev) || text(r.manufacturer), letter: text(r.impulseClass), diameter_m: Number(r.diameter) / 1000, length_m: Number(r.length) / 1000, push_ns: Number(r.totImpulseNs), thrust_n: Number(r.avgThrustN), propellant_kg: Number(r.propWeightG) / 1000, loaded_kg: Number(r.totalWeightG) / 1000 }))
+    .filter(m => m.id && m.name && m.diameter_m > 0 && m.length_m > 0);
+}
+/** Its thrust curve: the one from its certification, else the maker's, else a player's. */
+export async function fetchMotor(m: Found, ask: Ask = fetch.bind(globalThis)): Promise<Motor> {
+  const rows = await collection(ask, 'download.json', { motorIds: [m.id], data: 'samples', maxResults: 10 }), rank = (r: Record<string, unknown>) => ['cert', 'mfr', 'user'].indexOf(text(r.source)) >>> 0;
+  for (const r of rows.sort((a, b) => rank(a) - rank(b))) {
+    const curve = (Array.isArray(r.samples) ? r.samples : []).map((s): [number, number] => [Number(s?.time), Number(s?.thrust)]);
+    try { return tidy({ name: m.name, maker: m.maker, diameter_m: m.diameter_m, length_m: m.length_m, propellant_kg: m.propellant_kg, loaded_kg: m.loaded_kg, curve }); } catch { /* the next one */ }
+  }
+  throw new Error(`Nobody has put a usable thrust curve of ${m.name} there`);
 }
 
 const KEY = 'superior.motors.v1';

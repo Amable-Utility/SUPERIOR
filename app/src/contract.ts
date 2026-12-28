@@ -12,6 +12,8 @@ export interface Build { stages: BuildStage[]; sides?: SideSet[]; /** Parts of a
 export interface AirTables {
   /** Mach, drag coefficient. */
   drag?: [number, number][];
+  /** The same with the engines burning. */
+  drag_on?: [number, number][];
   /** Mach, lift slope per radian, metres from the nose tip to where it acts. */
   lift?: [number, number, number][];
 }
@@ -360,6 +362,8 @@ export interface Rule { when: When[]; act: Act }
 export type Start = { at: 'air'; height_m: number; speed_m_s: number } | { at: 'earth_orbit' | 'moon_orbit'; height_m: number };
 export interface Program {
   rules: Rule[];
+  /** The player's own code, run 40 times a second (core/src/code.rs). */
+  code?: string;
   start: Start | null;
   stages_by_rule: boolean;
   parachutes_by_rule: boolean;
@@ -521,6 +525,8 @@ export interface Motor {
   name: string; maker: string; diameter_m: number; length_m: number; propellant_kg: number; loaded_kg: number;
   /** [seconds, newtons] */
   curve: [number, number][];
+  /** Width of the nozzle's mouth. With it the motor pushes harder where the air is thin. */
+  exit_m?: number;
   /** Made up from the name of the motor until its file is opened. */
   guessed?: boolean;
 }

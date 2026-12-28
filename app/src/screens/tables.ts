@@ -34,7 +34,7 @@ export function weatherWindow(app: App, done: () => void) {
 }
 
 export function airWindow(app: App) {
-  const { store, core } = app, d = frame('Drag and lift from a table'), s = sheet('Drag and lift by Mach number', 'mach, drag coefficient, lift slope per radian, place from the nose in m\n0.3, 0.45, 11.2, 1.9\n1.1, 0.72, 12.8, 2.0');
+  const { store, core } = app, d = frame('Drag and lift from a table'), s = sheet('Drag and lift by Mach number', 'mach, drag coefficient, drag engines on, lift slope per radian, place from the nose in m\n0.3, 0.45, 0.41, 11.2, 1.9\n1.1, 0.72, 0.63, 12.8, 2.0');
   const problem = h('p', { class: 'hint', role: 'alert' }), off = h('button', { type: 'button', onclick: () => void put(null) }, 'Back to our own values');
   const put = async (a: AirTables | null) => {
     await store.edit('the air table', x => { if (a) x.build.air = a; else delete x.build.air; x.path = null; });
@@ -42,7 +42,7 @@ export function airWindow(app: App) {
     d.close();
   };
   const mine = async () => { const { air: _, ...build } = store.design.build; return airText(ours(await Promise.all(MACHS.map(async m => [m, await core.effects(build, m)] as [number, Awaited<ReturnType<typeof core.effects>>])))); };
-  d.append(h('p', { class: 'hint' }, 'From a wind tunnel, a flow calculation or another program. Coefficients are on the widest cross-section of the whole rocket. A table with only drag is fine too. It counts for the complete rocket with its engines off: once a stage has dropped, our own values take over. If you change the rocket, the table stays as it is.'), s.el, problem,
+  d.append(h('p', { class: 'hint' }, 'From a wind tunnel, a flow calculation or another program. Coefficients are on the widest cross-section of the whole rocket. A table with only drag is fine too. A second drag column with “on” in its name counts while the engines burn. The table is for the complete rocket: once a stage has dropped, our own values take over. If you change the rocket, the table stays as it is.'), s.el, problem,
     h('div', { class: 'row' }, s.open, h('button', { type: 'button', onclick: async () => { app.say(await saveFile(fileName(store.design.name + ' air', 'csv'), await mine())); } }, 'Save our values (CSV)'), off, h('div', { class: 'row ends' }, h('button', { type: 'button', class: 'primary', onclick: () => { problem.textContent = ''; try { void put(readAir(s.text.value)); } catch (e) { problem.textContent = (e as Error).message; } } }, 'Use this table'))));
   return { open() { if (!store.facts.report) { app.say('Fix what the rocket still needs first.'); return; } const a = store.design.build.air; s.text.value = a ? airText(a) : ''; off.hidden = !a; problem.textContent = ''; d.showModal(); } };
 }

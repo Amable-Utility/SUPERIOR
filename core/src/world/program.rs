@@ -1,6 +1,7 @@
 //! A start in the air, the player's own rules, holding a speed, and thrusters that turn it about its long axis.
 
 use super::*;
+use crate::code::{Code, RATE, Wish};
 use crate::rules::{Act, Rule, Rules, Seen};
 
 /// How firmly a held speed is kept, 1/s.
@@ -11,6 +12,8 @@ const SPEED_PULL: f64 = 0.8;
 #[serde(default)]
 pub struct Program {
     pub rules: Vec<Rule>,
+    /// The player's own code, see `code`.
+    pub code: String,
     pub start: Option<Start>,
     /// The rocket does not drop its stages, or open its parachutes, by itself.
     pub stages_by_rule: bool,
@@ -50,6 +53,7 @@ pub(super) struct Since {
 #[derive(Clone, Debug, Default)]
 pub(super) struct Orders {
     rules: Rules,
+    code: Option<Code>,
     since: Since,
     pub(super) hold_speed: Option<f64>,
     /// Spin wanted, rad/s, and how long each set of thrusters has pushed.
@@ -64,6 +68,7 @@ pub(super) struct Orders {
 impl World {
     pub fn program(&mut self, p: &Program) -> Result<(), String> {
         self.orders.rules = Rules::new(p.rules.clone())?;
+        self.orders.code = if p.code.trim().is_empty() { None } else { Some(Code::read(&p.code)?) };
         self.returns = p.stages_return;
         for s in self.rocket.sides.iter_mut().filter(|s| p.stages_return && s.can_return()) {
             s.keeps = if p.sides_keep.is_finite() { p.sides_keep.clamp(0.0, 0.9) } else { 0.0 };
@@ -114,13 +119,14 @@ impl World {
     }
 
     pub(super) fn may_light_again(&self) -> bool {
-        self.orders.rules.may_light()
+        self.orders.rules.may_light() || self.orders.code.as_ref().is_some_and(Code::may_light)
     }
 
-    /// Look at every rule that has not acted yet.
+    /// Look at every rule that has not acted yet, and run the player's code.
     pub(super) fn follow_rules(&mut self) {
         let b = &self.bodies[0];
-        if !self.orders.rules.waiting() || !matches!(b.phase, Phase::Rail { .. } | Phase::Flying) {
+        let codes = self.orders.code.is_some() && self.tick.is_multiple_of(240 / RATE);
+        if !(codes || self.orders.rules.waiting()) || !matches!(b.phase, Phase::Rail { .. } | Phase::Flying) {
             return;
         }
         let m = self.rocket.mass(b.stages.clone(), &self.left);
@@ -161,6 +167,30 @@ impl World {
                 Act::End => self.orders.ended = true,
             }
         }
+        if !codes {
+            return;
+        }
+        let (throttle, brakes) = (self.bodies[0].throttle, self.orders.brakes);
+        let wishes = self.orders.code.as_mut().map_or_else(Vec::new, |c| c.run(&seen, throttle, brakes));
+        for w in wishes {
+            match w {
+                Wish::Throttle(level) => {
+                    self.orders.hold_speed = None;
+                    self.obey(Command::Throttle { level });
+                }
+                Wish::Brakes(level) => self.obey(Command::Brakes { level }),
+                Wish::Spin(deg_s) => self.orders.spin = Some(deg_s.to_radians()),
+                Wish::HoldSpeed(m_s) => self.orders.hold_speed = Some(m_s),
+                Wish::TopAt(m) => self.orders.top_at_m = Some(m),
+                Wish::Ignite => self.obey(Command::Ignite),
+                Wish::Shutdown => self.obey(Command::Shutdown),
+                Wish::Stage => self.obey(Command::Stage),
+                Wish::Parachute => self.obey(Command::DeployParachute),
+                Wish::Land => self.obey(Command::Land),
+                Wish::Legs => self.obey(Command::Legs),
+                Wish::End => self.orders.ended = true,
+            }
+        }
     }
 
     /// Throttle to the push that brings the speed to where it should be. `thrust` is what the engine gives now.
@@ -175,7 +205,8 @@ impl World {
         }
         let station = self.rocket.mass(b.stages.clone(), &self.left).station;
         let drag =
-            aero::air_load(&self.rocket, b.stages.clone(), station, &here.air, wind, b.state.spin).force.y;
+            aero::air_load(&self.rocket, b.stages.clone(), station, &here.air, wind, b.state.spin).force.y
+                + self.jets(0, true, &here.air, wind);
         let need = mass * (SPEED_PULL * (want - speed) - here.gravity.dot(v) / speed) - drag;
         let level = (b.throttle * need / thrust).clamp(e.throttle[0], e.throttle[1]);
         self.bodies[0].throttle = level;

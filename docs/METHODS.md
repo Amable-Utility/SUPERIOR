@@ -12,6 +12,8 @@ players need, never for code.
 | Average air | US Standard Atmosphere 1976 up to 86 km, NRLMSISE-00 averages above | NOAA/NASA/USAF 1976; Picone et al. 2002 |
 | A real day | Measured temperature and pressure at the pad; pressure above it from the weight of the air below (hydrostatic equation) and the gas law. Fades to the average day within 10 km above the last row (our choice). Moisture is left out: up to about 1 % | Textbook meteorology |
 | Measured wind | Straight lines between the rows. Below the lowest row it dies down towards the ground | Our choice |
+| Start of an engine | The push of liquid and hybrid engines rises in a straight line over their usual start time, and the propellant flow with it. Measured thrust curves hold their own start | Our choice |
+| Push of a solid motor in thin air | Its measured curve, plus (sea level pressure less the pressure outside) times the mouth of the nozzle, where the player gives its width | Textbook rocket equation |
 | Gusts | Dryden turbulence, made of waves with chance phases | MIL-F-8785C, MIL-HDBK-1797 |
 
 ## Air on the rocket
@@ -31,13 +33,19 @@ players need, never for code.
 | Friction | Turbulent all along, never below the limit set by the roughness | Prandtl and Schlichting, as in Barrowman 1967 |
 | Height of the bumps | Table 4-1. "Ordinary paint", 60 µm, is what we count with unless told otherwise | Barrowman 1967; Niskanen 2009 for ordinary paint |
 | Noses, steps, blunt ends | Handbook curves by shape and speed | Hoerner 1965, collected in Niskanen 2009 |
+| Suction behind while the engines run | The jets fill part of the blunt end, as much as the mouths of their nozzles cover. That part has no suction | Fleeman, *Tactical Missile Design*; the width of the motor for it: Niskanen 2009 |
 | Fin edges | Square: pushed by 85 % of the full stagnation pressure in front, full suction behind. Rounded: the handbook curve in front, half the suction behind. Sharp behind: none | Hoerner 1965, collected in Niskanen 2009 |
 | Speed where plate fins may begin to flutter | Solid plates only, one material. The average width of the fin stands in for the width, because a plate does not get thinner towards its tip (our choice; for a fin of even width it is the printed formula) | Martin, NACA TN 4197 (1958) |
 | Stiffness against shear | Metals and plastic from Poisson's ratio; wood from table 5-1; paper 0.387 times its stiffness; woven glass and carbon typical values | Wood Handbook 2010; Baum 1981 |
-| Table a player brings | Drag replaces ours. Lift: ours is scaled and moved as a whole until it agrees, so that turning is still damped. Straight lines between rows, the end values beyond them | Our own method |
+| Table a player brings | Drag replaces ours. With a second drag column for running engines, that one counts while they burn; without it the table counts all the time. Lift: ours is scaled and moved as a whole until it agrees, so that turning is still damped. Straight lines between rows, the end values beyond them | Our own method |
 
 A table a player brings counts for the complete rocket. Once a stage has dropped, our own values take over, because the table says
 nothing about what is left.
+
+## Own code in a flight
+Players can write a few lines that run 40 times a second beside the control rules (`core/src/code.rs`, our own small language). They read time, height,
+speeds, Mach number, air pressure, g, propellant and the time since burnout, staging and the top, and set throttle, air brakes, roll, a speed to hold or a height
+to turn round at, or light, stop, drop, open a parachute and land. There are no loops, so it always ends. A mistake is named with its line.
 
 ## Side boosters and pods
 | What | Method | Source |
@@ -107,7 +115,8 @@ See "Known errors" in `TRACKING.md`. Drag near and above the speed of sound can 
 ## Landing on the engine, on Earth
 
 The speed to come down at follows from the height left: v = 0.8 m/s + sqrt(2 a h), where a is 55% of the push to spare over the weight. It is also held
-low enough that the swivelling engine can keep the rocket tail first against its fins. The push asked for is the weight, plus a, plus 1.5 times the
+low enough that the swivelling engine can keep the rocket tail first against its fins, leaning ten degrees out of the wind. For that the engine has only the
+part of the weight that the air does not carry already. Above that speed it may lean less, below it more. The push asked for is the weight, plus a, plus 1.5 times the
 error in speed; sideways speed is taken away by leaning. Below 1.8 m/s for the last drop, the engine stops. The engine cannot stop and light
 again on the way: with it off, nothing would hold the rocket tail first.
 

@@ -240,7 +240,7 @@ impl Trial {
             }
             match &mut s.engine.kind {
                 Kind::None => {}
-                Kind::Solid { curve, impulse } => {
+                Kind::Solid { curve, impulse, .. } => {
                     let k = self.thrust;
                     curve.iter_mut().for_each(|p| *p = (p.0 / k, p.1 * k * self.impulse));
                     impulse.iter_mut().for_each(|i| *i *= self.impulse);
@@ -257,6 +257,8 @@ impl Trial {
         }
         rocket.drag.iter_mut().for_each(|p| p.1 *= self.drag);
         rocket.shape_drag.iter_mut().flat_map(|(_, t)| t).for_each(|p| p.1 *= self.drag);
+        rocket.drag_given.iter_mut().flatten().flatten().for_each(|p| p.1 *= self.drag);
+        rocket.drag_share *= self.drag;
         rocket.lift *= self.lift;
         for s in &mut rocket.sides {
             self.vary(&mut s.rocket);

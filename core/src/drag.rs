@@ -5,8 +5,9 @@
 //! "Development of an Open Source model rocket simulation software", 2009). Nothing in them is fitted to our
 //! own tables. `core/tests/drag.rs` compares the two.
 //!
-//! Left out: rivets, cable tunnels, and the exhaust filling the space behind a running engine.
+//! Left out: rivets and cable tunnels.
 
+use crate::math::interp;
 use crate::rocket::{Edge, Rocket};
 use core::f64::consts::PI;
 use libm::{log, pow, sin, sqrt};
@@ -187,6 +188,22 @@ pub fn stage_pieces(r: &Rocket, stages: Range<usize>, mach: f64) -> Vec<(f64, f6
         all.push(((a + b) / 2.0, area));
     }
     all
+}
+
+/// Suction that running engines take away, as an area: a jet fills its share of the blunt end. That share is the mouth of
+/// the nozzles over the base (Fleeman, "Tactical Missile Design"; Niskanen 2009 takes the width of the motor). Nothing
+/// where the drag there is not ours.
+pub fn filled(r: &Rocket, stages: &Range<usize>, engines: f64, mach: f64) -> f64 {
+    let s = &r.stages[stages.end - 1];
+    if let Some([off, on]) = r.drag_given.as_ref().filter(|_| *stages == (0..r.stages.len())) {
+        let less = if on.is_empty() { 0.0 } else { interp(off, mach) - interp(on, mach) };
+        return less * r.frontal_area(stages.clone());
+    }
+    if r.shape_drag.is_empty() || r.set_drag.iter().any(|d| d.1 >= s.back - 1e-6) {
+        return 0.0;
+    }
+    let end = r.radius_at(s.back);
+    r.drag_share * (engines * s.engine.mouth_m2).min(PI * end * end) * base(mach)
 }
 
 /// Cd against Mach for a run of stages, on their widest cross-section.

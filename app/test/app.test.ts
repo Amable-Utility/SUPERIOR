@@ -621,3 +621,44 @@ test('on the real sites the pad is raised, in the core as in the picture', async
     [0, 0, -m.high / 2, -m.high, -m.high - 1.5].forEach((want, i) => assert.ok(Math.abs(h[i]! - want) < 0.15, `${preset} ${i}: ${h[i]}`));
   }
 });
+
+test('own code: kept with the rocket, mistakes named by line, and it flies', async () => {
+  const rules = await vite.ssrLoadModule('/src/rules.ts') as typeof import('../src/rules.ts');
+  for (const x of rules.codeExamples) await core.code(x.code);
+  await assert.rejects(core.code('a = 1\nb = c'), /line 2.*nothing is called "c"/);
+  const s = new shop.Store(core, shop.fromPreset('hybrid_hauler')); await s.refresh();
+  const code = 'if speed > 100\n  shutdown\nend\nif since_top > 2\n  end_flight\nend';
+  const d = shop.readDesign(JSON.stringify({ ...s.design, program: { code } }))!; assert.equal(d.program!.code, code);
+  await s.edit('test', x => { x.program = d.program; });
+  const t = (await flight.flyTest({ store: s, core } as never, () => true))!;
+  assert.ok(Math.abs(t.end.max_speed_m_s - 100) < 2, `${t.end.max_speed_m_s}`); assert.equal(t.landed, null);
+});
+
+test('air tables with the engines on, and with a row for each angle', async () => {
+  const t = await vite.ssrLoadModule('/src/tables.ts') as typeof import('../src/tables.ts');
+  const a = t.readAir('Mach,Alpha,CD,CD Power-Off,CD Power-On,CN,CN Potential,CP\n0.5,0,0.4,0.4,0.35,0,0,100\n0.5,2,0.45,0.45,0.4,0.4,0.4,101\n1,0,0.6,0.6,0.5,0,0,102\n1,2,0.65,0.65,0.55,0.5,0.5,103');
+  assert.deepEqual([a.drag, a.drag_on], [[[0.5, 0.4], [1, 0.6]], [[0.5, 0.35], [1, 0.5]]]);
+  assert.ok(Math.abs(a.lift![0]![1] - 0.2 * 180 / Math.PI) < 1e-9 && Math.abs(a.lift![0]![2] - 2.5654) < 1e-9);
+  assert.deepEqual(t.readAir(t.airText(a)).drag_on, a.drag_on);
+  const s = new shop.Store(core, shop.fromPreset('first_flight')); await s.refresh();
+  const top = async (air: object) => { await s.edit('test', d => { d.build.air = air; }); assert.deepEqual(s.facts.problems, []); return (await flight.flyTest({ store: s, core } as never, () => true))!.end.apogee_m; };
+  const off = await top({ drag: [[0, 0.5], [2, 0.5]] }), on = await top({ drag: [[0, 0.5], [2, 0.5]], drag_on: [[0, 0.3], [2, 0.3]] }); assert.ok(on > off + 50, `${on} ${off}`);
+  assert.deepEqual(shop.readDesign(JSON.stringify(s.design))!.build.air!.drag_on, [[0, 0.3], [2, 0.3]]);
+});
+
+test('motors: looked up by name, or made up from it', async () => {
+  const m = await vite.ssrLoadModule('/src/motor.ts') as typeof import('../src/motor.ts');
+  // Answers written after the public description of the collection's interface. The real one cannot be reached from the tests.
+  const asked: { url: string; q: Record<string, unknown> }[] = [];
+  const ask = (async (url: string, init: RequestInit) => {
+    const q = JSON.parse(String(init.body)); asked.push({ url, q });
+    const results = url.endsWith('search.json') ? [{ motorId: 'abc', manufacturerAbbrev: 'Maker', designation: 'K550W', commonName: 'K550', impulseClass: 'K', diameter: 54, length: 410, avgThrustN: 550, totImpulseNs: 1539, propWeightG: 890, totalWeightG: 1487 }, { motorId: 'bad' }]
+      : [{ motorId: 'abc', source: 'user', samples: [{ time: 0.1, thrust: 1 }, { time: 1, thrust: 0 }] }, { motorId: 'abc', source: 'cert', samples: [{ time: 0.05, thrust: 600 }, { time: 2, thrust: 550 }, { time: 2.8, thrust: 0 }] }];
+    return new Response(JSON.stringify({ results }));
+  }) as never;
+  const found = await m.searchMotors('k550', ask); assert.equal(found.length, 1); assert.equal(asked[0]!.q.commonName, 'K550');
+  const got = await m.fetchMotor(found[0]!, ask); assert.deepEqual(got.curve, [[0, 0], [0.05, 600], [2, 550], [2.8, 0]]); assert.deepEqual([got.diameter_m, got.propellant_kg], [0.054, 0.89]);
+  await assert.rejects(m.searchMotors('K550', (async () => { throw new Error('no net'); }) as never), /cannot be reached/);
+  for (const name of ['A8', 'D12', 'G80', 'J350', 'K550W', 'M1939', 'O8000']) { const x = m.fromName(name)!; assert.ok(x.guessed && x.length_m >= 2 * x.diameter_m && x.length_m < 25 * x.diameter_m, `${name} ${x.diameter_m} ${x.length_m}`); }
+  assert.equal(m.fromName('big one'), null);
+});

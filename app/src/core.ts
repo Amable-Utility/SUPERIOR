@@ -77,6 +77,8 @@ export class Core {
   report = (build: Build) => this.ask<Report>({ ask: 'report', build });
   estimate = (q: Pick<LaunchRequest, 'build' | 'site' | 'limit_g' | 'azimuth_deg'> & { goal: Goal }) =>
     this.ask<Estimate>({ ask: 'estimate', ...q });
+  /** Whether the player's code for a flight can be read. Throws in plain words, with the line. */
+  code = (text: string) => this.ask<null>({ ask: 'code', text });
   /** The smooth line through the points, exactly as it is flown: 40 pieces between each pair. */
   curve = (path: Path) => this.ask<[number, number][]>({ ask: 'curve', path });
   /** Height of the land at places so far east and south of the site, m. */

@@ -15,6 +15,7 @@ pub mod atmosphere;
 pub mod body;
 pub mod brakes;
 pub mod breakup;
+pub mod code;
 pub mod drag;
 pub mod earth;
 pub mod effects;

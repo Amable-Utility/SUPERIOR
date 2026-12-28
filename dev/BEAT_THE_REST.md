@@ -34,14 +34,14 @@ code for all of it: theirs is under the GPL.
 | What each part does to stability, drag and spin | Have, at five Mach numbers |
 | Graphs with presets | Have |
 | CSV export | Have, 30 columns, and own formulas over all of them |
-| Own code during a flight | **Missing** |
+| Own code during a flight | Have: a few lines run 40 times a second, on the Path screen under Control rules. No loops, no files, no plug-ins |
 | Export to RockSim and RASAero II | **Missing** |
 | Export to OBJ for 3D printing | Have, STL too: whole rocket to scale or one part. Shapes have thin surfaces and are not checked for printing |
 | *Planned there:* flight animation | Have |
 | *Planned there:* better supersonic support | Have, not better proven near Mach 1 |
 | *Planned there:* import of measured flights | Have, CSV from flight computers and other programs |
 | *Planned there:* hybrids | Have as presets. Water rockets missing |
-| *Planned there:* guide for a first design | **Missing** |
+| *Planned there:* guide for a first design | Have: `docs/FIRST_ROCKET.md` and under Rockets |
 | *Planned there:* saving pictures and drawings | Have: PNG of the view, SVG of graphs and drawing |
 | *Planned there:* flow computation (CFD) | **Missing**, not planned for the browser |
 
@@ -65,14 +65,14 @@ code for all of it: theirs is under the GPL.
 | Weight from material and shape | OpenRocket | Have, own parts too |
 | Own nose, tube and fin shapes | OpenRocket | Have, straight or rounded outlines; fins four-sided, elliptical, free or tubes |
 | Drag worked out from the shape | OpenRocket | Have, 10 to 35% off near the speed of sound |
-| Thrust curves and a motor database | OpenRocket | Have: opens and saves the usual motor files (.eng, .rse). No large collection built in |
+| Thrust curves and a motor database | OpenRocket | Have: opens and saves the usual motor files (.eng, .rse). No large collection built in: the curves belong to others. Any motor can be looked up at ThrustCurve.org from the game (not tried against the real site yet), or made up from its name |
 | Side boosters and clusters | OpenRocket | Have, beside the lowest stage; each dropped booster flies and lands by itself |
 | Gusts and turbulence | OpenRocket, RocketPy | Have (Dryden) |
 | Real weather of a day and place | RocketPy | Have from a file or pasted rows, balloon soundings too. Not fetched by itself |
 | Many flights with small changes, landing area on a map | RocketPy, Cambridge | Have: 17 things may differ, dropped stages too, and what decides the result |
-| Drag and lift from a table | OpenRocket, RocketPy | Have, by Mach number. Not by angle |
+| Drag and lift from a table | OpenRocket, RocketPy | Have, by Mach number, with a second drag for running engines. Tables with a row for each angle can be read; only straight flight is taken from them |
 | Surface finish and fin edges | OpenRocket | Have, per part or stage |
-| Air brakes and own control rules | RocketPy | Have: rules, and air brakes that turn round at a chosen height |
+| Air brakes and own control rules | RocketPy | Have: rules, own code, and air brakes that turn round at a chosen height |
 | Graphs of any value, export as a table | All | Have |
 | Automatic improvement of a design (highest, most stable) | OpenRocket | Have, not for steered rockets |
 | Compare two designs or flights side by side | OpenRocket | Have, for flights of the same visit |
@@ -103,7 +103,7 @@ Nothing was changed to bring them closer. All 37 sample files open without an er
 
 ## Where we can already be ahead
 
-Life-sized 3D world and launch sites, a path drawn by hand, looking inside, joints that break, a drone, running in a browser
+Life-sized 3D world and launch sites, a path drawn by hand, looking inside, joints that break, running in a browser
 with nothing to install. Next: folding wrecks.
 
 ## Limits

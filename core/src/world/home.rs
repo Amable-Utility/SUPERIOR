@@ -15,6 +15,8 @@ const LEVEL_PULL: f64 = 0.5;
 /// The air may turn the rocket at most this hard, as a share of what the swivelling engine can do, when it
 /// leans ten degrees out of the wind.
 const HELD: f64 = 0.5;
+/// Those ten degrees, rad.
+const LEAN: f64 = 0.17;
 /// Legs swing out this long before the ground, at the speed it has.
 const LEGS_AT_S: f64 = 4.0;
 
@@ -77,18 +79,22 @@ impl World {
         }
     }
 
-    /// Torque of the air that turns it round, falling tail first at 1 m/s and leaning ten degrees, with its legs out.
-    fn turned_by_air(&self, i: usize, here: &Surroundings, cg: f64) -> f64 {
+    /// Falling tail first at 1 m/s and leaning ten degrees, with its legs out: the torque of the air that turns it
+    /// round, and the force that holds it up.
+    fn turned_by_air(&self, i: usize, here: &Surroundings, cg: f64) -> (f64, f64) {
         let ship = self.ship(&self.bodies[i]);
         let stages = self.bodies[i].stages.clone();
         let flow = vec3(0.17, -0.985, 0.0);
-        let mut torque = aero::air_load(ship, stages.clone(), cg, &here.air, flow, Vec3::ZERO).torque.z;
+        let load = aero::air_load(ship, stages.clone(), cg, &here.air, flow, Vec3::ZERO);
+        let (mut torque, mut force) = (load.torque.z, load.force.y);
         for l in ship.stages[stages].iter().flat_map(|s| &s.legs).filter(|l| !l.out) {
             let open = crate::legs::Legs { out: true, ..l.clone() };
-            let by = |l: &crate::legs::Legs| l.air(here.air.density_kg_m3, flow, Vec3::ZERO, cg).1.z;
-            torque += by(&open) - by(l);
+            let by = |l: &crate::legs::Legs| l.air(here.air.density_kg_m3, flow, Vec3::ZERO, cg);
+            let (open, shut) = (by(&open), by(l));
+            torque += open.1.z - shut.1.z;
+            force += open.0.y - shut.0.y;
         }
-        -torque
+        (-torque, force)
     }
 
     /// Every step with the engine burning: how hard to push, and where to point.
@@ -111,14 +117,16 @@ impl World {
             return;
         }
         let push =
-            |level: f64| e.thrust(b.burn_time, level, here.air.pressure_pa) * f64::from(b.engines) / m.mass;
+            |level: f64| e.thrust(b.burn_time.max(5.0), level, here.air.pressure_pa) * f64::from(b.engines) / m.mass;
         let [low, high] = e.throttle;
         let (least, most) = (push(low), push(high));
         let arm = self.ship(b).stages[b.stages.end - 1].back - m.station;
         // Falling tail first, fins and open legs turn it round. Only as fast as the engine can hold against that.
-        let turns = self.turned_by_air(i, here, m.station).max(1e-6);
-        let holds = HELD * g * m.mass * sin(e.gimbal_deg.to_radians()) * arm;
-        let safe = libm::sqrt(holds / turns);
+        // The engine pushes only with the weight that the air does not carry already, so it holds less the faster it falls.
+        let (turns, carries) = self.turned_by_air(i, here, m.station);
+        let reach = HELD * sin(e.gimbal_deg.to_radians()) * arm;
+        let safe = libm::sqrt(reach * g * m.mass / (turns.max(1e-6) + reach * carries.max(0.0)))
+            .max(libm::sqrt(reach * least * m.mass / turns.max(1e-6)));
         let brake = (PLANNED * (most - g)).max(0.5);
         let plan = SET_DOWN + libm::sqrt(2.0 * brake * (gap - 1.0).max(0.0));
         let want = plan.min(safe);
@@ -130,7 +138,18 @@ impl World {
         if aside.norm() > room {
             aside = aside * (room / aside.norm());
         }
-        let aim = up * lift.max(1.0) + aside;
+        let mut aim = up * lift.max(1.0) + aside;
+        // The faster it falls, the less it may lean out of the wind: ten degrees at the safe speed, more when slower.
+        let against = here.air_velocity - b.state.velocity;
+        let (air_speed, may) = (against.norm(), LEAN * (safe / against.norm().max(1e-3)).powi(2));
+        if sink > 0.0 && may < 1.5 {
+            let on = against * (1.0 / air_speed);
+            let out = aim - on * aim.dot(on);
+            let most_out = aim.norm() * sin(may);
+            if out.norm() > most_out || aim.dot(on) < 0.0 {
+                aim = on * (aim.norm() * libm::cos(may)) + out * (most_out / out.norm().max(1e-9));
+            }
+        }
         let level = low + (high - low) * ((aim.norm() - least) / (most - least)).clamp(0.0, 1.0);
         let aim_body = b.state.attitude.conj().rotate(aim.unit());
         let hold = push(level) * m.mass * arm;

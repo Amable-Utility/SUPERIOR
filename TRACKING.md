@@ -231,3 +231,14 @@ Folded legs moving the balance point, choice of time step, better search for ste
   stands on footings on the big pad instead of in it (over the cliff coast its legs straddle the trench); the sheet under a landed rocket follows the slope
   and no longer cuts holes in the ground. Still: a rocket's long shadow ends about 500 m from the pad, and a frame that redraws the Sun's map at Kauai takes
   200 draws (199 before).
+- **2026-12-28** **Closing gaps to other programs** (checked against a review the owner sent; only what held up in our own code was done):
+  engines take their start time to reach full push; running engines take away part of the suction behind them; solid motors with a known nozzle push harder in thin
+  air; air tables may have a drag column for running engines, and tables with a row for each angle can be read; players can write own code for a flight; motors can be
+  looked up by name or made up from it. **First tries as they came**, calm air, before and after start time and suction: First Flight 2,569 and 2,594 m, Two Step
+  4,082 and 4,126 m, Hybrid Hauler 6,819 and 6,881 m, Space Shot 160.0 and 168.3 km, Lantern 181.2 and 180.5 km, Tandem 227 and 225 km orbit, Meridian unchanged.
+- **2026-12-28** **Hybrid Hauler and Space Shot flew faster than their fins could stand** (2.3 and 3.5 times the speed where flutter may begin) and came down hard. They now have
+  thicker fins (6.35 and 9.53 mm) and a 6.4 m main parachute against that. In calm air they now reach 6,131 m and 109.6 km, at 0.74 and 0.63 of the flutter speed,
+  and land at 4.3 and 5.8 m/s (first tried with fins of 12.7 mm: 97 km). Space Shot may still crack a joint when its seven metres of empty tanks fall over after the landing.
+- **2026-12-28** **Fault mended: landing on the engine.** The speed to come down at was planned as if the engine pushed with the whole weight. In fast air most of it is carried by
+  the air, the engine runs low and cannot hold the rocket against the wind; "Two ways home" turned over when its legs opened. The plan now counts with the real push, and the
+  rocket may lean out of the wind only as far as the engine can hold.

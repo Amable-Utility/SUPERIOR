@@ -466,7 +466,7 @@ def small(pid, L):
         return [("camera", camera), ("antenna", antenna), ("bulkhead", cylinder(Mesh(), "bare_metal", r, 0.2, 0.206, 40))]
     if pid == "payload_bay":
         return [("shelf", cylinder(Mesh(), "bare_metal", 0.135, 0.12, 0.123, 40)), ("experiment", kit(("box_grey", (0, 0.24, 0), (0.16, 0.23, 0.12)))[0])]
-    if pid == "recovery_bay":
+    if pid.startswith("recovery_bay"):
         plates = Mesh()
         for y in (0.03, L - 0.04):
             cylinder(plates, "bare_metal", 0.135, y, y + 0.006, 40)

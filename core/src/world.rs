@@ -10,6 +10,7 @@ use crate::aero;
 use crate::atmosphere::{FlowRegime, Region};
 use crate::body::{self, Inertia, State};
 use crate::breakup::{JointLoad, Lines, Wreck};
+use crate::drag;
 use crate::earth::Compass;
 use crate::environment::{Environment, Surroundings};
 use crate::fold::{Blow, Mark, Sheet};
@@ -553,7 +554,9 @@ impl World {
                 }
             }
             Command::Shutdown if b.ignition == Ignition::Burning && !solid => {
+                let speed_m_s = b.state.velocity.norm();
                 self.bodies[0].ignition = Ignition::Stopped;
+                self.emit(0, EventKind::EngineStop { speed_m_s });
             }
             Command::Shutdown => {}
             Command::Stage if b.phase == Phase::Flying && !self.spent_sides(0.0).is_empty() => {
@@ -594,7 +597,11 @@ impl World {
         let b = &mut self.bodies[i];
         match b.ignition {
             Ignition::Ready => {}
-            Ignition::Stopped if b.restarts > 0 => b.restarts -= 1,
+            Ignition::Stopped if b.restarts > 0 => {
+                b.restarts -= 1;
+                // It has to come up again. Only engines fed from tanks can be lit twice.
+                b.burn_time = 0.0;
+            }
             _ => return,
         }
         if !matches!(b.phase, Phase::Down | Phase::Crashing) {
@@ -838,7 +845,7 @@ impl World {
         if b.ignition != Ignition::Burning {
             return Burn { share: 0.0, running: false };
         }
-        let need = e.flow(b.throttle) * f64::from(b.engines) * DT;
+        let need = e.flow_at(b.burn_time + DT / 2.0, b.throttle) * f64::from(b.engines) * DT;
         let usable = self.tanks(b)[stage] - self.unusable(i, stage);
         let share = if need > 0.0 { (usable / need).clamp(0.0, 1.0) } else { 1.0 };
         Burn { share, running: true }
@@ -858,7 +865,8 @@ impl World {
         } else if let Kind::Solid { .. } = s.engine.kind {
             s.propellant() * (1.0 - s.engine.burnt_share(b.burn_time + share_of_step * DT))
         } else {
-            before - s.engine.flow(b.throttle) * f64::from(b.engines) * DT * burn.share * share_of_step
+            let flow = s.engine.flow_at(b.burn_time + DT / 2.0, b.throttle);
+            before - flow * f64::from(b.engines) * DT * burn.share * share_of_step
         }
     }
 
@@ -913,6 +921,25 @@ impl World {
         e.thrust(b.burn_time + share_of_step * DT, b.throttle, ambient_pa) * f64::from(b.engines) * burn.share
     }
 
+    /// Push along the body from suction that the jets of running engines take away, N.
+    fn jets(&self, i: usize, running: bool, air: &crate::atmosphere::Air, through_air: Vec3) -> f64 {
+        if through_air.y <= 0.0 || air.density_kg_m3 == 0.0 {
+            return 0.0;
+        }
+        let b = &self.bodies[i];
+        let speed = through_air.norm();
+        let mach = air.mach(speed);
+        let mut area = 0.0;
+        if running {
+            area += drag::filled(self.ship(b), &b.stages, f64::from(b.engines), mach);
+        }
+        if i == 0 {
+            let lit = self.beside.iter().zip(&self.rocket.sides).filter(|(b, _)| b.lit);
+            area += lit.map(|(_, s)| s.filled(mach)).sum::<f64>();
+        }
+        0.5 * air.density_kg_m3 * speed * through_air.y * area
+    }
+
     /// On the rail: how fast it speeds up along it, and what the crew feels, m/s². The rail and its foot take the rest of
     /// the weight, so what is felt is that motion less the pull of the ground.
     fn held(&self, i: usize, burn: &Burn, travel: f64, speed: f64, share: f64) -> (f64, f64) {
@@ -921,7 +948,8 @@ impl World {
         let m = self.mass_at(i, burn, share);
         let wind = s.attitude.conj().rotate(s.velocity - here.air_velocity);
         let stages = self.bodies[i].stages.clone();
-        let drag = aero::air_load(&self.rocket, stages, m.station, &here.air, wind, Vec3::ZERO).force.y;
+        let drag = aero::air_load(&self.rocket, stages, m.station, &here.air, wind, Vec3::ZERO).force.y
+            + self.jets(i, burn.running, &here.air, wind);
         let along = s.attitude.rotate(vec3(0.0, 1.0, 0.0));
         let w = self.environment.spin();
         let weight = here.gravity - w.cross(w.cross(s.position));
@@ -1049,6 +1077,7 @@ impl World {
         let [x, z] = [swivel[0] + lean[0], swivel[1] + lean[1]];
         let push = vec3(x, libm::sqrt(1.0 - x * x - z * z), z) * thrust;
         air.force += push;
+        air.force.y += self.jets(i, burn.running, &here.air, through_air);
         if i == 0 {
             // The sets stand evenly around, so their push goes straight along the axis.
             air.force.y += self.side_thrust(share, here.air.pressure_pa);
@@ -1525,7 +1554,8 @@ impl World {
         }
         let wind = b.state.attitude.conj().rotate(through_air);
         let drag_n =
-            -aero::air_load(rocket, b.stages.clone(), m.station, &here.air, wind, b.state.spin).force.y;
+            -aero::air_load(rocket, b.stages.clone(), m.station, &here.air, wind, b.state.spin).force.y
+                - self.jets(i, burn.running, &here.air, wind);
         let (low, high, _) = self.orbit(&b.state);
         Telemetry {
             latitude_deg,

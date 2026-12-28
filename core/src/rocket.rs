@@ -208,6 +208,10 @@ pub struct Rocket {
     pub shape_drag: Vec<(Range<usize>, Vec<(f64, f64)>)>,
     /// Stretches whose drag the player set: first and last station, and drag area, m2.
     pub set_drag: Vec<(f64, f64, f64)>,
+    /// The complete rocket's drag comes from a table of the player's: with the engines off, and burning.
+    pub drag_given: Option<[Vec<(f64, f64)>; 2]>,
+    /// 1 unless a flight is made to differ on purpose. The tables hold it already.
+    pub drag_share: f64,
     /// Stretches with another surface than ordinary paint: first and last station, and height of the bumps, m.
     pub rough: Vec<(f64, f64, f64)>,
     /// Lift of the complete rocket as measured elsewhere, in place of ours: (Mach, slope per radian on the widest
@@ -386,8 +390,8 @@ impl Rocket {
             // Shortly after ignition; the first stage pushes against sea-level air.
             let count = f64::from(s.engine.count);
             let start = if stages.is_empty() { 101_325.0 } else { 0.0 };
-            let beside = if first { self.sides.iter().map(|s| s.thrust(0.34, start)).sum() } else { 0.0 };
-            let thrust = count * s.engine.thrust(0.34, 1.0, start) + beside;
+            let beside = if first { self.sides.iter().map(|s| s.settled(start)).sum() } else { 0.0 };
+            let thrust = count * s.engine.settled(start) + beside;
             let (mut peak_g, burn_time_s) = self.peak_acceleration(i, loaded.mass, empty.mass, start);
             if let Some(t) = &together {
                 peak_g = t.peak_g;
@@ -403,7 +407,7 @@ impl Rocket {
                 thrust_n: thrust,
                 twr: thrust / (loaded.mass * G0),
                 start_acceleration_m_s2: thrust / loaded.mass - if stages.is_empty() { G0 } else { 0.0 },
-                burnout_g: count * s.engine.thrust(0.34, 1.0, 0.0) / (empty.mass * G0),
+                burnout_g: count * s.engine.settled(0.0) / (empty.mass * G0),
                 peak_g,
                 burn_time_s,
                 steers: s.engine.gimbal_deg > 0.0,
@@ -442,10 +446,11 @@ impl Rocket {
         let core_time = match e.class() {
             Class::None => 0.0,
             Class::Solid => e.burn_time(),
-            _ => full[n - 1] * (1.0 - e.residual) / (count * e.flow(1.0)),
+            _ => e.lasts(full[n - 1] * (1.0 - e.residual) / count),
         };
         let core_left = |t: f64| {
-            let used = if solid { e.burnt_share(t) } else { (1.0 - e.residual) * (t / core_time).min(1.0) };
+            let part = || (e.at_full_flow(t) / e.at_full_flow(core_time)).min(1.0);
+            let used = if solid { e.burnt_share(t) } else { (1.0 - e.residual) * part() };
             full[n - 1] * (1.0 - used)
         };
         let end = self.sides.iter().map(Side::burn_time).fold(core_time, f64::max);
@@ -485,9 +490,9 @@ impl Rocket {
             let g = |t: f64, f: f64| f / ((full - (full - empty) * e.burnt_share(t)) * G0);
             return (curve.iter().map(|&(t, f)| count * g(t, f)).fold(0.0, f64::max), e.burn_time());
         }
-        let first = e.thrust(0.0, 1.0, start_pa) / full;
-        let last = e.thrust(0.0, 1.0, 0.0) / empty;
-        (count * first.max(last) / G0, (full - empty) / (count * e.flow(1.0)))
+        let first = e.settled(start_pa) / full;
+        let last = e.settled(0.0) / empty;
+        (count * first.max(last) / G0, e.lasts((full - empty) / count))
     }
 
     /// On the widest cross-section of these stages.
@@ -536,7 +541,7 @@ impl SideReport {
             dry_kg: mass - s.propellant(),
             propellant_kg: s.propellant(),
             length_m: s.rocket.length,
-            thrust_n: s.thrust(0.34, 101_325.0) / f64::from(s.count),
+            thrust_n: s.settled(101_325.0) / f64::from(s.count),
             burn_time_s: s.burn_time(),
             off_m: s.off,
         }
@@ -632,6 +637,9 @@ pub struct AirTables {
     /// (Mach, drag coefficient) on the widest cross-section.
     #[serde(default)]
     pub drag: Vec<(f64, f64)>,
+    /// The same with the engines burning. Empty: as with them off.
+    #[serde(default)]
+    pub drag_on: Vec<(f64, f64)>,
     /// (Mach, lift slope per radian on the same area, metres from the nose tip to where it acts).
     #[serde(default)]
     pub lift: Vec<(f64, f64, f64)>,
@@ -642,6 +650,7 @@ impl AirTables {
         let rising =
             |v: Vec<f64>| v.windows(2).all(|w| w[0] < w[1]) && v.iter().all(|m| (0.0..=50.0).contains(m));
         if !rising(self.drag.iter().map(|r| r.0).collect())
+            || !rising(self.drag_on.iter().map(|r| r.0).collect())
             || !rising(self.lift.iter().map(|r| r.0).collect())
         {
             return Some("the Mach numbers of an air table must rise from row to row".into());
@@ -703,8 +712,13 @@ impl Catalog {
                 }
             }
         }
-        let engines: Vec<Engine> =
+        let mut engines: Vec<Engine> =
             engines.engines.into_iter().map(Engine::try_from).collect::<Result<_, _>>()?;
+        // A large solid booster is its own part, so the part knows how wide it is.
+        for e in engines.iter_mut().filter(|e| e.class() == Class::Solid && e.mouth_m2 == 0.0) {
+            let part = parts.parts.iter().find(|p| p.engine.as_deref() == Some(&e.id));
+            e.mouth_m2 = part.map_or(0.0, |p| PI * p.diameter_m * p.diameter_m / 4.0);
+        }
         Ok(Self {
             densities: densities.density_kg_m3,
             given: (parts.parts.len(), engines.len()),
@@ -739,10 +753,14 @@ impl Catalog {
                 let part: Part = serde_json::from_value(made.part.clone()).map_err(|e| e.to_string())?;
                 if let Some(t) = &s.engine {
                     let like = self.engine(&t.like)?;
-                    self.engines.push(match &t.motor {
-                        Some(m) => like.measured(&s.id, m.propellant_kg, &m.curve),
+                    let mut own = match &t.motor {
+                        Some(m) => like.measured(&s.id, m.propellant_kg, &m.curve, m.exit_area()),
                         None => like.scaled(&s.id, made.scale),
-                    });
+                    };
+                    if own.mouth_m2 > 0.0 {
+                        own.mouth_m2 = PI * t.exit_diameter_m * t.exit_diameter_m / 4.0;
+                    }
+                    self.engines.push(own);
                 }
                 self.parts.push(part);
                 Ok(made)
@@ -767,7 +785,7 @@ impl Catalog {
         };
         let most = |pa: f64| match &e.kind {
             Kind::Solid { curve, .. } => curve.iter().map(|c| c.1).fold(0.0, f64::max),
-            _ => e.thrust(0.0, 1.0, pa),
+            _ => e.settled(pa),
         };
         let shared = Preset {
             class,
@@ -776,6 +794,7 @@ impl Catalog {
             propellant_kg: e.propellant_kg,
             burns_s: match &e.kind {
                 Kind::Solid { .. } => e.burn_time(),
+                // At full flow. The start is not longer in a larger copy.
                 _ => e.propellant_kg * (1.0 - e.residual) / e.flow(1.0),
             },
             thrust_vacuum_n: most(0.0),
@@ -1358,6 +1377,8 @@ impl Catalog {
             drag: vec![],
             shape_drag: vec![],
             set_drag,
+            drag_given: (!build.air.drag.is_empty()).then(|| [build.air.drag.clone(), build.air.drag_on.clone()]),
+            drag_share: 1.0,
             rough,
             set_lift: [
                 build.air.lift.iter().map(|r| (r.0, r.1)).collect(),
@@ -1480,6 +1501,8 @@ impl Catalog {
             drag: self.drag(&v.aero_table)?,
             shape_drag: vec![],
             set_drag: vec![],
+            drag_given: None,
+            drag_share: 1.0,
             rough: vec![],
             set_lift: [vec![], vec![]],
             stages: vec![Stage {

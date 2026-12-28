@@ -86,6 +86,10 @@ enum Question {
         build: Build,
         mach: f64,
     },
+    /// Whether the player's code for a flight can be read.
+    Code {
+        text: String,
+    },
     Estimate {
         build: Build,
         site: Site,
@@ -314,6 +318,10 @@ impl Bridge {
                 let rocket = self.catalog.assemble(&build).map_err(|e| e.join("; "))?;
                 let pad = pad(&site, 1.0, 90.0, azimuth_deg);
                 to_json(estimate(&rocket, &environment(&site)?, &pad, azimuth_deg, goal, limit_g)?)
+            }
+            Question::Code { text } => {
+                superior_core::code::Code::read(&text)?;
+                Ok(Value::Null)
             }
             Question::Curve { path } => {
                 let points: Vec<[f64; 2]> = path.curve()?.points.iter().map(|p| p.at).collect();

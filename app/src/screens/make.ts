@@ -1,8 +1,9 @@
 // Make a part: draw its outline, choose what it is made of, and watch its properties follow.
-import type { Made, OwnKind, Sketch } from '../contract.ts';
+import type { Made, Motor, OwnKind, Sketch } from '../contract.ts';
 import type { App } from '../main.ts';
 import { caseOf, engines } from '../kit.ts';
 import { shelf } from '../motor.ts';
+import { motorWindow } from './motors.ts';
 import { force } from '../flight.ts';
 import { exact, h, iconButton, mass, num, short, volume } from '../ui.ts';
 import { join, standing } from '../view/models.ts';
@@ -109,15 +110,18 @@ export function makeScreen(app: App, done: (saved: { id: string; isNew: boolean 
     }, onchange: () => { const x = e.valueAsNumber; if (!(x >= low && x <= high)) { app.say(`Choose a number from ${num(low, low < 1 ? 2 : 0)} to ${num(high)}.`); changed(); return; } set(x); changed(); } });
     return e;
   };
+  const motors = motorWindow(app);
   function drawFields() {
     const list: (HTMLElement | false)[] = [];
     if (s.kind === 'tank') list.push(field('Holds', select(liquids, s.holds!, v => { s.holds = v; }), true));
     if (s.engine) {
       const e = s.engine, files = [...(e.motor ? [e.motor] : []), ...shelf().filter(m => !(e.motor && m.name === e.motor.name && m.maker === e.motor.maker))];
+      const put = (m: Motor) => { e.like = 'solid_n2501'; e.motor = m; e.exit_diameter_m = m.diameter_m; if (m.diameter_m > widthNow()) app.say(`This motor is ${exact(m.diameter_m)} wide. Make the part wider.`); roomy(s); changed(); };
       const pick = h('select', { onchange: () => {
-        delete e.motor; const m = files[Number(pick.value.slice(5))]; if (pick.value.startsWith('file:') && m) { e.like = 'solid_n2501'; e.motor = m; e.exit_diameter_m = m.diameter_m; if (m.diameter_m > widthNow()) app.say(`This motor is ${exact(m.diameter_m)} wide. Make the part wider.`); roomy(s); changed(); return; }
+        delete e.motor; const m = files[Number(pick.value.slice(5))]; if (pick.value.startsWith('file:') && m) { put(m); return; }
         e.like = pick.value; e.exit_diameter_m = round(liquid(e.like) ? mouth(e.like) : Math.min(mouth(e.like), widthNow() * 0.9), 0.001); roomy(s); changed(); } }, Object.entries(kindsOf).map(([t, name]) => h('optgroup', { label: name }, real.filter(r => r.type === t).map(r => h('option', { value: r.id, selected: !e.motor && r.id === e.like }, r.display)))), files.length > 0 && h('optgroup', { label: 'From motor files' }, files.map((m, i) => h('option', { value: `file:${i}`, selected: m === e.motor }, `${m.name}${m.maker ? `, ${m.maker}` : ''}${m.guessed ? ', made up' : ''}`))));
-      list.push(field('Works like', pick, true),
+      list.push(field('Works like', pick, true), h('div', { class: 'row long' }, h('button', { type: 'button', onclick: () => motors.open(put) }, 'Find a motor')),
+        !!e.motor && field('Nozzle mouth, mm, if known', number((e.motor.exit_m ?? 0) * 1000, 0, e.motor.diameter_m * 1500, 1, x => { if (x > 0) e.motor!.exit_m = x / 1000; else delete e.motor!.exit_m; }), true),
         !e.motor && field(liquid(e.like) ? 'Nozzle width, m' : 'Motor width, m', number(e.exit_diameter_m, 0.005, 12, 0.05, x => { e.exit_diameter_m = x; roomy(s); })), field('Engines', number(e.count, 1, 37, 1, x => { e.count = Math.round(x); })));
     }
     if (s.kind === 'recovery') {

@@ -200,7 +200,7 @@ impl World {
                     // Only for the last metres: high up, this rule would allow any speed.
                     let m = self.rocket.mass(b.stages.clone(), &self.left).mass;
                     let e = &self.rocket.stages[b.stages.end - 1].engine;
-                    let full = e.thrust(b.burn_time, high, 0.0) * f64::from(b.engines);
+                    let full = e.thrust(b.burn_time.max(5.0), high, 0.0) * f64::from(b.engines);
                     let level = high * m * (weight + 1.5 * (sink - down)) / full;
                     self.bodies[0].throttle = level.clamp(low, high);
                 } else if low < high && self.tick.is_multiple_of(24) {

@@ -333,11 +333,13 @@ impl Planner<'_> {
                     let speed = sqrt(a * a + s.up * s.up);
                     let push = if lit { engines * e.thrust(burn, 1.0, air.pressure_pa) } else { 0.0 }
                         + beside.iter().map(|s| s.thrust(burn, air.pressure_pa)).sum::<f64>();
+                    let mach = air.mach(speed);
+                    let jets = if lit { crate::drag::filled(&k, &(0..i + 1), engines, mach) } else { 0.0 };
                     let drag = 0.5
                         * air.density_kg_m3
                         * speed
-                        * (area * k.drag_coefficient(&(0..i + 1), air.mach(speed))
-                            + beside.iter().map(|s| s.drag_area(air.mach(speed))).sum::<f64>());
+                        * (area * k.drag_coefficient(&(0..i + 1), mach) - jets
+                            + beside.iter().map(|s| s.drag_area(mach) - s.filled(mach)).sum::<f64>());
                     let d = direction(s, time);
                     felt = (push - drag * speed).abs() / mass;
                     let mut up = (push * d[1] - drag * s.up) / mass - self.mu / (s.radius * s.radius)
@@ -374,7 +376,7 @@ impl Planner<'_> {
                     left[i] = if solid {
                         full[i] * (1.0 - e.burnt_share(burn))
                     } else {
-                        left[i] - engines * e.flow(1.0) * STEP
+                        left[i] - engines * e.flow_at(burn - STEP / 2.0, 1.0) * STEP
                     };
                     if e.count % 2 == 1
                         && e.count > 1
@@ -536,8 +538,8 @@ pub fn estimate(
     let az = azimuth_deg.to_radians();
     let heading = compass.to_planet([sin(az), cos(az), 0.0]);
     let first = &rocket.stages[rocket.stages.len() - 1].engine;
-    let push = f64::from(first.count) * first.thrust(0.34, 1.0, env.at(foot).air.pressure_pa)
-        + rocket.sides.iter().map(|s| s.thrust(0.34, env.at(foot).air.pressure_pa)).sum::<f64>();
+    let push = f64::from(first.count) * first.settled(env.at(foot).air.pressure_pa)
+        + rocket.sides.iter().map(|s| s.settled(env.at(foot).air.pressure_pa)).sum::<f64>();
     let twr = push / (rocket.mass(0..rocket.stages.len(), &rocket.full_tanks()).mass * 9.80665);
     if twr <= 1.0 {
         return Err(format!("it is too heavy to lift off: thrust is only {:.0}% of its weight", twr * 100.0));

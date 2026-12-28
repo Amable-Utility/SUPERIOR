@@ -188,9 +188,17 @@ pub struct Motor {
     pub loaded_kg: f64,
     /// (seconds, newtons)
     pub curve: Vec<(f64, f64)>,
+    /// Width of the nozzle's mouth, if the player knows it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exit_m: Option<f64>,
 }
 
 impl Motor {
+    /// Mouth of the nozzle, m2. 0 if it is not known.
+    pub fn exit_area(&self) -> f64 {
+        self.exit_m.map_or(0.0, |d| PI * d * d / 4.0)
+    }
+
     fn check(&self) -> Result<(), String> {
         let c = &self.curve;
         let steps = (2..=2000).contains(&c.len())
@@ -206,6 +214,9 @@ impl Motor {
             || !(self.propellant_kg > 0.0 && self.loaded_kg > self.propellant_kg && self.loaded_kg < 1e7)
         {
             return Err("this motor's size or weight cannot be right".into());
+        }
+        if self.exit_m.is_some_and(|d| !(d > 0.0 && d <= 1.5 * self.diameter_m)) {
+            return Err("this motor's nozzle cannot be that wide".into());
         }
         Ok(())
     }

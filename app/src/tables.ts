@@ -54,16 +54,23 @@ export function readWeather(text: string, ground_m = 0): Pick<Weather, 'winds' |
 /** Drag and lift by speed. Without names: Mach, drag, lift slope, place. */
 export function readAir(text: string): AirTables {
   const t = readTable(text); if (!t.rows.length) throw new Error('There are no rows of numbers in this.');
-  const named = t.heads.length > 0, at = named ? { m: column(t, /mach/), d: column(t, /drag|\bcd\b|^cd/), l: column(t, /lift|cn|normal/), p: column(t, /place|\bcp\b|^cp|pressure/) } : { m: 0, d: 1, l: 2, p: 3 };
+  const named = t.heads.length > 0, on = /\bon\b|burning|powered/, first = (...tries: [RegExp, RegExp?][]) => tries.map(x => column(t, ...x)).find(i => i >= 0) ?? -1;
+  // Some programs give one row for each angle to the wind. Straight flight is what counts, and the lift at the smallest angle gives its slope.
+  const at = named ? { m: column(t, /mach/), a: column(t, /alpha|angle/, /cn|slope|per rad/), d: first([/cd.*\boff\b|drag.*\boff\b/], [/drag|\bcd\b|^cd/, on]), on: column(t, /(cd|drag).*(\bon\b|burning|powered)/), l: first([/slope|cn ?alpha|per rad/], [/lift|cn|normal/, /potential|viscous/]), p: column(t, /place|\bcp\b|^cp|pressure/) } : { m: 0, a: -1, d: 1, on: -1, l: 2, p: 3 };
   if (at.m < 0) throw new Error('No column is called Mach.');
-  const inches = /\bin\b|inch/.test(t.heads[at.p] ?? ''), per = /deg|°/.test(t.heads[at.l] ?? '') ? 180 / Math.PI : 1, long = inches ? 0.0254 : /\bmm\b/.test(t.heads[at.p] ?? '') ? 0.001 : /\bcm\b/.test(t.heads[at.p] ?? '') ? 0.01 : 1;
-  const drag: [number, number][] = [], lift: [number, number, number][] = [];
+  // Tables with this column come from a program that counts in inches and does not say so.
+  const inches = /\bin\b|inch/.test(t.heads[at.p] ?? '') || t.heads.some(x => /cn potential/.test(x)), per = /deg|°/.test(t.heads[at.l] ?? '') ? 180 / Math.PI : 1, long = inches ? 0.0254 : /\bmm\b/.test(t.heads[at.p] ?? '') ? 0.001 : /\bcm\b/.test(t.heads[at.p] ?? '') ? 0.01 : 1;
+  const lone = at.a >= 0 && !/slope|alpha|per rad/.test(t.heads[at.l] ?? ''), straight = at.a < 0 ? 0 : Math.min(...t.rows.map(r => Math.abs(r[at.a] ?? Infinity)));
+  const least = Math.min(...t.rows.map(r => { const a = Math.abs(r[at.a] ?? 0); return a > 0.01 ? a : Infinity; }));
+  const drag: [number, number][] = [], drag_on: [number, number][] = [], lift: [number, number, number][] = [];
   for (const r of t.rows) {
     const m = r[at.m] ?? null, d = r[at.d] ?? null, l = r[at.l] ?? null, p = r[at.p] ?? null; if (m === null) continue;
-    if (d !== null) drag.push([m, d]); if (l !== null && p !== null) lift.push([m, l * per, p * long]);
+    const angle = r[at.a] ?? 0, here = at.a < 0 || Math.abs(Math.abs(angle) - straight) < 1e-6, burning = r[at.on] ?? null;
+    if (here && d !== null) drag.push([m, d]); if (here && burning !== null) drag_on.push([m, burning]);
+    if (l !== null && p !== null && (lone ? Math.abs(angle - least) < 1e-6 : here)) lift.push([m, lone ? l / (angle * Math.PI / 180) : l * per, p * long]);
   }
   if (!drag.length && !lift.length) throw new Error('Each row needs a Mach number and a drag coefficient, or a lift slope and its place.');
-  return { ...(drag.length && { drag: rising(drag) }), ...(lift.length && { lift: rising(lift) }) };
+  return { ...(drag.length && { drag: rising(drag) }), ...(drag.length && drag_on.length && { drag_on: rising(drag_on) }), ...(lift.length && { lift: rising(lift) }) };
 }
 
 const tidy = (x: number) => String(Number(x.toPrecision(6)));
@@ -71,10 +78,9 @@ export const weatherText = (w: Weather) => {
   const at = [...new Set([...w.winds, ...w.temperatures].map(r => r[0]))].sort((a, b) => a - b);
   return ['Height above the sea (m),Wind speed (m/s),From direction (°),Temperature (°C)', ...at.map(h => { const a = w.winds.find(r => r[0] === h), b = w.temperatures.find(r => r[0] === h); return [h, a?.[1], a?.[2], b?.[1]].map(x => x === undefined ? '' : tidy(x)).join(','); })].join('\n');
 };
-const AIR_HEAD = 'Mach,Drag coefficient,Lift slope (per radian),Place from the nose (m)';
 export const airText = (a: AirTables) => {
-  const at = [...new Set([...(a.drag ?? []), ...(a.lift ?? [])].map(r => r[0]))].sort((x, y) => x - y);
-  return [AIR_HEAD, ...at.map(m => { const d = a.drag?.find(r => r[0] === m), l = a.lift?.find(r => r[0] === m); return [m, d?.[1], l?.[1], l?.[2]].map(x => x === undefined ? '' : tidy(x)).join(','); })].join('\n');
+  const at = [...new Set([...(a.drag ?? []), ...(a.drag_on ?? []), ...(a.lift ?? [])].map(r => r[0]))].sort((x, y) => x - y), on = a.drag_on;
+  return [`Mach,Drag coefficient,${on ? 'Drag coefficient with engines on,' : ''}Lift slope (per radian),Place from the nose (m)`, ...at.map(m => { const d = a.drag?.find(r => r[0] === m), l = a.lift?.find(r => r[0] === m); return [m, d?.[1], ...(on ? [on.find(r => r[0] === m)?.[1]] : []), l?.[1], l?.[2]].map(x => x === undefined ? '' : tidy(x)).join(','); })].join('\n');
 };
 /** Mach numbers of the table we give away. */
 export const MACHS = [0.1, 0.3, 0.5, 0.7, 0.8, 0.9, 0.95, 1, 1.05, 1.1, 1.2, 1.4, 1.7, 2, 2.5, 3, 4, 5, 7, 10];
@@ -90,6 +96,6 @@ export function cleanWeather(w: Weather | null | undefined): Weather | null {
   return out.winds.length || out.temperatures.length || out.ground_c !== null || out.ground_hpa !== null ? out : null;
 }
 export function cleanAir(a: AirTables | undefined): AirTables | null {
-  const drag = pairs(a?.drag, 2) as [number, number][], lift = pairs(a?.lift, 3) as [number, number, number][];
-  return drag.length || lift.length ? { ...(drag.length && { drag }), ...(lift.length && { lift }) } : null;
+  const drag = pairs(a?.drag, 2) as [number, number][], drag_on = pairs(a?.drag_on, 2) as [number, number][], lift = pairs(a?.lift, 3) as [number, number, number][];
+  return drag.length || lift.length ? { ...(drag.length && { drag }), ...(drag.length && drag_on.length && { drag_on }), ...(lift.length && { lift }) } : null;
 }

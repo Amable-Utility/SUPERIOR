@@ -239,6 +239,86 @@
    "interior": "models/interior/recovery_bay.glb"
   },
   {
+   "id": "recovery_bay_wide",
+   "display": "Recovery bay, wide parachute",
+   "family": "Small rockets",
+   "category": "recovery",
+   "length_m": 0.82542,
+   "diameter_m": 0.3048,
+   "made_of": [
+    {
+     "what": "tube",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 0.0025027,
+     "at_m": 0.413
+    },
+    {
+     "what": "coupling rings",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 0.00028047,
+     "at_m": 0.413
+    },
+    {
+     "what": "parachutes",
+     "material": "ripstop_nylon",
+     "volume_m3": 0.0079,
+     "at_m": 0.413
+    },
+    {
+     "what": "lines",
+     "material": "aramid_cord",
+     "volume_m3": 0.0026,
+     "at_m": 0.413
+    },
+    {
+     "what": "bulkheads",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 0.00083023,
+     "at_m": 0.413
+    }
+   ],
+   "model": "models/parts/recovery_bay_wide.glb",
+   "attach_nodes": [
+    {
+     "id": "top",
+     "position_m": [0, 0.82542, 0],
+     "direction": [0, 1, 0],
+     "size_m": 0.3048
+    },
+    {
+     "id": "bottom",
+     "position_m": [0, 0, 0],
+     "direction": [0, -1, 0],
+     "size_m": 0.3048
+    }
+   ],
+   "provenance": "estimated",
+   "recovery": [
+    {
+     "id": "drogue",
+     "diameter_m": 1.524,
+     "cd": 0.7854,
+     "deploy": {
+      "event": "apogee"
+     }
+    },
+    {
+     "id": "main",
+     "diameter_m": 6.4,
+     "cd": 2.2,
+     "deploy": {
+      "event": "descent_below_agl",
+      "altitude_m": 500.0
+     }
+    }
+   ],
+   "outline_m": [
+    [0.0, 0.1524],
+    [0.82542, 0.1524]
+   ],
+   "interior": "models/interior/recovery_bay_wide.glb"
+  },
+  {
    "id": "rcs_module",
    "display": "Cold-gas RCS",
    "family": "Small rockets",
@@ -893,6 +973,86 @@
     "span_m": 0.4064,
     "sweep_length_m": 0.34101,
     "thickness_m": 0.003175
+   }
+  },
+  {
+   "id": "fins_large_stiff",
+   "display": "Fin set, large and stiff (4)",
+   "family": "Small rockets",
+   "category": "fins",
+   "length_m": 0.762,
+   "diameter_m": 0.3048,
+   "made_of": [
+    {
+     "what": "aluminium plates",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 0.0056372,
+     "at_m": 0.305
+    },
+    {
+     "what": "root fittings",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 0.00052669,
+     "at_m": 0.366
+    }
+   ],
+   "model": "models/parts/fins_large_stiff.glb",
+   "attach_nodes": [
+    {
+     "id": "surface",
+     "position_m": [0.1524, 0, 0],
+     "direction": [-1, 0, 0],
+     "size_m": 0
+    }
+   ],
+   "provenance": "estimated",
+   "fins": {
+    "count": 4,
+    "root_chord_m": 0.762,
+    "tip_chord_m": 0.3302,
+    "span_m": 0.4064,
+    "sweep_length_m": 0.34101,
+    "thickness_m": 0.00635
+   }
+  },
+  {
+   "id": "fins_large_heavy",
+   "display": "Fin set, large and very stiff (4)",
+   "family": "Small rockets",
+   "category": "fins",
+   "length_m": 0.762,
+   "diameter_m": 0.3048,
+   "made_of": [
+    {
+     "what": "aluminium plates",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 0.0084557,
+     "at_m": 0.305
+    },
+    {
+     "what": "root fittings",
+     "material": "aluminum_6061_t6",
+     "volume_m3": 0.00052669,
+     "at_m": 0.366
+    }
+   ],
+   "model": "models/parts/fins_large_heavy.glb",
+   "attach_nodes": [
+    {
+     "id": "surface",
+     "position_m": [0.1524, 0, 0],
+     "direction": [-1, 0, 0],
+     "size_m": 0
+    }
+   ],
+   "provenance": "estimated",
+   "fins": {
+    "count": 4,
+    "root_chord_m": 0.762,
+    "tip_chord_m": 0.3302,
+    "span_m": 0.4064,
+    "sweep_length_m": 0.34101,
+    "thickness_m": 0.009525
    }
   },
   {

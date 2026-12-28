@@ -28,6 +28,23 @@ export const examples: { name: string; hint: string; program: Partial<Program> }
   { name: 'Stop the spin', hint: 'Needs a part with thrusters', program: { rules: [{ when: [{ what: 'since_burnout_s', above: true, value: 1 }], act: { type: 'spin', deg_s: 0 } }] } },
 ];
 
+/** Ready pieces of code to start from. */
+export const codeExamples: { name: string; code: string }[] = [
+  { name: 'Keep 150 m/s with the throttle', code: `# A controller of your own: more thrust when too slow, less when too fast.
+aim = 150
+wrong = aim - speed
+sum = limit(sum + wrong * step, -20, 20)
+throttle = 75 + 4 * wrong + 2 * sum` },
+  { name: 'Turn round at 2,000 m with air brakes', code: `# How high would it still go without any drag?
+top = height + climb ^ 2 / (2 * 9.8)
+if since_burnout > 0 and climb > 0
+  brakes = (top - 2000) / 2
+end` },
+  { name: 'Parachute 3 seconds after the top, but never too fast', code: `if since_top > 3 and speed < 80
+  parachute
+end` },
+];
+
 const within = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 /** Lowest and highest orbit to start in. */
 export const orbits = { earth_orbit: [150_000, 20_000_000], moon_orbit: [10_000, 20_000_000] } as const;
@@ -43,7 +60,7 @@ export function cleanProgram(raw: unknown): Program | undefined {
   const good = (w: When) => !!w && w.what in watches && Number.isFinite(w.value);
   const rules = (Array.isArray(p.rules) ? p.rules : []).filter((r: Rule) => Array.isArray(r?.when) && r.when.length > 0 && r.when.length <= 4 && r.when.every(good) && r.act?.type in acts && (amount(r.act) === null || Number.isFinite(amount(r.act))))
     .slice(0, 24).map(r => ({ when: r.when.map(w => ({ what: w.what, above: w.above !== false, value: w.value })), act: makeAct(r.act.type, amount(r.act) ?? undefined) }));
-  const start = cleanStart(p.start);
-  const out: Program = { rules, start, stages_by_rule: p.stages_by_rule === true, parachutes_by_rule: p.parachutes_by_rule === true, ...(p.stages_return === true && { stages_return: true }), ...(Number.isFinite(p.sides_keep) && p.sides_keep! > 0 && { sides_keep: within(p.sides_keep!, 0.01, 0.9) }) };
-  return rules.length || start || out.stages_by_rule || out.parachutes_by_rule || out.stages_return ? out : undefined;
+  const start = cleanStart(p.start), code = typeof p.code === 'string' ? p.code.slice(0, 20_000).trimEnd() : '';
+  const out: Program = { rules, ...(code.trim() && { code }), start, stages_by_rule: p.stages_by_rule === true, parachutes_by_rule: p.parachutes_by_rule === true, ...(p.stages_return === true && { stages_return: true }), ...(Number.isFinite(p.sides_keep) && p.sides_keep! > 0 && { sides_keep: within(p.sides_keep!, 0.01, 0.9) }) };
+  return rules.length || out.code || start || out.stages_by_rule || out.parachutes_by_rule || out.stages_return ? out : undefined;
 }

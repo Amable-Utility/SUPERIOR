@@ -80,8 +80,8 @@ impl Side {
             Class::None => 0.0,
             Class::Solid => s.engine.burn_time(),
             _ => {
-                s.propellant() * (1.0 - s.engine.residual.max(self.keeps))
-                    / (f64::from(s.engine.count) * s.engine.flow(1.0))
+                let used = s.propellant() * (1.0 - s.engine.residual.max(self.keeps));
+                s.engine.lasts(used / f64::from(s.engine.count))
             }
         }
     }
@@ -92,7 +92,10 @@ impl Side {
         let used = match s.engine.class() {
             Class::None => 0.0,
             Class::Solid => s.engine.burnt_share(time),
-            _ => (1.0 - s.engine.residual.max(self.keeps)) * (time / self.burn_time()).clamp(0.0, 1.0),
+            _ => {
+                let part = s.engine.at_full_flow(time) / s.engine.at_full_flow(self.burn_time());
+                (1.0 - s.engine.residual.max(self.keeps)) * part.clamp(0.0, 1.0)
+            }
         };
         s.propellant() * (1.0 - used)
     }
@@ -105,6 +108,18 @@ impl Side {
     /// Drag area of the whole set, flying straight.
     pub fn drag_area(&self, mach: f64) -> f64 {
         f64::from(self.count) * self.rocket.frontal_area(0..1) * self.rocket.drag_coefficient(&(0..1), mach)
+    }
+
+    /// What their jets take off that, see `drag::filled`.
+    pub fn filled(&self, mach: f64) -> f64 {
+        let engines = f64::from(self.rocket.stages[0].engine.count);
+        f64::from(self.count) * crate::drag::filled(&self.rocket, &(0..1), engines, mach)
+    }
+
+    /// Thrust of the whole set once it is up.
+    pub fn settled(&self, ambient_pa: f64) -> f64 {
+        let e = &self.rocket.stages[0].engine;
+        if self.pushes() { f64::from(self.count * e.count) * e.settled(ambient_pa) } else { 0.0 }
     }
 
     /// Thrust of the whole set.

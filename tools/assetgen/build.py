@@ -109,6 +109,12 @@ def small_kit(part):
       recovery=[{"id": "drogue", "diameter_m": 1.524, "cd": 0.7854, "deploy": {"event": "apogee"}},
                 {"id": "main", "diameter_m": 3.048, "cd": 2.2,
                  "deploy": {"event": "descent_below_agl", "altitude_m": 500.0}}])
+    b = tube_part(0.82542, AL, 0.0032).add("parachutes", "ripstop_nylon", 0.0079).add("lines", "aramid_cord", 0.0026)
+    p("recovery_bay_wide", "Recovery bay, wide parachute", "recovery", b.disc("bulkheads", AL, r - .004, 0.012),
+      sh.bay(0.82542, r, w, stripe=(0.2, 0.55, "painted_orange")), est, **joint,
+      recovery=[{"id": "drogue", "diameter_m": 1.524, "cd": 0.7854, "deploy": {"event": "apogee"}},
+                {"id": "main", "diameter_m": 6.4, "cd": 2.2,
+                 "deploy": {"event": "descent_below_agl", "altitude_m": 500.0}}])
     b = tube_part(0.1524).add("gas bottle and valves", "titanium", 0.0011).add("driver", "electronics", 0.001)
     p("rcs_module", "Cold-gas RCS", "rcs", b, sh.rcs_module(0.1524, r), est, **joint,
       thrusters={"count": 8, "thrust_N": 3.085, "total_impulse_ns": 1014.5})
@@ -150,6 +156,8 @@ def small_kit(part):
     p("engine_electric", "Hall thruster", "engine", b.add("power unit", "electronics", 0.0005, 0.1), sh.hall_thruster(r),
       est, top=2 * r, engine="electric_hall_1350w")
     for pid, name, spec in (("fins_large", "Fin set, large (4)", (4, 0.762, 0.3302, 0.4064, 0.34101, 0.003175)),
+                            ("fins_large_stiff", "Fin set, large and stiff (4)", (4, 0.762, 0.3302, 0.4064, 0.34101, 0.00635)),
+                            ("fins_large_heavy", "Fin set, large and very stiff (4)", (4, 0.762, 0.3302, 0.4064, 0.34101, 0.009525)),
                             ("fins_small", "Fin set, small (4)", (4, 0.42, 0.18, 0.24, 0.22, 0.003175))):
         area = 4 * spec[3] * (spec[1] + spec[2]) / 2
         b = wt.Bill(spec[1]).add("aluminium plates", AL, area * spec[5], 0.4 * spec[1])
@@ -171,14 +179,14 @@ def builds():
         ("first_flight", "First Flight", "Simplest rocket that works: one solid motor.",
          [stage(head + ["engine_solid"], "fins_small")]),
         ("hybrid_hauler", "Hybrid Hauler", "Throttleable hybrid with a payload bay.",
-         [stage(["nose_von_karman", "payload_bay", "avionics_bay", "recovery_bay", "engine_hybrid"],
-                "fins_large")]),
+         [stage(["nose_von_karman", "payload_bay", "avionics_bay", "recovery_bay_wide", "engine_hybrid"],
+                "fins_large_stiff")]),
         ("two_step", "Two Step", "Two solid stages: teaches staging and stability.",
          [stage(head + ["engine_solid"], "fins_small"),
           stage(["interstage", "engine_solid"], "fins_large")]),
         ("space_shot", "Space Shot", "A liquid rocket that touches space.",
-         [stage(["nose_von_karman", "body_short", "recovery_bay", "rcs_module", "body_long",
-                 "avionics_bay", "tank_fuel", "tank_oxidizer", "engine_liquid"], "fins_large",
+         [stage(["nose_von_karman", "body_short", "recovery_bay_wide", "rcs_module", "body_long",
+                 "avionics_bay", "tank_fuel", "tank_oxidizer", "engine_liquid"], "fins_large_heavy",
                 offset=0.0916)])]
     full_size = [
         ("lantern", "Lantern", "One crew member, one short trip to the edge of space.", "SUPERIOR",
@@ -205,7 +213,8 @@ def builds():
             raise SystemExit(f"{bid}: {problems}")
         b["expected"] = {
             "provenance": "derived: tools/assetgen/assembly.py; vertical, windless, sea-level "
-                          "launch on a non-rotating Earth with the reference drag table",
+                          "launch on a non-rotating Earth with the reference drag table. A check of the sums, not "
+                          "the flight in the game, which works its drag out from the shape",
             **assembly.summarise(b, parts_by_id, engines, ph.REFERENCE_CD)}
         save_json(f"builds/{bid}.json", b)
     for bid, name, blurb, author, stages, flight in full_size:
@@ -301,6 +310,8 @@ def densities():
 
 
 def main():
+    # The map of the sea is made by tools/sea.py from a picture, and kept.
+    sea = (OUT / "environment/sea.json").read_bytes()
     # Only the generated subfolders are cleared.
     for sub in ("environment", "materials", "propulsion", "aero", "parts", "models", "builds"):
         shutil.rmtree(OUT / sub, ignore_errors=True)
@@ -314,6 +325,7 @@ def main():
     save_json("propulsion/propellants.json", ph.propellants())
     save_json("aero/drag.json", ph.aero())
     environment()
+    (OUT / "environment/sea.json").write_bytes(sea)
     parts()
     builds()
     scenery()

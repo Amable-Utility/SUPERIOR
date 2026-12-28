@@ -12,14 +12,14 @@
   {
    "path": "builds/first_flight.json",
    "kind": "data",
-   "bytes": 1687,
-   "sha256": "8785b652cdb1b4388bb93c121062dd5fb93752c3fd24391752fbbc0fbffbe05b"
+   "bytes": 1777,
+   "sha256": "246295a8ae0b416ad2e7807c9be85c57f5ed6958a38b9e68f01101d664fb71c7"
   },
   {
    "path": "builds/hybrid_hauler.json",
    "kind": "data",
-   "bytes": 1810,
-   "sha256": "5d3dd9dcb2dbbb82380313f86d7eb720058debe6188c9b21216fabae227e74f2"
+   "bytes": 1925,
+   "sha256": "3dbc9566a413315b3b455556f02ee91c98d20280777ac362ea5b92554bd97a0e"
   },
   {
    "path": "builds/lantern.json",
@@ -36,8 +36,8 @@
   {
    "path": "builds/space_shot.json",
    "kind": "data",
-   "bytes": 2195,
-   "sha256": "d790588a9906b640b1d7b3d20b258fa66437ce216645122dd802218f68f52829"
+   "bytes": 2310,
+   "sha256": "41ab372f58ca54155bc9b20a2e0e67f0a4c1825c1b2cc6ad437c8778dad5c867"
   },
   {
    "path": "builds/tandem.json",
@@ -48,8 +48,8 @@
   {
    "path": "builds/two_step.json",
    "kind": "data",
-   "bytes": 2345,
-   "sha256": "8d1c61ac8a04b9ec834d2ee12197fe9920985c39cc66505924bdd6b3127feadd"
+   "bytes": 2435,
+   "sha256": "278103dbcbf8a6e11f4bd15136f5bba2889e6d8b8d314b2d179101346352ded8"
   },
   {
    "path": "environment/atmosphere.json",
@@ -808,6 +808,21 @@
    "bounds_max": [0.135, 0.7914, 0.135]
   },
   {
+   "path": "models/interior/recovery_bay_wide.glb",
+   "kind": "model",
+   "bytes": 68900,
+   "sha256": "e94c63f19dae14692b9fec3df9291dad4755c7fb9c14ec69a9f39646de2a80f8",
+   "triangles": 2624,
+   "nodes": [
+    "main parachute, packed",
+    "lines",
+    "small first parachute, packed",
+    "bulkheads"
+   ],
+   "bounds_min": [-0.135, 0.03, -0.135],
+   "bounds_max": [0.135, 0.7914, 0.135]
+  },
+  {
    "path": "models/interior/service_meridian.glb",
    "kind": "model",
    "bytes": 174000,
@@ -1395,6 +1410,30 @@
    "bounds_max": [0.3963, 0.762, 0.3963]
   },
   {
+   "path": "models/parts/fins_large_heavy.glb",
+   "kind": "model",
+   "bytes": 17128,
+   "sha256": "1cb131bff4c53c346e900c0c8325591523c7125680c057555a163269c3514cde",
+   "triangles": 256,
+   "nodes": [
+    "fins_large_heavy"
+   ],
+   "bounds_min": [-0.3985, 0.0, -0.3985],
+   "bounds_max": [0.3985, 0.762, 0.3985]
+  },
+  {
+   "path": "models/parts/fins_large_stiff.glb",
+   "kind": "model",
+   "bytes": 17124,
+   "sha256": "8fb070a28de06caadfc50d26a6e1c6069f7c0579057ac1c9b25da4ed80bd003c",
+   "triangles": 256,
+   "nodes": [
+    "fins_large_stiff"
+   ],
+   "bounds_min": [-0.3974, 0.0, -0.3974],
+   "bounds_max": [0.3974, 0.762, 0.3974]
+  },
+  {
    "path": "models/parts/fins_meridian.glb",
    "kind": "model",
    "bytes": 15272,
@@ -1654,6 +1693,18 @@
    "triangles": 1536,
    "nodes": [
     "recovery_bay"
+   ],
+   "bounds_min": [-0.1542, 0.0, -0.1542],
+   "bounds_max": [0.1542, 0.8254, 0.1542]
+  },
+  {
+   "path": "models/parts/recovery_bay_wide.glb",
+   "kind": "model",
+   "bytes": 42460,
+   "sha256": "643b6b3b3fc25c2933a9be3f86c0db894b7a54330ae1141825047ace891390d0",
+   "triangles": 1536,
+   "nodes": [
+    "recovery_bay_wide"
    ],
    "bounds_min": [-0.1542, 0.0, -0.1542],
    "bounds_max": [0.1542, 0.8254, 0.1542]
@@ -1940,8 +1991,8 @@
   {
    "path": "parts/catalogue.json",
    "kind": "data",
-   "bytes": 114387,
-   "sha256": "e557281b0460e264034fd72d17055029242a5b2d1191b2f8c7f286e2a9e2bc86"
+   "bytes": 117687,
+   "sha256": "9c2ec86939b63821ae96c20ea099f6461571df6944999dbc048dc6af7a757f48"
   },
   {
    "path": "propulsion/engines.json",
