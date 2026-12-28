@@ -131,6 +131,7 @@ fn calisto(fin_thickness_m: f64) -> Rocket {
         lift: 1.0,
         engine_lean: [0.0; 2],
         sections: vec![],
+        sides: vec![],
     }
 }
 

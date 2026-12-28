@@ -229,8 +229,7 @@ pub fn draw(spreads: &[Spread], seed: u32, flights: usize) -> Result<Vec<Trial>,
 }
 
 impl Trial {
-    /// The world for this flight.
-    pub fn world(&self, mut rocket: Rocket, mut environment: Environment, pad: LaunchPad) -> World {
+    fn vary(&self, rocket: &mut Rocket) {
         for s in &mut rocket.stages {
             for l in &mut s.dry {
                 l.mass *= self.dry_weight;
@@ -259,6 +258,14 @@ impl Trial {
         rocket.drag.iter_mut().for_each(|p| p.1 *= self.drag);
         rocket.shape_drag.iter_mut().flat_map(|(_, t)| t).for_each(|p| p.1 *= self.drag);
         rocket.lift *= self.lift;
+        for s in &mut rocket.sides {
+            self.vary(&mut s.rocket);
+        }
+    }
+
+    /// The world for this flight.
+    pub fn world(&self, mut rocket: Rocket, mut environment: Environment, pad: LaunchPad) -> World {
+        self.vary(&mut rocket);
         let [x, z] = self.engine_lean_deg.map(f64::to_radians).map(sin);
         rocket.engine_lean = [x, z];
         environment.wind.change(self.wind_speed, self.wind_turn_deg);

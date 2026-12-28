@@ -26,6 +26,7 @@ pub mod math;
 pub mod path;
 pub mod propulsion;
 pub mod rocket;
+pub mod sides;
 pub mod spread;
 pub mod weather;
 pub mod wind;

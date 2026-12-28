@@ -152,8 +152,14 @@ pub fn fin_lift(f: &Fins, area: f64, mach: f64) -> (f64, f64) {
 
 /// Total lift slope per radian and centre of pressure from the nose tip, near zero angle.
 pub fn centre_of_pressure(r: &Rocket, stages: Range<usize>, mach: f64) -> (f64, f64) {
-    let (slope, moment) =
-        surfaces(r, stages, mach).fold((0.0, 0.0), |(c, m), s| (c + s.slope, m + s.slope * s.station));
+    let (mut slope, mut moment) = surfaces(r, stages.clone(), mach)
+        .fold((0.0, 0.0), |(c, m), s| (c + s.slope, m + s.slope * s.station));
+    for (_, s) in r.sides_on(&stages) {
+        let (one, at) = centre_of_pressure(&s.rocket, 0..1, mach);
+        let all = f64::from(s.count) * one * s.rocket.area / r.area;
+        slope += all;
+        moment += all * (s.front + at);
+    }
     (slope, moment / slope)
 }
 
@@ -166,6 +172,16 @@ pub fn air_load(
     through_air: Vec3,
     spin: Vec3,
 ) -> AirLoad {
+    let speed = through_air.norm();
+    let mut out = own_load(r, stages.clone(), cg, air, through_air, spin);
+    if speed > 0.0 && air.density_kg_m3 > 0.0 {
+        crate::sides::air_load(r, &stages, cg, air, through_air, spin, &mut out);
+    }
+    out
+}
+
+/// Without what stands on its sides.
+fn own_load(r: &Rocket, stages: Range<usize>, cg: f64, air: &Air, through_air: Vec3, spin: Vec3) -> AirLoad {
     let speed = through_air.norm();
     let mut out = AirLoad { force: Vec3::ZERO, torque: Vec3::ZERO };
     if speed == 0.0 || air.density_kg_m3 == 0.0 {
@@ -233,10 +249,11 @@ pub fn settling_rate(r: &Rocket, stages: Range<usize>, m: &MassProperties, air: 
     let length = r.stages[stages.end - 1].back - r.stages[stages.start].front;
     let (slope, _) = centre_of_pressure(r, stages.clone(), 1.0);
     let k = air.density_kg_m3 * speed * r.area * slope.max(1.0);
-    let arm = r.stages[stages]
+    let arm = r.stages[stages.clone()]
         .iter()
         .flat_map(|s| &s.fins)
         .map(|f| f.body_radius + 0.42 * f.span)
+        .chain(r.sides_on(&stages).map(|(_, s)| s.off + s.rocket.radius))
         .fold(0.0, f64::max);
     (k * length * length / (4.0 * m.transverse)).max(k * arm * arm / m.axial).max(k / m.mass)
 }

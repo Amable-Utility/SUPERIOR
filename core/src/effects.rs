@@ -7,6 +7,8 @@ use serde::Serialize;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Effect {
+    /// Set of side boosters it belongs to. The values are for the whole set.
+    pub side: Option<usize>,
     pub stage: usize,
     /// Position in the stage's stack, or in its list of side parts if `surface` is true.
     pub index: usize,
@@ -38,6 +40,7 @@ pub fn effects(r: &Rocket, mach: f64) -> Vec<Effect> {
         let last = !r.sections[k + 1..].iter().any(|n| !n.surface);
         let here = |x: f64| x >= from - 1e-9 && (x < to - 1e-9 || (last && x <= to + 1e-6));
         let mut e = Effect {
+            side: None,
             stage: c.stage,
             index: c.index,
             surface: c.surface,
@@ -74,6 +77,21 @@ pub fn effects(r: &Rocket, mach: f64) -> Vec<Effect> {
             e.pressure_m = (e.lift.abs() > 1e-9).then(|| moment / e.lift);
         }
         out.push(e);
+    }
+    for (k, s) in r.sides.iter().enumerate() {
+        let count = f64::from(s.count);
+        let share = count * s.rocket.area / area;
+        out.extend(effects(&s.rocket, mach).into_iter().map(|e| Effect {
+            side: Some(k),
+            mass_kg: count * e.mass_kg,
+            balance_m: s.front + e.balance_m,
+            cd: share * e.cd,
+            lift: share * e.lift,
+            pressure_m: e.pressure_m.map(|m| s.front + m),
+            spins: 0.0,
+            holds_spin: share * e.lift * s.off * s.off / (wide * wide),
+            ..e
+        }));
     }
     out
 }

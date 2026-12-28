@@ -86,9 +86,11 @@ impl World {
         let h = COAST_TICKS as f64 * DT;
         self.environment.clock_s = self.time();
         let s = self.bodies[i].state;
-        let mass = self.rocket.mass(self.bodies[i].stages.clone(), &self.left).mass;
+        let b = &self.bodies[i];
+        let rocket = self.ship(b);
+        let mass = rocket.mass(b.stages.clone(), self.tanks(b)).mass;
         // Molecules hit it one by one up here and stick for a moment: a drag coefficient near 2.2.
-        let area = 2.2 * self.rocket.area / mass;
+        let area = 2.2 * (rocket.area + rocket.side_area()) / mass;
         let pull = |p: Vec3, v: Vec3| {
             let here = self.environment.at(p);
             let wind = v - here.air_velocity;

@@ -7,6 +7,7 @@ use crate::environment::Environment;
 use crate::math::interp;
 use crate::propulsion::{Class, Engine, Kind};
 use crate::rocket::Rocket;
+use crate::sides::Side;
 use crate::world::LaunchPad;
 use core::f64::consts::PI;
 use libm::{asin, atan, cos, exp, log, sin, sqrt, tan};
@@ -284,7 +285,11 @@ impl Planner<'_> {
                 upper_start.get_or_insert(t);
             }
             let area = k.frontal_area(0..i + 1);
-            let dry = rocket_mass - full[i];
+            // Boosters light with the first stage, run beside it and drop off when they are empty.
+            let mut beside: Vec<&Side> = if i + 1 == count { k.sides.iter().collect() } else { vec![] };
+            let pods: f64 = beside.iter().filter(|s| !s.pushes()).map(|s| s.set_mass(0.0)).sum();
+            let boosters: f64 = beside.iter().filter(|s| s.pushes()).map(|s| s.set_mass(0.0)).sum();
+            let dry = rocket_mass - full[i] - boosters - pods;
             let reserve = full[i] * e.residual;
             let (mut burn, mut engines) = (0.0, f64::from(e.count));
             let coast = if i + 1 < count { self.staging_delay } else { 0.0 };
@@ -292,10 +297,12 @@ impl Planner<'_> {
             loop {
                 let solid = matches!(e.kind, Kind::Solid { .. });
                 let empty = if solid { burn >= e.burn_time() } else { left[i] <= reserve };
-                if waited >= coast && empty {
+                beside.retain(|s| !s.pushes() || burn < s.burn_time());
+                if waited >= coast && empty && !beside.iter().any(|s| s.pushes()) {
                     break;
                 }
-                let lit = waited >= coast;
+                let lit = waited >= coast && !empty;
+                let pushing: f64 = beside.iter().map(|s| s.set_mass(burn)).sum();
                 // Direction of flight through the air decides where the nose points.
                 let air_speed = s.across - self.ground_speed * s.radius / self.ground_r;
                 let v = sqrt(air_speed * air_speed + s.up * s.up);
@@ -304,7 +311,7 @@ impl Planner<'_> {
                     tilted = true;
                     s.across = self.ground_speed * s.radius / self.ground_r + s.up * tan(tilt);
                 }
-                let mass = dry + left[i];
+                let mass = dry + left[i] + pushing;
                 let direction = |s: &Flat, time: f64| -> [f64; 2] {
                     let a = s.across - self.ground_speed * s.radius / self.ground_r;
                     match (steer, upper_start) {
@@ -324,12 +331,13 @@ impl Planner<'_> {
                     let air = self.env.air(s.radius - self.ground_r + self.env.ground_m);
                     let a = s.across - self.ground_speed * s.radius / self.ground_r;
                     let speed = sqrt(a * a + s.up * s.up);
-                    let push = if lit { engines * e.thrust(burn, 1.0, air.pressure_pa) } else { 0.0 };
+                    let push = if lit { engines * e.thrust(burn, 1.0, air.pressure_pa) } else { 0.0 }
+                        + beside.iter().map(|s| s.thrust(burn, air.pressure_pa)).sum::<f64>();
                     let drag = 0.5
                         * air.density_kg_m3
                         * speed
-                        * area
-                        * k.drag_coefficient(&(0..i + 1), air.mach(speed));
+                        * (area * k.drag_coefficient(&(0..i + 1), air.mach(speed))
+                            + beside.iter().map(|s| s.drag_area(air.mach(speed))).sum::<f64>());
                     let d = direction(s, time);
                     felt = (push - drag * speed).abs() / mass;
                     let mut up = (push * d[1] - drag * s.up) / mass - self.mu / (s.radius * s.radius)
@@ -375,6 +383,8 @@ impl Planner<'_> {
                     {
                         engines -= 1.0;
                     }
+                } else if waited >= coast {
+                    burn += STEP;
                 } else {
                     waited += STEP;
                 }
@@ -526,8 +536,9 @@ pub fn estimate(
     let az = azimuth_deg.to_radians();
     let heading = compass.to_planet([sin(az), cos(az), 0.0]);
     let first = &rocket.stages[rocket.stages.len() - 1].engine;
-    let twr = f64::from(first.count) * first.thrust(0.34, 1.0, env.at(foot).air.pressure_pa)
-        / (rocket.mass(0..rocket.stages.len(), &rocket.full_tanks()).mass * 9.80665);
+    let push = f64::from(first.count) * first.thrust(0.34, 1.0, env.at(foot).air.pressure_pa)
+        + rocket.sides.iter().map(|s| s.thrust(0.34, env.at(foot).air.pressure_pa)).sum::<f64>();
+    let twr = push / (rocket.mass(0..rocket.stages.len(), &rocket.full_tanks()).mass * 9.80665);
     if twr <= 1.0 {
         return Err(format!("it is too heavy to lift off: thrust is only {:.0}% of its weight", twr * 100.0));
     }

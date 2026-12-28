@@ -5,6 +5,7 @@ use crate::joints::{JointReport, Section, Strengths, Wall, is_wall};
 use crate::maker::{Made, Materials, Preset, Sketch};
 use crate::math::interp;
 use crate::propulsion::{Class, Engine, EngineFile, Kind};
+use crate::sides::{Side, SideBuild};
 use core::f64::consts::PI;
 use libm::{log, sqrt};
 use serde::{Deserialize, Serialize};
@@ -216,6 +217,8 @@ pub struct Rocket {
     pub engine_lean: [f64; 2],
     /// Every part in its place, for when it comes apart. Empty for the reference rockets.
     pub sections: Vec<Section>,
+    /// Boosters and pods beside the lowest stage.
+    pub sides: Vec<Side>,
 }
 
 /// What a finished rocket is filled with, and the weight that follows from it.
@@ -245,6 +248,21 @@ impl Volume {
         let sum = self.materials.entry(material.to_string()).or_default();
         sum.m3 += m3;
         sum.kg += m3 * density;
+    }
+
+    fn add_all(&mut self, one: &Self, times: f64) {
+        for (name, a) in &one.materials {
+            let sum = self.materials.entry(name.clone()).or_default();
+            sum.m3 += times * a.m3;
+            sum.kg += times * a.kg;
+        }
+        self.outside_m3 += times * one.outside_m3;
+        self.hardware_m3 += times * one.hardware_m3;
+        self.propellant_m3 += times * one.propellant_m3;
+        self.empty_m3 += times * one.empty_m3;
+        self.dry_kg += times * one.dry_kg;
+        self.propellant_kg += times * one.propellant_kg;
+        self.total_kg += times * one.total_kg;
     }
 }
 
@@ -287,8 +305,10 @@ pub fn mass_properties(lumps: impl Iterator<Item = Lump> + Clone) -> MassPropert
 }
 
 impl Rocket {
-    /// Mass properties of a run of stages. `left` is the propellant remaining in every stage, kg.
+    /// Mass properties of a run of stages. `left` is the propellant remaining in every stage, then in one booster of
+    /// every set on the sides, kg.
     pub fn mass(&self, stages: Range<usize>, left: &[f64]) -> MassProperties {
+        let run = stages.clone();
         let tower = self.escape_tower.filter(|_| stages.start == 0);
         let lumps = stages.flat_map(|i| {
             let s = &self.stages[i];
@@ -296,7 +316,8 @@ impl Rocket {
             let share = if full > 0.0 { left[i] / full } else { 0.0 };
             s.dry.iter().copied().chain(s.loads.iter().map(move |l| l.at(share)))
         });
-        mass_properties(lumps.chain(tower))
+        let core = mass_properties(lumps.chain(tower));
+        if self.sides_on(&run).next().is_none() { core } else { self.with_sides(core, &run, left) }
     }
 
     /// Body radius at a station.
@@ -310,8 +331,9 @@ impl Rocket {
         PI * r * r
     }
 
+    /// Propellant of every stage, then of one booster of every set.
     pub fn full_tanks(&self) -> Vec<f64> {
-        self.stages.iter().map(Stage::propellant).collect()
+        self.stages.iter().map(Stage::propellant).chain(self.sides.iter().map(Side::propellant)).collect()
     }
 
     /// What the builder screen shows, stage by stage in firing order.
@@ -326,17 +348,32 @@ impl Rocket {
             if s.engine.class() == Class::None {
                 continue;
             }
+            let first = stages.is_empty();
             let loaded = rocket.mass(0..i + 1, &full);
+            let (start_cp, together) = if first && !self.sides.is_empty() {
+                (crate::aero::centre_of_pressure(self, 0..i + 1, 0.0).1, Some(self.together(&full)))
+            } else {
+                (0.0, None)
+            };
+            // Boosters are gone by the time the stage runs dry. Pods stay.
+            rocket.sides.iter_mut().filter(|s| s.pushes()).for_each(|s| s.attached = false);
             let mut after = full.clone();
             after[i] *= s.engine.residual;
             let empty = rocket.mass(0..i + 1, &after);
-            let (_, cp) = crate::aero::centre_of_pressure(self, 0..i + 1, 0.0);
-            delta_v += s.engine.exhaust_speed() * log(loaded.mass / empty.mass);
+            let (_, cp) = crate::aero::centre_of_pressure(&rocket, 0..i + 1, 0.0);
+            delta_v += together
+                .as_ref()
+                .map_or_else(|| s.engine.exhaust_speed() * log(loaded.mass / empty.mass), |t| t.delta_v);
             // Shortly after ignition; the first stage pushes against sea-level air.
             let count = f64::from(s.engine.count);
             let start = if stages.is_empty() { 101_325.0 } else { 0.0 };
-            let thrust = count * s.engine.thrust(0.34, 1.0, start);
-            let (peak_g, burn_time_s) = self.peak_acceleration(i, loaded.mass, empty.mass, start);
+            let beside = if first { self.sides.iter().map(|s| s.thrust(0.34, start)).sum() } else { 0.0 };
+            let thrust = count * s.engine.thrust(0.34, 1.0, start) + beside;
+            let (mut peak_g, burn_time_s) = self.peak_acceleration(i, loaded.mass, empty.mass, start);
+            if let Some(t) = &together {
+                peak_g = t.peak_g;
+            }
+            let cp_start = if together.is_some() { start_cp } else { cp };
             stages.push(StageReport {
                 stage: i,
                 engine: s.engine.id.clone(),
@@ -352,8 +389,8 @@ impl Rocket {
                 burn_time_s,
                 steers: s.engine.gimbal_deg > 0.0,
                 cg_from_nose_m: loaded.station,
-                cp_from_nose_m: cp,
-                static_margin_cal: (cp - loaded.station) / (2.0 * self.radius),
+                cp_from_nose_m: cp_start,
+                static_margin_cal: (cp_start - loaded.station) / (2.0 * self.radius),
                 static_margin_cal_burnout: (cp - empty.station) / (2.0 * self.radius),
                 inertia_transverse_kg_m2: loaded.transverse,
                 flutter_m_s: self.stages[..=i]
@@ -365,12 +402,60 @@ impl Rocket {
             rocket.escape_tower = None;
         }
         Report {
+            sides: self.sides.iter().map(SideReport::of).collect(),
             length_m: self.length,
             ideal_delta_v_m_s: delta_v,
             volume: self.volume.clone(),
             joints: self.joint_report(),
             firing_order: stages,
         }
+    }
+
+    /// The first stage and the boosters beside it, burning side by side. In every short piece of the burn the speed
+    /// gained is the average exhaust speed times the logarithm of the masses.
+    fn together(&self, full: &[f64]) -> Together {
+        const PIECES: usize = 400;
+        let mut r = self.clone();
+        let n = self.stages.len();
+        let e = &self.stages[n - 1].engine;
+        let count = f64::from(e.count);
+        let solid = matches!(e.kind, Kind::Solid { .. });
+        let core_time = match e.class() {
+            Class::None => 0.0,
+            Class::Solid => e.burn_time(),
+            _ => full[n - 1] * (1.0 - e.residual) / (count * e.flow(1.0)),
+        };
+        let core_left = |t: f64| {
+            let used = if solid { e.burnt_share(t) } else { (1.0 - e.residual) * (t / core_time).min(1.0) };
+            full[n - 1] * (1.0 - used)
+        };
+        let end = self.sides.iter().map(Side::burn_time).fold(core_time, f64::max);
+        let mut left = full.to_vec();
+        let mut out = Together { delta_v: 0.0, peak_g: 0.0 };
+        for i in 0..PIECES {
+            let [t0, t1] = [i, i + 1].map(|k| end * k as f64 / PIECES as f64);
+            for s in r.sides.iter_mut().filter(|s| s.pushes() && s.burn_time() <= t0) {
+                s.attached = false;
+            }
+            let before = r.mass(0..n, &left).mass;
+            let core_used = left[n - 1] - core_left(t1);
+            let (mut used, mut push) = (core_used, core_used * e.exhaust_speed());
+            left[n - 1] = core_left(t1);
+            let mut thrust = if t0 < core_time { count * e.thrust(t0, 1.0, 0.0) } else { 0.0 };
+            for (k, s) in r.sides.iter().enumerate().filter(|(_, s)| s.attached) {
+                let now = s.left_after(t1);
+                let gone = f64::from(s.count) * (left[n + k] - now);
+                used += gone;
+                push += gone * s.rocket.stages[0].engine.exhaust_speed();
+                left[n + k] = now;
+                thrust += s.thrust(t0, 0.0);
+            }
+            if used > 0.0 {
+                out.delta_v += push / used * log(before / (before - used));
+            }
+            out.peak_g = out.peak_g.max(thrust / (before * G0));
+        }
+        out
     }
 
     /// Hardest push of a stage with no engine shut down early, in g, and how long it burns.
@@ -393,14 +478,50 @@ impl Rocket {
     }
 }
 
+struct Together {
+    delta_v: f64,
+    peak_g: f64,
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct Report {
+    pub sides: Vec<SideReport>,
     pub length_m: f64,
     pub ideal_delta_v_m_s: f64,
     /// None for the reference rockets, whose weights are measured.
     pub volume: Option<Volume>,
     pub joints: Vec<JointReport>,
     pub firing_order: Vec<StageReport>,
+}
+
+/// A set of side boosters or pods. Numbers are for one of them.
+#[derive(Clone, Debug, Serialize)]
+pub struct SideReport {
+    pub count: u32,
+    pub mass_kg: f64,
+    pub dry_kg: f64,
+    pub propellant_kg: f64,
+    pub length_m: f64,
+    pub thrust_n: f64,
+    pub burn_time_s: f64,
+    /// Distance from the rocket's axis, for drawing.
+    pub off_m: f64,
+}
+
+impl SideReport {
+    fn of(s: &Side) -> Self {
+        let mass = s.rocket.mass(0..1, &s.rocket.full_tanks()).mass;
+        Self {
+            count: s.count,
+            mass_kg: mass,
+            dry_kg: mass - s.propellant(),
+            propellant_kg: s.propellant(),
+            length_m: s.rocket.length,
+            thrust_n: s.thrust(0.34, 101_325.0) / f64::from(s.count),
+            burn_time_s: s.burn_time(),
+            off_m: s.off,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -437,6 +558,9 @@ pub struct Build {
     /// Parts of any width join. Steps between them stay, and the air feels them.
     #[serde(default)]
     pub loose: bool,
+    /// Sets of boosters and pods beside the last stage.
+    #[serde(default)]
+    pub sides: Vec<SideBuild>,
     #[serde(default)]
     pub air: AirTables,
 }
@@ -723,6 +847,33 @@ impl Catalog {
 
     /// Problems in plain words. Empty means the rocket can fly.
     pub fn check(&self, build: &Build) -> Vec<String> {
+        let mut errors = self.check_stack(build, false);
+        for s in &build.sides {
+            let alone = Build {
+                stages: vec![s.stage.clone()],
+                loose: build.loose,
+                sides: vec![],
+                air: AirTables::default(),
+            };
+            errors.extend(self.check_stack(&alone, true).into_iter().map(|e| format!("side booster: {e}")));
+            if !(2..=crate::sides::MOST_IN_A_SET).contains(&s.count) {
+                errors
+                    .push("a set of side boosters has 2 to 8 of them, or the rocket is not balanced".into());
+            }
+            if !(s.gap_m >= 0.0 && s.gap_m <= 5.0 && s.up_m >= 0.0 && s.turn_deg.is_finite()) {
+                errors.push("side boosters must stand beside the rocket and not below it".into());
+            }
+        }
+        if !build.sides.is_empty() && !(build.air.drag.is_empty() && build.air.lift.is_empty()) {
+            errors.push(
+                "an air table for the whole rocket does not work together with side boosters yet".into(),
+            );
+        }
+        errors
+    }
+
+    /// One stack of parts. A booster on the side needs no parachute, and a pod no engine.
+    fn check_stack(&self, build: &Build, side: bool) -> Vec<String> {
         let names = build.stages.iter().flat_map(|s| s.stack.iter().chain(s.surface.iter().map(|x| &x.part)));
         let unknown: Vec<String> =
             names.filter(|p| self.part(p).is_none()).map(|p| format!("unknown part: {p}")).collect();
@@ -780,6 +931,7 @@ impl Catalog {
             let class = match engines[..] {
                 [e] => e.engine.as_ref().and_then(|id| self.engine(id).ok()).map(Engine::class),
                 // A capsule on top may ride without an engine of its own.
+                [] if side => Some(Class::None),
                 [] if i == 0 && build.stages.len() > 1 && parts.iter().any(|p| p.category == "capsule") => {
                     Some(Class::None)
                 }
@@ -850,7 +1002,7 @@ impl Catalog {
             }
         }
         errors.extend(build.air.problems());
-        if !flat.iter().any(|p| !p.recovery.is_empty()) {
+        if !side && !flat.iter().any(|p| !p.recovery.is_empty()) {
             errors.push("add a recovery bay, or the rocket cannot land".into());
         }
         errors
@@ -1044,7 +1196,7 @@ impl Catalog {
             }
             stages.push(Stage { engine, dry, loads, fins, front, back: station, radius: widest });
         }
-        let (parachute_station, parachutes) = recovery.ok_or("no recovery bay")?;
+        let (parachute_station, parachutes) = recovery.unwrap_or_default();
         let radius = stages.iter().map(|s| s.radius).fold(0.0, f64::max);
         let outline = tidy(outline);
         volume.total_kg = volume.materials.values().map(|a| a.kg).sum();
@@ -1075,6 +1227,7 @@ impl Catalog {
             parachutes,
             parachute_station,
             sections,
+            sides: vec![],
         };
         let n = rocket.stages.len();
         let runs = (1..=n).map(|end| 0..end).chain((1..n).map(|i| i..i + 1));
@@ -1083,7 +1236,34 @@ impl Catalog {
             // The first entry for the complete rocket wins.
             rocket.shape_drag.insert(0, (0..n, build.air.drag.clone()));
         }
+        for s in &build.sides {
+            self.stand_beside(&mut rocket, s, build.loose)?;
+        }
         Ok(rocket)
+    }
+
+    fn stand_beside(&self, rocket: &mut Rocket, s: &SideBuild, loose: bool) -> Result<(), String> {
+        let alone = Build { stages: vec![s.stage.clone()], loose, sides: vec![], air: AirTables::default() };
+        let own = self.join(&alone)?;
+        let low = &rocket.stages[rocket.stages.len() - 1];
+        let front = rocket.length - s.up_m - own.length;
+        if rocket.length - s.up_m <= low.front || front < 0.0 {
+            return Err("side boosters must stand beside the lowest stage and end below the nose".into());
+        }
+        // They touch where the rocket beside them is widest.
+        let base = rocket.length - s.up_m;
+        let beside = rocket.outline.iter().filter(|p| p.0 >= front && p.0 <= base).map(|p| p.1);
+        let widest = beside.chain([rocket.radius_at(front), rocket.radius_at(base)]).fold(0.0, f64::max);
+        let off = widest + own.radius + s.gap_m;
+        if off * libm::sin(PI / f64::from(s.count)) < own.radius * (1.0 - 1e-9) {
+            return Err(format!("there is no room for {} side boosters this wide", s.count));
+        }
+        if let (Some(all), Some(one)) = (&mut rocket.volume, &own.volume) {
+            all.add_all(one, f64::from(s.count));
+        }
+        let turn = s.turn_deg.to_radians();
+        rocket.sides.push(Side { rocket: Box::new(own), count: s.count, front, off, turn, attached: true });
+        Ok(())
     }
 
     /// Load a reference rocket from `assets/vehicles`.
@@ -1165,6 +1345,7 @@ impl Catalog {
             parachutes: v.recovery,
             parachute_station: bay.map_or(nose, |c| c.station_front_m),
             sections: vec![],
+            sides: vec![],
         })
     }
 }
