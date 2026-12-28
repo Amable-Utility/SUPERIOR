@@ -121,7 +121,7 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
     } else if (uLand == 4) {   // the cliff coast: its land is drawn as a mesh, this is what lies beyond and beneath
       float out_ = offshore_(p.xz);
       // Only well inland: nearer the edge the mesh has cliffs, and sea below them.
-      here = 1.0 - smoothstep(-20.0, -14.0, inland_(p.xz));
+      here = 1.0 - smoothstep(-58.0, -48.0, inland_(p.xz));
       c = mix(vec3(.030, .060, .018), vec3(.11, .13, .04), big * .7 + mid * .3);
       shoal_ = near * exp(-max(out_, 0.0) / 38.0);
       // Surf: a ragged band against the rocks, and streaks of it drifting out and back.

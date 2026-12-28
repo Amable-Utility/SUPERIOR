@@ -85,7 +85,7 @@ void main() {
   if (above < -1.0) discard;
   float k1 = 1.0 - smoothstep(2.0, 14.0, foot), mid = mix(.5, fbm(at / 17.0, 4), k1), big = fbm(at / 190.0 + 7.0, uOct);
   // Bare rock where it is steep, in layers that lean a little.
-  float flat_ = n.y + (mid - .5) * .35, rock = max(1.0 - smoothstep(.66, .86, flat_), 1.0 - smoothstep(1.0, 6.0, above));
+  float flat_ = n.y + (mid - .5) * .35, rock = max(1.0 - smoothstep(.66, .86, flat_), 1.0 - smoothstep(5.0, 11.0, above + (mid - .5) * 6.0));
   if (rock > 0.0) {
     // Broken faces, each lit for itself.
     vec3 face = normalize(cross(dFdx(at), dFdy(at))); if (dot(face, n) < 0.0) face = -face;
@@ -96,7 +96,8 @@ void main() {
   float joint = 1.0;
   if (rock > 0.0) {
     // Blocks and joints, laid on the face from the side it turns to.
-    vec3 side = normalize(vec3(-n.z, 0.0, n.x) + vec3(1e-4)); vec2 q = vec2(dot(at.xz, side.xz), level);
+    vec3 side = normalize(vec3(-n.z, 0.0, n.x) + vec3(1e-4)); // Measured along the coast, never along the face itself: that turns from point to point and would draw rings.
+    vec2 q = vec2(at.z + at.x * .7, level);
     float soft = 1.0 - smoothstep(.6, 4.0, foot);
     if (uDetail > 0.0 && soft > 0.0) {
       vec3 wide_ = bare(q / vec2(7.0, 3.2), 9.0, foot / 4.0), fine = bare(q, 6.0, foot);
@@ -109,7 +110,7 @@ void main() {
   float layer = noise(vec3((level + (big - .5) * 14.0) / 3.3, 1.0, 1.0));
   vec3 stone = mix(vec3(.085, .070, .052), vec3(.30, .245, .17), layer * .55 + mid * .6 - .1);
   // Upright breaks in the rock.
-  float crack = noise(vec3(at.x / 3.6, level / 30.0, at.z / 3.6)), seam = noise(vec3(at.x / 11.0 + 4.0, level / 60.0, at.z / 11.0));
+  float along = at.z + at.x * .7, crack = noise(vec3(along / 3.6 + noise(at / 5.0) * .5, level / 45.0, 1.0)), seam = noise(vec3(along / 11.0 + 4.0, level / 60.0, 2.0));
   stone *= mix(1.0, (.66 + .34 * smoothstep(.0, .14, abs(crack - .5))) * (.75 + .5 * seam), 1.0 - smoothstep(1.5, 9.0, foot));
   vec3 grass = mix(vec3(.052, .098, .020), vec3(.165, .185, .050), smoothstep(.3, .75, fbm(at / 61.0, 4)));
   grass = mix(grass, vec3(.23, .20, .085), smoothstep(.62, .8, big) * .6);
@@ -150,7 +151,7 @@ void main() {
   grass *= .8 + .4 * mix(.5, noise(at * 1.4), 1.0 - smoothstep(.2, 1.0, foot));
   vec3 col = mix(grass, stone * joint, rock);
   // Dark and wet where the waves reach.
-  col *= 1.0 - .62 * (1.0 - smoothstep(1.0, 4.5, above + (mid - .5) * 3.0));
+  col *= 1.0 - .66 * (1.0 - smoothstep(2.0, 7.0, above + (mid - .5) * 4.0));
   float mu = dot(up, uSun); vec3 sunny = sunlight(0.0, mu) * SUN * (uVol > .5 && uH < 30000.0 ? mix(1.0, gaps_(at, uSun), smoothstep(500.0, 1800.0, r)) : 1.0), blue = uBlue * smoothstep(-.12, .1, mu);
   col *= (sunny * max(dot(n, uSun), 0.0) + blue * mix(.6 + .4 * n.y, 1.5, rock)) / 3.1416;
   // Less of the sky reaches into the corner where the pad meets the ground.
