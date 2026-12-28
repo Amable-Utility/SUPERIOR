@@ -77,8 +77,8 @@ export class FlightLog {
 }
 
 /** Where each phase stands on the line. Long ones get less than their share and short ones more, or the first minutes of a long flight could not be seen. */
-export function share(phases: Phase[], end: number): { time: number[]; at: number[] } {
-  const time = [...(phases.length && phases[0]!.from <= 0 ? [] : [0]), ...phases.map(p => p.from), end], long = time.slice(1).map((t, i) => Math.sqrt(Math.max(0, t - time[i]!))), sum = long.reduce((a, x) => a + x, 0) || 1, least = Math.min(0.06, 0.6 / long.length), at = [0];
+export function share(phases: Phase[], end: number, wide = 1e3): { time: number[]; at: number[] } {
+  const time = [...(phases.length && phases[0]!.from <= 0 ? [] : [0]), ...phases.map(p => p.from), end], long = time.slice(1).map((t, i) => Math.sqrt(Math.max(0, t - time[i]!))), sum = long.reduce((a, x) => a + x, 0) || 1, least = Math.min(Math.max(0.06, 52 / wide), 0.6 / long.length), at = [0];
   for (const x of long) at.push(at.at(-1)! + least + (1 - least * long.length) * x / sum);
   return { time, at };
 }
@@ -103,7 +103,7 @@ export function timeline(seek: (t: number) => void) {
   /** Phases that were flown, and after them those expected. */
   function lay(now: number) {
     const all = plan && !open ? plan : log; if (!all) return;
-    end = Math.max(open ? log!.end : plan ? plan.end : 0, now, 1); const known = all.phases.filter(p => p.from <= end); map = share(known, end);
+    end = Math.max(open ? log!.end : plan ? plan.end : 0, now, 1); const known = all.phases.filter(p => p.from <= end); map = share(known, end, wide || 1e3);
     const list = known[0]?.from === 0 ? known : [{ name: '', from: 0 }, ...known], k = list.map(p => p.name + p.from.toFixed(1)).join('|');
     if (k !== key) {
       key = k; filled = []; bars = list.map(() => h('u'));
@@ -145,7 +145,7 @@ export function timeline(seek: (t: number) => void) {
     c.fillStyle = v('--soft'); const last = clock(end, false), hid = Math.min(X(shown), W - 44), wl = c.measureText(last).width; free = 0;
     map.time.slice(0, -1).forEach((t, i) => { const x = map.at[i]! * W, text = clock(t, false), w = c.measureText(text).width; if (x >= free && (x > hid + 46 || x + w < hid) && x + w < W - (open || plan ? wl + 8 : 0)) { c.fillText(text, x, H - 3); free = x + w + 8; } });
     if ((open || plan) && X(shown) < W - 80) c.fillText(last, W - wl, H - 3);
-    const m = !!log.samples.at(-1)?.moon, a = far(near[+m]!.h), b = `${num(near[+m]!.v)} m/s`; if (topH.textContent !== a) topH.textContent = a; if (topV.textContent !== b) topV.textContent = b;
+    const m = !!log.samples.at(-1)?.moon, some = open || !!plan || log.phases.length > 0, a = some ? far(near[+m]!.h) : '–', b = some ? `${num(near[+m]!.v)} m/s` : '–'; if (topH.textContent !== a) topH.textContent = a; if (topV.textContent !== b) topV.textContent = b;
   }
   return {
     el,

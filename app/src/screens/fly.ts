@@ -36,7 +36,9 @@ export function flyScreen(app: App, root: HTMLElement) {
   const c = { alt: cell('Height', true), climb: cell('Climbing'), over: cell('Across'), speed: cell('Speed'), mach: cell('Mach'), g: cell('Crew feels'), q: cell('Air pressure'), weight: cell('Weight'), push: cell('Throttle'), lean: cell('Lean'), spin: cell('Spin'), orbit: cell('Orbit if engines stop') };
   const few = { alt: cell('Height'), speed: cell('Speed'), climb: cell('Climbing'), g: cell('Crew feels') }, high = gauge(), rate = gauge(true);
   const fuel = h('div', { class: 'tanks', 'aria-label': 'Propellant left' }), orbitRow = h('div', { class: 'cells' }, c.orbit.el);
-  const readings = h('details', { class: 'panel tray', ontoggle: () => { if (!root.hidden) { show(); fit(); } } }, h('summary', {}, 'Readings'),
+  /** On a narrow window only one card is open at a time. `at_`: the look on show. */
+  const alone = (d: HTMLDetailsElement) => { if (d.open && innerWidth < 760) (d === maps ? readings : maps).open = false; }; let at_ = 0;
+  const readings: HTMLDetailsElement = h('details', { class: 'panel tray', ontoggle: () => { alone(readings); if (root.hidden) return; show(); const l = looks[at_]; if (l) readout(l, sense(l, looks[at_ - 1])); fit(); } }, h('summary', {}, 'Readings'),
     h('div', { class: 'cells one' }, c.alt.el, high.el), h('div', { class: 'cells' }, c.climb.el, c.over.el, rate.el), h('div', { class: 'cells' }, c.speed.el, c.g.el, c.mach.el, c.q.el), h('div', { class: 'cells' }, c.weight.el, c.push.el, c.lean.el, c.spin.el), fuel, orbitRow);
   const read = h('div', { class: 'cells read', 'aria-label': 'Instruments' }, few.alt.el, few.speed.el, few.climb.el, few.g.el);
   const line = timeline(t => seek(t));
@@ -73,7 +75,7 @@ export function flyScreen(app: App, root: HTMLElement) {
   let due: { at: number; by: number } | null = null;
   /** The way to come, asked for about once a second. */
   const map = spaceMap(), ground = groundMap(); let mapAsked = 0, lookedAt = 0, skyAsked = 0, sky: SkyBody[] | null = null;
-  const maps = h('details', { class: 'panel tray', ontoggle: () => { mapAsked = 0; if (!root.hidden) drawMap(); } }, h('summary', {}, 'Map'), ground.el, map.el);
+  const maps: HTMLDetailsElement = h('details', { class: 'panel tray', ontoggle: () => { alone(maps); mapAsked = 0; if (!root.hidden) drawMap(); } }, h('summary', {}, 'Map'), ground.el, map.el);
   const drawMap = () => { map.el.hidden = !roaming || state !== 'fly' || !mapped; ground.el.hidden = !map.el.hidden; if (!maps.open || maps.hidden) return; if (map.el.hidden) ground.draw(log, state === 'done' ? null : expected, shown); };
   /** Whether the way to come through space is known. */
   let mapped = false;
@@ -112,7 +114,7 @@ export function flyScreen(app: App, root: HTMLElement) {
   const buttons = h('div', { class: 'row transport' }, go, time, h('div', { class: 'row tight' }, prev, pause, next), result, crashRow, speeds.el, cams.el, gaze, other, mute, iconButton('camera', 'Save a picture of the view', () => void app.photo()), hands);
   const card = h('section', { class: 'card', 'aria-label': 'Result' }), controls = h('section', { class: 'panel dock', 'aria-label': 'Flight' }, card, read, line.el, buttons, roam);
   // How far to the ground and how fast, beside the ring that the view lays on it.
-  const aidHigh = h('b'), aidFast = h('small'), aid = h('p', { class: 'aid', 'aria-hidden': 'true' }, aidHigh, aidFast); let aidAt = '';
+  const aidHigh = h('b'), aidFast = h('small'), aid = h('p', { class: 'aid', 'aria-hidden': 'true', hidden: true }, aidHigh, aidFast); let aidAt = '';
   root.append(aid, h('div', { class: 'aside' }, readings, title), h('div', { class: 'aside right' }, maps), controls);
   const roomy = matchMedia('(min-width: 1100px) and (min-height: 640px)'), sides = () => { readings.open = maps.open = roomy.matches; }; roomy.addEventListener('change', sides); sides();
   cams.set('chase'); speeds.set(1);
@@ -126,7 +128,7 @@ export function flyScreen(app: App, root: HTMLElement) {
 
   async function ready() {
     const mine = ++visit;
-    state = 'wait'; roaming = replaying = byHand = mapped = false; expected = null; due = null; burnAt = Infinity; map.set(null); sky = null; noGaze(); gaze.hidden = true; looks = []; events = []; told = passed = 0; shown = 0; fastest = 50; log = newLog(); warp = 1; ended = slowed = false; speeds.set(1); setPause(false); title.textContent = ''; view.fire.clear(); show();
+    state = 'wait'; roaming = replaying = byHand = mapped = false; expected = null; due = null; burnAt = Infinity; map.set(null); sky = null; noGaze(); gaze.hidden = true; looks = []; events = []; told = passed = 0; shown = 0; fastest = 50; log = newLog(); warp = 1; at_ = 0; ended = slowed = false; speeds.set(1); setPause(false); title.textContent = ''; view.fire.clear(); show();
     go.disabled = true;
     const bad = store.facts.problems;
     if (bad.length) { title.textContent = bad[0]!; view.moment = null; return; }
@@ -198,7 +200,7 @@ export function flyScreen(app: App, root: HTMLElement) {
     if (shown > before) for (const e of events) if (e.type === 'touchdown' && e.water && e.time_s > before && e.time_s <= shown) view.splashAt(e.body, e.speed_m_s);
     // High up the planets come out. They move so little that a look a second is enough.
     if (state === 'fly' && (b.bodies[0]!.telemetry?.height_m ?? 0) > 9000 && !(gaze.hidden = false) && performance.now() - skyAsked > 1000) { skyAsked = performance.now(); void core.sky('live').then(s => { if (mine === visit) sky = s; }, () => {}); }
-    const near = shown >= b.time_s - 1e-6 ? b : a, t = near.bodies[0]!.telemetry, r = sense(near, near === b ? a : looks[lo - 1]);
+    at_ = shown >= b.time_s - 1e-6 ? hi : lo; const near = looks[at_]!, t = near.bodies[0]!.telemetry, r = sense(near, near === b ? a : looks[lo - 1]);
     if (shown >= burnAt) { burnAt = Infinity; warp = Math.min(warp, 5); speeds.set(warp); }
     // Nobody should miss the landing: back to real speed shortly before it. Faster again is one click away.
     if (state === 'fly' && !slowed && warp > 1 && r && r.climb_m_s < -2 && r.height_m < -r.climb_m_s * (3 + warp * 0.15)) { slowed = true; warp = 1; speeds.set(1); }
