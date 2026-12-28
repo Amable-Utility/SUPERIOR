@@ -18,6 +18,7 @@ import { Rocket } from './rocket.ts';
 import { Field, Place } from './site.ts';
 import { EARTH_R, Sky } from './sky.ts';
 import { Space } from './space.ts';
+import { Splash } from './splash.ts';
 
 export type CameraMode = 'orbit' | 'chase' | 'ground' | 'onboard' | 'lens';
 export interface Insets { left: number; right: number; top: number; bottom: number }
@@ -48,6 +49,7 @@ export class View {
   /** Models whose dark corners still have to be worked out. */
   private corners = { rocket: false, place: -1, drone: false };
   moment: Moment | null = null;
+  private splash = new Splash(); private splashed = 0; private wet = new Set<number>();
   /** A body the camera looks at through a long lens ('Sun', a planet, 'Moon' or 'Earth'), from beside the rocket. */
   gazeAt: string | null = null;
   /** The planets as seen now, in the view's axes, and where the Sun stood when first told. */
@@ -89,7 +91,7 @@ export class View {
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048);
     // The map is made again only when what it shows has changed.
     this.sun.shadow.autoUpdate = false; this.sun.shadow.camera.layers.set(SHADOW);
-    this.scene.add(this.sky.mesh, this.space.group, this.hills.mesh, this.sun, this.sun.target, this.rocket.group, this.place.group, this.fire.group, this.drone.group, this.field.group);
+    this.scene.add(this.splash.group, this.sky.mesh, this.space.group, this.hills.mesh, this.sun, this.sun.target, this.rocket.group, this.place.group, this.fire.group, this.drone.group, this.field.group);
     // Hides whatever dug itself into the ground: it writes only depth, after the ground and before the wreck.
     const lid = new THREE.Mesh(this.shadowed.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })); lid.renderOrder = -1; this.shadowed.add(lid);
     this.scene.add(this.holes.group);
@@ -420,11 +422,39 @@ export class View {
     if (ground) c.layers.enable(GROUND); else c.layers.disable(GROUND);
     const key = [this.rocket.version, this.place.version, span, ground, o.x, o.y, o.z, m?.time_s, this.place.arm?.rotation.y.toFixed(3), this.rocket.isOpen && [e.x, e.z].map(x => x.toFixed(2))].join();
     if (key !== this.shaded) { this.shaded = key; this.sun.shadow.needsUpdate = true; }
-    this.fire.sunSeen(this.sunDir, this.camera); this.fire.update(m, o, this.clock, groundY, l, this.mode === 'ground' ? 60 : this.dist);
+    this.water(o); this.fire.sunSeen(this.sunDir, this.camera); this.fire.update(m, o, this.clock, groundY, l, this.mode === 'ground' ? 60 : this.dist);
     return true;
   }
 
   /** Point the camera, never from under the ground, and tell the sky about it. Gives the camera's place from the target and its height. */
+  /** Body `body` of the flight has struck the sea at this speed: spray and a column of water where it is. */
+  splashAt(body: number, speed_m_s: number) {
+    const b = this.moment?.bodies[body], l = this.rocket.layout; if (!b || !l) return;
+    const top = l.stages[b.stages[0]]!.top_m, bottom = l.stages[b.stages[1] - 1]!.bottom_m;
+    this.splash.hit(this.onSea(b), Math.max(l.diameter_m, (top - bottom) * 0.25), speed_m_s); this.wet.add(body);
+  }
+  /** The point of the sea below the middle of a body, as drawn. */
+  private onSea(b: BodyPose): V3 {
+    const l = this.rocket.layout!, middle = (l.stages[b.stages[0]]!.top_m + l.stages[b.stages[1] - 1]!.bottom_m) / 2, at = add(b.position, turn(b.attitude, v(0, middle, 0)));
+    return v(at.x, this.place.ground_y + this.drawn(at.x, at.z) - (at.x * at.x + at.z * at.z) / (2 * EARTH_R), at.z);
+  }
+  /** Rings and foam round what floats, and the spray on its way. */
+  private water(origin: V3) {
+    const l = this.rocket.layout;
+    if (!this.moment || !l || this.flyer) { this.splash.clear(); this.wet.clear(); }
+    else {
+      this.splash.lift();
+      this.moment.bodies.forEach((b, i) => {
+        // What is told to float does; else what struck the water and has not gone under.
+        const told = (b.landing as { water?: string } | null)?.water;
+        if (!b.landing || (told ? told !== 'afloat' : !this.wet.has(i))) return;
+        const long = l.stages[b.stages[0]]!.top_m - l.stages[b.stages[1] - 1]!.bottom_m, a = turn(b.attitude, v(0, 1, 0)), flat = Math.hypot(a.x, a.z), at = this.onSea(b);
+        if (this.settle(b, this.place.ground_y).position.y + a.y * long / 2 < at.y - l.diameter_m - 2) return;
+        this.splash.rest(at, Math.max(long * flat, l.diameter_m) * 1.15, l.diameter_m * 1.3, Math.atan2(a.z, a.x));
+      });
+    }
+    this.splash.frame(Math.min(Math.max(this.clock - this.splashed, 0), 0.25), origin); this.splashed = this.clock;
+  }
   /** The way to a body from a point, and the angle from its middle to its edge (rings included). */
   private aim(name: string, from: V3, centre: V3, moon: V3 | null): { way: V3; wide: number } | null {
     let to: V3, radius: number;

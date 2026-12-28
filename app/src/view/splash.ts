@@ -143,7 +143,7 @@ export class Splash {
     this.nextHit = (this.nextHit + 1) % HITS;
   }
   /** Something floats there: its length and width on the water, m, and the way it points, radians from +x towards +z.
-   *  Call it again for the same thing and the ring moves with it. It stays until `clear`. */
+   *  Call it again for the same thing and the ring moves with it. It stays until `lift` or `clear`. */
   rest(at: V3, length_m: number, width_m: number, turn: number) {
     let k = this.rests.findIndex(r => r && Math.hypot(r.at.x - at.x, r.at.y - at.y, r.at.z - at.z) < Math.max(r.length * .5, 4));
     if (k < 0) { k = this.nextRest; this.nextRest = (k + 1) % RESTS; }
@@ -167,5 +167,7 @@ export class Splash {
     });
     this.fleckMesh.visible = flying; this.ringMesh.visible = lying;
   }
+  /** Take away the rings round what floats, before saying anew where it floats. */
+  lift() { this.rests.fill(null); this.nextRest = 0; }
   clear() { this.hits.fill(null); this.rests.fill(null); this.fleckMesh.visible = this.ringMesh.visible = false; }
 }
