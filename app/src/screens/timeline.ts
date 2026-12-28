@@ -24,10 +24,16 @@ export class FlightLog {
   private before: Look | undefined; private lifted: boolean; private chute = -1; private over = '';
   /** `stages` of the rocket, `canopies`: how many parachutes open one after the other, `space`: it does not start on the pad. */
   private stages: number; private canopies: number; private space: boolean;
-  constructor(stages: number, canopies: number, space: boolean) { this.stages = stages; this.canopies = canopies; this.space = this.lifted = space; }
+  /** Height it starts at over the ground, null in orbit. */
+  private start: number | null; private low = 0; private whole = 0;
+  constructor(stages: number, canopies: number, space: boolean, start: number | null = 0) { this.stages = stages; this.canopies = canopies; this.space = this.lifted = space; this.start = start; }
+
+  /** The core measures from the balance point. On the pad that should read zero, so the whole rocket is measured from where that point stood. */
+  above(r: Reading, l: Look) { return Math.max(0, r.height_m - (r.moon || l.bodies[0]!.stages[1] !== this.whole ? 0 : this.low)); }
 
   add(l: Look) {
     const r = sense(l, this.before), b = l.bodies[0]!, t = b.telemetry; this.end = l.time_s; let at = l.time_s;
+    if (!this.before && t && this.start !== null) { this.whole = b.stages[1]; this.low = t.height_m - (l.events.some(e => e.type === 'liftoff') ? this.start : 0); }
     for (const e of l.events) {
       if (e.body) continue;
       if (e.type === 'liftoff') this.lifted = true;
@@ -39,7 +45,7 @@ export class FlightLog {
     if (r && t) {
       const p = b.position_scene_m, last = this.samples.at(-1);
       // Finer at the start, where all happens fast.
-      if (!last || l.time_s - last.t >= Math.max(0.1, l.time_s / 900) || l.events.length) this.samples.push({ t: l.time_s, h: Math.max(0, r.height_m), v: r.speed_m_s, moon: r.moon, x: p.x, z: p.z, lat: t.latitude_deg, lon: t.longitude_deg });
+      if (!last || l.time_s - last.t >= Math.max(0.1, l.time_s / 900) || l.events.length) this.samples.push({ t: l.time_s, h: this.above(r, l), v: r.speed_m_s, moon: r.moon, x: p.x, z: p.z, lat: t.latitude_deg, lon: t.longitude_deg });
       if (this.lifted || b.engine_on) this.enter(this.name(l, r), at);
     }
     if (this.over) this.enter(this.over, at);

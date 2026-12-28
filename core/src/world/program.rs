@@ -124,7 +124,7 @@ impl World {
             return;
         }
         let m = self.rocket.mass(b.stages.clone(), &self.left);
-        let t = self.telemetry(b, &m);
+        let t = self.telemetry(0, &m);
         let stage = b.stages.end - 1;
         let (time, since) = (self.time(), self.orders.since);
         let ago = |at: Option<f64>| at.map(|at| time - at);

@@ -303,6 +303,8 @@ struct Landing {
     axes: Quat,
     seen: usize,
     folds: Vec<Folds>,
+    /// What the crew felt over the last step, m/s².
+    felt: f64,
 }
 
 /// Folds in the wall of one piece.
@@ -312,6 +314,13 @@ struct Folds {
     /// Work that had crumpled it when they were worked out, and at the last step.
     known_j: f64,
     last_j: f64,
+}
+
+/// Cloth in the air: drag area, lift area and which way a wing banks.
+struct Sail {
+    drag: f64,
+    lift: f64,
+    bank: f64,
 }
 
 /// One step's worth of engine behaviour.
@@ -904,25 +913,30 @@ impl World {
         e.thrust(b.burn_time + share_of_step * DT, b.throttle, ambient_pa) * f64::from(b.engines) * burn.share
     }
 
+    /// On the rail: how fast it speeds up along it, and what the crew feels, m/s². The rail and its foot take the rest of
+    /// the weight, so what is felt is that motion less the pull of the ground.
+    fn held(&self, i: usize, burn: &Burn, travel: f64, speed: f64, share: f64) -> (f64, f64) {
+        let s = self.on_rail(travel, speed, self.time() + share * DT);
+        let here = self.environment.at(s.position);
+        let m = self.mass_at(i, burn, share);
+        let wind = s.attitude.conj().rotate(s.velocity - here.air_velocity);
+        let stages = self.bodies[i].stages.clone();
+        let drag = aero::air_load(&self.rocket, stages, m.station, &here.air, wind, Vec3::ZERO).force.y;
+        let along = s.attitude.rotate(vec3(0.0, 1.0, 0.0));
+        let w = self.environment.spin();
+        let weight = here.gravity - w.cross(w.cross(s.position));
+        let push =
+            self.thrust(i, burn, share, here.air.pressure_pa) + self.side_thrust(share, here.air.pressure_pa);
+        let a = (push + drag) / m.mass + weight.dot(along);
+        // The foot of the rail holds the rocket up.
+        let a = if travel <= 0.0 { a.max(0.0) } else { a };
+        (a, (along * a - weight).norm())
+    }
+
     fn slide(&mut self, i: usize, travel: f64, speed: f64, burn: &Burn) {
         let start = self.time();
-        let pull = |travel: f64, speed: f64, share: f64| {
-            let s = self.on_rail(travel, speed, start + share * DT);
-            let here = self.environment.at(s.position);
-            let m = self.mass_at(i, burn, share);
-            let wind = s.attitude.conj().rotate(s.velocity - here.air_velocity);
-            let stages = self.bodies[i].stages.clone();
-            let drag = aero::air_load(&self.rocket, stages, m.station, &here.air, wind, Vec3::ZERO).force.y;
-            let along = s.attitude.rotate(vec3(0.0, 1.0, 0.0));
-            let w = self.environment.spin();
-            let weight = here.gravity - w.cross(w.cross(s.position));
-            let push = self.thrust(i, burn, share, here.air.pressure_pa)
-                + self.side_thrust(share, here.air.pressure_pa);
-            let a = (push + drag) / m.mass + weight.dot(along);
-            // The foot of the rail holds the rocket up.
-            if travel <= 0.0 { a.max(0.0) } else { a }
-        };
-        let a1 = pull(travel, speed, 0.0);
+        let pull = |travel, speed, share| self.held(i, burn, travel, speed, share).0;
+        let (a1, felt) = self.held(i, burn, travel, speed, 0.0);
         let (x2, v2) = (travel + speed * DT / 2.0, speed + a1 * DT / 2.0);
         let a2 = pull(x2, v2, 0.5);
         let (x3, v3) = (travel + v2 * DT / 2.0, speed + a2 * DT / 2.0);
@@ -934,8 +948,7 @@ impl World {
         if x <= 0.0 {
             (x, v) = (0.0, v.max(0.0));
         }
-        let foot = self.environment.at(self.bodies[i].state.position).gravity;
-        self.feel(i, a1 - foot.dot(self.bodies[i].state.attitude.rotate(vec3(0.0, 1.0, 0.0))), a1);
+        self.feel(i, felt, a1);
         self.bodies[i].phase = Phase::Rail { travel: x, speed: v };
         self.bodies[i].state = self.on_rail(x, v, start + DT);
         if travel == 0.0 && x > 0.0 {
@@ -976,15 +989,12 @@ impl World {
         let nozzle = rocket.stages[stages.end - 1].back - m0.station;
         let jet_damping = (flow * nozzle * nozzle + (m1.transverse - m0.transverse) / DT).max(0.0);
 
-        let (swivel, lean) = (b.swivel, rocket.engine_lean);
         let mut settling = aero::settling_rate(rocket, stages.clone(), &m0, &here.air, speed);
-        let canopy = self.canopy(i, speed);
-        let ([lift, more], bank) = (self.lift(i, speed), b.glide.bank);
-        let canopy = canopy + more;
+        let sail = self.sail(i, speed);
         let line = m0.station - rocket.parachute_station;
         settling += here.air.density_kg_m3
             * speed
-            * canopy.hypot(lift)
+            * sail.drag.hypot(sail.lift)
             * (1.0 / m0.mass + line * line / m0.transverse);
 
         let (mut felt, mut total) = (0.0, 0.0);
@@ -998,28 +1008,7 @@ impl World {
                 transverse: mix(m0.transverse, m1.transverse),
                 axial: mix(m0.axial, m1.axial),
             };
-            let through_air = s.attitude.conj().rotate(s.velocity - here.air_velocity);
-            let mut air = aero::air_load(rocket, stages.clone(), cg, &here.air, through_air, s.spin);
-            let thrust = self.thrust(i, burn, share, here.air.pressure_pa);
-            let [x, z] = [swivel[0] + lean[0], swivel[1] + lean[1]];
-            let push = vec3(x, libm::sqrt(1.0 - x * x - z * z), z) * thrust;
-            air.force += push;
-            if i == 0 {
-                // The sets stand evenly around, so their push goes straight along the axis.
-                air.force.y += self.side_thrust(share, here.air.pressure_pa);
-            }
-            air.torque += vec3(0.0, cg - rocket.stages[stages.end - 1].back, 0.0).cross(push);
-            if canopy > 0.0 {
-                let arm = vec3(0.0, cg - rocket.parachute_station, 0.0);
-                let v = through_air + s.spin.cross(arm);
-                let mut pull = v * (-0.5 * here.air.density_kg_m3 * v.norm() * canopy);
-                if lift > 0.0 && v.norm() > 0.1 {
-                    let up = s.attitude.conj().rotate(here.compass.up);
-                    pull += glide::lifts(v, up, bank) * (0.5 * here.air.density_kg_m3 * v.dot(v) * lift);
-                }
-                air.force += pull;
-                air.torque += arm.cross(pull);
-            }
+            let mut air = self.pushes(i, burn, share, s, cg, &here, &sail);
             air.torque.x -= jet_damping * s.spin.x;
             air.torque.z -= jet_damping * s.spin.z;
             // Gravity is a little stronger on the lower end, which slowly turns long bodies.
@@ -1037,6 +1026,67 @@ impl World {
         let shift = next.attitude.rotate(vec3(0.0, m0.station - m1.station, 0.0));
         self.bodies[i].state = State { position: next.position + shift, ..next };
         self.feel(i, felt, total);
+    }
+
+    /// Engines, air and parachutes on a flying body, in its own axes: every push but gravity, so all that the crew feels.
+    #[allow(clippy::too_many_arguments)]
+    fn pushes(
+        &self,
+        i: usize,
+        burn: &Burn,
+        share: f64,
+        s: &State,
+        cg: f64,
+        here: &Surroundings,
+        sail: &Sail,
+    ) -> aero::AirLoad {
+        let b = &self.bodies[i];
+        let rocket = self.ship(b);
+        let (swivel, lean) = (b.swivel, rocket.engine_lean);
+        let through_air = s.attitude.conj().rotate(s.velocity - here.air_velocity);
+        let mut air = aero::air_load(rocket, b.stages.clone(), cg, &here.air, through_air, s.spin);
+        let thrust = self.thrust(i, burn, share, here.air.pressure_pa);
+        let [x, z] = [swivel[0] + lean[0], swivel[1] + lean[1]];
+        let push = vec3(x, libm::sqrt(1.0 - x * x - z * z), z) * thrust;
+        air.force += push;
+        if i == 0 {
+            // The sets stand evenly around, so their push goes straight along the axis.
+            air.force.y += self.side_thrust(share, here.air.pressure_pa);
+        }
+        air.torque += vec3(0.0, cg - rocket.stages[b.stages.end - 1].back, 0.0).cross(push);
+        if sail.drag > 0.0 {
+            let arm = vec3(0.0, cg - rocket.parachute_station, 0.0);
+            let v = through_air + s.spin.cross(arm);
+            let mut pull = v * (-0.5 * here.air.density_kg_m3 * v.norm() * sail.drag);
+            if sail.lift > 0.0 && v.norm() > 0.1 {
+                let up = s.attitude.conj().rotate(here.compass.up);
+                pull += glide::lifts(v, up, sail.bank) * (0.5 * here.air.density_kg_m3 * v.dot(v) * sail.lift);
+            }
+            air.force += pull;
+            air.torque += arm.cross(pull);
+        }
+        air
+    }
+
+    /// The parachutes and the wing that are out, at this speed through the air.
+    fn sail(&self, i: usize, speed: f64) -> Sail {
+        let [lift, more] = self.lift(i, speed);
+        Sail { drag: self.canopy(i, speed) + more, lift, bank: self.bodies[i].glide.bank }
+    }
+
+    /// What the crew feels, m/s²: every push but gravity, over the mass. A scale under them would read this.
+    /// At rest that is what holds them up: about one g on the Earth.
+    fn felt(&self, i: usize, m: &MassProperties, here: &Surroundings) -> f64 {
+        let b = &self.bodies[i];
+        let burn = Burn { share: 1.0, running: b.ignition == Ignition::Burning };
+        match b.phase {
+            Phase::Rail { travel, speed } => self.held(i, &burn, travel, speed, 0.0).1,
+            Phase::Flying => {
+                let sail = self.sail(i, (b.state.velocity - here.air_velocity).norm());
+                self.pushes(i, &burn, 0.0, &b.state, m.station, here, &sail).force.norm() / m.mass
+            }
+            Phase::Crashing | Phase::Down => b.landing.as_ref().map_or(0.0, |l| l.felt),
+        }
     }
 
     /// Drag area of the parachutes that are out. The newest is still filling.
@@ -1197,9 +1247,10 @@ impl World {
             }
             let b = self.bodies[i].clone();
             self.bodies[i].rest = (still.rotate(self.tail(&b)), still * b.state.attitude);
-            self.bodies[i].phase = Phase::Down;
             if self.crashes && !self.ship(&b).sections.is_empty() {
                 self.land(i, still);
+            } else {
+                self.bodies[i].phase = Phase::Down;
             }
             if i == 0 {
                 self.summary.touchdown_speed_m_s = Some(speed_m_s);
@@ -1239,6 +1290,7 @@ impl World {
         if self.environment.over_sea(position) {
             wreck.over_water();
         }
+        let felt = self.felt(i, &m, &here);
         let canopy = self.canopy(i, velocity.norm());
         let holds = |&(s, _): &(usize, usize)| {
             let c = &rocket.sections[s];
@@ -1251,7 +1303,7 @@ impl World {
         }
         self.bodies[i].landing = {
             let folds = vec![Folds::default(); r.from.len()];
-            Some(Box::new(Landing { wreck, from: r.from, origin, axes, seen: 0, folds }))
+            Some(Box::new(Landing { wreck, from: r.from, origin, axes, seen: 0, folds, felt }))
         };
         self.bodies[i].phase = Phase::Crashing;
         self.bodies[i].ignition = Ignition::Spent;
@@ -1271,6 +1323,7 @@ impl World {
         let arm = vec3(0.0, self.ship(b).length - m.station, 0.0);
         let spin = l.wreck.spin(0);
         let b = &mut self.bodies[i];
+        let before = b.state.velocity;
         b.rest = (tail, attitude);
         let position = turn.rotate(tail + attitude.rotate(arm));
         let velocity = turn.rotate(l.axes.rotate(p.velocity + p.attitude.rotate(spin.cross(arm))));
@@ -1280,6 +1333,7 @@ impl World {
             attitude: turn * attitude,
             spin: spin + (turn * attitude).conj().rotate(self.environment.spin()),
         };
+        l.felt = ((b.state.velocity - before) * (1.0 / DT) - here.gravity).norm();
         if l.wreck.at_rest() {
             b.phase = Phase::Down;
         }
@@ -1385,7 +1439,7 @@ impl World {
         let to_scene = Quat::from_axes(c.east, c.up, -c.north).conj();
         let from_pad = tail - self.foot;
         let m = rocket.mass(b.stages.clone(), left);
-        let telemetry = (b.phase != Phase::Down).then(|| self.telemetry(b, &m));
+        let telemetry = (b.phase != Phase::Down).then(|| self.telemetry(i, &m));
         // Boosters count as further stages after the real ones, so that every body has numbers of its own.
         let first = b.dropped.as_ref().map_or(0, |d| {
             let before: u32 = self.rocket.sides[..d.set].iter().map(|s| s.count).sum();
@@ -1452,7 +1506,8 @@ impl World {
         self.rocket.sides_on(&b.stages).map(one).collect()
     }
 
-    fn telemetry(&self, b: &Body, m: &MassProperties) -> Telemetry {
+    fn telemetry(&self, i: usize, m: &MassProperties) -> Telemetry {
+        let b = &self.bodies[i];
         let rocket = self.ship(b);
         let here: Surroundings = self.environment.at(b.state.position);
         let through_air = b.state.velocity - here.air_velocity;
@@ -1464,15 +1519,13 @@ impl World {
         let mach = here.air.mach(v);
         let (_, cp) = aero::centre_of_pressure(rocket, b.stages.clone(), mach);
         let burn = Burn { share: 1.0, running: b.ignition == Ignition::Burning };
-        let mut thrust = self.thrust(0, &burn, 0.0, here.air.pressure_pa);
-        if b.stages.start == 0 && b.dropped.is_none() {
+        let mut thrust = self.thrust(i, &burn, 0.0, here.air.pressure_pa);
+        if i == 0 {
             thrust += self.side_thrust(0.0, here.air.pressure_pa);
         }
         let wind = b.state.attitude.conj().rotate(through_air);
-        let mut drag =
-            aero::air_load(rocket, b.stages.clone(), m.station, &here.air, wind, b.state.spin).force;
-        let drag_n = -drag.y;
-        drag.y += thrust;
+        let drag_n =
+            -aero::air_load(rocket, b.stages.clone(), m.station, &here.air, wind, b.state.spin).force.y;
         let (low, high, _) = self.orbit(&b.state);
         Telemetry {
             latitude_deg,
@@ -1486,7 +1539,7 @@ impl World {
             dynamic_pressure_pa: here.air.dynamic_pressure(v),
             angle_of_attack_deg: angle_of_attack(&b.state, through_air),
             thrust_n: thrust,
-            felt_g: drag.norm() / (m.mass * 9.80665),
+            felt_g: self.felt(i, m, &here) / 9.80665,
             orbit_m: [low, high],
             static_margin_cal: (cp - m.station) / (2.0 * rocket.radius),
             balance_m: m.station,
@@ -1613,7 +1666,7 @@ pub struct Telemetry {
     pub dynamic_pressure_pa: f64,
     pub angle_of_attack_deg: f64,
     pub thrust_n: f64,
-    /// What the crew feels, engine and air together, in g.
+    /// What the crew feels, in g: everything that pushes on them but gravity, so 1 at rest on the ground.
     pub felt_g: f64,
     /// Lowest and highest points of the path if everything stopped now, above sea level.
     pub orbit_m: [f64; 2],

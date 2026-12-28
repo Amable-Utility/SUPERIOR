@@ -140,7 +140,7 @@ export function flyScreen(app: App, root: HTMLElement) {
       looks = [l]; view.watch = 0; view.moment = between(l, l, 0); go.disabled = false; tanks(l); readout(l); line.set(log, null, 0, false); tell(); drawMap(); time.textContent = clock(spaceStart() ? 0 : -COUNT_S); go.textContent = spaceStart() ? 'Take over' : 'Launch'; view.setLive(true); if (!spaceStart()) void flyAhead(mine, q);
     } catch (e) { app.busy(null); title.textContent = (e as Error).message; }
   }
-  const newLog = () => new FlightLog(store.facts?.layout.stages.length ?? 1, Math.max(0, ...(store.facts?.layout.parts ?? []).map(p => p.part.recovery?.length ?? 0)), !!store.design.program?.start);
+  const newLog = () => new FlightLog(store.facts?.layout.stages.length ?? 1, Math.max(0, ...(store.facts?.layout.parts ?? []).map(p => p.part.recovery?.length ?? 0)), !!store.design.program?.start, inOrbit() ? null : startHeight());
   /** The same flight in the background, so that the line can show what is to come. */
   async function flyAhead(mine: number, q: LaunchRequest) {
     const l = newLog(), wanted = () => mine === visit && !byHand && state !== 'done';
@@ -229,8 +229,7 @@ export function flyScreen(app: App, root: HTMLElement) {
   }
   const inOrbit = () => store.design.program?.start?.at.endsWith('_orbit') ?? false;
   const startHeight = () => { const s = store.design.program?.start; return s?.at === 'air' ? s.height_m : 0; };
-  /** The core measures from the balance point. On the pad that should read zero. */
-  const above = (r: Reading, l: Look = looks.at(-1)!) => { if (r.moon) return Math.max(0, r.height_m); const first = looks[0]!.bodies[0]!, whole = !inOrbit() && l.bodies[0]!.stages[1] === first.stages[1]; return Math.max(0, r.height_m - (whole ? (first.telemetry?.height_m ?? 0) - (looks[0]!.events.some(e => e.type === 'liftoff') ? startHeight() : 0) : 0)); };
+  const above = (r: Reading, l: Look = looks.at(-1)!) => log.above(r, l);
   /** How far the nose leans from straight up, in degrees, over the Earth or the Moon. */
   function lean(l: Look, r: Reading): number {
     const b = l.bodies[0]!, t = b.telemetry!, pad = padAxes(store.site.latitude_deg, store.site.longitude_deg), [x, y, z] = pad;

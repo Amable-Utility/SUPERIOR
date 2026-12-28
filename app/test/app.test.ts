@@ -270,6 +270,17 @@ test('values the player sets survive the list of parts, and change the rocket', 
   assert.deepEqual([read.gusts, read.build.stages[0]!.set_weights, read.build.stages[0]!.set_stage], ['none', [{ on: 0, cd: 0.2 }], {}]);
 });
 
+test('on the pad the height is zero and the crew feels one g', async () => {
+  const { FlightLog, sense } = await vite.ssrLoadModule('/src/screens/timeline.ts') as typeof import('../src/screens/timeline.ts');
+  const s = new shop.Store(core, shop.fromPreset('space_shot')); await s.refresh();
+  const log = new FlightLog(s.facts.layout.stages.length, 1, false), first = await core.launch('test', flight.request({ core, store: s } as never)); log.add(first);
+  assert.ok(first.bodies[0]!.telemetry!.height_m > 0.5 && Math.abs(first.bodies[0]!.telemetry!.felt_g - 1) < 0.01);
+  assert.equal(log.samples[0]!.h, 0); assert.equal(log.above(sense(first)!, first), 0);
+  await core.command('test', { type: 'ignite' }); let l = first; for (let i = 0; i < 10; i++) log.add(l = await core.run('test', 0.2));
+  // The line and the readings show the same height.
+  assert.ok(log.samples.at(-1)!.h > 1); assert.equal(log.samples.at(-1)!.h, log.above(sense(l)!, l));
+});
+
 test('a flight is written down as a table, and gusts change it', async () => {
   const rec = await vite.ssrLoadModule('/src/record.ts') as typeof import('../src/record.ts');
   const fly = async (gusts: 'none' | 'moderate', seed: number) => {
