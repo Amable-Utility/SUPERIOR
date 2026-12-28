@@ -14,15 +14,15 @@ fn read(path: &str) -> String {
 #[test]
 fn shape_against_the_tables() {
     let catalog = real::catalog();
-    for id in ["sounding_lv31", "solid_hyak1", "solid_matterhorn", "liquid_lv4"] {
+    for id in ["ref_sounding", "ref_solid_b", "ref_solid_a", "ref_liquid"] {
         let r = catalog.vehicle(&real::data(&format!("vehicles/{id}.json"))).unwrap();
         let mine = drag::table(&r, 0..1);
         println!("{id} L {:.2} R {:.4} fins {:?}", r.length, r.radius, r.stages[0].fins);
         for m in [0.1, 0.3, 0.5, 0.7, 0.8, 0.9, 1.0, 1.1, 1.3, 1.5, 2.0, 2.5, 3.0] {
             let (a, b) = (interp(&mine, m), interp(&r.drag, m));
             println!("  M{m:.1} shape {a:.3} table {b:.3}");
-            // The Matterhorn's table is LV3.1's, and Hyak-1's is read off a chart, for fins whose edges are not given.
-            if id == "sounding_lv31" || id == "liquid_lv4" {
+            // The the first solid rocket's table is the sounding rocket's, and the second solid rocket's is read off a chart, for fins whose edges are not given.
+            if id == "ref_sounding" || id == "ref_liquid" {
                 let near_sound = (0.85..1.35).contains(&m);
                 assert!(
                     (a / b - 1.0).abs() < if near_sound { 0.35 } else { 0.14 },
@@ -35,9 +35,9 @@ fn shape_against_the_tables() {
         "space_shot",
         "two_step",
         "hybrid_hauler",
-        "mercury_redstone",
-        "saturn_v",
-        "gemini_booster",
+        "ref_suborbital",
+        "ref_moon",
+        "ref_two_crew",
         "lantern",
         "meridian",
         "tandem",

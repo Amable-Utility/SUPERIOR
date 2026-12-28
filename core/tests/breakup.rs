@@ -95,7 +95,7 @@ fn the_load_on_a_joint_is_what_physics_says() {
 
 #[test]
 fn breaking_apart_keeps_the_momentum() {
-    let r = rocket("mercury_redstone");
+    let r = rocket("ref_suborbital");
     let rig = r.rig(0..2, &[0.0, 500.0]).rig;
     let joints = rig.joints.len();
     let mut w =
@@ -143,7 +143,7 @@ fn faster_crashes_break_more() {
 
 #[test]
 fn a_moon_rocket_folds_up_from_below() {
-    let r = rocket("saturn_v");
+    let r = rocket("ref_moon");
     let w = drop(&r, 4, 100.0, 40.0);
     assert!(w.breaks().len() > 10);
     // Its own weight on the pad is nothing to it.

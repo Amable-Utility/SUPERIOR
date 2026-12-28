@@ -1,16 +1,16 @@
 {
  "schema": "superior/vehicle@1",
- "id": "liquid_lv4",
- "display": "LV4-class liquid space shot",
- "provenance": "published: PSAS liquid-engine-analysis, LV4_canonical for totals, tanks, fins and engine. Module mass split is estimated so that it adds up to the published dry mass.",
- "notes": "Unflown student design. Recovery module shortened to reconcile two PSAS files; see docs/SOURCES.md.",
- "model": "models/vehicles/liquid_lv4.glb",
+ "id": "ref_liquid",
+ "display": "the liquid rocket-class liquid space shot",
+ "provenance": "reference value",
+ "notes": "reference value",
+ "model": "models/vehicles/ref_liquid.glb",
  "frame": "Origin at centre of the airframe base, +Y to the nose. Stations are from the nose tip.",
  "length_m": 8.6464,
  "diameter_m": 0.3048,
  "reference_area_m2": 0.0729659,
  "engine": "liquid_lfe_14kn",
- "aero_table": "lv4",
+ "aero_table": "liquid",
  "components": [
   {
    "id": "nose",
@@ -185,22 +185,54 @@
   "trailing_edge_y_m": 0.091567,
   "mass_kg": 14.0,
   "material": "carbon_sandwich",
-  "provenance": "planform published: PSAS liquid-engine-analysis, LV4_canonical; mass estimated",
+  "provenance": "reference value",
   "leading_edge_from_nose_m": 7.79283,
   "collider": {
    "shape": "convex_hull",
    "instances": 4,
    "first_azimuth_deg": 45,
-   "note": "Fin 0 before azimuth; rotate copies about +Y.",
+   "note": "reference value",
    "points_m": [
-    [0.1524, 0.09157, -0.0015875],
-    [0.1524, 0.85357, -0.0015875],
-    [0.5588, 0.51256, -0.0015875],
-    [0.5588, 0.18236, -0.0015875],
-    [0.1524, 0.09157, 0.0015875],
-    [0.1524, 0.85357, 0.0015875],
-    [0.5588, 0.51256, 0.0015875],
-    [0.5588, 0.18236, 0.0015875]
+    [
+     0.1524,
+     0.09157,
+     -0.0015875
+    ],
+    [
+     0.1524,
+     0.85357,
+     -0.0015875
+    ],
+    [
+     0.5588,
+     0.51256,
+     -0.0015875
+    ],
+    [
+     0.5588,
+     0.18236,
+     -0.0015875
+    ],
+    [
+     0.1524,
+     0.09157,
+     0.0015875
+    ],
+    [
+     0.1524,
+     0.85357,
+     0.0015875
+    ],
+    [
+     0.5588,
+     0.51256,
+     0.0015875
+    ],
+    [
+     0.5588,
+     0.18236,
+     0.0015875
+    ]
    ]
   }
  },
@@ -269,7 +301,7 @@
   "static_margin_cal_burnout": 7.31
  },
  "reference_flight": {
-  "source": "PSAS optimizer trajectory, psas_rocket_traj.txt (simulated)",
+  "source": "reference value",
   "launch_altitude_m": 1384.4,
   "rail_m": 9.8,
   "apogee_agl_m": 100288.0,
@@ -283,7 +315,7 @@
   "max_acceleration_m_s2": 79.2,
   "rail_exit_speed_m_s": 31.01,
   "launch_elevation_deg": 89.3,
-  "input_note": "31.0 m/s at rail exit needs an 18.3 m rail; PSAS's current code says 9.8 m",
+  "input_note": "31.0 m/s at rail exit needs an 18.3 m rail; its makers's current code says 9.8 m",
   "length_m": 8.6464,
   "liftoff_thrust_N": 14134.3
  }

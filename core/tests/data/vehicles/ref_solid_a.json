@@ -1,16 +1,16 @@
 {
  "schema": "superior/vehicle@1",
- "id": "solid_matterhorn",
- "display": "Matterhorn-class 10k ft rocket",
- "provenance": "published: EPFL Matterhorn, Team 35 technical report, 2018 Spaceport America Cup for length, diameter, planform and subsystem masses. How structure mass is shared between bays is estimated.",
- "notes": "One parachute, held partly closed by a reefing line until 200 m: modelled as two drag states of the same canopy, not two parachutes. Borrows the LV3.1 drag table.",
- "model": "models/vehicles/solid_matterhorn.glb",
+ "id": "ref_solid_a",
+ "display": "the first solid rocket-class 10k ft rocket",
+ "provenance": "reference value",
+ "notes": "reference value",
+ "model": "models/vehicles/ref_solid_a.glb",
  "frame": "Origin at centre of the airframe base, +Y to the nose. Stations are from the nose tip.",
  "length_m": 2.67,
  "diameter_m": 0.1224,
  "reference_area_m2": 0.0117666,
  "engine": "solid_m1850",
- "aero_table": "lv31",
+ "aero_table": "sounding",
  "components": [
   {
    "id": "nose",
@@ -168,22 +168,54 @@
   "trailing_edge_y_m": 0.06,
   "mass_kg": 0.0,
   "material": "carbon_sandwich",
-  "provenance": "planform published: EPFL Matterhorn, Team 35 technical report, 2018 Spaceport America Cup, table 2; thickness and position estimated. Mass is inside the fin module.",
+  "provenance": "reference value",
   "leading_edge_from_nose_m": 2.37,
   "collider": {
    "shape": "convex_hull",
    "instances": 3,
    "first_azimuth_deg": 45,
-   "note": "Fin 0 before azimuth; rotate copies about +Y.",
+   "note": "reference value",
    "points_m": [
-    [0.0612, 0.06, -0.002],
-    [0.0612, 0.3, -0.002],
-    [0.1712, 0.24, -0.002],
-    [0.1712, 0.12, -0.002],
-    [0.0612, 0.06, 0.002],
-    [0.0612, 0.3, 0.002],
-    [0.1712, 0.24, 0.002],
-    [0.1712, 0.12, 0.002]
+    [
+     0.0612,
+     0.06,
+     -0.002
+    ],
+    [
+     0.0612,
+     0.3,
+     -0.002
+    ],
+    [
+     0.1712,
+     0.24,
+     -0.002
+    ],
+    [
+     0.1712,
+     0.12,
+     -0.002
+    ],
+    [
+     0.0612,
+     0.06,
+     0.002
+    ],
+    [
+     0.0612,
+     0.3,
+     0.002
+    ],
+    [
+     0.1712,
+     0.24,
+     0.002
+    ],
+    [
+     0.1712,
+     0.12,
+     0.002
+    ]
    ]
   }
  },
@@ -245,7 +277,7 @@
   "static_margin_cal_burnout": 3.87
  },
  "reference_flight": {
-  "source": "Team's OpenRocket (3853 m), RockSim (3482 m) and own 6-DOF (3486 m) simulations",
+  "source": "reference value",
   "launch_altitude_m": 1401.0,
   "wind_m_s": 2.0,
   "rail_m": 5.0,
@@ -254,7 +286,10 @@
   "input_note": "Table 9 gives 1011 mbar and 15 C at the 1401 m site: sea-level air",
   "air_altitude_m": 0.0,
   "apogee_agl_m": 3853.0,
-  "apogee_agl_range_m": [3482.0, 3853.0],
+  "apogee_agl_range_m": [
+   3482.0,
+   3853.0
+  ],
   "time_to_apogee_s": 28.24,
   "max_speed_m_s": 284.4,
   "max_acceleration_m_s2": 99.7,

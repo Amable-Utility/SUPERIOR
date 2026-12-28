@@ -20,9 +20,8 @@ fn json(text: &str) -> Value {
 }
 
 const BUILDS: [&str; 4] = ["first_flight", "hybrid_hauler", "two_step", "space_shot"];
-const FULL_SIZE: [&str; 6] =
-    ["mercury_redstone", "saturn_v", "gemini_booster", "lantern", "meridian", "tandem"];
-const VEHICLES: [&str; 4] = ["sounding_lv31", "solid_hyak1", "solid_matterhorn", "liquid_lv4"];
+const FULL_SIZE: [&str; 6] = ["ref_suborbital", "ref_moon", "ref_two_crew", "lantern", "meridian", "tandem"];
+const VEHICLES: [&str; 4] = ["ref_sounding", "ref_solid_b", "ref_solid_a", "ref_liquid"];
 
 #[test]
 fn builds_match_the_reference_assembler() {
@@ -114,7 +113,7 @@ fn vertical_flights_match_the_point_mass_estimate() {
         let mut rocket = catalog.assemble(&Build::from_json(&text).unwrap()).unwrap();
         // The estimate was made with this table. The flight itself is what is checked here, not the drag.
         rocket.shape_drag.clear();
-        rocket.drag = catalog.drag("hyak1").unwrap();
+        rocket.drag = catalog.drag("solid_b").unwrap();
         let mut w = World::new(rocket, Environment::earth("calm", 0.0).unwrap(), pad(9.8, 90.0));
         w.autopilot.staging_delay_s = 0.0;
         let (s, events, _) = to_ground(w);
@@ -139,8 +138,8 @@ fn reference(id: &str, elevation: f64, wind: &str) -> (Value, Summary) {
 }
 
 #[test]
-fn lv31_flies_as_published() {
-    let (r, s) = reference("sounding_lv31", 90.0, "calm");
+fn sounding_rocket_flies_as_published() {
+    let (r, s) = reference("ref_sounding", 90.0, "calm");
     close("apogee", s.apogee_m, r["apogee_agl_m"].as_f64().unwrap(), 0.01);
     close("time", s.apogee_time_s, r["time_to_apogee_s"].as_f64().unwrap(), 0.01);
     close("speed", s.max_speed_m_s, r["max_speed_m_s"].as_f64().unwrap(), 0.01);
@@ -149,19 +148,24 @@ fn lv31_flies_as_published() {
 }
 
 #[test]
-fn matterhorn_lands_inside_the_teams_own_spread() {
-    let (r, s) = reference("solid_matterhorn", 84.0, "light");
+fn solid_a_lands_inside_the_teams_own_spread() {
+    let (r, s) = reference("ref_solid_a", 84.0, "light");
     let range = r["apogee_agl_range_m"].as_array().unwrap();
     assert!(s.apogee_m > range[0].as_f64().unwrap() && s.apogee_m < range[1].as_f64().unwrap());
 }
 
 #[test]
-fn hyak1_and_lv4_are_no_further_off_than_recorded() {
-    let (r, s) = reference("solid_hyak1", 84.0, "calm");
-    close("Hyak-1 apogee", s.apogee_m, r["apogee_agl_m"].as_f64().unwrap(), 0.13);
-    let (r, s) = reference("liquid_lv4", 89.3, "calm");
-    close("LV4 apogee", s.apogee_m, r["apogee_agl_m"].as_f64().unwrap(), 0.09);
-    close("LV4 max q", s.max_dynamic_pressure_pa, r["max_dynamic_pressure_pa"].as_f64().unwrap(), 0.02);
+fn solid_b_and_liquid_are_no_further_off_than_recorded() {
+    let (r, s) = reference("ref_solid_b", 84.0, "calm");
+    close("the second solid rocket apogee", s.apogee_m, r["apogee_agl_m"].as_f64().unwrap(), 0.13);
+    let (r, s) = reference("ref_liquid", 89.3, "calm");
+    close("the liquid rocket apogee", s.apogee_m, r["apogee_agl_m"].as_f64().unwrap(), 0.09);
+    close(
+        "the liquid rocket max q",
+        s.max_dynamic_pressure_pa,
+        r["max_dynamic_pressure_pa"].as_f64().unwrap(),
+        0.02,
+    );
 }
 
 // ---- behaviour ----
@@ -260,7 +264,7 @@ fn bad_builds_are_explained() {
 #[test]
 fn a_weight_set_by_hand_replaces_volume_times_density() {
     let mut catalog = real::catalog();
-    let mut build = json(&real::build("saturn_v"));
+    let mut build = json(&real::build("ref_moon"));
     let made = |c: &Catalog, b: &Value| c.assemble(&serde_json::from_value(b.clone()).unwrap());
     let before = made(&catalog, &build).unwrap().volume.unwrap();
     // The second part of the lowest stage, and its fins.

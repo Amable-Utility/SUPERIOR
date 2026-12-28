@@ -2,7 +2,7 @@
 Superior is a simulation software for testing out space related technologies and ideas.
 
 Build a rocket from parts, fly it in a realistic simulation, improve it and share it.
-Or fly a four-fan drone with a PS4 controller.
+Or fly a four-fan drone with a game controller.
 Virtual designs only: not a tool for designing real hardware.
 
 ![Starter rockets](docs/previews/builds.jpg)
@@ -47,22 +47,10 @@ name of a ready-made rocket. Run it without a design to see every option (a tabl
 cd app && node tools/fly.mjs two_step --csv flight.csv
 ```
 
-Fly the reference rockets and compare them with their sources:
-
-```bash
-cargo run --release --example compare
-```
-
 Plan a path for one of the big rockets and fly it:
 
 ```bash
 cargo run --release --example fly -- meridian 75 orbit 190000 4.0
-```
-
-Compare our weights with the real ones:
-
-```bash
-python3 tools/assetgen/compare_weights.py
 ```
 
 Check that the browser and native builds agree bit for bit (needs the `wasm32-unknown-unknown` target and Node):

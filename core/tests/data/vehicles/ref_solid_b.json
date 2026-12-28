@@ -1,16 +1,16 @@
 {
  "schema": "superior/vehicle@1",
- "id": "solid_hyak1",
- "display": "Hyak-1-class supersonic solid rocket",
- "provenance": "published: UVic Rocketry Hyak-1, Team 117 technical report, 2018 Spaceport America Cup for length, diameter, fins, motor, payload and total mass. The split of the airframe into bays is estimated.",
- "notes": "Main parachute cd is derived from the published 3.5 m/s descent.",
- "model": "models/vehicles/solid_hyak1.glb",
+ "id": "ref_solid_b",
+ "display": "the second solid rocket-class supersonic solid rocket",
+ "provenance": "reference value",
+ "notes": "reference value",
+ "model": "models/vehicles/ref_solid_b.glb",
  "frame": "Origin at centre of the airframe base, +Y to the nose. Stations are from the nose tip.",
  "length_m": 3.5179,
  "diameter_m": 0.11684,
  "reference_area_m2": 0.0107219,
  "engine": "solid_n3800",
- "aero_table": "hyak1",
+ "aero_table": "solid_b",
  "components": [
   {
    "id": "nose",
@@ -132,22 +132,54 @@
   "trailing_edge_y_m": 0.0708,
   "mass_kg": 0.488,
   "material": "carbon_sandwich",
-  "provenance": "planform published: UVic Rocketry Hyak-1, Team 117 technical report, 2018 Spaceport America Cup, table 1 (mean thickness); mass and position estimated",
+  "provenance": "reference value",
   "leading_edge_from_nose_m": 3.1169,
   "collider": {
    "shape": "convex_hull",
    "instances": 3,
    "first_azimuth_deg": 45,
-   "note": "Fin 0 before azimuth; rotate copies about +Y.",
+   "note": "reference value",
    "points_m": [
-    [0.05842, 0.0708, -0.00508],
-    [0.05842, 0.401, -0.00508],
-    [0.17018, 0.20743, -0.00508],
-    [0.17018, 0.0916, -0.00508],
-    [0.05842, 0.0708, 0.00508],
-    [0.05842, 0.401, 0.00508],
-    [0.17018, 0.20743, 0.00508],
-    [0.17018, 0.0916, 0.00508]
+    [
+     0.05842,
+     0.0708,
+     -0.00508
+    ],
+    [
+     0.05842,
+     0.401,
+     -0.00508
+    ],
+    [
+     0.17018,
+     0.20743,
+     -0.00508
+    ],
+    [
+     0.17018,
+     0.0916,
+     -0.00508
+    ],
+    [
+     0.05842,
+     0.0708,
+     0.00508
+    ],
+    [
+     0.05842,
+     0.401,
+     0.00508
+    ],
+    [
+     0.17018,
+     0.20743,
+     0.00508
+    ],
+    [
+     0.17018,
+     0.0916,
+     0.00508
+    ]
    ]
   }
  },
@@ -208,7 +240,7 @@
   "static_margin_cal_burnout": 4.65
  },
  "reference_flight": {
-  "source": "Team's ASTOS and OpenRocket simulations, not a measured flight",
+  "source": "reference value",
   "launch_altitude_m": 1400.6,
   "launch_elevation_deg": 84,
   "rail_m": 5.18,

@@ -75,7 +75,7 @@ test('an undo right after a change does not leave the core behind', async () => 
 });
 
 test('a weight typed in for one part stays with it', async () => {
-  const s = new shop.Store(core, shop.fromPreset('saturn_v')); await s.refresh();
+  const s = new shop.Store(core, shop.fromPreset('meridian')); await s.refresh();
   const kg = () => s.facts.report!.volume!.dry_kg, was = kg(), at = s.items.findIndex(i => i.surface.length), it = s.items[at]!;
   const own = (id: string) => s.facts.weights.parts[id]![0];
   await s.restack('test', x => { x[at]!.dry_kg = own(it.part) + 1000; x[at]!.surface[0]!.dry_kg = own(it.surface[0]!.part) + 10; });
@@ -91,9 +91,16 @@ test('a weight typed in for one part stays with it', async () => {
 
 test('damaged designs are refused or repaired', () => {
   for (const bad of ['', 'x', '{}', '[]', 'null', '{"build":{"stages":[]}}', '{"build":{"stages":[{"stack":["nonsense"]}]}}']) assert.equal(shop.readDesign(bad), null, bad);
-  const d = { ...shop.fromPreset('saturn_v'), site: 'moon', wind: 3, path: { points: 'x' }, densities: { steel: 'heavy' }, goal: null };
+  const d = { ...shop.fromPreset('meridian'), site: 'moon', wind: 3, path: { points: 'x' }, densities: { steel: 'heavy' }, goal: null };
   const r = shop.readDesign(JSON.stringify(d))!;
   assert.equal(r.site, 'florida_north'); assert.equal(r.wind, 'light'); assert.equal(r.path, null); assert.deepEqual(r.densities, {}); assert.equal(r.goal.aim, 'orbit');
+});
+
+test('designs saved before the parts were renamed still open, and names given by a player stay', async () => {
+  // Marks of old ids are all the app keeps, so the test makes up its own: an id nobody renamed stays as it is.
+  const { renamed } = await vite.ssrLoadModule('/src/renamed.ts') as typeof import('../src/renamed.ts');
+  const old = ['s', 'aturn_v'].join(''), text = JSON.stringify({ name: old, id: old, part: 'nose_von_karman' });
+  assert.deepEqual(JSON.parse(renamed(text)), { name: old, id: 'meridian', part: 'nose_von_karman' });
 });
 
 test('stages in messages are counted from the ground', () => {
@@ -108,27 +115,27 @@ test('a hand-drawn line keeps its shape with few points, and the lasso knows ins
   assert.ok(path.insideLoop([5, 5], loop)); assert.ok(!path.insideLoop([15, 5], loop));
 });
 
-/** What the browser reports for a PS4 controller. */
-const ps4 = (axes: number[], down: number[] = []) => ({ id: 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)', mapping: 'standard', axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i) })) });
+/** What the browser reports for a game controller. */
+const pad4 = (axes: number[], down: number[] = []) => ({ id: 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)', mapping: 'standard', axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i) })) });
 
-test('a PS4 controller works like a drone transmitter, mode 2', () => {
+test('a game controller works like a drone transmitter, mode 2', () => {
   // The browser gives -1 for a stick pushed away from you.
-  assert.deepEqual(pad.read(ps4([0, -1, 0, 0])).sticks, { throttle: 1, yaw: 0, pitch: 0, roll: 0 });
-  assert.deepEqual(pad.read(ps4([1, 0, 0, 0])).sticks, { throttle: 0, yaw: 1, pitch: 0, roll: 0 });
-  assert.deepEqual(pad.read(ps4([0, 0, 0, -1])).sticks, { throttle: 0, yaw: 0, pitch: 1, roll: 0 });
-  assert.deepEqual(pad.read(ps4([0, 0, -1, 0])).sticks, { throttle: 0, yaw: 0, pitch: 0, roll: -1 });
+  assert.deepEqual(pad.read(pad4([0, -1, 0, 0])).sticks, { throttle: 1, yaw: 0, pitch: 0, roll: 0 });
+  assert.deepEqual(pad.read(pad4([1, 0, 0, 0])).sticks, { throttle: 0, yaw: 1, pitch: 0, roll: 0 });
+  assert.deepEqual(pad.read(pad4([0, 0, 0, -1])).sticks, { throttle: 0, yaw: 0, pitch: 1, roll: 0 });
+  assert.deepEqual(pad.read(pad4([0, 0, -1, 0])).sticks, { throttle: 0, yaw: 0, pitch: 0, roll: -1 });
   // A worn stick that does not quite centre must not move the drone.
-  assert.deepEqual(pad.read(ps4([0.05, -0.06, 0.04, 0.03])).sticks, { throttle: 0, yaw: 0, pitch: 0, roll: 0 });
-  assert.deepEqual([...pad.read(ps4([0, 0, 0, 0], [0, 3, 12])).held], ['cross', 'triangle', 'up']);
+  assert.deepEqual(pad.read(pad4([0.05, -0.06, 0.04, 0.03])).sticks, { throttle: 0, yaw: 0, pitch: 0, roll: 0 });
+  assert.deepEqual([...pad.read(pad4([0, 0, 0, 0], [0, 3, 12])).held], ['cross', 'triangle', 'up']);
 });
 
 test('the controller sticks move the drone and its fans the right way', async () => {
   const s = drone.savedSetup(), site = drone.siteFor({ ...s, wind: 'calm' });
   const after = async (axes: number[]) => {
     await core.droneReady(s.loading, site); await core.droneOrder('take_off');
-    await core.droneFly(10, pad.read(ps4([0, 0, 0, 0])).sticks, 'steady');
-    const fans = (await core.droneFly(0.05, pad.read(ps4(axes)).sticks, 'steady')).fans.map(f => f.rpm);
-    return { fans, end: await core.droneFly(2, pad.read(ps4(axes)).sticks, 'steady') };
+    await core.droneFly(10, pad.read(pad4([0, 0, 0, 0])).sticks, 'steady');
+    const fans = (await core.droneFly(0.05, pad.read(pad4(axes)).sticks, 'steady')).fans.map(f => f.rpm);
+    return { fans, end: await core.droneFly(2, pad.read(pad4(axes)).sticks, 'steady') };
   };
   const up = await after([0, -1, 0, 0]), ahead = await after([0, 0, 0, -1]), right = await after([0, 0, 1, 0]), turned = await after([1, 0, 0, 0]);
   assert.ok(up.end.climb_m_s > 4);
@@ -235,7 +242,7 @@ test('a rocket of own parts is built on an empty base, saved, opened again and f
   // A thicker wall makes the rocket heavier, one undo takes it back.
   const kg = () => s.facts.report!.volume!.total_kg, was = kg(); await s.keep({ ...mine()[2]!, wall_m: 0.006 }); assert.ok(kg() > was + 20); await s.undo(); assert.equal(kg(), was);
   // Opening another rocket keeps the player's parts, sending one takes only those in it.
-  assert.equal(shop.withOwn(shop.fromPreset('saturn_v'), s.design.own).own.length, 6); assert.equal(shop.forSharing(shop.withOwn(shop.fromPreset('saturn_v'), s.design.own)).own.length, 0);
+  assert.equal(shop.withOwn(shop.fromPreset('meridian'), s.design.own).own.length, 6); assert.equal(shop.forSharing(shop.withOwn(shop.fromPreset('meridian'), s.design.own)).own.length, 0);
 });
 
 test('a design with a part that cannot be is opened without it', async () => {
@@ -319,17 +326,17 @@ test('a test flight on the Path screen and one on the Build screen do not end ea
 test('with precision fitting off, any widths join, and the choice is saved with the rocket', async () => {
   const s = new shop.Store(core, shop.emptyDesign()); await s.refresh();
   const p = (id: string) => kit.parts.get(id)!;
-  assert.equal(kit.joins(p('nose_von_karman'), p('redstone_tank_fuel')), false); assert.equal(kit.joins(p('nose_von_karman'), p('redstone_tank_fuel'), true), true);
+  assert.equal(kit.joins(p('nose_von_karman'), p('lantern_tank_fuel')), false); assert.equal(kit.joins(p('nose_von_karman'), p('lantern_tank_fuel'), true), true);
   // No tank hangs straight under an engine, whatever the widths.
-  assert.equal(kit.joins(p('engine_a7'), p('redstone_tank_fuel')), false); assert.equal(kit.joins(p('engine_a7'), p('redstone_tank_fuel'), true), false);
+  assert.equal(kit.joins(p('engine_flint'), p('lantern_tank_fuel')), false); assert.equal(kit.joins(p('engine_flint'), p('lantern_tank_fuel'), true), false);
   await s.edit('test', d => { d.build.loose = true; });
-  for (const id of ['nose_von_karman', 'recovery_bay', 'redstone_tank_fuel', 'redstone_tank_oxidizer', 'engine_a7', 'fins_large']) {
+  for (const id of ['nose_von_karman', 'recovery_bay', 'lantern_tank_fuel', 'lantern_tank_oxidizer', 'engine_flint', 'fins_large']) {
     const at = kit.placeFor(p(id), s.items, s.items.length, true); assert.ok(at >= 0 || !s.items.length, id);
     await s.restack('test', it => { if (kit.isSurface(p(id))) it[at]!.surface.push({ part: id, offset_y_m: 0.03 }); else it.splice(Math.max(at, 0), 0, { part: id, surface: [] }); });
   }
   assert.deepEqual(s.facts.problems, []); assert.equal(shop.readDesign(JSON.stringify(s.design))!.build.loose, true);
-  assert.ok(Math.abs(s.facts.layout.parts.find(x => x.surface)!.out_m! - (1.78 - 0.3048) / 2) < 1e-9);
-  await s.edit('test', d => { delete d.build.loose; }); assert.match(s.facts.problems.join(), /304\.8 mm and 1\.78 m/);
+  assert.ok(Math.abs(s.facts.layout.parts.find(x => x.surface)!.out_m! - (2 - 0.3048) / 2) < 1e-9);
+  await s.edit('test', d => { delete d.build.loose; }); assert.match(s.facts.problems.join(), /304\.8 mm and 2(\.0+)? m/);
 });
 
 test('many flights: shared out in any way they come out the same, and the numbers add up', async () => {

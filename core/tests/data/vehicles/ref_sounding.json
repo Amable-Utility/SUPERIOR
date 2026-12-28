@@ -1,16 +1,16 @@
 {
  "schema": "superior/vehicle@1",
- "id": "sounding_lv31",
- "display": "LV3.1-class sounding rocket",
- "provenance": "published: PSAS lv3.1-airframe, LV3.1 Sim for Launch 14 2026.ork",
- "notes": "Dimensions from PSAS. The livery is SUPERIOR's own; this is not a PSAS product.",
- "model": "models/vehicles/sounding_lv31.glb",
+ "id": "ref_sounding",
+ "display": "the sounding rocket-class sounding rocket",
+ "provenance": "reference value",
+ "notes": "reference value",
+ "model": "models/vehicles/ref_sounding.glb",
  "frame": "Origin at centre of the airframe base, +Y to the nose. Stations are from the nose tip.",
  "length_m": 3.80103,
  "diameter_m": 0.16891,
  "reference_area_m2": 0.0224079,
  "engine": "solid_n2501",
- "aero_table": "lv31",
+ "aero_table": "sounding",
  "components": [
   {
    "id": "nose",
@@ -185,22 +185,54 @@
   "trailing_edge_y_m": 0.031242,
   "mass_kg": 0.0,
   "material": "aluminum_6061_t6",
-  "provenance": "published: PSAS lv3.1-airframe, LV3.1 Sim for Launch 14 2026.ork. Mass is inside the fin can.",
+  "provenance": "reference value",
   "leading_edge_from_nose_m": 3.26179,
   "collider": {
    "shape": "convex_hull",
    "instances": 3,
    "first_azimuth_deg": 45,
-   "note": "Fin 0 before azimuth; rotate copies about +Y.",
+   "note": "reference value",
    "points_m": [
-    [0.08446, 0.03124, -0.0015875],
-    [0.08446, 0.53924, -0.0015875],
-    [0.23686, 0.28524, -0.0015875],
-    [0.23686, 0.18364, -0.0015875],
-    [0.08446, 0.03124, 0.0015875],
-    [0.08446, 0.53924, 0.0015875],
-    [0.23686, 0.28524, 0.0015875],
-    [0.23686, 0.18364, 0.0015875]
+    [
+     0.08446,
+     0.03124,
+     -0.0015875
+    ],
+    [
+     0.08446,
+     0.53924,
+     -0.0015875
+    ],
+    [
+     0.23686,
+     0.28524,
+     -0.0015875
+    ],
+    [
+     0.23686,
+     0.18364,
+     -0.0015875
+    ],
+    [
+     0.08446,
+     0.03124,
+     0.0015875
+    ],
+    [
+     0.08446,
+     0.53924,
+     0.0015875
+    ],
+    [
+     0.23686,
+     0.28524,
+     0.0015875
+    ],
+    [
+     0.23686,
+     0.18364,
+     0.0015875
+    ]
    ]
   }
  },
@@ -261,7 +293,7 @@
   "static_margin_cal_burnout": 3.53
  },
  "reference_flight": {
-  "source": "OpenRocket RK4/Barrowman result stored in the PSAS file (simulated)",
+  "source": "reference value",
   "launch_altitude_m": 1402.08,
   "wind_m_s": 2.0,
   "rail_m": 1.0,

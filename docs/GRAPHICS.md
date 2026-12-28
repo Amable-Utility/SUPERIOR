@@ -8,7 +8,7 @@ Measured 27 Dec 2026, one frame at 1280 x 800, highest quality.
 
 | Scene | Draw calls | Triangles | Processor time to place everything |
 |---|---|---|---|
-| Saturn V on the pad | 135 | 180,000 | 0.05 ms |
+| moon rocket on the pad | 135 | 180,000 | 0.05 ms |
 | Small rocket on the pad | 55 | 53,000 | 0.03 ms |
 | Drone field | 75 | 86,000 | 0.03 ms |
 
@@ -70,7 +70,7 @@ surfaces and land. Volumetrics cost the most, so they get what is left of the bu
   boulders have three levels of detail. Plants bend in the same wind as the windsock. The grass has its own files, see "The cliff coast"; it
   follows the camera too.
 - What the drone can hit comes from the same list (`app/src/field.ts`), in the size of each kind of tree.
-- Triangles went down: Saturn V 150,000, drone field 75,000.
+- Triangles went down: moon rocket 150,000, drone field 75,000.
 
 ## How step 4 works
 - Trees, towers, rockets and hills get the same haze as the sky, worked out in one step for each point (`haze_` in `light.ts`).
@@ -107,7 +107,7 @@ ratios mean something. Repeated runs differ by up to a third. It has not been me
 
 | Scene | Lowest | Middle | Highest | Triangles | Draw calls | Processor |
 |---|---|---|---|---|---|---|
-| Saturn V | 174, now 144 to 194 | 302, now 591 | 395, now 1077 | 150,442 | 140 | under 0.04 ms |
+| moon rocket | 174, now 144 to 194 | 302, now 591 | 395, now 1077 | 150,442 | 140 | under 0.04 ms |
 | Drone field | 212, now 199 | 364, now 511 | 539, now 979 | 78,914 | 82 | under 0.03 ms |
 | Two Step | 106, now 108 | 248, now 575 | 340, now 907 | 59,538 | 69 | under 0.03 ms |
 
@@ -117,7 +117,7 @@ ratios mean something. Repeated runs differ by up to a third. It has not been me
 - Triangles, draw calls and processor time are inside the limits above.
 
 ## Also in this round
-- The rivets that float beside the Mercury capsule: removed, along with doubled ones (`tools/nasa/tidy.mjs`).
+- The rivets that float beside the small capsule: removed, along with doubled ones.
 - Real speed can only be judged on a real graphics card. Checks here run without one, so frame rates need the owner's machine.
 
 ## The cliff coast (2026-12-28)
@@ -131,7 +131,7 @@ It is not a real place. The flight core knows only level ground there, so the la
 - Woods: one formula says where they stand, both for the trees near by and for the painted crowns further off.
 - To keep within the limits: real trees only near the pad, crossed pictures beyond; fine details are left out beyond 390 m and after liftoff;
   the land is cut into tiles so that what is out of view is not drawn.
-- Changed for all sites and checked: nothing to be seen at LC-39A (99 draws and 125,374 triangles before and after, pictures the same).
+- Changed for all sites and checked: nothing to be seen at the Florida pad (99 draws and 125,374 triangles before and after, pictures the same).
 
 Measured on a software renderer at quality 2, 1280 x 800, without the new grass and undergrowth that replace the bunches later.
 Frame rates were not measured. Worst of build view, launch, ground camera and climb:
@@ -139,8 +139,8 @@ Frame rates were not measured. Worst of build view, launch, ground camera and cl
 | Pad (rocket) | Triangles | Draw calls | Scene code per frame |
 | --- | --- | --- | --- |
 | Small (First Flight) | 96,661 | 90 | 0.05 ms |
-| Middle (Mercury-Redstone) | 139,633 | 94 | 0.07 ms |
-| Large (Saturn V) | 187,840 | 182 | 0.09 ms |
+| Middle (one crew) | 139,633 | 94 | 0.07 ms |
+| Large (moon rocket) | 187,840 | 182 | 0.09 ms |
 
 Download: the script grew from 1,160 to about 1,217 kB (329 to 350 kB packed). No new files.
 Cost per pixel, counted from the code and not timed: a ground pixel works out about 50 noise values (more on rock), a sea pixel 10 to 20 more than

@@ -22,7 +22,7 @@ Core loop: Build -> Check -> Fly -> Read results -> Improve -> Share
 | Atmosphere | US76 below 86 km, NRLMSISE-00 above. Not MSIS 2.0: its licence restricts commercial use | model named by owner, version chosen by Claude |
 | Rocket weights | Volume x density for every piece, metric. Published weights are only a check. The volumes are added up once, when a rocket is finished; the inside of the rocket is what fills that sum | owner, 27 Dec 2026 |
 | Interiors | Basic, life size. They exist to get volume and weight right, not for show | owner, 27 Dec 2026 |
-| Drone | A second thing to test, next to the rocket: main menu with ROCKET TEST and DRONE TEST, PS4 controller mapped like a real transmitter, slow battery drain | owner, 27 Dec 2026 |
+| Drone | A second thing to test, next to the rocket: main menu with ROCKET TEST and DRONE TEST, game controller mapped like a real transmitter, slow battery drain | owner, 27 Dec 2026 |
 | Breakable joints | Every part, of rockets and drone, is held by joints that break in a hard crash. The force each one takes is worked out from its metal and shown in the game | owner, 27 Dec 2026 |
 | Breakable joints, details | Our own contact and joint code instead of Rapier; stiff parts; a crash test that keeps parachutes packed | delegated to Claude |
 | Graphics round | Procedural generation, PBR textures, ambience, volumetrics, environmental blend. Comes after the joints | owner, 27 Dec 2026, plan in `docs/GRAPHICS.md` |

@@ -1,22 +1,22 @@
 {
  "schema": "superior/build@1",
- "id": "saturn_v",
- "name": "Saturn V",
- "description": "Apollo 11's rocket: three stages to orbit, with the lunar module aboard.",
+ "id": "ref_moon",
+ "name": "the moon rocket",
+ "description": "reference value",
  "author": "SUPERIOR",
  "based_on": null,
  "stages": [
   {
    "stack": [
-    "escape_apollo",
-    "capsule_apollo",
+    "escape_lunar",
+    "capsule_lunar",
     "service_module"
    ]
   },
   {
    "stack": [
-    "adapter_apollo_lander",
-    "saturn_instrument_unit",
+    "adapter_lunar_lander",
+    "moon_instrument_unit",
     "sivb_tank_fuel",
     "sivb_tank_oxidizer",
     "engine_j2"
@@ -40,7 +40,7 @@
    ],
    "surface": [
     {
-     "part": "fins_saturn",
+     "part": "fins_moon",
      "on": 4,
      "offset_y_m": 3.2
     }
@@ -55,7 +55,7 @@
   "limit_g": 4
  },
  "expected": {
-  "provenance": "derived: tools/assetgen/assembly.py",
+  "provenance": "reference value",
   "length_m": 110.63,
   "ideal_delta_v_m_s": 16916.2,
   "firing_order": [
@@ -119,12 +119,12 @@
   },
   "placements": [
    {
-    "part": "escape_apollo",
+    "part": "escape_lunar",
     "stage": 0,
     "base_y_m": 101.83
    },
    {
-    "part": "capsule_apollo",
+    "part": "capsule_lunar",
     "stage": 0,
     "base_y_m": 98.83
    },
@@ -134,12 +134,12 @@
     "base_y_m": 94.23
    },
    {
-    "part": "adapter_apollo_lander",
+    "part": "adapter_lunar_lander",
     "stage": 1,
     "base_y_m": 85.7
    },
    {
-    "part": "saturn_instrument_unit",
+    "part": "moon_instrument_unit",
     "stage": 1,
     "base_y_m": 84.79
    },
@@ -204,7 +204,7 @@
     "base_y_m": -0.0
    },
    {
-    "part": "fins_saturn",
+    "part": "fins_moon",
     "stage": 3,
     "base_y_m": 3.2
    }

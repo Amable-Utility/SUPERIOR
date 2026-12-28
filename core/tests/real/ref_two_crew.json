@@ -1,21 +1,21 @@
 {
  "schema": "superior/build@1",
- "id": "gemini_booster",
- "name": "Gemini on a Shuttle booster",
- "description": "Real parts, made-up mix: Gemini, a Centaur stage and one Shuttle booster.",
+ "id": "ref_two_crew",
+ "name": "two-crew rocket on a Winged booster",
+ "description": "reference value",
  "author": "SUPERIOR",
  "based_on": null,
  "stages": [
   {
    "stack": [
-    "capsule_gemini"
+    "capsule_duo"
    ]
   },
   {
    "stack": [
     "adapter_305_305",
-    "centaur_tank_fuel",
-    "centaur_tank_oxidizer",
+    "upper_b_tank_fuel",
+    "upper_b_tank_oxidizer",
     "engine_rl10"
    ]
   },
@@ -34,7 +34,7 @@
   "limit_g": 6
  },
  "expected": {
-  "provenance": "derived: tools/assetgen/assembly.py",
+  "provenance": "reference value",
   "length_m": 60.01,
   "ideal_delta_v_m_s": 12527.7,
   "firing_order": [
@@ -73,7 +73,7 @@
   },
   "placements": [
    {
-    "part": "capsule_gemini",
+    "part": "capsule_duo",
     "stage": 0,
     "base_y_m": 54.23
    },
@@ -83,12 +83,12 @@
     "base_y_m": 53.03
    },
    {
-    "part": "centaur_tank_fuel",
+    "part": "upper_b_tank_fuel",
     "stage": 1,
     "base_y_m": 47.03
    },
    {
-    "part": "centaur_tank_oxidizer",
+    "part": "upper_b_tank_oxidizer",
     "stage": 1,
     "base_y_m": 45.33
    },

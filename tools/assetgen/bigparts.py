@@ -180,7 +180,7 @@ def add(part, save_model):
     chute = lambda i, n, d, cd, h: {"id": i, "count": n, "diameter_m": d, "cd": cd,
                                     "deploy": {"event": "descent_below_agl", "altitude_m": h}}
 
-    # ================= Mercury-Redstone =================
+    # ================= Lantern =================
     fam, R = "Lantern, one crew", LANTERN
     b = Bill(4.9)
     b.shell("rocket case", "case_steel", 0.20, 1.7, 3.2e-3, 3.9)
@@ -247,7 +247,7 @@ def add(part, save_model):
     p("fins_lantern", "Lantern fins (3)", "fins", b, R, bs.big_fins(*spec, R, slate),
       fam, fins=planform(spec), surface=True)
 
-    # ================= Saturn V and Apollo =================
+    # ================= Meridian =================
     fam = "Meridian, moon rocket"
     A, S4, S5 = CREW, UPPER, MERIDIAN
     b = Bill(8.2)
@@ -452,7 +452,7 @@ def add(part, save_model):
     p("fins_meridian", "Meridian fins (4)", "fins", b, S5 + 1.0, bs.big_fins(*spec, S5 + 1.0, slate), fam,
       fins={**planform(spec), "body_radius_m": S5 + 1.0}, surface=True, fits=2 * S5)
 
-    # ================= Shuttle booster, tank and wing =================
+    # ================= Boreas =================
     fam = "Boreas, core stage and wings"
     L, r = 37.5, ONYX
     b = Bill(L)

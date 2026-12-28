@@ -1,8 +1,8 @@
 {
  "schema": "superior/build@1",
- "id": "mercury_redstone",
- "name": "Mercury-Redstone",
- "description": "The rocket that flew the first American into space, 1961.",
+ "id": "ref_suborbital",
+ "name": "the one-crew rocket",
+ "description": "reference value",
  "author": "SUPERIOR",
  "based_on": null,
  "stages": [
@@ -14,14 +14,14 @@
   },
   {
    "stack": [
-    "redstone_instruments",
-    "redstone_tank_fuel",
-    "redstone_tank_oxidizer",
+    "sub_instruments",
+    "sub_tank_fuel",
+    "sub_tank_oxidizer",
     "engine_a7"
    ],
    "surface": [
     {
-     "part": "fins_redstone",
+     "part": "fins_sub",
      "on": 3,
      "offset_y_m": 0.03
     }
@@ -37,7 +37,7 @@
   "limit_g": null
  },
  "expected": {
-  "provenance": "derived: tools/assetgen/assembly.py",
+  "provenance": "reference value",
   "length_m": 24.96,
   "ideal_delta_v_m_s": 4538.9,
   "firing_order": [
@@ -75,17 +75,17 @@
     "base_y_m": 17.29
    },
    {
-    "part": "redstone_instruments",
+    "part": "sub_instruments",
     "stage": 1,
     "base_y_m": 14.05
    },
    {
-    "part": "redstone_tank_fuel",
+    "part": "sub_tank_fuel",
     "stage": 1,
     "base_y_m": 8.75
    },
    {
-    "part": "redstone_tank_oxidizer",
+    "part": "sub_tank_oxidizer",
     "stage": 1,
     "base_y_m": 3.65
    },
@@ -95,7 +95,7 @@
     "base_y_m": -0.0
    },
    {
-    "part": "fins_redstone",
+    "part": "fins_sub",
     "stage": 1,
     "base_y_m": 0.03
    }

@@ -192,7 +192,7 @@ fn parts_weigh_what_they_carry() {
 #[test]
 fn loose_builds_join_any_width() {
     let c = real::catalog();
-    let stack = r#""stages":[{"stack":["nose_von_karman","recovery_bay","redstone_tank_fuel","redstone_tank_oxidizer","engine_a7"],"surface":[{"part":"fins_large","on":2,"offset_y_m":0.1}]}]"#;
+    let stack = r#""stages":[{"stack":["nose_von_karman","recovery_bay","sub_tank_fuel","sub_tank_oxidizer","engine_a7"],"surface":[{"part":"fins_large","on":2,"offset_y_m":0.1}]}]"#;
     let tight = Build::from_json(&format!("{{{stack}}}")).unwrap();
     assert!(c.check(&tight).iter().any(|e| e.contains("different diameters")));
     assert!(c.check(&tight).iter().any(|e| e.contains("made for a different diameter")));

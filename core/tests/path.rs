@@ -113,12 +113,12 @@ fn bad_paths_are_explained() {
     assert!(w.follow(&path(vec![[0.0, 0.0], [0.0, 900.0]])).unwrap_err().contains("cannot steer"));
 }
 
-/// Apollo 11, NASA SP-4029: launch direction 72.058 degrees, orbit 185 km up.
+/// moon 11, published SP-4029: launch direction 72.058 degrees, orbit 185 km up.
 #[test]
-fn saturn_v_reaches_orbit_like_apollo_11() {
-    let e = plan("saturn_v", 72.058, Goal::Orbit { height_m: 185e3 }, Some(4.0));
+fn ref_moon_reaches_orbit_like_lunar_11() {
+    let e = plan("ref_moon", 72.058, Goal::Orbit { height_m: 185e3 }, Some(4.0));
     assert!(e.reaches);
-    let f = fly("saturn_v", &e.path, Some(4.0), "calm");
+    let f = fly("ref_moon", &e.path, Some(4.0), "calm");
     assert!(f.worst_miss < 500.0, "strayed {} m", f.worst_miss);
     let Some(&(_, _, EventKind::Orbit { low_m, high_m, inclination_deg })) =
         f.events.iter().find(|e| matches!(e.2, EventKind::Orbit { .. }))
@@ -134,12 +134,12 @@ fn saturn_v_reaches_orbit_like_apollo_11() {
     close("highest air pressure, kPa", f.summary.max_dynamic_pressure_pa / 1e3, 35.2, 0.15);
 }
 
-/// Mercury-Redstone 3. Height, range and speed over the ground from NASA SP-4001, appendix 3.
+/// the one-crew rocket 3. Height, range and speed over the ground from published SP-4001, appendix 3.
 #[test]
-fn redstone_flies_like_freedom_7() {
+fn sub_flies_like_freedom_7() {
     let goal = Goal::Height { height_m: 187.5e3, stop_speed_m_s: Some(1996.4) };
-    let e = plan("mercury_redstone", 105.0, goal, None);
-    let f = fly("mercury_redstone", &e.path, None, "calm");
+    let e = plan("ref_suborbital", 105.0, goal, None);
+    let f = fly("ref_suborbital", &e.path, None, "calm");
     close("engine stop, s", f.when(|e| matches!(e, EventKind::EngineStop { .. })), 142.0, 0.08);
     close("top of the flight, km", f.summary.apogee_m / 1e3, 187.5, 0.03);
     close("range, km", f.range / 1e3, 487.3, 0.05);
@@ -151,17 +151,17 @@ fn redstone_flies_like_freedom_7() {
 #[test]
 fn an_edited_path_is_followed_in_wind() {
     let goal = Goal::Height { height_m: 187.5e3, stop_speed_m_s: Some(1996.4) };
-    let mut path = plan("mercury_redstone", 105.0, goal, None).path;
+    let mut path = plan("ref_suborbital", 105.0, goal, None).path;
     // Stretch the whole path outwards, as a player would by dragging a lasso selection.
     path.points.iter_mut().for_each(|p| p[0] *= 1.25);
-    let f = fly("mercury_redstone", &path, None, "jet_stream");
+    let f = fly("ref_suborbital", &path, None, "jet_stream");
     assert!(f.worst_miss < 900.0, "strayed {} m", f.worst_miss);
     assert!(f.range > 500e3, "a flatter path goes further");
 }
 
 #[test]
 fn a_goal_out_of_reach_is_admitted() {
-    let e = plan("mercury_redstone", 90.0, Goal::Orbit { height_m: 200e3 }, None);
+    let e = plan("ref_suborbital", 90.0, Goal::Orbit { height_m: 200e3 }, None);
     assert!(!e.reaches);
 }
 
@@ -171,7 +171,7 @@ fn a_goal_out_of_reach_is_admitted() {
 fn the_planner_goes_to_orbit_without_a_detour() {
     let mut spare = f64::INFINITY;
     for km in [160.0, 185.0, 200.0, 300.0, 400.0, 600.0] {
-        let e = plan("gemini_booster", 90.0, Goal::Orbit { height_m: km * 1e3 }, Some(6.0));
+        let e = plan("ref_two_crew", 90.0, Goal::Orbit { height_m: km * 1e3 }, Some(6.0));
         assert!(e.reaches);
         let top = e.track.iter().map(|t| t[1]).fold(0.0, f64::max);
         assert!(top < (km + 40.0) * 1e3, "{km} km: it climbs to {top} m first");
@@ -183,8 +183,8 @@ fn the_planner_goes_to_orbit_without_a_detour() {
         );
         spare = e.spare_delta_v_m_s;
     }
-    let e = plan("gemini_booster", 90.0, Goal::Orbit { height_m: 200e3 }, Some(6.0));
-    let f = fly("gemini_booster", &e.path, Some(6.0), "light");
+    let e = plan("ref_two_crew", 90.0, Goal::Orbit { height_m: 200e3 }, Some(6.0));
+    let f = fly("ref_two_crew", &e.path, Some(6.0), "light");
     let orbit = f.events.iter().find_map(|e| match e.2 {
         EventKind::Orbit { low_m, high_m, .. } => Some((low_m, high_m)),
         _ => None,
@@ -198,7 +198,7 @@ fn the_planner_goes_to_orbit_without_a_detour() {
 fn an_orbit_that_dips_into_the_air_does_not_count() {
     let points = vec![[0.0, 0.0], [2e3, 20e3], [150e3, 250e3], [500e3, 700e3], [900e3, 800e3]];
     let path = Path { azimuth_deg: 90.0, points, end: End::Orbit, stop_speed_m_s: None };
-    let f = fly("gemini_booster", &path, Some(6.0), "calm");
+    let f = fly("ref_two_crew", &path, Some(6.0), "calm");
     for e in &f.events {
         if let EventKind::Orbit { low_m, .. } = e.2 {
             assert!(low_m > 100e3, "called an orbit with its low point at {low_m} m");

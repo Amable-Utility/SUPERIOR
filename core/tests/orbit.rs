@@ -12,7 +12,7 @@ fn rocket(id: &str) -> Rocket {
     real::catalog().assemble(&Build::from_json(&real::build(id)).unwrap()).unwrap()
 }
 
-/// The Saturn V in a low orbit, with its third stage still attached.
+/// The the moon rocket in a low orbit, with its third stage still attached.
 fn in_orbit() -> World {
     let pad = LaunchPad {
         latitude_deg: 28.6082,
@@ -22,7 +22,7 @@ fn in_orbit() -> World {
         azimuth_deg: 0.0,
     };
     let air = Environment::earth("calm", 3.0).unwrap();
-    let r = rocket("saturn_v");
+    let r = rocket("ref_moon");
     let plan = estimate(&r, &air, &pad, 72.0, Goal::Orbit { height_m: 185e3 }, Some(4.0)).unwrap();
     let mut w = World::new(r, air, pad);
     w.autopilot.limit_g = Some(4.0);
@@ -156,8 +156,8 @@ fn ready_made_rockets_and_their_flutter_speed() {
         "space_shot",
         "two_step",
         "hybrid_hauler",
-        "mercury_redstone",
-        "saturn_v",
+        "ref_suborbital",
+        "ref_moon",
         "lantern",
         "meridian",
         "tandem",

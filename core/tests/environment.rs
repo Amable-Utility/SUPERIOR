@@ -143,11 +143,11 @@ fn fingerprint_is_stable() {
     assert_eq!(fingerprint::fingerprint(), fingerprint::fingerprint());
 }
 
-/// Fly LV4 straight up with the air queried inside every step, as the flight core will.
+/// Fly the liquid rocket straight up with the air queried inside every step, as the flight core will.
 #[test]
-fn lv4_climbs_through_every_layer() {
+fn liquid_climbs_through_every_layer() {
     const DT: f64 = 0.01;
-    let vehicle = asset("../core/tests/data/vehicles/liquid_lv4.json");
+    let vehicle = asset("../core/tests/data/vehicles/ref_liquid.json");
     let engines = asset("propulsion/engines.json");
     let engine = |k: &str| {
         let all = engines["engines"].as_array().unwrap();
@@ -211,7 +211,7 @@ fn lv4_climbs_through_every_layer() {
         "apogee {h:.0} m, max q {max_q:.0} Pa at {max_q_at:.0} m, thrust {first_thrust:.0} -> {last_thrust:.0} N"
     );
     assert_eq!(seen, [Region::Troposphere, Region::Stratosphere, Region::Mesosphere, Region::Thermosphere]);
-    // assembly.py gives 107.4 km. The pressure is the one PSAS published.
+    // assembly.py gives 107.4 km. The pressure is the one its makers published.
     close(h, 107_440.0, 0.01);
     close(max_q, 126_220.0, 0.02);
     assert!(last_thrust > first_thrust);

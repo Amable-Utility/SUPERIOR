@@ -18,7 +18,7 @@ const server = http.createServer((q, a) => {
 }).listen(0, '127.0.0.1');
 await new Promise(r => server.on('listening', r));
 
-const P = n => 'parts/' + n, V = n => 'vehicles/' + n, S = n => 'scenery/' + n;
+const P = n => 'parts/' + n, S = n => 'scenery/' + n;
 const grid = [['nose_von_karman', 'payload_bay', 'avionics_bay', 'recovery_bay', 'rcs_module', 'body_short', 'body_long', 'interstage'],
   ['tank_fuel', 'tank_oxidizer', 'engine_liquid', 'engine_solid', 'engine_hybrid', 'engine_electric', 'fins_large', 'fins_small']];
 // Snap the starter builds together from their files, exactly as the game will.
@@ -35,23 +35,18 @@ const opened = (id, at = 0, only) => JSON.parse(readFileSync(join(repo, 'assets/
   });
 const base = (id, part) => JSON.parse(readFileSync(join(repo, 'assets/builds', id + '.json'))).expected.placements.find(p => p.part === part).base_y_m;
 const views = {
-  inside_saturn: { size: [760, 1500], camera: [40, 62, 240], target: [0, 55, 0], fov: 27, near: 20, far: 900, shadow: 70, items: opened('meridian') },
-  inside_apollo: { size: [900, 1100], camera: [8, 91.5, 34], target: [0, 90, 0], fov: 30, near: 2, far: 200, shadow: 14, items: opened('meridian', 0, ['capsule_meridian', 'service_meridian', 'adapter_meridian_lander', 'meridian_instruments', 'meridian3_tank_fuel']) },
+  inside_meridian: { size: [760, 1500], camera: [40, 62, 240], target: [0, 55, 0], fov: 27, near: 20, far: 900, shadow: 70, items: opened('meridian') },
+  inside_capsule: { size: [900, 1100], camera: [8, 91.5, 34], target: [0, 90, 0], fov: 30, near: 2, far: 200, shadow: 14, items: opened('meridian', 0, ['capsule_meridian', 'service_meridian', 'adapter_meridian_lander', 'meridian_instruments', 'meridian3_tank_fuel']) },
   inside_cabins: { size: [1500, 640], camera: [0, 1.9, 24], target: [0, 1.75, 0], fov: 18, near: 2, far: 80, shadow: 8, items: ['lantern:capsule_lantern', 'tandem:capsule_tandem', 'meridian:capsule_meridian'].flatMap((k, i) => {
     const [id, part] = k.split(':'); return opened(id, 0, [part]).map(o => ({ ...o, at: [[-4.6, -0.6, 4.4][i], o.at[1] - base(id, part), 0] })); }) },
-  inside_redstone: { size: [500, 1100], camera: [8, 14, 52], target: [0, 12.6, 0], fov: 29, near: 5, far: 200, shadow: 16, items: opened('lantern') },
-  inside_gemini: { size: [500, 1100], camera: [16, 32, 120], target: [0, 29, 0], fov: 29, near: 10, far: 400, shadow: 34, items: opened('tandem') },
+  inside_lantern: { size: [500, 1100], camera: [8, 14, 52], target: [0, 12.6, 0], fov: 29, near: 5, far: 200, shadow: 16, items: opened('lantern') },
+  inside_tandem: { size: [500, 1100], camera: [16, 32, 120], target: [0, 29, 0], fov: 29, near: 10, far: 400, shadow: 34, items: opened('tandem') },
   builds: { size: [1000, 1100], camera: [0, 4.4, 18], target: [0, 4.2, 0], items: starters },
-  vehicles: { size: [900, 1100], camera: [0, 4.4, 18], target: [0, 4.2, 0], items: [
-    { model: V('solid_matterhorn'), at: [-2.6, 0, 0], rot: [0, .5, 0] }, { model: V('solid_hyak1'), at: [-1.4, 0, 0], rot: [0, .5, 0] }, { model: V('sounding_lv31'), at: [-.1, 0, 0], rot: [0, .5, 0] },
-    { model: V('liquid_lv4'), at: [1.5, 0, 0], rot: [0, .5, 0] }] },
-  exploded: { size: [600, 1100], camera: [-1.5, 2.2, 11.5], target: [0, .75, 0], items: [
-    { model: V('sounding_lv31'), at: [0, 0, 0], rot: [0, 0, 0], explode: .19 }] },
   parts: { camera: [0, 3.2, 9.6], target: [0, 1.65, 0], items: grid.flatMap((row, j) => row.map((n, i) =>
     ({ model: P(n), at: [(i - 3.5) * 1.02, j ? -.35 : 2.35, 0], rot: [n === 'engine_electric' ? -1.9 : 0, .6, 0] }))) },
   earth: { sky: 0x02040a, env: false, sun: 3.4, sunDir: [.75, .45, .8], shadow: 1.6, camera: [2.9, 1.7, 3.9], target: [0, 0, 0], items: [{ model: 'planet/earth', rot: [0, -.35, 0] }] },
   site: { sky: 0xa9c4da, fog: [500, 2600], sun: 3.2, envIntensity: .45, shadow: 45, fov: 38, camera: [24, 7, 34], target: [-3, 5, -6], items: [
-    { model: S('terrain_basin') }, { model: S('launch_pad') }, { model: V('liquid_lv4'), at: [0, 1.0, 0], rot: [0, .785, 0] },
+    { model: S('terrain_basin') }, { model: S('launch_pad') }, 
     { model: S('hangar'), at: [-26, 0, -18], rot: [0, .9, 0] }, { model: S('ground_station'), at: [12, 0, -14], rot: [0, .4, 0] },
     { model: S('windsock'), at: [9, 0, 6] }, { model: S('tree'), at: [-14, 0, 6] }, { model: S('tree'), at: [-17, 0, 3], scale: .8 },
     { model: S('shrub'), at: [10, 0, 14], scale: 1.6 }, { model: S('shrub'), at: [3, 0, 17], scale: 1.2 }, { model: S('rock'), at: [14, 0, 11], scale: 1.1 },
