@@ -162,7 +162,7 @@ void main() {
     float off_ = smoothstep(.02, .09, foot), clump = near_ > 0.0 ? smoothstep(.52, .74, noise(vec3(q / 2.9, 1.0))) * near_ * off_ : 0.0, patch_ = mid_ > 0.0 ? smoothstep(.45, .7, noise(vec3(q / 14.0, 2.0))) : 0.0;
     // Stones and small bushes, each to itself, with its shadow side: what makes a ground look sharp from a few hundred metres.
     float grain = (1.0 - smoothstep(.3, 1.1, foot)) * off_;
-    if (grain > 0.0) {
+    if (grain > 0.0 && uPlace != 0) {
       vec2 p_ = q / 1.6; float v = noise(vec3(p_, 7.0)), w = noise(vec3(p_ - uSun.xz * .3, 7.0)), dot_ = smoothstep(.68, .76, v), thick = smoothstep(.35, .65, noise(vec3(q / 19.0, 9.0)));
       c *= 1.0 - grain * (1.0 - rock) * thick * (.55 * dot_ + .25 * smoothstep(.68, .76, w) * (1.0 - dot_) - .15 * smoothstep(.3, .2, v));
     }
@@ -192,6 +192,28 @@ void main() {
     bump += across * ((b - a) * 2.6 + (f - e) * 1.4 * small_) * steep;
     c *= mix(1.0, .72 + .56 * a, steep);
   }
+  // The coastal plain about the pad: grass over most of it, red earth in patches and tracks.
+  if (uPlace == 0 && sea < .5) {
+    float plain = smoothstep(.93, .985, n.y) * (1.0 - smoothstep(1100.0, 2000.0, length(at.xz))) * (1.0 - smoothstep(-55.0, -32.0, shore));
+    if (plain > 0.0) {
+      float w = noise(at / 29.0) * .6 + noise(at / 7.7) * .4, cover = smoothstep(.30, .42, w);
+      float tone = mix(.5, noise(at / 2.3), 1.0 - smoothstep(.4, 2.0, foot)) * .6 + mix(.5, noise(at / 9.0), mid_) * .4;
+      vec3 land_ = mix(vec3(.11, .066, .032), mix(vec3(.036, .058, .015), vec3(.082, .092, .034), tone), cover);
+      float track = (1.0 - smoothstep(.006, .014 + foot * .004, abs(noise(at / 210.0 + 3.0) + .09 * noise(at / 27.0) - .55))) * step(130.0, length(at.xz));
+      land_ = mix(land_, vec3(.17, .105, .058), track);
+      c = mix(c, land_ * (.82 + .36 * tone), plain * .88);
+    }
+    // Crowns of low trees and scrub, seen from above: lit on the side of the sun, with their shadow beside them.
+    float crowns = (1.0 - smoothstep(1.2, 5.0, foot)) * smoothstep(.08, .25, foot) * (1.0 - rock) * smoothstep(-30.0, -70.0, shore);
+    if (crowns > 0.0) {
+      vec2 p_ = at.xz / 6.5 + (vec2(noise(at / 4.0), noise(at / 4.0 + 5.0)) - .5) * .7, to = uSun.xz / max(uSun.y, .35) * .3;
+      float grove_ = smoothstep(.50, .68, noise(at / 73.0 + 7.0) + .35 * (green - .4));
+      float here_ = smoothstep(.52, .70, noise(vec3(p_, 1.0))), lit_ = noise(vec3(p_ + to * .5, 1.0)) - noise(vec3(p_ - to * .5, 1.0)), shadow_ = smoothstep(.55, .72, noise(vec3(p_ + to * 1.6, 1.0))) * (1.0 - here_);
+      vec3 leaf = vec3(.028, .050, .016) * (1.0 - 1.6 * lit_) * (.75 + .5 * noise(at / 1.1));
+      c = mix(c, c * .45, shadow_ * grove_ * crowns);
+      c = mix(c, leaf, here_ * grove_ * crowns);
+    }
+  }
   float soft = 1.0 - rock;
   if (sea < .5 && soft > 0.0 && foot < .5 && uDetail > 0.0) {
     float show = (1.0 - smoothstep(.07, .5, foot)) * soft, flatly = foot / sqrt(max(-way.y / t, .06));
@@ -208,7 +230,7 @@ void main() {
       vec3 s = bare(at.xz, 7.0, flatly);
       if (green > 0.0) s = mix(s, bare(at.xz, 10.0, flatly), green);
       if (sandy > 0.0) s = mix(s, bare(at.xz, 8.0, flatly), sandy);
-      bump += vec3(s.x, 0.0, s.y) * show; c *= mix(1.0, s.z, show);
+      bump += vec3(s.x, 0.0, s.y) * show * (uPlace == 0 ? .45 : 1.0); c *= mix(1.0, s.z, show * (uPlace == 0 ? .6 : 1.0));
       float ripple = uPlace == 2 ? 1.0 - smoothstep(.012, .05, foot) : 0.0;
       if (ripple > 0.0) {
         // Ripples that the wind leaves in the sand, across it, bent and broken.
@@ -265,7 +287,7 @@ export class Terra {
   private u = { uRise: { value: null as THREE.Texture | null }, uTerraShade: { value: null as THREE.DataTexture | null }, uDeep: { value: 0 }, uSpan: { value: 40960 }, uStep: { value: 32 }, uPlace: { value: 0 } };
   /** Lowest and highest ground in squares of 128 m, and in squares twice, four times ... as wide. */
   private range: [Float32Array, number][] = [];
-  private frustum = new THREE.Frustum(); private clip = new THREE.Matrix4(); private box = new THREE.Box3(); private eye = new THREE.Vector3(); private quality = -1; private map: ImageBitmap | null = null;
+  private frustum = new THREE.Frustum(); private clip = new THREE.Matrix4(); private box = new THREE.Box3(); private eye = new THREE.Vector3(); private quality = -1; private map: ImageBitmap | null = null; private rgb: Uint8ClampedArray | null = null; private shore: Uint8Array | null = null;
 
   constructor(sky: Sky) {
     this.sky = sky;
@@ -273,6 +295,16 @@ export class Terra {
     this.mesh = new THREE.Mesh(patch(), m); this.mesh.frustumCulled = false; this.mesh.visible = false;
   }
   get on() { return this.mesh.visible; }
+  /** The colour of the ground there as the picture has it, and how far the shore is, m, positive at sea. */
+  look(x: number, z: number): { r: number; g: number; b: number; shore: number } {
+    const g = this.heights!, at = (v: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor((v / g.span + 0.5) * n))), k = (at(z, 1024) * 1024 + at(x, 1024)) * 4;
+    const n = g.cells + 1, s = this.shore![(Math.round(z / g.step + g.cells / 2) * n + Math.round(x / g.step + g.cells / 2)) * 4 + 3]! / 127.5 - 1;
+    const lin = (v: number) => (v / 255) ** 2.2 * 0.5, c = this.rgb!;
+    return { r: lin(c[k]!), g: lin(c[k + 1]!), b: lin(c[k + 2]!), shore: s * Math.abs(s) * 1000 };
+  }
+  get colour() { return this.sky.u.uTerra.value; }
+  /** 0 the island coast, 1 the dry lake, 2 the red valley. */
+  get place() { return this.u.uPlace.value; }
   at(x: number, z: number) { return this.heights?.rise(x, z) ?? 0; }
 
   async set(site: Site, quality: number) {
@@ -286,7 +318,8 @@ export class Terra {
     if (key !== this.key) { picture.close(); return; }
     const g = new Heights(t), n = g.cells + 1;
     const rise = new THREE.DataTexture(g.h, n, n, THREE.RedFormat, THREE.FloatType); rise.needsUpdate = true;
-    const data = new THREE.DataTexture(measure(g), n, n); data.generateMipmaps = true; data.minFilter = THREE.LinearMipmapLinearFilter; data.magFilter = THREE.LinearFilter; data.needsUpdate = true;
+    const small = new OffscreenCanvas(1024, 1024).getContext('2d', { willReadFrequently: true })!; small.drawImage(picture, 0, 0, 1024, 1024); this.rgb = small.getImageData(0, 0, 1024, 1024).data;
+    const data = new THREE.DataTexture(this.shore = measure(g), n, n); data.generateMipmaps = true; data.minFilter = THREE.LinearMipmapLinearFilter; data.magFilter = THREE.LinearFilter; data.needsUpdate = true;
     const shade = new THREE.DataTexture(new Uint8Array(n * n).fill(255), n, n, THREE.RedFormat); shade.magFilter = shade.minFilter = THREE.LinearFilter; shade.needsUpdate = true;
     const colour = new THREE.Texture(picture); colour.flipY = false; colour.colorSpace = THREE.SRGBColorSpace; colour.anisotropy = 4; colour.needsUpdate = true;
     this.map = picture; this.u.uRise.value = rise; this.u.uTerraShade.value = shade; this.sky.u.uTerra.value = colour; this.sky.u.uTerraN.value = data;
@@ -296,7 +329,7 @@ export class Terra {
   }
   private drop() {
     for (const t of [this.u.uRise.value, this.u.uTerraShade.value, this.sky.u.uTerra.value, this.sky.u.uTerraN.value]) t?.dispose();
-    this.u.uRise.value = this.u.uTerraShade.value = this.sky.u.uTerra.value = this.sky.u.uTerraN.value = null; this.map?.close(); this.map = null;
+    this.u.uRise.value = this.u.uTerraShade.value = this.sky.u.uTerra.value = this.sky.u.uTerraN.value = null; this.map?.close(); this.map = null; this.rgb = this.shore = null;
   }
   private ranges(g: Heights) {
     const n = g.cells + 1, per = Math.round(SMALLEST / g.step);
@@ -341,7 +374,7 @@ export class Terra {
     for (;;) {
       count = 0; const wide = this.range[root]![1];
       for (let r = 0; r < wide; r++) for (let c = 0; c < wide; c++) visit(root, c, r);
-      if (count <= (this.quality === 0 ? 44 : 58) || near < 0.3) break;
+      if (count <= (this.quality === 0 ? 36 : this.u.uPlace.value === 0 ? 38 : 56) || near < 0.3) break;
       near *= 0.85;
     }
     this.mesh.geometry.instanceCount = Math.min(count, TILES); at.clearUpdateRanges(); at.addUpdateRange(0, this.mesh.geometry.instanceCount * 3); at.needsUpdate = true;

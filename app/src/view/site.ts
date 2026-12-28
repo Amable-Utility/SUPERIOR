@@ -19,6 +19,7 @@ const DECK_M = 14.6, HOLE_M = 10.3;
 const paint = (color: number, metalness = 0, roughness = 0.85) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
 const concrete = paint(0x9b978e), dark = paint(0x55524c), red = paint(0xb5341c, 0.2, 0.55), grey = paint(0x7d868c, 0.5, 0.5);
 const cone = paint(0xe24a0c); dress(cone);
+const turf = paint(0x35471d, 0, 0.95), earth = paint(0x8a6a48, 0, 0.95); dress(turf, { look: [Coat.grass, 2.2, 1.5], clean: true }); dress(earth, { look: [Coat.soil, 2.2, 1.2], clean: true });
 dress(concrete, { look: [Coat.concrete, 4, 0.8] }); dress(dark, { look: [Coat.concrete, 4, 0.8] }); dress(red, { look: [Coat.steel, 1.4, 0.5] }); dress(grey, { look: [Coat.steel, 2.2, 0.4] });
 
 function box(w: number, h: number, d: number, x: number, y: number, z: number) { return new THREE.BoxGeometry(w, h, d).translate(x, y, z); }
@@ -92,7 +93,7 @@ export class Field {
   }
   async set(site: Site) {
     if (site.id === this.key) return; this.key = site.id;
-    const mine = ++this.turnNo, g = new THREE.Group(), jobs: Promise<unknown>[] = [], grove = site.terrain ? null : new Grove(site, 0, FIELD.from, FIELD.reach, FIELD.more, true); if (grove) g.add(grove.group);
+    const mine = ++this.turnNo, g = new THREE.Group(), jobs: Promise<unknown>[] = [], grove = new Grove(site, 0, FIELD.from, FIELD.reach, FIELD.more, !site.terrain || site.surface === 'coast'); g.add(grove.group);
     const put = async (path: string, x: number, z: number, turn = 0) => { const m = await model(path); m.position.set(x, 0, z); m.rotation.y = turn; still(m); g.add(m); return m; };
     jobs.push(put('models/scenery/windsock.glb', FIELD.sock.x, FIELD.sock.z).then(m => { if (mine === this.turnNo) { this.sock = m; this.blow(this.wind); } }), put('models/scenery/hangar.glb', FIELD.hangar.x, FIELD.hangar.z, FIELD.hangar.turn), put('models/scenery/ground_station.glb', FIELD.station.x, FIELD.station.z, FIELD.station.turn));
     // Pairs of cones every so far to the north, to judge distance by.
@@ -186,7 +187,10 @@ export class Place {
       jobs.push(put('models/scenery/launch_tower.glb', HOLE_M, -DECK_M, 0).then(m => { if (mine === this.turnNo) this.arm = m.getObjectByName('arm') as THREE.Group ?? null; }));
       // The concrete hill of the pad, with a trench for the flames running north to south.
       const h = 2, side = (s: number) => box(62, h, 130, HOLE_M + s * 42 - 10.3, low + h / 2, 0);
-      g.add(mesh([side(-1), side(1), box(190, 0.3, 190, 0, low + 0.16, 0)], concrete), mesh([box(22, 0.1, 130, 0, low + 0.4, 0)], dark), footprint(190, 190, low));
+      if (site.terrain) {
+        const banked = (s: number) => { const b = side(s), p = b.attributes.position!; for (let i = 0; i < p.count; i++) if (p.getY(i) < low + h / 2) p.setXYZ(i, p.getX(i) + (p.getX(i) * s > 42 ? 9 * s : 0), p.getY(i), p.getZ(i) * (1 + 9 / 65)); b.computeVertexNormals(); return b; };
+        g.add(mesh([banked(-1), banked(1)], site.surface === 'coast' ? turf : earth), mesh([box(62, 0.06, 130, -42, low + h + 0.03, 0), box(62, 0.06, 130, 42, low + h + 0.03, 0), box(120, 0.05, 140, 0, low + 0.03, 0)], concrete), mesh([box(22, 0.1, 130, 0, low + 0.1, 0)], dark), footprint(150, 150, low));
+      } else g.add(mesh([side(-1), side(1), box(190, 0.3, 190, 0, low + 0.16, 0)], concrete), mesh([box(22, 0.1, 130, 0, low + 0.4, 0)], dark), footprint(190, 190, low));
     } else if (mid) {
       low = -Math.max(1.6, wide * 0.9) - layout.engines.reduce((a, e) => Math.max(a, e.stage === layout.stages.length - 1 ? e.part.overhang_m ?? 0 : 0), 0);
       const r = wide * 0.62, legs = [0, 1, 2, 3].map(i => box(wide * 0.16, -low, wide * 0.16, Math.cos(i * Math.PI / 2 + Math.PI / 4) * r, low / 2, Math.sin(i * Math.PI / 2 + Math.PI / 4) * r));

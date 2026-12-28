@@ -11,6 +11,7 @@ import { SUN, air, lightAt, mist, saveTime, sunlight, savedTime, sunAt, veil } f
 import type { Light, TimeOfDay } from './light.ts';
 import { Hills } from './hills.ts';
 import { Terra } from './terra.ts';
+import { Flora } from './flora.ts';
 import { drawSkins, skin } from './surface.ts';
 import { about, add, clamp, cross, dot, len, mix, padAxes, scale, smooth, sub, turn, unit, upAt, v } from './math.ts';
 import { GROUND, SHADOW, castAll } from './outline.ts';
@@ -45,6 +46,7 @@ export class View {
   readonly hills: Hills;
   /** The land of a real place, where the site is one. */
   readonly terra: Terra;
+  private flora = new Flora();
   private site: Site | null = null;
   time: TimeOfDay = savedTime();
   sunDir = sunAt(28.6, this.time);
@@ -97,7 +99,7 @@ export class View {
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048);
     // The map is made again only when what it shows has changed.
     this.sun.shadow.autoUpdate = false; this.sun.shadow.camera.layers.set(SHADOW);
-    this.scene.add(this.splash.group, this.sky.mesh, this.space.group, this.hills.mesh, this.terra.mesh, this.sun, this.sun.target, this.rocket.group, this.place.group, this.fire.group, this.drone.group, this.field.group);
+    this.scene.add(this.splash.group, this.sky.mesh, this.space.group, this.hills.mesh, this.terra.mesh, this.flora.group, this.sun, this.sun.target, this.rocket.group, this.place.group, this.fire.group, this.drone.group, this.field.group);
     // Hides whatever dug itself into the ground: it writes only depth, after the ground and before the wreck.
     const lid = new THREE.Mesh(this.shadowed.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })); lid.renderOrder = -1; this.shadowed.add(lid);
     this.scene.add(this.holes.group);
@@ -491,7 +493,7 @@ export class View {
     const mu = dot(r, s); air.uAirAt.value.copy(u.uPad.value); air.uAirAt.value.y = H; air.uDrift.value.set(8, 5).multiplyScalar(this.clock); air.uMist.value = this.quality ? mist(this.time, this.surface) : 0; air.uAirH.value = H; air.uAirUp.value.set(r.x, r.y, r.z); air.uAirTo.value.set(s.x, s.y, s.z); air.uAirSun.value.set(...sunlight(H, mu)).multiplyScalar(SUN); air.uAirDim.value = SUN * 0.045 * smooth(-0.1, 0.2, mu);
     const wide = this.rocket.layout?.diameter_m ?? 1, soot = !this.flyer && this.place.ground_y ? this.moment ? smooth(-1, 4, this.moment.time_s) * 0.3 + 0.7 : 0.7 : 0;
     skin.uHome.value.set(-target.x, groundY - target.y, -target.z); skin.uScorch.value.set(Math.max(2.6, wide * 2.4), soot, -groundY);
-    this.push(groundY); skin.uTime.value = this.clock; this.hills.sink(groundY); this.hills.mesh.position.set(-target.x, -target.y, -target.z); this.terra.update(cam, target, groundY, s);
+    this.push(groundY); skin.uTime.value = this.clock; this.hills.sink(groundY); this.hills.mesh.position.set(-target.x, -target.y, -target.z); this.terra.update(cam, target, groundY, s); this.flora.update(this.terra, target, this.flyer ? 0 : groundY, eye.x, eye.y, eye.z, Math.tan(fov * Math.PI / 360) / 0.45); this.flora.group.visible &&= !this.flyer;
     (this.flyer ? this.field : this.place).grove?.update(eye.x, eye.y, eye.z, Math.tan(fov * Math.PI / 360) / 0.45);
     return [e, H];
   }

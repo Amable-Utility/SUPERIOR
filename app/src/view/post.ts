@@ -3,6 +3,10 @@
 // and then copied to the screen.
 import * as THREE from 'three';
 
+/** What thin grass writes as its alpha: under 1 while the occlusion is at work, which then leaves it, and what it
+ *  stands on, unshaded. Grass would otherwise sit in black crosses. */
+export const mark = { value: 1 };
+
 const vertex = 'varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const depth = /* glsl */`
 uniform sampler2D uDepth; uniform mat4 uProj, uInv; varying vec2 vUv;
@@ -15,6 +19,7 @@ vec3 at_(vec2 uv) {
 
 /** Half size, eight looks around each point. Red: how open it is. Green and blue: its distance, for the smoothing. */
 const occlusion = depth + /* glsl */`
+uniform sampler2D uColor;
 void main() {
   vec3 p = at_(vUv); float far_ = -p.z;
   gl_FragColor = vec4(1.0, fract(min(far_ / 600.0, .999) * vec2(1.0, 255.0)), 1.0);
@@ -29,9 +34,9 @@ void main() {
   float turn = fract(52.9829 * fract(dot(mod(gl_FragCoord.xy, 4.0), vec2(.0671, .00584)))) * 6.2832, shut = 0.0;
   for (int i = 0; i < 8; i++) {
     float k = (float(i) + .6) / 8.0, a = turn + float(i) * 2.39996;
-    vec3 v = at_(vUv + vec2(cos(a) * uProj[0][0] / uProj[1][1], sin(a)) * wide * k) - p; float d2 = dot(v, v);
+    vec2 there = vUv + vec2(cos(a) * uProj[0][0] / uProj[1][1], sin(a)) * wide * k; vec3 v = at_(there) - p; float d2 = dot(v, v);
     // What stands far in front, such as the rocket before the ground, shades nothing.
-    shut += max(dot(v, n) * inversesqrt(d2 + 1e-4) - .15 - far_ * .0004, 0.0) * max(1.0 - d2 / (reach * reach), 0.0);
+    shut += max(dot(v, n) * inversesqrt(d2 + 1e-4) - .15 - far_ * .0004, 0.0) * max(1.0 - d2 / (reach * reach), 0.0) * step(.99, textureLod(uColor, there, 0.0).a);
   }
   gl_FragColor.r = 1.0 - min(shut * .8, .8) * (1.0 - smoothstep(150.0, 320.0, far_));
 }`;
@@ -49,9 +54,9 @@ void main() {
       open_ += s.r * w; all_ += w;
     }
     // Shade takes away light from the sky; what the sun lights brightly loses less of it.
-    c.rgb *= mix(open_ / all_, 1.0, .6 * smoothstep(.45, .9, dot(c.rgb, vec3(.21, .72, .07))));
+    c.rgb *= mix(1.0, mix(open_ / all_, 1.0, .6 * smoothstep(.45, .9, dot(c.rgb, vec3(.21, .72, .07)))), clamp(c.a * 2.0 - 1.0, 0.0, 1.0));
   }
-  gl_FragColor = c;
+  gl_FragColor = vec4(c.rgb, 1.0);
 }`;
 
 export class Post {
@@ -73,7 +78,7 @@ export class Post {
   draw(r: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
     const s = r.getDrawingBufferSize(this.size);
     if (this.target.width !== s.x || this.target.height !== s.y) { this.target.setSize(s.x, s.y); this.shade.setSize(Math.ceil(s.x / 2), Math.ceil(s.y / 2)); }
-    r.setRenderTarget(this.target); r.render(scene, camera);
+    mark.value = .5; r.setRenderTarget(this.target); r.render(scene, camera); mark.value = 1;
     this.u.uProj.value.copy(camera.projectionMatrix); this.u.uInv.value.copy(camera.projectionMatrixInverse);
     this.pass(r, this.occlusion, this.shade); this.pass(r, this.compose, null);
   }

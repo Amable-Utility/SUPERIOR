@@ -295,3 +295,11 @@ points with the core; they agree within 0.1 m). Between its points the mesh is f
   goes on with the map's picture mirrored, so that no edge shows.
 - The old flat field, roads, invented hills and plants are gone from these sites. Pad, tower and hall stay.
 - Drawing costs about 0.02 ms of processor time a frame and one draw call.
+
+### Plants on Kauai (`flora.ts`)
+
+Palms, ironwood, broad trees and scrub stand in groups chosen by the measured map: how flat it is, how green, how far
+from the beach. Tall grass moves in the wind about the camera and takes the colour of the picture under it. The plain
+near the pad is painted green with red earth in patches and tracks. Grass tells the corner shading to leave it alone
+(it writes an alpha under 1 for that pass), or it would sit in black crosses. These plants cast no shadows: the
+measured ground takes none.
