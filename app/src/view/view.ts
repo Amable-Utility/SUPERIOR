@@ -291,7 +291,7 @@ export class View {
   }
   private settle(b: BodyPose, groundY: number): BodyPose {
     const low = (p: V3) => v(p.x, p.y - by, p.z), by = this.sunk(b, groundY);
-    return by ? { ...b, position: low(b.position), landing: b.landing && { ground: low(b.landing.ground), pieces: b.landing.pieces.map(p => ({ ...p, position: low(p.position) })) } } : b;
+    return by ? { ...b, position: low(b.position), landing: b.landing && { ...b.landing, ground: low(b.landing.ground), pieces: b.landing.pieces.map(p => ({ ...p, position: low(p.position) })) } } : b;
   }
 
   /** Put everything in its place for this instant. */
@@ -446,7 +446,7 @@ export class View {
       this.splash.lift();
       this.moment.bodies.forEach((b, i) => {
         // What is told to float does; else what struck the water and has not gone under.
-        const told = (b.landing as { water?: string } | null)?.water;
+        const told = b.landing?.water;
         if (!b.landing || (told ? told !== 'afloat' : !this.wet.has(i))) return;
         const long = l.stages[b.stages[0]]!.top_m - l.stages[b.stages[1] - 1]!.bottom_m, a = turn(b.attitude, v(0, 1, 0)), flat = Math.hypot(a.x, a.z), at = this.onSea(b);
         if (this.settle(b, this.place.ground_y).position.y + a.y * long / 2 < at.y - l.diameter_m - 2) return;

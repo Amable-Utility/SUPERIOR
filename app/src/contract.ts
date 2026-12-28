@@ -639,7 +639,7 @@ export interface BodyPose {
   /** Side boosters still fixed to it. */
   sides: { set: number; on: boolean }[];
   /** Once it has touched the ground. */
-  landing: { ground: V3; pieces: PieceView[] } | null;
+  landing: { ground: V3; pieces: PieceView[]; water: 'afloat' | 'sunk' | null } | null;
 }
 
 /** One instant of a flight, ready to draw. */

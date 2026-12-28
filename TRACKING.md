@@ -231,3 +231,4 @@ Folded legs moving the balance point, choice of time step, better search for ste
 - **2026-12-28** The Sun and the planets are solid: running into one ends the flight and says how fast (Mars from 1,000 km up at 4 km/s: 4,672 m/s, by energy 4,662;
   the rest is the 5 s step). "Look at" in the flight bar points the long lens at the Sun, the Moon, the Earth or a planet once the rocket is above 9 km.
 - **2026-12-28** Splashes are drawn: `view.splashAt(body, speed)` for spray and a column of water, rings and foam round what floats.
+- **2026-12-28** A hit in the sea now throws up water where and when it happens, live and in the replay, and foam lies round what floats (`view.splashAt`, `landing.water`).

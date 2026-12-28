@@ -73,7 +73,7 @@ export async function flyTest(app: App, wanted: () => boolean): Promise<TestFlig
 function landing(a: BodyView, b: BodyView | undefined, k: number): BodyPose['landing'] {
   if (!a.landing) return null;
   const to = b?.landing?.pieces;
-  return { ground: a.landing.ground, pieces: to ? a.landing.pieces.map((p, i) => { const q = to[i]!; return { ...p, position: mix(p.position, q.position, k), attitude: blend(p.attitude, q.attitude, k), crushed_m: q.crushed_m }; }) : a.landing.pieces };
+  return { ground: a.landing.ground, pieces: to ? a.landing.pieces.map((p, i) => { const q = to[i]!; return { ...p, position: mix(p.position, q.position, k), attitude: blend(p.attitude, q.attitude, k), crushed_m: q.crushed_m }; }) : a.landing.pieces, water: a.landing.water };
 }
 
 /** The picture between two looks, k from 0 to 1. */
