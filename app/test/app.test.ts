@@ -604,3 +604,15 @@ test('the launch sites are real places: their peaks, shores and level pads', asy
   for (const id of ['kauai', 'alvord', 'wadi_rum']) for (const h of await ask(id, [[0, 0], [100, 0], [0, -150], [-170, 0]])) assert.ok(Math.abs(h) < 1e-6, `${id} ${h}`);
   const [sea, ridge] = await ask('kauai', [[-6000, 0], [9000, -6000]]); assert.ok(Math.abs(sea! + 1.4) < 0.7, `sea ${sea}`); assert.ok(ridge! > 500, `ridge ${ridge}`);
 });
+
+test('the ground drawn at a real place is the ground that is flown over', async () => {
+  const { terrain } = await vite.ssrLoadModule('/src/terrain.ts') as typeof import('../src/terrain.ts'), { Heights } = await vite.ssrLoadModule('/src/view/terra.ts') as typeof import('../src/view/terra.ts');
+  for (const s of kit.sites.filter(s => s.terrain)) {
+    const g = new Heights(await terrain(s.terrain!)); let n = 7;
+    const rnd = () => (n = (n * 48271) % 2147483647) / 2147483647;
+    // Near the pad, where it is levelled, all over the map, and beyond its edge.
+    const at = Array.from({ length: 300 }, (_, i): [number, number] => { const wide = [900, 20_400, 22_000][i % 3]!; return [(rnd() * 2 - 1) * wide, (rnd() * 2 - 1) * wide]; });
+    const real = await core.land({ latitude_deg: s.latitude_deg, longitude_deg: s.longitude_deg, altitude_m: s.altitude_m, wind: 'calm', surface: s.surface, terrain: s.terrain }, at);
+    at.forEach(([x, z], i) => assert.ok(Math.abs(g.rise(x, z) - real[i]!) < 0.1, `${s.id} at ${x}, ${z}: ${g.rise(x, z)} drawn, ${real[i]} flown`));
+  }
+});

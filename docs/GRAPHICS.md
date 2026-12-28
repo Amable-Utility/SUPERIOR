@@ -275,3 +275,23 @@ point and darkens joints, the feet of the pad tower, stones and trees; it is smo
 equally far off, fades out from 150 to 320 m, takes less from what the sun lights brightly, and casts no edge on the
 sky. It works on the finished picture, so smoke in front of a corner darkens a little too. Ground that the sky layer
 draws has no depth and gets no shade. Cost in the software renderer: within the noise of the measurement (about 5%).
+
+## The real places (2026-12-28)
+
+`terra.ts` draws Kauai, the Alvord Desert and Wadi Rum from the measured maps. The heights are those of the flight
+core, worked out the same way on the graphics card and, for the camera and splashes, in the app (a test compares 900
+points with the core; they agree within 0.1 m). Between its points the mesh is flat: under the camera the points are
+4 to 8 m apart, so on a steep face it can lie up to about 1 m off the core's curved ground.
+
+- One patch of 32 x 32 squares, drawn many times in one call. A square of the map is split in four while the camera is
+  near it; tiles out of view are left out, and the splitting stops at 58 tiles (44 at quality 0). Hems hide the joins.
+- Colour from the map's picture (times 0.5). Which way the ground leans, how much sky it sees and how far the shore is
+  are worked out when the map loads. Mountain shadows are swept across the map when the sun has moved by a degree
+  (about 80 ms in the software test browser).
+- Close by, where the picture's 10 m dots are too coarse: patches and clumps of its own colour, grain and bumps,
+  cracked plates on the dry lake, ripples on the red sand, layers, joints and gullies on steep faces.
+- Kauai's sea: the shore from the heights, wobbled a little; the reef's colour from the picture going over to deep
+  blue; foam and crests; wet sand. Beyond 900 m offshore the sky layer draws the water, and beyond the map's square it
+  goes on with the map's picture mirrored, so that no edge shows.
+- The old flat field, roads, invented hills and plants are gone from these sites. Pad, tower and hall stay.
+- Drawing costs about 0.02 ms of processor time a frame and one draw call.

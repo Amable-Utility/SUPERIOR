@@ -238,3 +238,4 @@ Folded legs moving the balance point, choice of time step, better search for ste
   the test looked 800 m beside the summit; "Splashdown" fell on land, because the pad stood 1.6 km from the beach, so it now stands 540 m from it; and
   "Three ways home" broke a joint on sloping ground in a light wind, so that achievement's suggested rocket now flies in calm air.
   **To do:** drawing them. The view still shows its old ground there.
+- **2026-12-28** The real places are drawn (`view/terra.ts`): measured heights with finer tiles near the camera, the colour seen from above with detail close by, mountain shadows, and on Kauaʻi the shore, reef and surf. Plants, air and clouds per site still to come.

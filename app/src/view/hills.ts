@@ -36,7 +36,7 @@ void main() {
 
   async set(site: Site) {
     const key = site.id; if (key === this.key || !this.survey) return; this.key = key; this.high = null; this.mesh.visible = false;
-    if (site.surface !== 'desert_soil' && site.surface !== 'dry_lakebed') return;
+    if (site.terrain || site.surface !== 'desert_soil' && site.surface !== 'dry_lakebed') return;
     const at: [number, number][] = []; for (let i = 0; i < RINGS; i++) for (let k = 0; k < ROUND; k++) { const a = k / ROUND * Math.PI * 2, d = far(i); at.push([Math.cos(a) * d, Math.sin(a) * d]); }
     const high = await this.survey(site, at); if (key !== this.key) return;
     this.high = Float32Array.from(high);

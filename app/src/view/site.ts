@@ -92,7 +92,7 @@ export class Field {
   }
   async set(site: Site) {
     if (site.id === this.key) return; this.key = site.id;
-    const mine = ++this.turnNo, g = new THREE.Group(), jobs: Promise<unknown>[] = [], grove = new Grove(site, 0, FIELD.from, FIELD.reach, FIELD.more, true); g.add(grove.group);
+    const mine = ++this.turnNo, g = new THREE.Group(), jobs: Promise<unknown>[] = [], grove = site.terrain ? null : new Grove(site, 0, FIELD.from, FIELD.reach, FIELD.more, true); if (grove) g.add(grove.group);
     const put = async (path: string, x: number, z: number, turn = 0) => { const m = await model(path); m.position.set(x, 0, z); m.rotation.y = turn; still(m); g.add(m); return m; };
     jobs.push(put('models/scenery/windsock.glb', FIELD.sock.x, FIELD.sock.z).then(m => { if (mine === this.turnNo) { this.sock = m; this.blow(this.wind); } }), put('models/scenery/hangar.glb', FIELD.hangar.x, FIELD.hangar.z, FIELD.hangar.turn), put('models/scenery/ground_station.glb', FIELD.station.x, FIELD.station.z, FIELD.station.turn));
     // Pairs of cones every so far to the north, to judge distance by.
@@ -212,10 +212,12 @@ export class Place {
       this.coast ??= new Coast(this.sky!, this.puff);
       const c = this.coast.around(size, layout.length_m); c.group.position.y = low; g.add(c.group); taken = c.taken; near = c.near; this.raised = MOUNDS[size];
       this.vapour = vapour(this.puff, wide); g.add(this.vapour);
-    } else if (site.surface === 'coast') jobs.push(put('models/scenery/assembly_hall.glb', -5000, low, 180, Math.PI / 2));
+    } else if (site.terrain === 'kauai') jobs.push(put('models/scenery/assembly_hall.glb', 420, low, -160, Math.PI / 2));
+    else if (site.surface === 'coast') jobs.push(put('models/scenery/assembly_hall.glb', -5000, low, 180, Math.PI / 2));
     else if (site.surface !== 'concrete') jobs.push(put('models/scenery/hangar.glb', -70, low, -50, 0.9).then(still), put('models/scenery/ground_station.glb', 46, low, -42, 0.4).then(still));
-    const grove = cliffs ? new Grove(site, low, big ? 90 : mid ? 45 : 22, 420, 0.25, true, (x, z) => !taken!(x, z) && x < coastAt(z) - 14 && !(z < 0 && x < 0 && x > z && Math.hypot(x, z) < 500), near, (x, z) => taken!(x, z) || x > coastAt(z) - 1 ? null : landAt(x, z)) : new Grove(site, low, big ? 150 : 45, 900, 1, false);
-    g.add(grove.group);
+    // The real places grow their own plants (flora).
+    const grove = site.terrain ? null : cliffs ? new Grove(site, low, big ? 90 : mid ? 45 : 22, 420, 0.25, true, (x, z) => !taken!(x, z) && x < coastAt(z) - 14 && !(z < 0 && x < 0 && x > z && Math.hypot(x, z) < 500), near, (x, z) => taken!(x, z) || x > coastAt(z) - 1 ? null : landAt(x, z)) : new Grove(site, low, big ? 150 : 45, 900, 1, false);
+    if (grove) g.add(grove.group);
     await Promise.all(jobs);
     if (mine !== this.turnNo) return;
     this.ground_y = low; this.grove = grove;
