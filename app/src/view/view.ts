@@ -403,7 +403,10 @@ export class View {
     if (this.lit && (key === this.lit || this.capture !== 'no' || this.clock - this.litAt < 0.2)) return;
     const jump = !this.lit; this.lit = key; this.litAt = this.clock;
     const l = this.light = lightAt(H, dot(up, this.sunDir)), most = Math.max(...l.sun, 1e-3), u = this.sky.u;
-    this.sun.color.setRGB(l.sun[0] / most, l.sun[1] / most, l.sun[2] / most); this.sun.intensity = most;
+    // Above the air: the sun held back a little so that white paint keeps its detail, and the Earth's light on the
+    // side turned to it given more weight, so that the two sides read apart by colour as well as by brightness.
+    const out = smooth(2e4, 9e4, H); this.scene.environmentIntensity = 1 + 0.4 * out;
+    this.sun.color.setRGB(l.sun[0] / most * (1 - 0.05 * out), l.sun[1] / most * (1 - 0.02 * out), l.sun[2] / most); this.sun.intensity = most * (1 - 0.28 * out);
     u.uBlue.value.set(...l.sky); air.uAirBlue.value.set(...l.sky);
     for (const s of [this.place.shade, this.field.shade]) { s.light(l.share); s.glow.value.set(...l.sun).multiplyScalar(Math.max(dot(up, this.sunDir), 0)).add(u.uBlue.value).multiplyScalar(1 / Math.PI); }
     this.shadowed.material.opacity = veil(l.share);

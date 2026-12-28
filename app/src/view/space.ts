@@ -32,14 +32,14 @@ float flux(float mag) { return pow(10.0, -.4 * mag); }
 `;
 const dotFragment = /* glsl */`
 varying vec3 vC; varying float vWide;
-void main() { vec2 q = (gl_PointCoord - .5) * vWide; float r = length(q); gl_FragColor = vec4(vC * (exp(-r * r * 1.4) + .03 / (1.0 + r * r) * step(4.0, vWide)) * smoothstep(.5 * vWide, .3 * vWide, r), 1.0);
+void main() { vec2 q = (gl_PointCoord - .5) * vWide; float r = length(q); gl_FragColor = vec4(vC * (exp(-r * r * 2.0) + .03 / (1.0 + r * r) * step(4.0, vWide)) * smoothstep(.5 * vWide, .3 * vWide, r), 1.0);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`;
 /** Size and light of a dot. Brighter ones grow a little, as they do in an eye or a camera. */
 const dot_ = /* glsl */`
 // In glare the eye is shut far down and only the brightest show; in the dark it opens and the faint ones come out.
-void show(float light) { float open = smoothstep(.22, 1.0, uEye), l = light * mix(2.2, 4.5, open); vWide = clamp(2.5 + 1.8 * pow(l, .36), 2.5, 13.0); gl_PointSize = vWide * uDots; vC *= min(pow(l, .72), 4.5) * mix(.75, 1.25, open) / uEye; }
+void show(float light) { float open = smoothstep(.22, 1.0, uEye), l = light * mix(2.2, 4.5, open); vWide = clamp(2.3 + 1.7 * pow(l, .36), 2.3, 13.0); gl_PointSize = vWide * uDots; vC *= min(pow(l, .92), 5.0) * mix(.9, 1.3, open) / uEye; }
 `;
 
 export class Space {
@@ -82,7 +82,7 @@ void main() {
   // Only in sunlight, and in front of the Earth or beside it.
   float lit = along > 0.0 ? 1.0 : smoothstep(R, R + 60000.0, length(p - uSun * along));
   float b = dot(d, uUp) * (1.0 + uH / R), c = uH / R * (2.0 + uH / R), hides = b < 0.0 && b * b > c ? step((-b - sqrt(b * b - c)) * R, far) : 0.0;
-  vC = vec3(1.0, .97, .90); show(flux(aRun.z) * 7.0 * pow(1.0e6 / far, 2.0) * (.35 + .65 * max(-dot(d, uSun) * -.5 + .5, 0.0))); vC *= lit * (1.0 - hides) * dark(gl_Position);
+  vC = vec3(1.0, .97, .90); show(flux(aRun.z) * 2.5 * pow(1.0e6 / far, 2.0) * (.35 + .65 * max(-dot(d, uSun) * -.5 + .5, 0.0))); vC *= lit * (1.0 - hides) * dark(gl_Position);
 }`);
     this.moonAt.fromArray(at(bodies.moon.ra_deg, bodies.moon.dec_deg)); this.u.uWide.value = Math.tan(bodies.moon.width_deg * Math.PI / 360); this.u.uFace.value = face; face.colorSpace = THREE.SRGBColorSpace;
     const moon = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,

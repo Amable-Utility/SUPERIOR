@@ -89,7 +89,7 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   float land = smoothstep(.42, .58, more_.g + (rough - .5) * .3 * (1.0 - smoothstep(8000.0, 40000.0, foot)));
   // From high up the pictures are taken as they are: lifting their darks made sea and land pale.
   float high_ = smoothstep(12000.0, 70000.0, uH);
-  if (high_ > 0.0) land = mix(land, smoothstep(.47, .53, more_.g + (fbm(n * 700.0, uOct) - .5) * .45 * (1.0 - smoothstep(1500.0, 9000.0, foot))), high_);
+  if (high_ > 0.0) land = mix(land, smoothstep(.47, .53, more_.g + (fbm(n * 700.0, uOct - 2) - .5) * .45 * (1.0 - smoothstep(1500.0, 9000.0, foot))), high_);
   vec3 col = mix(pow(day, vec3(.72)) * .78, pow(day, vec3(.98)) * .95, high_) * mix(.75 + .5 * rough, 1.0, smoothstep(8000.0, 40000.0, foot));
   // Around the pad, where the map is far too coarse.
   float near = 1.0 - smoothstep(18000.0, 70000.0, away + (rough - .5) * 20000.0);
@@ -174,7 +174,7 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
   if (high_ > 0.0 && water > .01) {
     // The glint seen from far up is the sum of all the little waves: their slopes spread with the wind (Cox and Munk
     // 1954), here gentle to fresh from place to place, so that it has calm streaks and rough patches.
-    float s2 = .003 + .00512 * (1.0 + 11.0 * smoothstep(.3, .7, fbm(n * 55.0 + 4.0, uOct)));
+    float s2 = .003 + .00512 * (1.0 + 11.0 * smoothstep(.3, .7, fbm(n * 55.0 + 4.0, uOct - 2)));
     vec3 h = normalize(uSun - d); float c = max(dot(h, up), .05), D = exp((c * c - 1.0) / (c * c * s2)) / (3.1416 * s2 * c * c * c * c);
     vec3 glint = sunny * (.02 + .98 * pow(1.0 - max(dot(h, uSun), 0.0), 5.0)) * D / (4.0 * max(dot(-d, up), .15));
     shine = mix(shine, blue / 3.1416 * (.02 + .98 * graze) + glint, high_);
@@ -260,10 +260,12 @@ void main() {
     // The Milky Way: a band of stars too faint to see one by one, brightest towards its middle, with dark clouds of dust along it.
     vec3 milky = vec3(0.0);
     if (dark > 0.0 && !uAll) {
+      // Above the air it stands out as broad grey-brown clouds, never as bright as the stars in front of it.
+      float out_ = smoothstep(20000.0, 90000.0, uH);
       vec3 g = uGal * d; float mid = .5 + .5 * g.x / max(length(g.xy), .01), knots = fbm(g * 7.0, uOct), fine = fbm(g * 26.0 + 3.0, 4);
-      float band = exp(-pow(g.z / mix(.10, .20, mid * mid), 2.0)) * (.25 + 1.1 * mid * mid * mid) * (.45 + 1.1 * knots);
+      float band = exp(-pow(g.z / (mix(.10, .20, mid * mid) * (1.0 + .45 * out_)), 2.0)) * (.25 + 1.1 * mid * mid * mid) * (.45 + 1.1 * knots);
       float dust = smoothstep(.42, .7, fbm(g * vec3(5.0, 5.0, 11.0) + 9.0, uOct) + .22 * exp(-pow((g.z - .015) / .045, 2.0)) + (fine - .5) * .3) * exp(-pow(g.z / .11, 2.0));
-      milky = mix(vec3(.66, .76, 1.0), vec3(1.0, .90, .78), mid * mid) * band * band * 1.3 * (1.0 - .88 * dust) * (.35 + 1.3 * smoothstep(.3, .75, fine)) * mix(.042, .085, smoothstep(.22, 1.0, uEye)) * dark / uEye;
+      milky = mix(mix(vec3(.66, .76, 1.0), vec3(1.0, .90, .78), mid * mid), vec3(1.0, .86, .72) * (.75 + .5 * knots), out_) * mix(band * band, band * (.55 + .45 * band), out_) * 1.3 * (1.0 - .88 * dust) * (.35 + 1.3 * smoothstep(.3, .75, fine)) * mix(.042, .085, out_) * dark / uEye;
     }
     col = milky + (uAll ? vec3(0.0) : vec3(1.0, .95, .85) * T * (smoothstep(.99995, .99997, cs) * 300.0 + pow(max(cs, 0.0), 1800.0) * 4.0));
   }
