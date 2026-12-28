@@ -266,3 +266,12 @@ second reading now has a mean of one, and the colour is set so that a crown give
 herbs, painted woods and turf went down with them (grass blades about .10). The exposure was not changed: it sets 18%
 grey rather bright, but lowering it would dim the rocket, the pad and the sky as well. Trunks are a quarter thinner,
 trees differ in height (never taller than the shape the drone can hit), and a few boughs hang under broad crowns.
+
+## Shade in corners (2026-12-28)
+
+At quality 2 the scene is drawn into a picture of its own, with four samples a pixel and its depth (`post.ts`). The
+programs are the ones used for the screen, so the colours do not change. A half-size pass looks eight times around each
+point and darkens joints, the feet of the pad tower, stones and trees; it is smoothed only across points that lie about
+equally far off, fades out from 150 to 320 m, takes less from what the sun lights brightly, and casts no edge on the
+sky. It works on the finished picture, so smoke in front of a corner darkens a little too. Ground that the sky layer
+draws has no depth and gets no shade. Cost in the software renderer: within the noise of the measurement (about 5%).

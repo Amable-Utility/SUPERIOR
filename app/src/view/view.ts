@@ -19,6 +19,7 @@ import { Field, Place } from './site.ts';
 import { EARTH_R, Sky } from './sky.ts';
 import { Space } from './space.ts';
 import { Splash } from './splash.ts';
+import { Post } from './post.ts';
 
 export type CameraMode = 'orbit' | 'chase' | 'ground' | 'onboard' | 'lens';
 export interface Insets { left: number; right: number; top: number; bottom: number }
@@ -31,6 +32,7 @@ const DUST: Record<string, [number, number, number]> = { coast: [0.25, 0.205, 0.
 
 export class View {
   readonly renderer: THREE.WebGLRenderer;
+  private post = new Post();
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(FOV, 1, 1, 1e5);
   readonly rocket = new Rocket();
@@ -109,7 +111,7 @@ export class View {
   setInsets(i: Insets) { this.insets = i; this.redraw(); }
 
   private setQuality(q: number) {
-    this.quality = q; this.sky.quality(q); this.fire.amount = [0.4, 0.7, 1][q]!; this.fire.soft(q > 0);
+    this.quality = q; this.sky.quality(q); if (q < 2) this.post.rest(); this.fire.amount = [0.4, 0.7, 1][q]!; this.fire.soft(q > 0);
     skin.uDetail.value = q; this.place.shade.quality(q); this.field.shade.quality(q);
     this.sun.shadow.mapSize.setScalar(q ? 2048 : 1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.shaded = '';
   }
@@ -280,7 +282,7 @@ export class View {
   private paint() {
     if (this.capture !== 'no') { const seen = this.sky.capture(this.renderer, this.capture === 'now'); if (seen) { this.scene.environment = seen; this.capture = 'no'; } }
     this.sky.render(this.renderer, this.camera, this.canvas.clientWidth, this.canvas.clientHeight);
-    this.renderer.render(this.scene, this.camera);
+    if (this.quality > 1) this.post.draw(this.renderer, this.scene, this.camera); else this.renderer.render(this.scene, this.camera);
   }
 
   /** The pad stands above the ground around it. A body coming down needs that height back before it lands. */
