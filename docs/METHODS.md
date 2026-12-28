@@ -123,3 +123,10 @@ which grows with the Mach number. To turn round at a chosen height, the rocket f
 that of the plates, and halves the range of openings until the top fits. In `core/tests/brakes.rs` it turns round within 1 m of the height it was told.
 Left out: air thrown from the plates onto the body and fins, and plates that bend. The part maker says from which speed they would.
 
+## Rotors
+
+Blades that fold out and spin by themselves can take the place of a parachute. Momentum theory for a freely spinning rotor gives a fall at 1.75 times
+the speed of the air it would push down in hovering (Leishman, Principles of Helicopter Aerodynamics). Balancing the work of blade friction
+against weight times speed adds 0.75 (cd / cl) x tip speed, with cl 0.6 and cd 0.03 along the whole blade: our estimates for small blades. That makes a
+drag factor of 0.8 to 1.1 on the circle the blades sweep. The blades weigh as thin carbon shells, and have to fit into the part folded.
+

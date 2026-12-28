@@ -420,7 +420,7 @@ export interface Part {
   engine_check?: { mass_kg: number; shapes_alone_kg: number; source: string };
   /** A new stage begins at this part. */
   separates?: boolean;
-  recovery?: { id: string; count?: number; diameter_m: number; cd: number; strip_m?: [number, number] | null; deploy?: { event: string; altitude_m?: number } }[];
+  recovery?: { id: string; count?: number; diameter_m: number; cd: number; strip_m?: [number, number] | null; rotor_m?: [number, number, number] | null; deploy?: { event: string; altitude_m?: number } }[];
   crew?: number;
   crew_limit_g?: number;
   fins?: { count: number; root_chord_m: number; tip_chord_m: number; span_m: number; sweep_length_m?: number; thickness_m?: number; planar?: boolean; cant_deg?: number; edge?: 'square' | 'rounded' | 'airfoil'; tube?: boolean };
@@ -506,7 +506,7 @@ export interface Motor {
 }
 /** `at_m` above the ground on the way down, or at the top of the flight without it. */
 /** `strip_m`: a streamer, length and width. */
-export interface Canopy { diameter_m: number; cd: number; strip_m?: [number, number] | null; at_m?: number | null; kg?: number }
+export interface Canopy { diameter_m: number; cd: number; strip_m?: [number, number] | null; /** Blades, their length and width. */ rotor_m?: [number, number, number] | null; at_m?: number | null; kg?: number }
 /** Plates around the body, hinged at their upper edge. */
 export interface Brakes { count: number; wide_m: number; tall_m: number }
 /** Two lower tubes and a brace to each foot. */

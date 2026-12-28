@@ -163,7 +163,7 @@ The 436 km between plan and flight come from the plan: it flies the rocket as a 
 8. The Moon is a smooth ball for landings, its far side is a mirror picture of the near side, and small craters are made up.
 
 ## To do
-Side boosters that land, folded legs moving the balance point, choice of time step, better search for steered rockets, thrust by height for imported motors, helicopter and gliding recovery, water landings, folding in the air, collisions with buildings and cliffs.
+Side boosters that land, folded legs moving the balance point, choice of time step, better search for steered rockets, thrust by height for imported motors, gliding recovery, water landings, folding in the air, collisions with buildings and cliffs.
 
 ## Log
 - **2026-12-27** Assets, atmosphere, flight core, part kit, path planning, interiors, weights, playable app, drone, joints that break,
@@ -196,3 +196,5 @@ Side boosters that land, folded legs moving the balance point, choice of time st
   swivels does not steer without a path; then because a wide body without tail fins cannot be held past 70 m/s in a wind, so it now climbs at 45 m/s;
   then the open legs turned the stage over, because the safe speed only counted fins. **Fault found in the crash physics**: the friction that slows
   a rolling wreck was missing from the loads on the joints, and appeared as a bend at the topmost joint that nothing caused. Put right.
+- **2026-12-28** Rotors that spin the rocket down in place of a parachute. The time step stays fixed at 1/240 s: results do not depend on it
+  (`core/tests/environment.rs`, `world.rs`), so a choice would only add a way to get a wrong answer.

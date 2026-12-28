@@ -34,7 +34,7 @@ const isSketch = (o: Sketch) => !!o && /^own_[a-z0-9]{1,30}$/.test(o.id) && type
   && isLine(o.outline_m)
   && (o.kind !== 'brakes' || !!o.brakes && [o.brakes.count, o.brakes.wide_m, o.brakes.tall_m, o.fits_m].every(Number.isFinite))
   && (o.kind !== 'legs' || !!o.legs && [o.legs.count, o.legs.reach_m, o.legs.drop_m, o.legs.brace_m, o.legs.tube_m, o.legs.pad_m, o.legs.stroke_m, o.fits_m].every(Number.isFinite))
-  && (!o.chutes || Array.isArray(o.chutes) && o.chutes.length > 0 && o.chutes.length <= 6 && o.chutes.every(c => c && Number.isFinite(c.diameter_m) && Number.isFinite(c.cd) && (!c.strip_m || c.strip_m.length === 2 && c.strip_m.every(Number.isFinite))))
+  && (!o.chutes || Array.isArray(o.chutes) && o.chutes.length > 0 && o.chutes.length <= 6 && o.chutes.every(c => c && Number.isFinite(c.diameter_m) && Number.isFinite(c.cd) && (!c.strip_m || c.strip_m.length === 2 && c.strip_m.every(Number.isFinite)) && (!c.rotor_m || c.rotor_m.length === 3 && c.rotor_m.every(Number.isFinite))))
   && (!o.engine?.motor || typeof o.engine.motor.name === 'string' && Array.isArray(o.engine.motor.curve) && o.engine.motor.curve.length > 1 && isLine(o.engine.motor.curve));
 
 /** Saved or pasted designs may be old or damaged. Null if this is not one. */

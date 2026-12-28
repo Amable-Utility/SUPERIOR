@@ -43,6 +43,23 @@ function ribbon(long: number, wide: number): THREE.Mesh {
   return m;
 }
 
+/** Blades that spin by themselves in the air from below. */
+function rotor([n, long, wide]: [number, number, number]): THREE.Group {
+  const g = new THREE.Group(), spun = new THREE.Group(), skin = new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.45, side: THREE.DoubleSide }), tip = new THREE.MeshStandardMaterial({ color: 0xe2571e, roughness: 0.6, side: THREE.DoubleSide });
+  const piece = (from: number, to: number) => new THREE.SphereGeometry(0.5, 12, 8).scale(wide, wide * 0.18, 1).translate(0, 0, 0).scale(1, 1, to - from).translate(0, 0, (from + to) / 2);
+  const slab = (from: number, to: number) => new THREE.CylinderGeometry(wide / 2, wide / 2, to - from, 16).rotateX(Math.PI / 2).scale(1, 0.12, 1).translate(0, 0, (from + to) / 2);
+  for (let i = 0; i < n; i++) {
+    const arm = new THREE.Group(); arm.rotation.order = 'YXZ'; arm.rotation.y = i * Math.PI * 2 / n; arm.rotation.x = -0.09; arm.rotation.z = 0.05;
+    arm.add(new THREE.Mesh(slab(wide * 0.8, long * 0.86), skin), new THREE.Mesh(slab(long * 0.86, long * 0.97), tip), new THREE.Mesh(piece(long * 0.93, long), tip), new THREE.Mesh(new THREE.CylinderGeometry(wide * 0.12, wide * 0.12, wide, 10).rotateX(Math.PI / 2).translate(0, 0, wide * 0.5), skin)); spun.add(arm);
+  }
+  spun.add(new THREE.Mesh(new THREE.CylinderGeometry(wide * 0.35, wide * 0.4, wide * 0.5, 20), skin)); spun.position.y = wide * 0.6;
+  g.add(spun, new THREE.Mesh(new THREE.CylinderGeometry(wide * 0.14, wide * 0.14, wide * 0.8, 12).translate(0, wide * 0.3, 0), skin)); g.traverse(o => { o.castShadow = true; });
+  // Turns at the speed the flight core's formula gives, up to what a screen can show.
+  const full = n * wide / (Math.PI * long), tips = Math.sqrt(12 / (full * 0.6)), falls = 1.75 + 0.0375 * tips; let last = 0;
+  g.userData.wave = (speed: number) => { const now = performance.now() / 1000, dt = Math.min(0.05, now - last); last = now; spun.rotation.y += dt * Math.min(22, speed / falls * tips / long); };
+  return g;
+}
+
 export class Rocket {
   readonly group = new THREE.Group();
   layout: Layout | null = null;
@@ -135,6 +152,7 @@ export class Rocket {
         const group = new THREE.Group(); group.visible = false;
         this.chutes.push({ stage: p.stage, index, group });
         this.group.add(group);
+        if (r.rotor_m) { group.add(rotor(r.rotor_m)); return; }
         if (r.strip_m) { group.add(ribbon(...r.strip_m)); return; }
         const n = r.count ?? 1;
         void model(`models/recovery/parachute_${index ? 'main' : 'drogue'}.glb`).then(m => {
@@ -253,7 +271,7 @@ export class Rocket {
       const top = this.layout.stages[b.stages[0]]!.top_m - (b.escape_tower ? 0 : this.tower.length && b.stages[0] === 0 ? this.towerLength() : 0);
       const at = sub(add(b.position, turn(b.attitude, v(0, top, 0))), origin), speed = len(b.velocity);
       const up = speed > 1 ? unit(scale(b.velocity, -1)) : v(0, 1, 0);
-      if (b === bodies![0]) this.canopy_m = this.layout.parts.filter(p => p.stage === c.stage).reduce((a, p) => { const r = p.part.recovery?.[c.index]; return r ? r.strip_m ? r.strip_m[0] : r.diameter_m * (c.index ? 2.35 : 1.6) : a; }, 0);
+      if (b === bodies![0]) this.canopy_m = this.layout.parts.filter(p => p.stage === c.stage).reduce((a, p) => { const r = p.part.recovery?.[c.index]; return r ? r.rotor_m ? r.rotor_m[1] * 0.5 : r.strip_m ? r.strip_m[0] : r.diameter_m * (c.index ? 2.35 : 1.6) : a; }, 0);
       c.group.visible = true; for (const m of c.group.children) (m.userData.wave as ((speed: number) => void) | undefined)?.(speed);
       c.group.position.set(at.x, at.y, at.z);
       c.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(up.x, up.y, up.z));

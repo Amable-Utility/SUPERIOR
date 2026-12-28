@@ -216,6 +216,10 @@ pub struct Canopy {
     /// A streamer: length and width of the ribbon. Its drag factor counts on the whole flat ribbon.
     #[serde(default)]
     pub strip_m: Option<[f64; 2]>,
+    /// A rotor that spins freely: number of blades, their length and width. Its drag factor is worked out, on the circle
+    /// the blades sweep.
+    #[serde(default)]
+    pub rotor_m: Option<[f64; 3]>,
     pub cd: f64,
     /// Opens on the way down at this height above the ground. At the top of the flight if there is none.
     #[serde(default)]
@@ -223,6 +227,23 @@ pub struct Canopy {
     /// Weight of its cloth and lines, if known.
     #[serde(default)]
     pub kg: Option<f64>,
+}
+
+/// Weight and thickness of rotor blades: a carbon shell, 9% of the width thick on average, half of it hollow.
+const BLADE_THICK: f64 = 0.09 * 0.5;
+
+/// Drag factor of a freely spinning rotor on the circle it sweeps, falling straight down.
+///
+/// An ideal one falls at 1.75 times the speed of the air it would push down in hovering (Leishman, Principles of
+/// Helicopter Aerodynamics, on autorotation). Real blades also lose the work of their own friction. Balancing
+/// that against weight times speed adds 0.75 (cd / cl) x tip speed, with both coefficients the same along the blade.
+fn rotor_drag([blades, long, wide]: [f64; 3]) -> f64 {
+    const LIFT: f64 = 0.6;
+    const FRICTION: f64 = 0.03;
+    let full = blades * wide / (PI * long);
+    let tip = (12.0 / (full * LIFT)).sqrt();
+    let falls = 1.75 + 0.75 * FRICTION / LIFT * tip;
+    4.0 / (falls * falls)
 }
 
 /// The properties shown while modelling.
@@ -631,11 +652,19 @@ impl Sketch {
                         return Err("a parachute can be 20 cm to 60 m wide".into());
                     }
                     chutes = vec![
-                        Canopy { diameter_m: small, cd: 0.785, strip_m: None, at_m: None, kg: None },
+                        Canopy {
+                            diameter_m: small,
+                            cd: 0.785,
+                            strip_m: None,
+                            rotor_m: None,
+                            at_m: None,
+                            kg: None,
+                        },
                         Canopy {
                             diameter_m: self.chute_m,
                             cd: 2.2,
                             strip_m: None,
+                            rotor_m: None,
                             at_m: Some(500.0),
                             kg: None,
                         },
@@ -648,6 +677,25 @@ impl Sketch {
                     }
                     // The round cloth of the same area.
                     c.diameter_m = (4.0 * long * wide / PI).sqrt();
+                }
+                let mut blades = 0.0;
+                for c in &mut chutes {
+                    let Some([n, long, wide]) = c.rotor_m else { continue };
+                    if !(2.0..=8.0).contains(&n)
+                        || n.fract() != 0.0
+                        || !(0.05..=30.0).contains(&long)
+                        || !(0.02 * long..=0.25 * long).contains(&wide)
+                    {
+                        return Err(
+                            "a rotor has 2 to 8 blades, 5 cm to 30 m long and 2 to 25% as wide".into()
+                        );
+                    }
+                    if long > length {
+                        return Err("the folded blades are longer than the part. Make it longer, or the blades shorter".into());
+                    }
+                    (c.diameter_m, c.cd, c.kg, c.strip_m) =
+                        (2.0 * long, rotor_drag([n, long, wide]), None, None);
+                    blades += n * long * wide * wide * BLADE_THICK;
                 }
                 let good = |c: &Canopy| {
                     (0.03..=60.0).contains(&c.diameter_m)
@@ -664,17 +712,24 @@ impl Sketch {
                 let nylon = density("ripstop_nylon")?;
                 let known: f64 =
                     chutes.iter().filter_map(|c| c.kg).map(|kg| kg.clamp(0.0, 1e4) / nylon).sum();
-                let cloth: f64 = chutes.iter().filter(|c| c.kg.is_none()).map(round).sum();
+                let cloth: f64 =
+                    chutes.iter().filter(|c| c.kg.is_none() && c.rotor_m.is_none()).map(round).sum();
                 // A streamer hangs on one short line, which weighs next to nothing.
-                let lines: f64 =
-                    chutes.iter().filter(|c| c.kg.is_none() && c.strip_m.is_none()).map(round).sum();
-                if (cloth * CLOTH_M + lines * LINES_M + known) * PACKED > inside {
+                let lines: f64 = chutes
+                    .iter()
+                    .filter(|c| c.kg.is_none() && c.strip_m.is_none() && c.rotor_m.is_none())
+                    .map(round)
+                    .sum();
+                if (cloth * CLOTH_M + lines * LINES_M + known + 2.0 * blades) * PACKED > inside {
                     return Err(
                         "the parachutes do not fit inside. Make the part larger, or the parachute smaller"
                             .into(),
                     );
                 }
                 put("parachutes", "ripstop_nylon", cloth * CLOTH_M + known, length / 2.0);
+                if blades > 0.0 {
+                    put("rotor blades", "carbon_fibre", blades, length / 2.0);
+                }
                 if lines > 0.0 {
                     put("lines", "aramid_cord", lines * LINES_M, length / 2.0);
                 }
@@ -691,7 +746,7 @@ impl Sketch {
                                 Some(m) => json!({ "event": "descent_below_agl", "altitude_m": m }),
                             };
                             json!({ "id": if i == last { "main" } else { "drogue" }, "diameter_m": c.diameter_m,
-                                "cd": c.cd, "deploy": deploy, "strip_m": c.strip_m })
+                                "cd": c.cd, "deploy": deploy, "strip_m": c.strip_m, "rotor_m": c.rotor_m })
                         })
                         .collect::<Vec<_>>()
                 );
