@@ -5,6 +5,7 @@ import { bud, canopy, lobed } from './canopy.ts';
 import { chart, meadow } from './grass.ts';
 import { Cards, Crowd, crown, material, sprigMaterial, sprigs, tree } from './plants.ts';
 import type { Terra } from './terra.ts';
+import { MOUNDS } from '../ground.ts';
 import { skin } from './surface.ts';
 
 const p3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -21,7 +22,7 @@ function ironwood(level: number): THREE.BufferGeometry {
 }
 
 /** The pad and what is round it stay clear. */
-const taken = (x: number, z: number) => Math.abs(x) < 98 && Math.abs(z) < 90 || Math.hypot(x - 420, z + 160) < 75;
+const taken = (x: number, z: number) => Math.abs(x) < 98 && Math.abs(z) < 90 || Math.hypot(x - 620, z - 260) < 75;
 
 export class Flora {
   readonly group = new THREE.Group();
@@ -30,7 +31,7 @@ export class Flora {
   private build(terra: Terra, low: number) {
     this.group.clear(); this.crowds = []; this.turf = []; this.low = low; this.last.set(1e9, 0, 0);
     if (terra.place !== 0) return;
-    const rnd = dice(907), g = this.group;
+    const rnd = dice(907), g = this.group, pad = terra.heights!.mound ?? MOUNDS.big;
     const slope = (x: number, z: number) => Math.hypot(terra.at(x + 12, z) - terra.at(x - 12, z), terra.at(x, z + 12) - terra.at(x, z - 12)) / 24;
     const palms: Spot[] = [], broad: Spot[] = [], iron: Spot[] = [], scrub: Spot[] = [];
     const spot = (x: number, z: number, size: number): Spot => ({ x, z, turn: rnd() * 6.3, size, y: terra.at(x, z) });
@@ -61,7 +62,7 @@ export class Flora {
     const bush = lobed([[0, 0.38, 0, 0.62, 0.5], [0.42, 0.28, 0.2, 0.4, 0.36], [-0.3, 0.26, -0.33, 0.42, 0.34]], 1.1, 9, true);
     this.crowds.push(new Crowd(g, null, [bush, bud(0, 0.75, 0.75, 1.1)], canopy(false, 0.03), scrub, low, [28, 420], true));
     // Tall grass about the camera, on flat ground that is neither beach nor pad.
-    const floor = (x: number, z: number) => Math.abs(x) < 86 && Math.abs(z) < 77 || terra.look(x, z).shore > -40 ? null : terra.at(x, z);
+    const floor = (x: number, z: number) => Math.abs(x) < pad.x + pad.spread + 3 && Math.abs(z) < pad.z + pad.spread + 3 || terra.look(x, z).shore > -40 ? null : terra.at(x, z);
     this.turf = meadow(false, low, floor, .92, chart(floor), terra.colour); g.add(...this.turf);
     // The measured ground takes no shadows, so casting them would only cost.
     g.traverse(o => { o.castShadow = false; });

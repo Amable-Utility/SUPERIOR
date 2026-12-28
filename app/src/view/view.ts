@@ -293,6 +293,8 @@ export class View {
 
   /** The pad stands above the ground around it. A body coming down needs that height back before it lands. */
   private sunk(b: BodyPose, groundY: number): number {
+    // At the real places the core knows the mound and the yard itself.
+    if (this.site?.terrain) return 0;
     const k = b.landing || b.down ? 1 : b.velocity.y < 0 && !b.engine_on ? 1 - smooth(20, 400, b.position.y) : 0;
     // On the cliff coast the drawn ground also differs from the core's: the hills above it. The core knows the sea.
     return (-groundY * (1 - smooth(1500, 6000, len(b.position))) - (this.facing === 'cliffs' ? this.place.floor(b.position.x, b.position.z) + (b.position.x > coastAt(b.position.z) ? SEA : 0) : 0)) * k;
@@ -493,7 +495,7 @@ export class View {
     const mu = dot(r, s); air.uAirAt.value.copy(u.uPad.value); air.uAirAt.value.y = H; air.uDrift.value.set(8, 5).multiplyScalar(this.clock); air.uMist.value = this.quality ? mist(this.time, this.surface) : 0; air.uAirH.value = H; air.uAirUp.value.set(r.x, r.y, r.z); air.uAirTo.value.set(s.x, s.y, s.z); air.uAirSun.value.set(...sunlight(H, mu)).multiplyScalar(SUN); air.uAirDim.value = SUN * 0.045 * smooth(-0.1, 0.2, mu);
     const wide = this.rocket.layout?.diameter_m ?? 1, soot = !this.flyer && this.place.ground_y ? this.moment ? smooth(-1, 4, this.moment.time_s) * 0.3 + 0.7 : 0.7 : 0;
     skin.uHome.value.set(-target.x, groundY - target.y, -target.z); skin.uScorch.value.set(Math.max(2.6, wide * 2.4), soot, -groundY);
-    this.push(groundY); skin.uTime.value = this.clock; this.hills.sink(groundY); this.hills.mesh.position.set(-target.x, -target.y, -target.z); this.terra.update(cam, target, groundY, s); this.flora.update(this.terra, target, this.flyer ? 0 : groundY, eye.x, eye.y, eye.z, Math.tan(fov * Math.PI / 360) / 0.45); this.flora.group.visible &&= !this.flyer;
+    this.push(groundY); skin.uTime.value = this.clock; this.hills.sink(groundY); this.hills.mesh.position.set(-target.x, -target.y, -target.z); this.terra.update(cam, target, this.flyer ? 0 : groundY, s); this.flora.update(this.terra, target, this.flyer ? 0 : groundY, eye.x, eye.y, eye.z, Math.tan(fov * Math.PI / 360) / 0.45); this.flora.group.visible &&= !this.flyer;
     (this.flyer ? this.field : this.place).grove?.update(eye.x, eye.y, eye.z, Math.tan(fov * Math.PI / 360) / 0.45);
     return [e, H];
   }

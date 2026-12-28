@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { Site } from '../contract.ts';
 import { terrain } from '../terrain.ts';
+import { MOUNDS } from '../ground.ts';
 import { groundGlsl, type Sky } from './sky.ts';
 
 const colours = import.meta.glob<string>('@assets/terrain/*_colour.webp', { query: '?url', import: 'default', eager: true });
@@ -29,15 +30,18 @@ export class Heights {
     }
     for (let k = 0; k < n * n; k++) h[k] = h[k]! - t.pad_m;
   }
-  /** Height above the level of the pad, m, this far east and south of it. */
+  /** The raised pad standing there, which the yard lies below; null at the drone's field. */
+  mound: (typeof MOUNDS)['big'] | null = null;
+  /** Height above the top of the pad, m, this far east and south of it. */
   rise(east: number, south: number): number {
     const x = east / this.step + this.cells / 2, z = south / this.step + this.cells / 2;
+    const m = this.mound, out = m ? Math.max(Math.abs(east) - m.x, Math.abs(south) - m.z) : 0, drop = m ? m.high * Math.min(1, Math.max(0, out / m.spread)) : 0;
     if (!(x >= 0 && z >= 0 && x < this.cells && z < this.cells)) return 0;
     const c = Math.floor(x), r = Math.floor(z), u = x - c, v = z - r, n = this.cells + 1, h = this.h;
     const row = (r: number) => h[r * n + c]! + (h[r * n + c + 1]! - h[r * n + c]!) * u;
     const ramp = (a: number, b: number, t: number) => { const s = Math.min(1, Math.max(0, (t - a) / (b - a))); return s * s * (3 - 2 * s); };
     // The pad stands on made ground, and at the edge the land goes over into the level planet.
-    return (row(r) + (row(r + 1) - row(r)) * v) * ramp(180, 700, Math.hypot(east, south)) * ramp(0, 2500, this.span / 2 - Math.max(Math.abs(east), Math.abs(south)));
+    return ((row(r) + (row(r + 1) - row(r)) * v) * ramp(260, 560, Math.hypot(east, south)) - drop) * ramp(0, 2500, this.span / 2 - Math.max(Math.abs(east), Math.abs(south)));
   }
 }
 
@@ -112,7 +116,9 @@ float rise_(vec2 p) {
   vec2 g = p / uStep + uSpan / uStep * .5; float most = uSpan / uStep; if (min(g.x, g.y) < 0.0 || max(g.x, g.y) >= most) g = clamp(g, vec2(0.0), vec2(most - .001));
   ivec2 i = ivec2(g); vec2 f = g - vec2(i);
   float a = texelFetch(uRise, i, 0).r, b = texelFetch(uRise, i + ivec2(1, 0), 0).r, c = texelFetch(uRise, i + ivec2(0, 1), 0).r, d = texelFetch(uRise, i + 1, 0).r;
-  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y) * smoothstep(180.0, 700.0, length(p)) * smoothstep(0.0, 2500.0, uSpan * .5 - max(abs(p.x), abs(p.y)));
+  // uDeep is the yard, below the pad's top; at the map's edge all goes over into the level of the top.
+  float edge_ = smoothstep(0.0, 2500.0, uSpan * .5 - max(abs(p.x), abs(p.y)));
+  return (mix(mix(a, b, f.x), mix(c, d, f.x), f.y) * smoothstep(260.0, 560.0, length(p)) + uDeep) * edge_ - uDeep;
 }
 void main() {
   vec2 p = aTile.xy + position.xz * aTile.z;
@@ -137,7 +143,7 @@ void main() {
   vec3 at = vAt - vec3(0.0, uDeep, 0.0), way = at - uPad, up = normalize(vec3(at.x, R, at.z)); float t = length(way), foot = t * uPix;
   vec2 uv = at.xz / uSpan + .5, uvN = (at.xz / uStep + uSpan / uStep * .5 + .5) / (uSpan / uStep + 1.0);
   vec4 m = texture(uTerraN, uvN);
-  float flat_ = smoothstep(180.0, 700.0, length(at.xz)) * smoothstep(0.0, 2500.0, uSpan * .5 - max(abs(at.x), abs(at.z)));
+  float flat_ = smoothstep(260.0, 560.0, length(at.xz)) * smoothstep(0.0, 2500.0, uSpan * .5 - max(abs(at.x), abs(at.z)));
   vec2 lean = (m.xy - .5) * 2.0;
   vec3 n = normalize(mix(vec3(0.0, 1.0, 0.0), vec3(lean.x, sqrt(max(1.0 - dot(lean, lean), .02)), lean.y), flat_));
   vec3 c = texture(uTerra, uv).rgb * .5;
@@ -305,7 +311,7 @@ export class Terra {
   get colour() { return this.sky.u.uTerra.value; }
   /** 0 the island coast, 1 the dry lake, 2 the red valley. */
   get place() { return this.u.uPlace.value; }
-  at(x: number, z: number) { return this.heights?.rise(x, z) ?? 0; }
+  at(x: number, z: number) { const g = this.heights; return g ? g.rise(x, z) + (g.mound?.high ?? 0) : 0; }
 
   async set(site: Site, quality: number) {
     const id = site.terrain ?? '', key = id && id + (quality ? '' : ' small');
@@ -352,6 +358,7 @@ export class Terra {
   /** `ground`: the height of the ground at the pad, from the rocket's tail. `origin`: the point of the pad frame that the scene is drawn round. */
   update(camera: THREE.PerspectiveCamera, origin: { x: number; y: number; z: number }, ground: number, sun: { x: number; y: number; z: number }) {
     const g = this.heights; if (!g) return;
+    g.mound = Object.values(MOUNDS).find(m => m.high === -ground) ?? null;
     this.u.uDeep.value = ground; this.mesh.position.set(-origin.x, -origin.y, -origin.z);
     if (this.lit.lengthSq() === 0 || this.lit.x * sun.x + this.lit.y * sun.y + this.lit.z * sun.z < 0.9998) {
       this.lit.set(sun.x, sun.y, sun.z);

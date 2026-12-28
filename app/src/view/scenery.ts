@@ -1,6 +1,7 @@
 // What people built on the cliff coast, and what lives and moves there: raised pad, roads, hangars, tanks, dishes,
 // solar panels, a ship and a platform out at sea, a waterfall, birds, mist and vapour. All invented, life size, and
 // still except for what the graphics card moves by itself.
+import { MOUNDS, type Size } from '../ground.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { dice } from '../field.ts';
@@ -13,9 +14,9 @@ import { Coat, dress } from './surface.ts';
 import { EARTH_R } from './sky.ts';
 
 /** How large the pad is: for a wide rocket, a middling one, or a small one. */
-export type Size = 'big' | 'mid' | 'small';
+export type { Size };
 /** The raised pad: half its top, how far the sides spread, and its height, m. */
-export const MOUNDS: Record<Size, { x: number; z: number; spread: number; high: number }> = { big: { x: 70, z: 66, spread: 13, high: 8 }, mid: { x: 30, z: 30, spread: 7, high: 4 }, small: { x: 11, z: 11, spread: 4, high: 3 } };
+export { MOUNDS };
 /** How far out the camp's distances reach, for each size. */
 const CAMP: Record<Size, number> = { big: 1, mid: 0.62, small: 0.45 };
 
