@@ -23,6 +23,7 @@ precision highp float;
 precision highp int;
 varying vec3 vRay;
 uniform vec3 uUp, uSun, uPad;   // up at the camera, towards the sun, camera from the pad
+uniform vec3 uSunAt; uniform vec4 uSunDisc;   // where the Sun is seen; sine of its radius, its brightness, how tight the glare is, size of one point
 uniform float uH, uPix, uTime, uFlat;  // camera height, angle of a pixel, seconds, ground height below the pad's zero
 uniform mat3 uPlanet;            // pad axes to planet axes
 uniform vec3 uBlue;              // light of the sky on level ground here
@@ -247,6 +248,24 @@ float heaps_(vec3 m, vec3 n, vec3 w, float cover, float foot) {
   }
   return thick;
 }
+/** The Sun: its true size, darker towards the edge, grains and a few spots once it is large enough to show them; and
+ *  the glare that only comes from the lens. 5,772 K, which is white above the air. */
+vec3 sun_(vec3 d) {
+  float along = dot(d, uSunAt); if (along <= 0.0) return vec3(0.0);
+  vec3 off = cross(d, uSunAt); float s = length(off), r = s / uSunDisc.x, px = uSunDisc.w / uSunDisc.x;
+  vec3 col = vec3(1.0, .95, .91) * exp(-s * s * 900.0 * uSunDisc.z * uSunDisc.z) * 4.0 * min(uSunDisc.y / 30.0, 1.0);
+  float disc = smoothstep(1.0 + px, 1.0 - px, r);
+  if (disc > 0.0) {
+    float mu = sqrt(max(1.0 - r * r, 0.0)), dim = 1.0 - .6 * (1.0 - mu);
+    if (px < .08) {
+      vec3 x = normalize(cross(uSunAt, vec3(.3, .9, .2))), y = cross(uSunAt, x), q = vec3(dot(d, x), dot(d, y), 0.0) / uSunDisc.x; q.z = mu;
+      float grain = fbm(q * 55.0, 3) - .5, spot = smoothstep(.73, .78, fbm(q * 4.5 + 2.0, 3)) * smoothstep(.62, .2, abs(q.y));
+      dim *= (1.0 + .35 * grain * smoothstep(.02, .006, px)) * (1.0 - .75 * spot) * (1.0 + .25 * pow(fbm(q * 14.0 + 9.0, 3), 4.0) * (1.0 - mu) * 4.0);
+    }
+    col = mix(col, vec3(1.0, .93 - .12 * (1.0 - mu), .87 - .24 * (1.0 - mu)) * dim * uSunDisc.y, disc);
+  }
+  return col;
+}
 void main() {
   vec3 d = normalize(vRay);
   float b = dot(d, uUp) * (1.0 + uH / R), muS = dot(uUp, uSun), cs = dot(d, uSun);
@@ -292,7 +311,7 @@ void main() {
       float dust = smoothstep(.42, .7, fbm(g * vec3(5.0, 5.0, 11.0) + 9.0, uOct) + .22 * exp(-pow((g.z - .015) / .045, 2.0)) + (fine - .5) * .3) * exp(-pow(g.z / .11, 2.0));
       milky = mix(mix(vec3(.66, .76, 1.0), vec3(1.0, .90, .78), mid * mid), vec3(1.0, .86, .72) * (.75 + .5 * knots), out_) * mix(band * band, band * (.55 + .45 * band), out_) * 1.3 * (1.0 - .88 * dust) * (.35 + 1.3 * smoothstep(.3, .75, fine)) * mix(.042, .085 * mix(.67, 1.0, smoothstep(.22, 1.0, uEye)), out_) * dark / uEye;
     }
-    col = milky + (uAll ? vec3(0.0) : vec3(1.0, .95, .85) * T * (smoothstep(.99995, .99997, cs) * 300.0 + pow(max(cs, 0.0), 1800.0) * 4.0));
+    col = milky + (uAll ? vec3(0.0) : sun_(d) * T);
   }
   col += S;
   // For the light on the rocket only: what stars, glowing air and towns give on the night side. Very little.
@@ -433,7 +452,7 @@ export class Sky {
   private wipe = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vU; void main() { vU = position.xy * .5 + .5; gl_Position = vec4(position.xy, 1.0, 1.0); }', depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { uT: { value: this.rough.texture }, uS: { value: new THREE.Vector2() } },
     fragmentShader: 'varying vec2 vU; uniform sampler2D uT; uniform vec2 uS; void main() { gl_FragColor = (texture2D(uT, vU + uS * vec2(-.5, -.5)) + texture2D(uT, vU + uS * vec2(1.5, -.5)) + texture2D(uT, vU + uS * vec2(-.5, 1.5)) + texture2D(uT, vU + uS * 1.5)) * .25; }' }); private sheet = new THREE.Scene();
   readonly u = {
-    uUp: { value: new THREE.Vector3(0, 1, 0) }, uSun: { value: new THREE.Vector3() }, uPad: { value: new THREE.Vector3() },
+    uUp: { value: new THREE.Vector3(0, 1, 0) }, uSun: { value: new THREE.Vector3() }, uSunAt: { value: new THREE.Vector3(0, 1, 0) }, uSunDisc: { value: new THREE.Vector4(.00465, 300, 1, .001) }, uPad: { value: new THREE.Vector3() },
     uH: { value: 10 }, uPix: { value: 0.001 }, uTime: { value: 0 }, uFlat: { value: 0 }, uPlanet: { value: new THREE.Matrix3() },
     uBlue: { value: new THREE.Vector3() }, uAll: { value: false },
     uDay: { value: null as THREE.Texture | null }, uMore: { value: null as THREE.Texture | null }, uGal: { value: new THREE.Matrix3() }, uEye: { value: 1 }, uSea: { value: 0 }, uLand: { value: 0 }, uSteps: { value: 14 }, uOct: { value: 5 }, uWalk: { value: 24 }, uClouds: { value: this.clouds.texture as THREE.Texture }, uShafts: { value: this.shafts.texture as THREE.Texture }, uPix2: { value: new THREE.Vector4() }, uSkin: skin.uSkin, uDetail: skin.uDetail, ...air,

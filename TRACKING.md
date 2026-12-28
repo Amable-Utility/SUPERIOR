@@ -227,3 +227,4 @@ Folded legs moving the balance point, choice of time step, better search for ste
   sheets, pulling on whatever flies far out; the Moon now feels the Sun. Window "Solar system" with a map to scale. Missions are achievements now, earned by
   any flight. "Meridian with a lander" goes from the pad to the Moon's ground. On the way there a fault came out: the landing's rule for
   the last metres took over 40 km up and throttled down, so landings from high orbits hit the ground at 1,400 m/s.
+- **2026-12-28** The Sun and planets are drawn where the core says they are, points far off and globes through a long lens (`view.gazeAt`); the sunlight turns with the Sun in long flights.

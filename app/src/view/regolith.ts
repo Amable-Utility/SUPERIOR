@@ -15,16 +15,16 @@ import { skin } from './surface.ts';
 
 const MOON_R = 1_737_400, TOP = 120_000, CELLS = 48, HOLE = 10, RINGS = 13, FINEST = 0.75;
 /** The sizes at which the two maps are laid down, m to a tile, and how strong each is. The last one only shades. */
-const SIZE = [16_000, 4_700, 1_400, 420, 99, 23, 5.2, 1.15, 0.27], GAIN = [0.5, 0.58, 0.55, 0.46, 0.36, 0.28, 1.0, 1.0, 0.8], CRATERED = 6, BANDS = SIZE.length;
+export const SIZE = [16_000, 4_700, 1_400, 420, 99, 23, 5.2, 1.15, 0.27], GAIN = [0.5, 0.58, 0.55, 0.46, 0.36, 0.28, 1.0, 1.0, 0.8], CRATERED = 6, BANDS = SIZE.length;
 /** Each size is turned its own way, so that no two repeats line up. Also used on the CPU. */
-const TURNS = SIZE.map((_, k) => new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.7 + k * 2.39996, 0.4 + k * 1.3, k * 0.9))));
+export const TURNS = SIZE.map((_, k) => new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.7 + k * 2.39996, 0.4 + k * 1.3, k * 0.9))));
 const land = /* glsl */`
 uniform sampler2D uCraters, uSoil; uniform mat3 uTurn[${BANDS}]; uniform vec3 uOff[${BANDS}]; uniform float uSize[${BANDS}], uGain[${BANDS}];
-uniform vec3 uAnchor, uEast, uNorth; uniform float uShift, uFlat; uniform vec2 uSub;
+uniform vec3 uAnchor, uEast, uNorth; uniform float uShift, uFlat, uReach, uRise; uniform vec2 uSub;
 ${moonGlsl}
 /** The way from the Moon's middle to the point this far along the ground from the anchor, and that point less the anchor. */
 vec3 ball_(vec2 p, out vec3 from) {
-  float far = length(p), a = min(far / ${MOON_R}.0, 2.4), s = sin(a * .5); vec3 way = far > 1e-6 ? (uEast * p.x + uNorth * p.y) / far : uEast;
+  float far = length(p), a = min(far / ${MOON_R}.0, uReach), s = sin(a * .5); vec3 way = far > 1e-6 ? (uEast * p.x + uNorth * p.y) / far : uEast;
   from = (way * sin(a) - uAnchor * 2.0 * s * s) * ${MOON_R}.0;
   return uAnchor * cos(a) + way * sin(a);
 }
@@ -44,7 +44,7 @@ float band_(int k, vec3 from, vec3 w, float spacing) {
 float ground_(vec2 p, vec3 dir, vec3 from, float spacing) {
   float h = measured_(dir, spacing).x;
   for (int k = 0; k < ${BANDS - 1}; k++) { if (spacing > uSize[k] * .12) break; h += band_(k, from, planes_(k, dir), spacing); }
-  return (h - uShift) * (1.0 - uFlat * (1.0 - smoothstep(14.0, 42.0, length(p - uSub))));
+  return (h - uShift) * uRise * (1.0 - uFlat * (1.0 - smoothstep(14.0, 42.0, length(p - uSub))));
 }
 `;
 /** Far things are pressed in front of the far plane, which only changes what hides what, not where it is seen. */
@@ -82,7 +82,7 @@ void main() {
 }`;
 /** The light of Moon dust: the Lommel-Seeliger law and the measured curve of brightness, as for the whole Moon. */
 const fragment = land + /* glsl */`
-uniform mat3 uBody; uniform vec3 uSun; uniform float uShow; uniform int uMarch;
+uniform mat3 uBody; uniform vec3 uSun; uniform int uMarch;
 varying vec3 vFrom, vWay; varying float vHigh; varying vec2 vAt;
 #ifdef STONE
 varying vec3 vNormal_;
@@ -110,8 +110,9 @@ float sunlit_(vec3 from, vec3 dir, vec3 sun, float sinSun, float first, float pi
     for (int k = 0; k < ${BANDS - 1}; k++) {
       if (uSize[k] > t * 28.0 && k > 0) continue; if (uSize[k] < t * 2.5 || uSize[k] < pixel * 4.0) break;
       vec3 w = planes_(k, dir); w = step(max(w.yzx, w.zxy), w);
-      if (was[k] > 1e8) was[k] = band_(k, from, w, t * .2);
-      rise += band_(k, at, w, t * .2) - was[k];
+      // The same fineness here and there, or their difference would be taken for a hill.
+      if (was[k] > 1e8) was[k] = band_(k, from, w, uSize[k] * .004);
+      rise += band_(k, at, w, uSize[k] * .004) - was[k];
     }
     open = min(open, clamp((over - rise) / (t * .025) + .5, 0.0, 1.0)); t *= ratio;
   }
@@ -147,7 +148,7 @@ void main() {
   float back = 2.0 * .12 * mu0 / (mu0 + mu) * min(pow(10.0, -.4 * (.026 * a + 4e-9 * a * a * a * a)) / whole, 1.0) * tone * (1.0 + .3 * exp(-a / 3.5));
   // What the lit ground round about and the Earth give to its shaded sides.
   back += (.004 * max(dot(uAnchor, sun), 0.0) + .00002) * tone * (.6 + .4 * dot(n, dir));
-  gl_FragColor = vec4(vec3(1.0, .96, .90) * back * ${(SUN / Math.PI).toFixed(3)}, uShow);
+  gl_FragColor = vec4(vec3(1.0, .96, .90) * back * ${(SUN / Math.PI).toFixed(3)}, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -189,7 +190,7 @@ export class Regolith {
     this.sun = sun; this.group.visible = false;
     const vec = () => ({ value: new THREE.Vector3() });
     this.u = { uSun: sun, uCraters: { value: null }, uSoil: { value: null }, uColour: { value: null }, uHigh: { value: null }, uTurn: { value: TURNS }, uOff: { value: SIZE.map(() => new THREE.Vector3()) }, uSize: { value: SIZE }, uGain: { value: GAIN },
-      uAnchor: vec(), uEast: vec(), uNorth: vec(), uShift: { value: 0 }, uFlat: { value: 0 }, uSub: { value: new THREE.Vector2() }, uBody: { value: new THREE.Matrix3() }, uCamRel: vec(), uCam: { value: new THREE.Vector2() }, uCell: { value: FINEST }, uShow: { value: 1 }, uMarch: { value: 8 } };
+      uAnchor: vec(), uEast: vec(), uNorth: vec(), uShift: { value: 0 }, uFlat: { value: 0 }, uSub: { value: new THREE.Vector2() }, uBody: { value: new THREE.Matrix3() }, uCamRel: vec(), uCam: { value: new THREE.Vector2() }, uCell: { value: FINEST }, uRise: { value: 1 }, uMarch: { value: 8 }, uReach: { value: 2.4 } };
   }
   /** The maps and meshes, made when the Moon is first near. */
   private build() {
@@ -230,7 +231,7 @@ export class Regolith {
     const B = this.u.uBody!.value as THREE.Matrix3, d = new THREE.Vector3(from.x, from.y, from.z).applyMatrix3(B.clone().transpose()).normalize(), dir = { x: d.x, y: d.y, z: d.z };
     const flat = this.u.uFlat!.value as number, p = this.place(dir), mid = this.u.uSub!.value as THREE.Vector2;
     const k = Math.max(0, Math.min(1, (Math.hypot(p.u - mid.x, p.v - mid.y) - 14) / 28));
-    return (this.raw(dir) - (this.u.uShift!.value as number)) * (1 - flat * (1 - k * k * (3 - 2 * k)));
+    return (this.raw(dir) - (this.u.uShift!.value as number)) * (this.u.uRise!.value as number) * (1 - flat * (1 - k * k * (3 - 2 * k)));
   }
   /** Metres east and north of the anchor, along the ground. */
   private place(d: V3): { u: number; v: number } {
@@ -265,8 +266,11 @@ export class Regolith {
     this.u.uShift!.value = this.raw(under) * low; this.u.uFlat!.value = 1 - Math.max(0, Math.min(1, (alt - 30) / 90));
     // The finest squares are under a metre near the ground, and larger ones from higher up.
     this.u.uCell!.value = FINEST * 2 ** Math.max(0, Math.floor(Math.log2(Math.max(camHigh, 1) / 60)));
-    this.u.uShow!.value = Math.min(1, (TOP - high) / (TOP * 0.3));
-    this.sink = 22_000 * this.u.uShow!.value;
+    // No farther than can be seen over the horizon, mountains and all: beyond, the flat squares would cut through.
+    this.u.uReach!.value = Math.min(2.4, Math.acos(MOON_R / (MOON_R + camHigh + 2)) + 0.13);
+    // Coming into reach the ground is still the smooth ball, and its hills grow out of it from there.
+    const rise = Math.min(1, (TOP - high) / (TOP * 0.3));
+    this.u.uRise!.value = rise; this.sink = 22_000 * rise;
     this.u.uMarch!.value = [0, 5, 8][skin.uDetail.value] ?? 8;
     this.stones!.visible = high < 600;
     if (this.stones!.visible) this.strew(Math.round(here.u / PATCH), Math.round(here.v / PATCH));

@@ -232,4 +232,14 @@ when one happens to be below.
   from numbers for craters from 3.5 km down and clods and pebbles below 5 m.
 - It casts its own shadows by walking towards the Sun (8 steps at full quality, 5 at medium, none at low). The land is
   shifted to lie at the smooth ball's height under the craft and flattened within 42 m of the spot in the last 100 m.
+  Coming into reach (120 km) the hills grow out of the smooth ball; the mesh ends a little past the horizon.
 - Not measured: everything under about 4 km. The colour map is calmed beyond 65 degrees north and south.
+
+## Sun and planets (2026-12-28)
+
+- `view.moment.sky` (from the core, checked against JPL Horizons) places them. Points like stars, by the V(1,0)
+  magnitudes, distance and phase (one draw call); the widest one in the picture becomes a globe once it is more than
+  1.5 pixels wide (`planets.ts`, one more call), turning, lit from the Sun, flattened, Saturn with rings and shadows.
+  All surfaces are made up.
+- The Sun is in `sky.ts`: true size by its distance, darker rim, grains and spots when large, glare as from a lens.
+- `view.gazeAt = 'Sun' | a planet | 'Moon' | 'Earth' | null` turns the camera to a long lens at that body.

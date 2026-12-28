@@ -145,7 +145,8 @@ function pack(size: number, [h, pale]: [Float32Array, Float32Array]): HeightMap 
 }
 
 /** The two maps, made when the Moon first comes near. */
-export function moonMaps(): [HeightMap, HeightMap] { return [pack(1024, craters(1024)), pack(512, soil(512))]; }
+let made: [HeightMap, HeightMap] | null = null;
+export function moonMaps(): [HeightMap, HeightMap] { return made ??= [pack(1024, craters(1024)), pack(512, soil(512))]; }
 
 /** The height at a point of the tile (in tiles), as the graphics card reads it at the finest level. */
 export function heightAt(m: HeightMap, u: number, v: number): number {

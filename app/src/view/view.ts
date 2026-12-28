@@ -1,6 +1,6 @@
 // The one 3D picture behind every screen.
 import * as THREE from 'three';
-import type { BodyPose, DroneLook, Layout, Moment, Site, V3 } from '../contract.ts';
+import type { BodyPose, DroneLook, Layout, Moment, Site, V3, SkyBody } from '../contract.ts';
 import { Holes } from './holes.ts';
 import { SEA, coastAt } from './coastline.ts';
 import { DroneModel } from './drone.ts';
@@ -48,6 +48,10 @@ export class View {
   /** Models whose dark corners still have to be worked out. */
   private corners = { rocket: false, place: -1, drone: false };
   moment: Moment | null = null;
+  /** A body the camera looks at through a long lens ('Sun', a planet, 'Moon' or 'Earth'), from beside the rocket. */
+  gazeAt: string | null = null;
+  /** The planets as seen now, in the view's axes, and where the Sun stood when first told. */
+  private seen: SkyBody[] | null = null; private sunFirst: THREE.Vector3 | null = null;
   /** The drone right now. While it is set, the picture shows the flying field instead of the pad. */
   flyer: DroneLook | null = null;
   /** Lean of the drone's camera, radians. Down is negative. */
@@ -136,8 +140,8 @@ export class View {
   }
   setTime(t: TimeOfDay) { this.time = t; saveTime(t); this.turnSun(); this.redraw(); }
   /** Where the Sun stands at the start. The Earth turns under it while a flight goes on. */
-  private sunStart = this.sunDir;
-  private turnSun() { this.sunDir = this.sunStart = sunAt(this.latitude, this.time, this.facing === 'cliffs'); this.place.shade.stale(); this.field.shade.stale(); this.lit = this.shaded = ''; }
+  private sunStart = this.sunDir; private spring = this.sunDir;
+  private turnSun() { this.sunDir = this.spring = this.sunStart = sunAt(this.latitude, this.time, this.facing === 'cliffs'); this.place.shade.stale(); this.field.shade.stale(); this.lit = this.shaded = ''; }
 
   /** Go to the flying field, or back to the pad with null. */
   async setField(site: Site | null, look: DroneLook | null) {
@@ -329,7 +333,17 @@ export class View {
 
     // The sky is fixed and the Earth turns.
     const north = this.north(), late = m && this.mode !== 'orbit' ? m.time_s : 0, spun = (d: V3) => about(d, north, -7.292115e-5 * late);
-    if (late > 60 || this.sunDir !== this.sunStart) this.sunDir = late > 60 ? spun(this.sunStart) : this.sunStart;
+    const spring = late > 60 ? spun(this.sunStart) : this.sunStart, told = m?.sky ?? null, sol = told?.find(o => o.name === 'Sun');
+    // In long flights the Sun moves on among the stars, about a degree a day: the light turns with it.
+    let lit = spring;
+    if (!sol) this.sunFirst = null;
+    else {
+      const now = new THREE.Vector3(sol.to_m.x, sol.to_m.y, sol.to_m.z).normalize(); this.sunFirst ??= now;
+      if (this.sunFirst.angleTo(now) > 0.001) { const p = new THREE.Vector3(this.sunStart.x, this.sunStart.y, this.sunStart.z).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(this.sunFirst, now)), q = v(p.x, p.y, p.z); lit = late > 60 ? spun(q) : q; }
+    }
+    if (late > 60 || this.sunDir !== this.sunStart || lit !== spring) this.sunDir = lit;
+    this.spring = spring;
+    this.seen = told && told.map(o => ({ ...o, to_m: spun(o.to_m), pole: spun(o.pole), lit_from_sun: spun(o.lit_from_sun) }));
     const toMoon = m?.moon_m && b ? add(spun(m.moon_m), b.position) : null;
 
     // The camera.
@@ -364,7 +378,14 @@ export class View {
       eye = add(add(add(target, unit(to), -off), x, off * wide * 0.8 * Math.sin(this.yaw)), y, off * wide * 0.8 * Math.sin(this.pitch));
       camUp = Math.abs(dot(up, unit(to))) > 0.97 ? x : up; fov = clamp(wide * 2.9 * 180 / Math.PI, 0.3, 60); near = Math.max(1, off * 0.3);
     }
-    if (m && b?.engine_on && this.mode !== 'lens' && !calm.matches && this.mode !== 'orbit') {
+    const gaze = m && b && l && this.gazeAt ? this.aim(this.gazeAt, target, centre, toMoon) : null;
+    if (gaze && l) {
+      // Just past the rocket, so that it is not in the way, and a lens long enough for the body to fill a third.
+      eye = add(target, gaze.way, l.length_m * 1.5 + 5); target = add(eye, gaze.way, 1000);
+      camUp = Math.abs(dot(up, gaze.way)) > 0.97 ? unit(add(some, gaze.way, -dot(some, gaze.way))) : up;
+      fov = clamp(gaze.wide * 3 * 360 / Math.PI, 2e-4, 60); near = 1;
+    }
+    if (m && b?.engine_on && !gaze && this.mode !== 'lens' && !calm.matches && this.mode !== 'orbit') {
       const shake = Math.exp(-Math.max(m.height_m, 0) / 900) * (l?.diameter_m ?? 1) * (this.mode === 'ground' ? 0.02 : 0.012), t = this.clock * 60;
       eye = add(eye, v(Math.sin(t * 1.1), Math.sin(t * 1.7 + 1), Math.sin(t * 1.3 + 2)), shake);
     }
@@ -404,6 +425,14 @@ export class View {
   }
 
   /** Point the camera, never from under the ground, and tell the sky about it. Gives the camera's place from the target and its height. */
+  /** The way to a body from a point, and the angle from its middle to its edge (rings included). */
+  private aim(name: string, from: V3, centre: V3, moon: V3 | null): { way: V3; wide: number } | null {
+    let to: V3, radius: number;
+    if (name === 'Earth') { to = sub(centre, from); radius = EARTH_R; }
+    else if (name === 'Moon') { to = moon ? sub(moon, from) : this.space.toMoon(); radius = 1_737_400; }
+    else { const o = this.seen?.find(s => s.name === name); if (!o) return null; to = o.to_m; radius = o.radius_m[0] * (name === 'Saturn' ? 2 : 1); }
+    return { way: unit(to), wide: Math.asin(Math.min(1, radius / len(to))) };
+  }
   private shoot(eye: V3, target: V3, camUp: V3, up: V3, centre: V3, lowest: number, fov: number, near: number, groundY: number, time: number, moon: V3 | null = null): [V3, number] {
     const high = len(sub(eye, centre)) - EARTH_R, cam = this.camera;
     const floor = lowest + this.drawn(eye.x, eye.z); if (high < floor) eye = add(eye, up, floor - high);
@@ -418,7 +447,8 @@ export class View {
     this.relight(H, r);
     // Behind the Moon there is no Sun.
     const toMoon = moon && sub(moon, eye); if (toMoon && dot(toMoon, s) > 0 && len(cross(toMoon, s)) < 1_737_400) this.sun.intensity = 0;
-    this.space.update(this.north(), s, r, this.flyer ? 0 : H, moon && sub(moon, eye), this.renderer.toneMappingExposure, this.renderer.getPixelRatio(), () => this.redraw(), this.moment?.bodies[0] && !this.flyer ? sub(this.moment.bodies[0].position, eye) : null);
+    this.space.update(this.north(), this.flyer ? s : this.spring, r, this.flyer ? 0 : H, moon && sub(moon, eye), this.renderer.toneMappingExposure, this.renderer.getPixelRatio(), () => this.redraw(), this.moment?.bodies[0] && !this.flyer ? sub(this.moment.bodies[0].position, eye) : null,
+      this.flyer ? null : this.seen, cam, this.renderer.domElement.height, this.flyer ? null : this.gazeAt);
     // The air in between, for models and hills.
     const mu = dot(r, s); air.uAirAt.value.copy(u.uPad.value); air.uAirAt.value.y = H; air.uDrift.value.set(8, 5).multiplyScalar(this.clock); air.uMist.value = this.quality ? mist(this.time, this.surface) : 0; air.uAirH.value = H; air.uAirUp.value.set(r.x, r.y, r.z); air.uAirTo.value.set(s.x, s.y, s.z); air.uAirSun.value.set(...sunlight(H, mu)).multiplyScalar(SUN); air.uAirDim.value = SUN * 0.045 * smooth(-0.1, 0.2, mu);
     const wide = this.rocket.layout?.diameter_m ?? 1, soot = !this.flyer && this.place.ground_y ? this.moment ? smooth(-1, 4, this.moment.time_s) * 0.3 + 0.7 : 0.7 : 0;
