@@ -266,7 +266,7 @@ def environment():
 
 
 def manifest():
-    kinds = {".glb": "model", ".json": "data", ".f32": "heightfield", ".png": "mask", ".jpg": "picture"}
+    kinds = {".glb": "model", ".json": "data", ".f32": "heightfield", ".png": "mask", ".jpg": "picture", ".webp": "picture"}
     info = {m["path"]: m for m in MODELS}
     files = []
     for p in sorted(OUT.rglob("*")):
