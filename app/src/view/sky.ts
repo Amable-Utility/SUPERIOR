@@ -159,6 +159,8 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
     wave *= .2 + 2.6 * smoothstep(.32, .68, gust);
     wave += vec3(noise(vec3(p.xz / 47.0 + 3.0, uTime * .12)) - .5, 0.0, noise(vec3(p.zx / 61.0, uTime * .1)) - .5) * .16 * k;
   }
+  // Ripples close by, so that the water is never smooth glass.
+  if (uLand == 4 && foot < .25) { float k = 1.0 - smoothstep(.03, .25, foot); vec3 q = vec3(p.xz / 1.3, uTime * 1.3), r_ = vec3(p.zx / .47, uTime * 1.9); wave += vec3(noise(q) - noise(q + vec3(.4, .0, .0)) + (noise(r_) - .5) * .5, 0.0, noise(q) - noise(q + vec3(.0, .4, .0)) + (noise(r_ + 7.0) - .5) * .5) * .22 * k; }
   vec3 nn = normalize(up + wave);
   float graze = pow(1.0 - max(dot(-d, nn), 0.0), 5.0);
   vec3 shine = blue / 3.1416 * (1.0 + 1.4 * graze) * (.02 + .98 * graze) + sunny * .55 * (.02 + .98 * graze) * pow(max(dot(reflect(d, nn), uSun), 0.0), 90.0);
