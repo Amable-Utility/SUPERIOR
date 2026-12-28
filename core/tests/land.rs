@@ -2,7 +2,7 @@
 
 use superior_core::drone::{Drone, Flight, Loading, Mode, Order, Phase, Sticks};
 use superior_core::environment::Environment;
-use superior_core::land::{Grid, HIGHEST, Land};
+use superior_core::land::{Grid, HIGHEST, Land, Mound};
 use superior_core::rocket::{Build, Catalog};
 use superior_core::sea::Sea;
 use superior_core::world::{Command, EventKind, LaunchPad, World};
@@ -117,8 +117,8 @@ fn island() -> Environment {
         .collect();
     Grid::learn("island", 20_000.0, 100, 6.0, &heights).unwrap();
     let mut e = Environment::earth("calm", 6.0).unwrap();
-    e.land = Land::measured(&e.planet, 22.0, -160.0, 6.0, "island");
-    e.sea = Sea::measured(&e.planet, 22.0, -160.0, 6.0, "island");
+    e.land = Land::measured(&e.planet, 22.0, -160.0, 6.0, "island", Mound::default());
+    e.sea = Sea::measured(&e.planet, 22.0, -160.0, 6.0, "island", Mound::default());
     e
 }
 
@@ -166,4 +166,20 @@ fn a_rocket_can_fly_into_a_mountain_on_its_way_up() {
     let [east, _] = w.from_pad(0);
     println!("met the wall {east:.0} m out after {:.1} s, still climbing at {climb:.0} m/s", w.time());
     assert!(climb > 5.0 && (1750.0..2100.0).contains(&east));
+}
+
+#[test]
+fn the_pad_can_stand_on_a_mound() {
+    let mut e = island();
+    let m = Mound { half: [70.0, 66.0], spread: 13.0, high: 8.0 };
+    e.land = Land::measured(&e.planet, 22.0, -160.0, 14.0, "island", m);
+    e.sea = Sea::measured(&e.planet, 22.0, -160.0, 14.0, "island", m);
+    let land = e.land.unwrap();
+    assert_eq!(land.rise(69.0, -65.0), 0.0);
+    assert!((land.rise(76.5, 0.0) + 4.0).abs() < 1e-9, "half way down its side");
+    assert!((land.rise(0.0, 200.0) + 8.0).abs() < 1e-9, "the yard");
+    assert!((land.rise(4000.0, 300.0) - 792.0).abs() < 0.01);
+    let (foot, c) = e.site(22.0, -160.0);
+    let out = foot + c.east * 8.0 - c.east * 4000.0;
+    assert!(e.over_sea(out) && (e.rise(out) + 14.0).abs() < 0.01, "the sea lies 14 m below the top");
 }

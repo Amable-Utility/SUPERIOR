@@ -36,7 +36,7 @@ pub struct Grid {
 }
 
 /// The pad stands on made ground: level up to the first, as it was from the second, m.
-const MADE_GROUND: [f64; 2] = [180.0, 700.0];
+const MADE_GROUND: [f64; 2] = [260.0, 560.0];
 /// Over the last stretch before the edge the heights go over into the level planet, m.
 const EDGE: f64 = 2500.0;
 
@@ -93,32 +93,52 @@ impl Grid {
         Some((z as usize, x as usize, z - floor(z), x - floor(x)))
     }
 
-    fn rise(&self, east: f64, south: f64) -> f64 {
+    fn rise(&self, east: f64, south: f64, mound: &Mound) -> f64 {
         let Some((r, c, v, u)) = self.square(east, south) else { return 0.0 };
         let n = self.cells + 1;
         let h = |r: usize, c: usize| f64::from(self.heights[r * n + c]);
         let row = |r: usize| h(r, c) + (h(r, c + 1) - h(r, c)) * u;
         let d = sqrt(east * east + south * south);
         let edge = self.span_m / 2.0 - east.abs().max(south.abs());
-        (row(r) + (row(r + 1) - row(r)) * v)
-            * smooth(MADE_GROUND[0], MADE_GROUND[1], d)
-            * smooth(0.0, EDGE, edge)
+        let natural = (row(r) + (row(r + 1) - row(r)) * v) * smooth(MADE_GROUND[0], MADE_GROUND[1], d);
+        (natural - mound.drop(east, south)) * smooth(0.0, EDGE, edge)
     }
 
     /// The level of the sea there, or `Some(None)` on land. `None` outside the map.
-    pub fn sea(&self, east: f64, south: f64) -> Option<Option<f64>> {
+    pub fn sea(&self, east: f64, south: f64, mound: &Mound) -> Option<Option<f64>> {
         let (r, c, v, u) = self.square(east, south)?;
         let n = self.cells + 1;
         // The corner next to it decides.
         let at = (r + usize::from(v > 0.5)) * n + c + usize::from(u > 0.5);
-        Some(self.wet[at].then(|| self.rise(east, south)))
+        Some(self.wet[at].then(|| self.rise(east, south, mound)))
+    }
+}
+
+/// A raised pad with sloping sides. Its top is the level everything is measured from.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Mound {
+    /// Half its top, east and south, m.
+    pub half: [f64; 2],
+    /// How far the sides reach out, and how high the top stands above the yard, m.
+    pub spread: f64,
+    pub high: f64,
+}
+
+impl Mound {
+    /// How far the ground lies below the top there, m.
+    fn drop(&self, east: f64, south: f64) -> f64 {
+        if self.high <= 0.0 {
+            return 0.0;
+        }
+        let out = (east.abs() - self.half[0]).max(south.abs() - self.half[1]);
+        self.high * (out / self.spread.max(0.1)).clamp(0.0, 1.0)
     }
 }
 
 #[derive(Clone, Copy, Debug)]
 enum Shape {
     Hills { seed: u32, hills: Hills },
-    Measured(&'static Grid),
+    Measured(&'static Grid, Mound),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -165,18 +185,25 @@ impl Land {
         Some(Self { foot, compass: planet.locate(foot).1, shape: Shape::Hills { seed, hills } })
     }
 
-    /// A real place, by the name its heights were learned under.
-    pub fn measured(planet: &Planet, latitude_deg: f64, longitude_deg: f64, ground_m: f64, id: &str) -> Option<Self> {
+    /// A real place, by the name its heights were learned under. `ground_m` is the level of the pad's top.
+    pub fn measured(
+        planet: &Planet,
+        latitude_deg: f64,
+        longitude_deg: f64,
+        ground_m: f64,
+        id: &str,
+        mound: Mound,
+    ) -> Option<Self> {
         let grid = Grid::known(id)?;
         let foot = planet.position(latitude_deg, longitude_deg, ground_m);
-        Some(Self { foot, compass: planet.locate(foot).1, shape: Shape::Measured(grid) })
+        Some(Self { foot, compass: planet.locate(foot).1, shape: Shape::Measured(grid, mound) })
     }
 
     /// Nothing around the site is higher than this above its level, m.
     pub fn highest(&self) -> f64 {
         match self.shape {
             Shape::Hills { .. } => HIGHEST,
-            Shape::Measured(g) => g.highest,
+            Shape::Measured(g, _) => g.highest,
         }
     }
 
@@ -184,7 +211,7 @@ impl Land {
     pub fn rise(&self, east: f64, south: f64) -> f64 {
         match &self.shape {
             Shape::Hills { seed, hills } => hills.rise(*seed, east, south),
-            Shape::Measured(g) => g.rise(east, south),
+            Shape::Measured(g, m) => g.rise(east, south, m),
         }
     }
 

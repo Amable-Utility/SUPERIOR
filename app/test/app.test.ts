@@ -614,5 +614,14 @@ test('the ground drawn at a real place is the ground that is flown over', async 
     const at = Array.from({ length: 300 }, (_, i): [number, number] => { const wide = [900, 20_400, 22_000][i % 3]!; return [(rnd() * 2 - 1) * wide, (rnd() * 2 - 1) * wide]; });
     const real = await core.land({ latitude_deg: s.latitude_deg, longitude_deg: s.longitude_deg, altitude_m: s.altitude_m, wind: 'calm', surface: s.surface, terrain: s.terrain }, at);
     at.forEach(([x, z], i) => assert.ok(Math.abs(g.rise(x, z) - real[i]!) < 0.1, `${s.id} at ${x}, ${z}: ${g.rise(x, z)} drawn, ${real[i]} flown`));
+    }
+  });
+
+test('on the real sites the pad is raised, in the core as in the picture', async () => {
+  const { MOUNDS } = await vite.ssrLoadModule('/src/ground.ts') as typeof import('../src/ground.ts');
+  for (const [preset, m] of [['first_flight', MOUNDS.small], ['meridian', MOUNDS.big]] as const) {
+    const s = new shop.Store(core, { ...shop.fromPreset(preset), site: 'kauai' }); await s.refresh();
+    const site = flight.request({ store: s, core } as never).site, h = await core.land(site, [[0, 0], [m.x - 1, 0], [m.x + m.spread / 2, 0], [0, 150], [-6000, 0]]);
+    [0, 0, -m.high / 2, -m.high, -m.high - 1.5].forEach((want, i) => assert.ok(Math.abs(h[i]! - want) < 0.15, `${preset} ${i}: ${h[i]}`));
   }
 });
