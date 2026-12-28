@@ -144,7 +144,7 @@ export function timeline(seek: (t: number) => void) {
     // When each phase begins, and the end.
     c.fillStyle = v('--soft'); const last = clock(end, false), hid = Math.min(X(shown), W - 44), wl = c.measureText(last).width; free = 0;
     map.time.slice(0, -1).forEach((t, i) => { const x = map.at[i]! * W, text = clock(t, false), w = c.measureText(text).width; if (x >= free && (x > hid + 46 || x + w < hid) && x + w < W - (open || plan ? wl + 8 : 0)) { c.fillText(text, x, H - 3); free = x + w + 8; } });
-    if ((open || plan) && X(shown) < W - 80) c.fillText(last, W - wl, H - 3);
+    if ((open || plan) && X(shown) < W - 80 && clock(map.time.at(-2)!, false) !== last) c.fillText(last, W - wl, H - 3);
     const m = !!log.samples.at(-1)?.moon, some = open || !!plan || log.phases.length > 0, a = some ? far(near[+m]!.h) : '–', b = some ? `${num(near[+m]!.v)} m/s` : '–'; if (topH.textContent !== a) topH.textContent = a; if (topV.textContent !== b) topV.textContent = b;
   }
   return {
