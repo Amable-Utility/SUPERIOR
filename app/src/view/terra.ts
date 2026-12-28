@@ -129,8 +129,18 @@ void main() {
 }`;
 
 const fragment = groundGlsl + /* glsl */`
-uniform sampler2D uTerraShade, uMarks, uMarksNear; uniform float uDeep, uSpan, uStep, uMarked; uniform int uPlace;
+uniform sampler2D uTerraShade, uMarks, uMarksNear, uStill; uniform vec2 uLean; uniform float uDeep, uSpan, uStep, uMarked; uniform int uPlace;
 varying vec3 vAt; varying float vRise;
+/* Shadows of what stands still out here, from the shadow picture of the launch place, followed along the sun's rays to
+   the height of the ground. Closer in, the level sheet over the yard lays them. */
+float still_(vec3 at) {
+  float out_ = smoothstep(240.0, 300.0, max(abs(at.x), abs(at.z)));
+  vec2 q = (at.xz - uLean * at.y) / 2100.0 + .5;
+  vec4 s = texture(uStill, q);
+  // Ground that stands higher than what throws the shadow is not in it.
+  float top = s.b / max(s.r, .004) * 256.0;
+  return 1.0 - out_ * s.r * (1.0 - smoothstep(top - 1.0, top + 1.0, at.y)) * step(max(abs(q.x - .5), abs(q.y - .5)), .5);
+}
 /* Distance between the edges of cells of about unit size, and a number for the cell: cracked mud. */
 vec2 cracks_(vec2 p) {
   vec2 i = floor(p), f = p - i; float a = 9.0, b = 9.0, own = 0.0;
@@ -273,6 +283,7 @@ void main() {
   float mu = dot(up, uSun);
   vec3 sunny = sunlight(max(at.y, 0.0), mu) * SUN * (uVol > .5 && uH < 30000.0 ? mix(1.0, gaps_(at, uSun), smoothstep(400.0, 1500.0, length(at.xz))) : 1.0), blue = uBlue * smoothstep(-.12, .1, mu);
   float lit = texture(uTerraShade, uvN).r; lit = mix(1.0, lit, flat_);
+  float kit = still_(vAt - vec3(0.0, uDeep, 0.0));
   vec3 col;
   if (sea > .5) {
     vec3 d = way / t;
@@ -296,7 +307,7 @@ void main() {
     col = mix(col, vec3(.55, .57, .57) * (sunny * max(mu, 0.0) * lit + blue) / 3.1416, clamp(foam, 0.0, 1.0));
   } else {
     float sky = mix(1.0, m.z, flat_);
-    col = c * (sunny * max(dot(n, uSun), 0.0) * lit + blue * (.55 + .45 * n.y) * sky + sunny * c * .12 * (1.0 - n.y)) / 3.1416;
+    col = c * (sunny * max(dot(n, uSun), 0.0) * lit * kit + blue * (.55 + .45 * n.y) * sky + sunny * c * .12 * (1.0 - n.y)) / 3.1416;
     if (pond > 0.0) {
       vec3 d = way / t, nn = normalize(up + vec3(noise(vec3(at.xz / 2.0, uTime * .4)) - .5, 0.0, noise(vec3(at.zx / 2.0, uTime * .4)) - .5) * .05);
       float graze = .02 + .98 * pow(1.0 - max(dot(-d, nn), 0.0), 5.0);
@@ -318,7 +329,7 @@ export class Terra {
   heights: Heights | null = null;
   onReady = () => {};
   private key = ''; private sky: Sky; private lit = new THREE.Vector3();
-  private u = { uRise: { value: null as THREE.Texture | null }, uMarks: { value: null as THREE.DataTexture | null }, uMarksNear: { value: null as THREE.DataTexture | null }, uMarked: { value: 0 }, uTerraShade: { value: null as THREE.DataTexture | null }, uDeep: { value: 0 }, uSpan: { value: 40960 }, uStep: { value: 32 }, uPlace: { value: 0 } };
+  private u = { uRise: { value: null as THREE.Texture | null }, uMarks: { value: null as THREE.DataTexture | null }, uMarksNear: { value: null as THREE.DataTexture | null }, uMarked: { value: 0 }, uTerraShade: { value: null as THREE.DataTexture | null }, uDeep: { value: 0 }, uStill: { value: null as THREE.Texture | null }, uLean: { value: new THREE.Vector2() }, uSpan: { value: 40960 }, uStep: { value: 32 }, uPlace: { value: 0 } };
   /** Lowest and highest ground in squares of 128 m, and in squares twice, four times ... as wide. */
   private range: [Float32Array, number][] = [];
   private frustum = new THREE.Frustum(); private clip = new THREE.Matrix4(); private box = new THREE.Box3(); private eye = new THREE.Vector3(); private quality = -1; private map: ImageBitmap | null = null; private rgb: Uint8ClampedArray | null = null; private shore: Uint8Array | null = null;
@@ -345,6 +356,8 @@ export class Terra {
     const size = Math.sqrt(d.length / 4), k = (Math.floor((z / span + 0.5) * size) * size + Math.floor((x / span + 0.5) * size)) * 4;
     return [d[k]! / 255, d[k + 1]! / 255, d[k + 2]! / 255, d[k + 3]! / 255];
   }
+  /** The launch place's still shadows, for the ground to read beyond the yard. */
+  shadows(map: THREE.Texture, lean: THREE.Vector2) { this.u.uStill.value = map; this.u.uLean.value = lean; }
   get on() { return this.mesh.visible; }
   /** The colour of the ground there as the picture has it, and how far the shore is, m, positive at sea. */
   look(x: number, z: number): { r: number; g: number; b: number; shore: number } {

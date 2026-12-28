@@ -252,3 +252,7 @@ Folded legs moving the balance point, choice of time step, better search for ste
   close up, tower legs stand partly in the big mound, and the cliff coast needs 216 draws from the ground (limit 200).
 - **2026-12-28** **Known fault:** the g the crew feels reads 0 on the pad and near 0 under a parachute; at rest it should read 1.
 - **2026-12-28** Textures are filtered 4x along the way they lean from the camera by default (`view/sharp.ts`); less where a graphics card cannot.
+- **2026-12-28** **Shadows of the launch places fixed**: kit and hall cast them from the real Sun on the yard, the mound and the measured ground; the tower
+  stands on footings on the big pad instead of in it (over the cliff coast its legs straddle the trench); the sheet under a landed rocket follows the slope
+  and no longer cuts holes in the ground. Still: a rocket's long shadow ends about 500 m from the pad, and a frame that redraws the Sun's map at Kauai takes
+  200 draws (199 before).

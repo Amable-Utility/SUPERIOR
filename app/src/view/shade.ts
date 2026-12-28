@@ -13,16 +13,17 @@ export function still(o: THREE.Object3D) { o.traverse(x => { if ((x as THREE.Mes
 const press = new THREE.ShaderMaterial({
   side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
   uniforms: { uOff: { value: new THREE.Vector3() }, uLean: { value: new THREE.Vector2() }, uHalf: { value: 1 }, uInk: { value: new THREE.Vector3() } },
-  vertexShader: /* glsl */`uniform vec3 uOff; uniform vec2 uLean; uniform float uHalf;
+  vertexShader: /* glsl */`uniform vec3 uOff; uniform vec2 uLean; uniform float uHalf; varying float vHigh;
 void main() {
   vec4 p = vec4(position, 1.0);
   #ifdef USE_INSTANCING
   p = instanceMatrix * p;
   #endif
-  vec3 q = (modelMatrix * p).xyz - uOff; q.xz -= uLean * max(q.y, 0.0);
+  vec3 q = (modelMatrix * p).xyz - uOff; vHigh = clamp(q.y / 256.0, 0.0, 1.0); q.xz -= uLean * max(q.y, 0.0);
   gl_Position = vec4(q.xz / uHalf, 0.0, 1.0);
 }`,
-  fragmentShader: 'uniform vec3 uInk; void main() { gl_FragColor = vec4(uInk, 1.0); }',
+  // The shadow also carries how high the thing that throws it reaches, for ground that rises above it.
+  fragmentShader: 'uniform vec3 uInk; varying float vHigh; void main() { gl_FragColor = vec4(uInk.rg, uInk.r * vHigh, 1.0); }',
 });
 
 export class GroundShade {
@@ -34,19 +35,27 @@ export class GroundShade {
   private share = { value: 0.85 };
   /** Sun and sky on level ground, for the bare earth. */
   readonly glow = { value: new THREE.Vector3() };
-  private dirty = true; private half: number[];
+  private dirty = true; private half: number[]; private also = '';
+  /** How far the sun's shadow runs east and south for each metre of height, m. */
+  readonly lean = new THREE.Vector2();
+  /** Where the level sheet stops laying these shadows, m from the middle. A real place's ground takes over there. */
+  readonly reach = { value: 1e6 };
+
+  /** The wide picture and half its width, for ground that reads it itself. */
+  get wide() { return this.pictures[1]!.texture; }
 
   constructor(near_m: number, far_m: number) {
-    this.pictures = [4, 0].map(samples => new THREE.WebGLRenderTarget(2048, 2048, { depthBuffer: false, samples, format: THREE.RGFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 }));
+    // Only the wide one is read for heights.
+    this.pictures = [4, 0].map((samples, i) => new THREE.WebGLRenderTarget(2048, 2048, { depthBuffer: false, samples, format: i ? THREE.RGBAFormat : THREE.RGFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 }));
     this.from.layers.set(STILL); this.stage.overrideMaterial = press;
     const m = new THREE.ShadowMaterial({ color: 0x000000 }), half = this.half = [near_m / 2, far_m / 2];
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { uNear: { value: this.pictures[0]!.texture }, uFar: { value: this.pictures[1]!.texture }, uShare: this.share, uGlow: this.glow, uSkin: skin.uSkin, uDust: skin.uDust, uWide: { value: near_m / 2048 } }, air);
+      Object.assign(s.uniforms, { uNear: { value: this.pictures[0]!.texture }, uFar: { value: this.pictures[1]!.texture }, uShare: this.share, uReach: this.reach, uGlow: this.glow, uSkin: skin.uSkin, uDust: skin.uDust, uWide: { value: near_m / 2048 } }, air);
       s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec2 vAt; varying vec3 vAway;\nvoid main() { vAt = position.xz; vAway = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition;');
       s.fragmentShader = s.fragmentShader.replace('void main() {', `#define NEAR_ ${half[0]!.toFixed(1)}
 #define WEAR_ ${(near_m / 48).toFixed(1)}
 #define FAR_ ${half[1]!.toFixed(1)}
-varying vec2 vAt; uniform sampler2D uNear, uFar; uniform float uShare;
+varying vec2 vAt; uniform sampler2D uNear, uFar; uniform float uShare, uReach;
 #ifdef FINE
 uniform vec3 uGlow, uDust; uniform float uWide; uniform highp sampler2DArray uSkin; varying vec3 vAway;
 ${hazeGlsl}
@@ -75,7 +84,7 @@ vec2 still_() {
   return edge < NEAR_ ? texture2D(uNear, n).rg : edge < FAR_ ? texture2D(uFar, f).rg : vec2(0.0);
 }
 #endif
-void main() {`).replace('opacity * ( 1.0 - getShadowMask() )', '1.0 - pow(uShare * min(getShadowMask(), 1.0 - shut.r) + (1.0 - uShare) * (1.0 - .6 * shut.g), .4545)').replace('gl_FragColor =', 'vec2 shut = still_();\n\tgl_FragColor =')
+void main() {`).replace('opacity * ( 1.0 - getShadowMask() )', '1.0 - pow(uShare * min(mix(getShadowMask(), 1.0, smoothstep(uReach + 100.0, uReach + 250.0, max(abs(vAt.x), abs(vAt.y)))), 1.0 - shut.r) + (1.0 - uShare) * (1.0 - .6 * shut.g), .4545)').replace('gl_FragColor =', 'vec2 shut = still_() * (1.0 - smoothstep(uReach - 60.0, uReach, max(abs(vAt.x), abs(vAt.y))));\n\tgl_FragColor =')
         .replace('#include <tonemapping_fragment>', `#ifdef FINE
 	float worn = worn_(), dim = gl_FragColor.a * (haze_(vec3(1.0), vAway).g - haze_(vec3(0.0), vAway).g); if (worn > 0.0) gl_FragColor.rgb = haze_(uDust * uGlow, vAway);
 #endif
@@ -93,20 +102,29 @@ void main() {`).replace('opacity * ( 1.0 - getShadowMask() )', '1.0 - pow(uShare
   free() { for (const p of this.pictures) p.dispose(); this.dirty = true; }
   quality(q: number) { this.mesh.material.defines = q ? { FINE: '' } : {}; this.mesh.material.needsUpdate = true; for (const p of this.pictures) p.texture.anisotropy = [1, 2, 4][q]!; this.free(); }
   light(share: number) { this.share.value = share; }
-  /** Draw the pictures again if they are out of date. `group` holds the things, its ground is at height `low`. */
-  update(r: THREE.WebGLRenderer, group: THREE.Object3D, low: number, sun: V3) {
-    if (!this.dirty) return; this.dirty = false;
+  /** Draw the pictures again if they are out of date. `group` holds the things, its ground is at height `low`. `more`
+   * holds things that are kept apart from them, in the same frame, and may arrive later. */
+  update(r: THREE.WebGLRenderer, group: THREE.Object3D, low: number, sun: V3, more?: THREE.Object3D) {
+    const also = more?.children[0]?.uuid ?? '';
+    if (!this.dirty && also === this.also) return; this.dirty = false; this.also = also;
+    const k = 1 / Math.max(sun.y, 0.05); this.lean.set(sun.x * k, sun.z * k);
     const u = press.uniforms, auto = r.autoClear, was = r.getRenderTarget(), color = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha();
     group.updateWorldMatrix(true, true);
-    this.stage.children = [group]; r.autoClear = false; r.setClearColor(0, 1);
+    const hidden = more && !more.visible; if (more) { more.visible = true; more.updateWorldMatrix(true, true); }
+    this.stage.children = more ? [group, more] : [group]; r.autoClear = false; r.setClearColor(0, 1);
     (u.uOff!.value as THREE.Vector3).setFromMatrixPosition(group.matrixWorld); (u.uOff!.value as THREE.Vector3).y += low;
+    // What throws a real shadow of its own is left out of the wide picture, which the far ground reads: it would be laid twice.
+    const real: THREE.Object3D[] = []; more?.traverse(o => { if (o.userData.real) real.push(o); });
     this.pictures.forEach((p, i) => {
+      for (const o of real) o.visible = !i;
       u.uHalf!.value = this.half[i];
       r.setRenderTarget(p); r.clear();
       for (const [ink, lean] of [[[1, 0, 0], 1 / Math.max(sun.y, 0.05)], [[0, 1, 0], 0]] as [[number, number, number], number][]) {
         (u.uInk!.value as THREE.Vector3).set(...ink); (u.uLean!.value as THREE.Vector2).set(sun.x * lean, sun.z * lean); r.render(this.stage, this.from);
       }
     });
+    for (const o of real) o.visible = true;
+    if (hidden) more.visible = false;
     this.stage.children = []; r.setRenderTarget(was); r.autoClear = auto; r.setClearColor(color, alpha);
   }
 }

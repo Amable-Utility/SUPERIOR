@@ -81,7 +81,7 @@ export class View {
   private mid = 0; private canopy = 0; private low = 0; private ruin: V3 | null = null; private moonSide = false; private swing: { yaw: number; pitch: number } | null = null;
   /** The land around the pad is painted by the sky and takes no shadows. This sheet lays them under a wreck. */
   private holes = new Holes();
-  private shadowed = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.42 }));
+  private shadowed = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 48, 48).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.42 }));
   private live = false;
   private dirty = true;
   private quality = 2; private slow = 0; private quick = 0;
@@ -106,7 +106,7 @@ export class View {
     // Hides whatever dug itself into the ground: it writes only depth, after the ground and before the wreck.
     const lid = new THREE.Mesh(this.shadowed.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })); lid.renderOrder = -1; this.shadowed.add(lid);
     this.scene.add(this.holes.group, this.aid.mesh);
-    this.shadowed.receiveShadow = true; this.shadowed.visible = false; this.scene.add(this.shadowed);
+    this.shadowed.material.depthWrite = false; this.shadowed.receiveShadow = true; this.shadowed.visible = false; this.scene.add(this.shadowed);
     this.drone.group.visible = this.field.group.visible = false;
     this.setQuality(location.search === '?test' ? 0 : matchMedia('(pointer: coarse)').matches ? 1 : 2);
     this.listen();
@@ -143,6 +143,21 @@ export class View {
     const kind = site.scenery ?? 'plain'; if (kind === this.facing) return; this.facing = kind;
     this.yaw = kind === 'cliffs' ? 3.55 : 0.6; this.pitch = kind === 'cliffs' ? 0.17 : 0.08;
   }
+  /** Drapes the sheet under a landed rocket, `reach` to each side, over the drawn ground, fine in the middle and coarse
+   * at its rim. A level one would cut into any slope. On water it stays level. */
+  private lay(under: V3, reach: number, groundY: number, water: boolean) {
+    const key = [under.x.toFixed(1), under.z.toFixed(1), reach, groundY, water, this.terra.on, this.place.version].join(); if (key === this.laid) return; this.laid = key;
+    const g = this.shadowed.geometry, at = g.attributes.position!, uv = g.attributes.uv!;
+    const ground = (x: number, z: number) => groundY + this.drawn(x, z) - (x * x + z * z) / (2 * EARTH_R);
+    // The core's height at the rocket wins over the picture's, unless it stands on something built.
+    const off = under.y - ground(under.x, under.z), by = Math.abs(off) < 3 ? off : 0, wide = (t: number) => Math.sign(t) * Math.abs(t) ** 1.8 * reach;
+    for (let i = 0; i < at.count; i++) {
+      const x = wide(uv.getX(i) * 2 - 1), z = wide(1 - uv.getY(i) * 2);
+      at.setXYZ(i, x, water ? 0 : ground(under.x + x, under.z + z) + by + 0.25 - under.y, z);
+    }
+    at.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
+  }
+  private laid = '';
   /** How far the drawn ground lies above the level ground that the flight core knows. */
   private drawn(x: number, z: number) { return this.terra.on ? this.terra.at(x, z) : this.facing === 'cliffs' && !this.flyer ? this.place.floor(x, z) : this.hills.at(x, z); }
   /** Where on Earth this is, for the sun and the ground. */
@@ -424,7 +439,14 @@ export class View {
     this.place.aloft(!!m && m.time_s >= 0.5);
     this.holes.set(m?.bodies ?? null, l ?? null, o);
     const under = b?.landing?.ground; this.shadowed.visible = !!under && !atMoon;
-    if (under) { this.shadowed.position.set(under.x - o.x, under.y - o.y, under.z - o.z); this.shadowed.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(up.x, up.y, up.z)); this.shadowed.scale.setScalar((l?.length_m || 20) * 12); }
+    if (under) {
+      // Only where the ground is a painting does the lid have to hide what dug itself in. Real ground does that itself, and
+      // the lid, drawn before it, would leave holes there.
+      this.shadowed.children[0]!.visible = !this.terra.on && this.facing !== 'cliffs';
+      this.shadowed.position.set(under.x - o.x, under.y - o.y, under.z - o.z); this.lay(under, (l?.length_m || 20) * 8, groundY, !!b!.landing!.water);
+      // Near the pad of a real place the level sheet of its yard already takes the shadow: a second would darken it twice.
+      this.shadowed.material.visible = !(this.terra.on && Math.max(Math.abs(under.x), Math.abs(under.z)) < 270);
+    }
     this.place.group.position.set(-o.x, -o.y, -o.z);
     this.shown?.group.position.set(-o.x, this.shown.base_m - o.y, -o.z);
     this.place.group.visible = len(sub(eye, v())) < 6e4;
@@ -434,7 +456,7 @@ export class View {
     }
 
     this.shapeCorners();
-    this.place.shade.update(this.renderer, this.place.group, groundY, this.sunDir);
+    this.place.shade.update(this.renderer, this.place.group, groundY, this.sunDir, this.terra.on ? this.flora.base : undefined); this.terra.shadows(this.place.shade.wide, this.place.shade.lean);
     // Sunlight, and shadows only around what the camera looks at.
     // In steps, so that zooming does not make a new map every frame.
     const tall = this.shown?.length_m ?? (l?.length_m || 20), span = 1.25 ** Math.ceil(Math.log(Math.max(tall * 0.75, Math.min(this.dist, tall * 1.6))) / Math.log(1.25)), c = this.sun.shadow.camera;
@@ -443,7 +465,7 @@ export class View {
     // High up there is no ground to shade, only the rocket itself.
     const ground = !m || m.height_m < span * 4;
     if (ground) c.layers.enable(GROUND); else c.layers.disable(GROUND);
-    const key = [this.rocket.version, this.place.version, span, ground, o.x, o.y, o.z, m?.time_s, this.place.arm?.rotation.y.toFixed(3), this.rocket.isOpen && [e.x, e.z].map(x => x.toFixed(2))].join();
+    const key = [this.rocket.version, this.place.version, this.flora.base.children[0]?.uuid, span, ground, o.x, o.y, o.z, m?.time_s, this.place.arm?.rotation.y.toFixed(3), this.rocket.isOpen && [e.x, e.z].map(x => x.toFixed(2))].join();
     if (key !== this.shaded) { this.shaded = key; this.sun.shadow.needsUpdate = true; }
     this.water(o); this.fire.sunSeen(this.sunDir, this.camera); this.fire.update(m, o, this.clock, groundY, l, this.mode === 'ground' ? 60 : this.dist);
     return true;
