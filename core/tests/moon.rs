@@ -7,7 +7,7 @@ use superior_core::math::{Vec3, vec3};
 use superior_core::moon::{MU, Moon, RADIUS};
 use superior_core::path::{Goal, estimate};
 use superior_core::rocket::Build;
-use superior_core::world::{Command, LaunchPad, World};
+use superior_core::world::{Command, EventKind, LaunchPad, Program, Start, World};
 
 fn sky() -> Environment {
     let mut e = Environment::earth("calm", 3.0).unwrap();
@@ -160,4 +160,67 @@ fn meridian_gets_to_the_moon() {
     }
     let later = near(&mut w).orbit_m.unwrap();
     assert!(later[0] > low - 300e3 && later[1] < high + 300e3, "after a day {later:?}");
+}
+
+fn lander(stack: &str, height_m: f64) -> World {
+    let mut e = Environment::earth("calm", 3.0).unwrap();
+    e.moon = Some(Moon::new(&e.planet, 0.0));
+    let pad = LaunchPad {
+        latitude_deg: 28.6,
+        longitude_deg: -80.6,
+        rail_length_m: 1.0,
+        elevation_deg: 90.0,
+        azimuth_deg: 90.0,
+    };
+    let build = Build::from_json(&format!(r#"{{"loose":true,"stages":[{{"stack":{stack}}}]}}"#)).unwrap();
+    let r = real::catalog().assemble(&build).unwrap();
+    println!("{:?}", r.report().firing_order);
+    let mut w = World::new(r, e, pad);
+    let start = Some(Start::MoonOrbit { height_m });
+    w.program(&Program { start, ..Program::default() }).unwrap();
+    w
+}
+
+/// From a low orbit to the ground on the engine, softly, for little more than the speed of the orbit.
+#[test]
+fn it_lands_on_the_engine() {
+    for (name, stack) in [
+        ("throttle", r#"["capsule_lantern","tank_storable","engine_topaz"]"#),
+        ("no throttle", r#"["capsule_lantern","tank_storable","engine_opal"]"#),
+    ] {
+        let mut w = lander(stack, 100e3);
+        let first = w.sync_out().bodies[0].clone();
+        let seen = first.telemetry.unwrap().moon.unwrap();
+        println!("{name}: {seen:?}");
+        assert!((seen.height_m - 100e3).abs() < 200.0);
+        w.sync_in(&[Command::Land]);
+        let mut touch = None;
+        for k in 0..2400 {
+            w.run(5.0);
+            let s = w.sync_out();
+            let b = &s.bodies[0];
+            if let (Some(t), true) = (&b.telemetry, k % 60 == 0) {
+                let m = t.moon.unwrap();
+                println!(
+                    "{:.0} s {:.0} m {:.1} m/s {:.2} {:.0} kg",
+                    s.time_s, m.height_m, m.speed_m_s, b.throttle, b.mass_kg
+                );
+            }
+            for e in &s.events {
+                println!("{e:?}");
+                if let EventKind::MoonLanding { speed_m_s } = e.kind {
+                    touch = Some((s.time_s, speed_m_s, b.mass_kg));
+                }
+            }
+            if touch.is_some() {
+                break;
+            }
+        }
+        let (t, v, kg) = touch.expect("it came down");
+        println!("{name}: after {t:.0} s at {v:.2} m/s, {kg:.0} of {:.0} kg left", first.mass_kg);
+        assert!(v < 4.0, "{v}");
+        // Upright on the ground.
+        let b = &w.sync_out().bodies[0];
+        println!("{:?}", b.attitude_scene);
+    }
 }

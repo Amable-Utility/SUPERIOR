@@ -59,7 +59,7 @@ export class View {
   private origin = v();
   private axes: [V3, V3, V3] = padAxes(28.6, -80.6);
   private shaded = '';
-  private mid = 0; private canopy = 0; private ruin: V3 | null = null; private swing: { yaw: number; pitch: number } | null = null;
+  private mid = 0; private canopy = 0; private ruin: V3 | null = null; private moonSide = false; private swing: { yaw: number; pitch: number } | null = null;
   /** The land around the pad is painted by the sky and takes no shadows. This sheet lays them under a wreck. */
   private shadowed = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.42 }));
   private live = false;
@@ -325,9 +325,14 @@ export class View {
     const toMoon = m?.moon_m && b ? add(spun(m.moon_m), b.position) : null;
 
     // The camera.
-    const east = unit(add(v(1, 0, 0), up, -up.x)), south = cross(east, up);
-    const round = (yaw: number, pitch: number) => add(add(scale(east, Math.sin(yaw) * Math.cos(pitch)), south, Math.cos(yaw) * Math.cos(pitch)), up, Math.sin(pitch));
-    let eye = add(target, round(this.yaw, this.pitch), this.dist + (this.mode === 'chase' ? this.canopy * 1.8 : 0)), fov = FOV, camUp = up, near = Math.max(0.05, this.dist * 0.02);
+    // Where the Moon rules, its ground is below.
+    const atMoon = !!toMoon && !!b && len(m!.moon_m!) < 2e7 && this.mode !== 'orbit', over = atMoon ? unit(scale(sub(toMoon!, b!.position), -1)) : up;
+    const some = Math.abs(over.x) < 0.95 ? v(1, 0, 0) : v(0, 0, 1), east = unit(add(some, over, -dot(some, over))), south = cross(east, over);
+    // First seen from its sunny side.
+    if (atMoon && !this.moonSide) { this.yaw = Math.atan2(dot(this.sunDir, east), dot(this.sunDir, south)) + 0.7; this.pitch = 0.3; }
+    this.moonSide = atMoon;
+    const round = (yaw: number, pitch: number) => add(add(scale(east, Math.sin(yaw) * Math.cos(pitch)), south, Math.cos(yaw) * Math.cos(pitch)), over, Math.sin(pitch));
+    let eye = add(target, round(this.yaw, this.pitch), this.dist + (this.mode === 'chase' ? this.canopy * 1.8 : 0)), fov = FOV, camUp = over, near = Math.max(0.05, this.dist * 0.02);
     if (m && b && l && this.mode === 'ground') {
       const far = Math.max(70, l.length_m * 4.2);
       eye = add(v(Math.sin(this.yaw) * far, groundY + 2.2, Math.cos(this.yaw) * far), v());
@@ -356,6 +361,7 @@ export class View {
       eye = add(eye, v(Math.sin(t * 1.1), Math.sin(t * 1.7 + 1), Math.sin(t * 1.3 + 2)), shake);
     }
     const lowest = Math.min(1.5, this.dist * 0.1 + 0.4);
+    if (atMoon) { const d = len(sub(eye, toMoon!)) - 1_737_400; if (d < lowest) eye = add(eye, over, lowest - d); }
     const [e] = this.shoot(eye, target, camUp, up, centre, lowest, fov, near, groundY, m ? m.time_s : this.clock, toMoon);
     const o = this.origin; eye = add(o, e);
 

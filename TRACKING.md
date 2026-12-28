@@ -159,7 +159,7 @@ The 436 km between plan and flight come from the plan: it flies the rocket as a 
 8. The Moon is a smooth ball for landings, its far side is a mirror picture of the near side, and small craters are made up.
 
 ## To do
-Landing on the engine (Moon and Earth), choice of time step, better search for steered rockets, thrust by height for imported motors, helicopter and gliding recovery, water landings, wrecks that slide and fold.
+Landing on the engine on Earth, landing legs, choice of time step, better search for steered rockets, thrust by height for imported motors, helicopter and gliding recovery, water landings, wrecks that slide and fold.
 
 ## Log
 - **2026-12-27** Assets, atmosphere, flight core, part kit, path planning, interiors, weights, playable app, drone, joints that break,
@@ -173,3 +173,6 @@ Landing on the engine (Moon and Earth), choice of time step, better search for s
 - **2026-12-28** Control rules (Path screen): "when the speed is at least 100 m/s, stop the engine". Eleven things to watch, eight things to do, each
   rule acts once. With them: keeping a speed by throttle, roll thrusters, ending a flight at a set moment, staging and parachutes by hand.
   Rockets without steering can start from an aircraft in the air. Streamers beside parachutes, also in OpenRocket files.
+- **2026-12-28** Landing on the Moon by itself ("Land here"), about 3 m/s and upright, with throttled and unthrottled engines. Flights can begin in
+  an orbit round the Earth or the Moon. Near the Moon the camera takes the Moon's ground as below. Ten missions, checked after every flight and kept
+  in the browser; `app/test` shows that the suggested rockets can do seven of them.

@@ -11,19 +11,28 @@ const SPEED_PULL: f64 = 0.8;
 #[serde(default)]
 pub struct Program {
     pub rules: Vec<Rule>,
-    pub start: Option<AirStart>,
+    pub start: Option<Start>,
     /// The rocket does not drop its stages, or open its parachutes, by itself.
     pub stages_by_rule: bool,
     pub parachutes_by_rule: bool,
 }
 
-/// Let go in the air, from under an aircraft or a balloon.
+/// Another beginning than on the pad.
 #[derive(Clone, Copy, Debug, Deserialize)]
-pub struct AirStart {
-    /// Above the launch site.
-    pub height_m: f64,
-    /// Along the direction it points in, over the ground.
-    pub speed_m_s: f64,
+#[serde(tag = "at", rename_all = "snake_case")]
+pub enum Start {
+    /// Let go in the air, from under an aircraft or a balloon. The speed is over the ground, the way it points.
+    Air {
+        height_m: f64,
+        speed_m_s: f64,
+    },
+    /// In a round orbit, flying on by hand.
+    EarthOrbit {
+        height_m: f64,
+    },
+    MoonOrbit {
+        height_m: f64,
+    },
 }
 
 /// When things last happened to the body with the nose.
@@ -54,20 +63,25 @@ impl World {
         if p.parachutes_by_rule {
             self.autopilot.parachutes = false;
         }
-        let Some(a) = p.start else { return Ok(()) };
-        if !(10.0..=60e3).contains(&a.height_m) || !(0.0..=1500.0).contains(&a.speed_m_s) {
+        let (height_m, speed_m_s) = match p.start {
+            None => return Ok(()),
+            Some(Start::EarthOrbit { height_m }) => return self.begin_in_orbit(false, height_m),
+            Some(Start::MoonOrbit { height_m }) => return self.begin_in_orbit(true, height_m),
+            Some(Start::Air { height_m, speed_m_s }) => (height_m, speed_m_s),
+        };
+        if !(10.0..=60e3).contains(&height_m) || !(0.0..=1500.0).contains(&speed_m_s) {
             return Err("a start in the air can be from 10 m to 60 km high, at up to 1,500 m/s".into());
         }
         let c = self.pad_compass;
         let turn = self.environment.planet_attitude(self.time());
         let m = self.rocket.mass(0..self.rocket.stages.len(), &self.left);
         let position =
-            turn.rotate(self.foot + c.up * a.height_m + self.rail * (self.rocket.length - m.station));
+            turn.rotate(self.foot + c.up * height_m + self.rail * (self.rocket.length - m.station));
         let attitude = turn * self.rail_attitude;
         let w = self.environment.spin();
         self.bodies[0].state = State {
             position,
-            velocity: turn.rotate(self.rail * a.speed_m_s) + w.cross(position),
+            velocity: turn.rotate(self.rail * speed_m_s) + w.cross(position),
             attitude,
             spin: attitude.conj().rotate(w),
         };

@@ -27,7 +27,8 @@ use beside::{Dropped, SideBurn};
 mod orbit;
 pub use orbit::Heading;
 mod program;
-pub use program::{AirStart, Program};
+pub use program::{Program, Start};
+mod touchdown;
 
 /// Length of one step. Fixed, so a flight always repeats exactly.
 pub const DT: f64 = 1.0 / 240.0;
@@ -89,6 +90,8 @@ pub enum Command {
     Boost {
         by_m_s: f64,
     },
+    /// Near the Moon: come down and land on the engine.
+    Land,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -297,6 +300,8 @@ pub struct World {
     /// Speed still to gain in a measured burn.
     boost_left: Option<f64>,
     orders: program::Orders,
+    /// A landing on the Moon that is under way.
+    descent: Option<touchdown::Descent>,
     tick: u64,
 }
 
@@ -356,6 +361,7 @@ impl World {
             heading: None,
             boost_left: None,
             orders: program::Orders::default(),
+            descent: None,
             tick: 0,
         };
         world.bodies[0].state = world.on_rail(0.0, 0.0, 0.0);
@@ -364,6 +370,9 @@ impl World {
 
     /// Fly this path. Only engines that can swivel can follow it.
     pub fn follow(&mut self, path: &Path) -> Result<(), String> {
+        if self.flying_on {
+            return Err("a rocket that starts in orbit has no path to follow".into());
+        }
         let first = &self.rocket.stages[self.rocket.stages.len() - 1].engine;
         if first.gimbal_deg <= 0.0 {
             return Err(
@@ -437,6 +446,7 @@ impl World {
         self.follow_rules();
         self.roll();
         if self.flying_on {
+            self.descend();
             self.hold();
             self.notice_return();
         }
@@ -487,9 +497,16 @@ impl World {
             Command::DeployParachute if b.phase == Phase::Flying => self.release(0),
             Command::DeployParachute => {}
             Command::FlyOn => self.fly_on(),
-            Command::Point { to } if self.flying_on => self.heading = Some(to),
+            Command::Point { to } if self.flying_on => {
+                self.heading = Some(to);
+                self.descent = None;
+            }
             Command::Point { .. } => {}
-            Command::Boost { by_m_s } => self.boost(by_m_s),
+            Command::Boost { by_m_s } => {
+                self.descent = None;
+                self.boost(by_m_s);
+            }
+            Command::Land => self.begin_landing(),
         }
     }
 
@@ -959,7 +976,8 @@ impl World {
         };
         let time = self.time() + DT;
         let m = moon.seen(b.state.position, b.state.velocity, time);
-        if m.height_m > self.ship(b).length {
+        let near = m.height_m < self.ship(b).length && self.gap(i, time).is_some_and(|g| g <= 0.0);
+        if !near {
             return false;
         }
         let still = self.environment.planet_attitude(time).conj();

@@ -1,5 +1,5 @@
 // The player's own control rules, in words and units people use. The flight core keeps SI.
-import type { Act, Program, Rule, Watch, When } from './contract.ts';
+import type { Start, Act, Program, Rule, Watch, When } from './contract.ts';
 
 /** `times`: from the core's unit to the one shown. */
 export const watches: Record<Watch, { name: string; unit: string; times: number; value: number }> = {
@@ -24,13 +24,22 @@ export const examples: { name: string; hint: string; program: Partial<Program> }
   { name: 'Stop the spin', hint: 'Needs a part with thrusters', program: { rules: [{ when: [{ what: 'since_burnout_s', above: true, value: 1 }], act: { type: 'spin', deg_s: 0 } }] } },
 ];
 
+const within = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
+/** Lowest and highest orbit to start in. */
+export const orbits = { earth_orbit: [150_000, 20_000_000], moon_orbit: [10_000, 20_000_000] } as const;
+function cleanStart(s: Start | null | undefined): Start | null {
+  if (!s || !Number.isFinite(s.height_m)) return null;
+  if (s.at === 'air') return Number.isFinite(s.speed_m_s) ? { at: 'air', height_m: within(s.height_m, 10, 60_000), speed_m_s: within(s.speed_m_s, 0, 1500) } : null;
+  return s.at in orbits ? { at: s.at, height_m: within(s.height_m, orbits[s.at][0], orbits[s.at][1]) } : null;
+}
+
 /** From a file or a link: keep what makes sense. Undefined if nothing is left. */
 export function cleanProgram(raw: unknown): Program | undefined {
   const p = raw as Partial<Program> | null; if (!p || typeof p !== 'object') return undefined;
   const good = (w: When) => !!w && w.what in watches && Number.isFinite(w.value);
   const rules = (Array.isArray(p.rules) ? p.rules : []).filter((r: Rule) => Array.isArray(r?.when) && r.when.length > 0 && r.when.length <= 4 && r.when.every(good) && r.act?.type in acts && (amount(r.act) === null || Number.isFinite(amount(r.act))))
     .slice(0, 24).map(r => ({ when: r.when.map(w => ({ what: w.what, above: w.above !== false, value: w.value })), act: makeAct(r.act.type, amount(r.act) ?? undefined) }));
-  const s = p.start, start = s && Number.isFinite(s.height_m) && Number.isFinite(s.speed_m_s) ? { height_m: Math.min(60_000, Math.max(10, s.height_m)), speed_m_s: Math.min(1500, Math.max(0, s.speed_m_s)) } : null;
+  const start = cleanStart(p.start);
   const out: Program = { rules, start, stages_by_rule: p.stages_by_rule === true, parachutes_by_rule: p.parachutes_by_rule === true };
   return rules.length || start || out.stages_by_rule || out.parachutes_by_rule ? out : undefined;
 }

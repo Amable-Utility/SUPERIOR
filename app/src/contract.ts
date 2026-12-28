@@ -181,7 +181,9 @@ export type Command =
   /** The three below only count in orbit. */
   | { type: 'fly_on' }
   | { type: 'point'; to: Heading }
-  | { type: 'boost'; by_m_s: number };
+  | { type: 'boost'; by_m_s: number }
+  /** Near the Moon: come down on the engine. */
+  | { type: 'land' };
 export type Heading = 'forward' | 'backward' | 'north' | 'south' | 'outward' | 'inward';
 
 export interface Telemetry {
@@ -324,10 +326,11 @@ export type Watch = 'time_s' | 'height_m' | 'climb_m_s' | 'speed_m_s' | 'mach' |
 export interface When { what: Watch; above: boolean; value: number }
 export type Act = { type: 'ignite' | 'shutdown' | 'stage' | 'deploy_parachute' | 'end' } | { type: 'throttle'; level: number } | { type: 'hold_speed'; m_s: number } | { type: 'spin'; deg_s: number };
 export interface Rule { when: When[]; act: Act }
+/** Another beginning than on the pad. In the air: only rockets without steering. */
+export type Start = { at: 'air'; height_m: number; speed_m_s: number } | { at: 'earth_orbit' | 'moon_orbit'; height_m: number };
 export interface Program {
   rules: Rule[];
-  /** Let go in the air instead of from the pad. Only rockets without steering. */
-  start: { height_m: number; speed_m_s: number } | null;
+  start: Start | null;
   stages_by_rule: boolean;
   parachutes_by_rule: boolean;
 }

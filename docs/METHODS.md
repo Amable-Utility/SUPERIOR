@@ -23,6 +23,7 @@ players need, never for code.
 | Keeping a speed by throttle | The push that brings the speed back within about a second, plus weight and drag along the way | our own |
 | Roll thrusters | A quarter of the nozzles push one way round, at the body's radius, until the gas is used up | torque = inertia x angular acceleration |
 | Streamers | Drag factor on the whole flat ribbon, 0.3 unless set | rule of thumb from model rocketry; measured ones range widely |
+| Landing on the Moon | The braking is flown ahead as a point ten times a second (midpoint rule, thrust against the motion, mass falling), and the engine lit when it would only just stop in time | our own; no fitted numbers |
 | Lift and where it acts | Slender bodies and thin fins, with their help for each other | Barrowman 1967 (NASA NTRS 20010047838) |
 | Lift of the body when it flies sideways | Cross flow | Allen and Perkins, NACA 1048 (1951) |
 | Friction | Turbulent all along, never below the limit set by the roughness | Prandtl and Schlichting, as in Barrowman 1967 |

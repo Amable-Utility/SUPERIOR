@@ -3,7 +3,7 @@
 use superior_core::environment::Environment;
 use superior_core::rocket::{Build, Catalog};
 use superior_core::rules::{Act, Rule, Watch, When};
-use superior_core::world::{AirStart, Command, Event, EventKind, LaunchPad, Program, Snapshot, World};
+use superior_core::world::{Command, Event, EventKind, LaunchPad, Program, Snapshot, Start, World};
 
 fn world(stages: &str, elevation_deg: f64, p: &Program) -> World {
     let r = Catalog::bundled().assemble(&Build::from_json(stages).unwrap()).unwrap();
@@ -116,7 +116,7 @@ fn the_throttle_keeps_a_speed() {
 
 #[test]
 fn dropped_from_an_aircraft() {
-    let start = Some(AirStart { height_m: 12_000.0, speed_m_s: 230.0 });
+    let start = Some(Start::Air { height_m: 12_000.0, speed_m_s: 230.0 });
     let (ground, _) = fly(world(SOLID, 80.0, &Program::default()), 0.5, |_| {});
     let mut first = None;
     let (air, seen) = fly(world(SOLID, 80.0, &Program { start, ..Program::default() }), 0.5, |s| {

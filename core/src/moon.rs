@@ -28,6 +28,8 @@ pub struct Moon {
     rate: f64,
     e_sin: f64,
     e_cos: f64,
+    /// Towards the Sun. It moves by a degree a day, which is left out.
+    pub sun: Vec3,
 }
 
 /// Seen from something in flight.
@@ -52,7 +54,15 @@ impl Moon {
         let r = position.norm();
         let axis = 1.0 / (2.0 / r - velocity.dot(velocity) / mu);
         let e_sin = position.dot(velocity) / sqrt(mu * axis);
-        Self { position, velocity, axis, rate: sqrt(mu / (axis * axis * axis)), e_sin, e_cos: 1.0 - r / axis }
+        Self {
+            position,
+            velocity,
+            axis,
+            rate: sqrt(mu / (axis * axis * axis)),
+            e_sin,
+            e_cos: 1.0 - r / axis,
+            sun: turn(vec3(1.0, 0.0, 0.0)),
+        }
     }
 
     /// Place and velocity from the middle of the Earth, in the non-rotating frame. Kepler's equation for the

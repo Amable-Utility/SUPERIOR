@@ -153,7 +153,8 @@ export class Store {
     const layout = layOut(d.build);
     const first = layout.engines.at(-1)?.engine;
     const problems = result.problems;
-    if (result.r && (result.r.firing_order[0]?.twr ?? 0) <= 1) problems.push('Too heavy to lift off. It needs a stronger engine or less weight.');
+    const from = d.program?.start?.at;
+    if (result.r && from !== 'earth_orbit' && from !== 'moon_orbit' && (result.r.firing_order[0]?.twr ?? 0) <= 1) problems.push('Too heavy to lift off. It needs a stronger engine or less weight.');
     this.facts = { layout, weights, report: result.r, problems, steers: !!first && (engines.get(first.id)?.gimbal_deg ?? 0) > 0 };
     try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* private windows may refuse */ }
     this.tell();

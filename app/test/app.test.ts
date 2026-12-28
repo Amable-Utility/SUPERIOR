@@ -484,7 +484,7 @@ test('control rules: kept in a design, cleaned from files, and obeyed in flight'
   const t = (await flight.flyTest({ store: s, core } as never, () => true))!;
   assert.ok(Math.abs(t.end.max_speed_m_s - 100) < 1, `${t.end.max_speed_m_s}`);
   assert.equal(t.landed, null);
-  await s.edit('test', x => { x.program = { ...d.program!, rules: [], start: { height_m: 5000, speed_m_s: 100 } }; });
+  await s.edit('test', x => { x.program = { ...d.program!, rules: [], start: { at: 'air', height_m: 5000, speed_m_s: 100 } }; });
   const up = (await flight.flyTest({ store: s, core } as never, () => true))!;
   assert.ok(up.lifted && up.track[0]![1] > 4900 && up.landed);
 });
@@ -500,4 +500,41 @@ test('a streamer falls faster than a parachute, and survives OpenRocket files', 
   const steady = Math.sqrt(2 * kg * 9.79 / (1.06 * 0.3 * 3.6));
   assert.ok(Math.abs(strip / steady - 1) < 0.12, `${strip} m/s, by hand ${steady}`);
   assert.ok(await land([{ diameter_m: 3, cd: 0.8 }]) < strip / 2);
+});
+
+test('from an orbit round the Moon to its ground, by itself', async () => {
+  const s = new shop.Store(core, shop.fromPreset('meridian')); await s.refresh();
+  await s.edit('test', d => { d.build = { loose: true, stages: [{ stack: ['capsule_lantern', 'tank_storable', 'engine_topaz'], surface: [] }] } as never; d.program = { rules: [], start: { at: 'moon_orbit', height_m: 50_000 }, stages_by_rule: false, parachutes_by_rule: false }; });
+  assert.equal(shop.readDesign(JSON.stringify(s.design))!.program!.start!.at, 'moon_orbit');
+  const q = flight.request({ store: s, core } as never, true), first = await core.launch('live', q);
+  assert.ok(Math.abs(first.bodies[0]!.telemetry!.moon!.height_m - 50_000) < 500);
+  await core.command('live', { type: 'land' });
+  const { about, turn, unit, dot, v } = await vite.ssrLoadModule('/src/view/math.ts') as typeof import('../src/view/math.ts');
+  let lean = 0;
+  for (let i = 0; i < 20000; i++) {
+    const near = i > 100, l = await core.run('live', near ? 0.05 : 17), b = l.bodies[0]!, e = l.events.find(e => e.type === 'moon_landing');
+    if (e?.type === 'moon_landing') { assert.ok(e.speed_m_s < 4, `${e.speed_m_s}`); assert.ok(lean < 5, `${lean} degrees`); return; }
+    // Upright: the nose points away from the middle of the Moon, whose direction does not turn with the Earth.
+    const at = s.site.latitude_deg * Math.PI / 180, north = v(0, Math.sin(at), -Math.cos(at)), to = about(unit(b.telemetry!.moon!.to_m), north, -7.292115e-5 * l.time_s);
+    lean = Math.acos(-dot(turn(b.attitude_scene, v(0, 1, 0)), to)) * 180 / Math.PI;
+  }
+  assert.fail('it never came down');
+});
+
+test('missions: the suggested rockets can do them, and not by standing still', async () => {
+  const { missions, outcome } = await vite.ssrLoadModule('/src/missions.ts') as typeof import('../src/missions.ts');
+  const fly = async (d: import('../src/contract.ts').Design) => {
+    const s = new shop.Store(core, d); await s.refresh(); const app = { core, store: s } as unknown as import('../src/main.ts').App, q = flight.request(app);
+    assert.deepEqual(s.facts.problems, [], d.name);
+    if (s.facts.steers) await s.setPath('test', (await core.estimate({ build: q.build, site: q.site, limit_g: d.limit_g, azimuth_deg: d.azimuth_deg, goal: d.goal })).path);
+    let l = await core.launch('live', flight.request(app)); const looks = [l], events = [...l.events]; await core.command('live', { type: 'ignite' });
+    for (let i = 0; i < 3000 && !l.finished && !l.bodies[0]!.down; i++) { l = await core.run('live', 2); looks.push(l); events.push(...l.events); }
+    return outcome(s.design, s.facts.layout.parts.reduce((n, p) => n + (p.part.crew ?? 0), 0), looks, events, Math.abs(flight.place(l)[0]));
+  };
+  const lean = (deg: number, azimuth: number) => (d: import('../src/contract.ts').Design) => ({ ...d, rail_elevation_deg: deg, azimuth_deg: azimuth });
+  for (const [id, change] of [['up_down', null], ['air', null], ['space', null], ['crew', null], ['orbit', null], ['home', lean(85, 240)]] as const) {
+    const m = missions.find(x => x.id === id)!, o = await fly((change ?? (d => d))(m.design()));
+    assert.ok(m.done(o), `${id} ${JSON.stringify(o)}`);
+  }
+  assert.equal(missions.filter(m => m.done({ start: 'pad', crew: 1, top_m: 0, felt_g: 1, orbit: null, landed: null, round_moon: false, moon_m_s: null })).length, 0);
 });

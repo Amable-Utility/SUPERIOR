@@ -5,6 +5,8 @@ use crate::moon::{Ahead, Push, REACH, Trip};
 
 /// Fastest the small thrusters turn it. Their propellant is not counted.
 const TURN_RATE: f64 = 0.035;
+/// The same while landing, when haste matters. Crewed landers have turned at up to twice this.
+const LANDING_TURN_RATE: f64 = 0.17;
 /// Above this the air's pull is so small and even that steps of seconds are exact enough.
 const COAST_ABOVE_M: f64 = 150e3;
 const COAST_TICKS: u64 = 1200;
@@ -113,6 +115,7 @@ impl World {
         let b = &self.bodies[i];
         b.phase == Phase::Flying
             && b.ignition != Ignition::Burning
+            && (i != 0 || self.landing_can_wait())
             && self.environment.planet.locate(b.state.position).0 > COAST_ABOVE_M
     }
 
@@ -161,6 +164,9 @@ impl World {
     }
 
     fn wanted(&self, s: &State) -> Option<Vec3> {
+        if let Some(nose) = self.landing_nose() {
+            return Some(nose);
+        }
         // Close to the Moon, directions are those of the path round it.
         let (mut r, mut v) = (s.position, s.velocity);
         if let Some(m) = &self.environment.moon {
@@ -198,7 +204,8 @@ impl World {
             let axis =
                 if across.norm() > 1e-9 { across.unit() } else { s.attitude.rotate(vec3(1.0, 0.0, 0.0)) };
             // Slower the closer it gets, so that it does not swing past.
-            let rate = (angle / (4.0 * DT)).min(TURN_RATE);
+            let most = if self.landing() { LANDING_TURN_RATE } else { TURN_RATE };
+            let rate = (angle / (4.0 * DT)).min(most);
             self.bodies[0].state.spin = s.attitude.conj().rotate(axis * rate);
         }
         if let Some(left) = self.boost_left {
