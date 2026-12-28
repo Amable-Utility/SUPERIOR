@@ -83,7 +83,7 @@ void main() {
   vec3 at = vAt, way = at - uPad, up = normalize(vec3(at.x, R, at.z)), n = normalize(vN); float t = length(way), r = length(at.xz), foot = t * uPix / max(abs(dot(way / t, n)), .25);
   float level = at.y + r * r / ${2 * EARTH_R}.0, above = level + ${SEA}.0;
   if (above < -1.0) discard;
-  float k1 = 1.0 - smoothstep(2.0, 14.0, foot), mid = mix(.5, fbm(at / 17.0, 4), k1), big = fbm(at / 190.0 + 7.0, uOct);
+  float k1 = 1.0 - smoothstep(2.0, 14.0, foot), mid = mix(.5, fbm(at / 17.0, uOct - 1), k1), big = fbm(at / 190.0 + 7.0, uOct);
   // Bare rock where it is steep, in layers that lean a little.
   float flat_ = n.y + (mid - .5) * .35, rock = max(1.0 - smoothstep(.66, .86, flat_), 1.0 - smoothstep(5.0, 11.0, above + (mid - .5) * 6.0));
   if (rock > 0.0) {
@@ -107,34 +107,37 @@ void main() {
     // Ledges, still seen from far off.
     float far_ = 1.0 - smoothstep(3.0, 14.0, foot), a = noise(vec3(q.x / 23.0, level / 2.6, 5.0)); n = normalize(n + vec3(0.0, (noise(vec3(q.x / 23.0, level / 2.6 + .3, 5.0)) - a) * 2.2 * far_ * rock, 0.0));
   }
+  vec3 stone = vec3(0.0);
+  if (rock > 0.0) {
   float layer = noise(vec3((level + (big - .5) * 14.0) / 3.3, 1.0, 1.0));
-  vec3 stone = mix(vec3(.085, .070, .052), vec3(.30, .245, .17), layer * .55 + mid * .6 - .1);
+  stone = mix(vec3(.085, .070, .052), vec3(.30, .245, .17), layer * .55 + mid * .6 - .1);
   // Upright breaks in the rock.
   float along = at.z + at.x * .7, crack = noise(vec3(along / 3.6 + noise(at / 5.0) * .5, level / 45.0, 1.0)), seam = noise(vec3(along / 11.0 + 4.0, level / 60.0, 2.0));
   stone *= mix(1.0, (.66 + .34 * smoothstep(.0, .14, abs(crack - .5))) * (.75 + .5 * seam), 1.0 - smoothstep(1.5, 9.0, foot));
-  vec3 grass = mix(vec3(.052, .098, .020), vec3(.165, .185, .050), smoothstep(.3, .75, fbm(at / 61.0, 4)));
+  }
+  vec3 grass = mix(vec3(.052, .098, .020), vec3(.165, .185, .050), smoothstep(.3, .75, fbm(at / 61.0, uOct - 1)));
   grass = mix(grass, vec3(.23, .20, .085), smoothstep(.62, .8, big) * .6);
   // The meadows: dry and green by patches, scrub in clumps, earth where it is worn or steep, and tracks trodden through.
   float k2_ = 1.0 - smoothstep(.6, 6.0, foot), k3_ = 1.0 - smoothstep(2.0, 14.0, foot);
-  float patch_ = fbm(at / 23.0 + 11.0, 4), dry = smoothstep(.50, .66, patch_) * k3_;
+  float patch_ = fbm(at / 23.0 + 11.0, uOct - 1), dry = smoothstep(.50, .66, patch_) * k3_;
   grass = mix(grass, vec3(.20, .155, .060) * (.8 + .4 * mid), dry * .7);
   // Scrub: small bushes each to itself, thicker here than there.
-  float scrub = smoothstep(.50, .72, fbm(at / 41.0 + 23.0, 3)) * smoothstep(.55, .75, mix(.5, noise(at / 1.7) * .6 + noise(at / .7) * .4, k2_)) * smoothstep(90.0, 160.0, r) * .85;
-  grass = mix(grass, vec3(.018, .040, .012) * (.7 + .9 * mix(.5, noise(at / 1.1), k2_)), scrub);
-  float earth = max(smoothstep(.66, .76, fbm(at / 31.0 + 41.0, 4)), smoothstep(.96, .88, n.y) * smoothstep(.45, .65, mid));
-  float path = (1.0 - smoothstep(.004, .016, abs(noise(at / 170.0 + 5.0) + .08 * noise(at / 19.0) - .54))) * step(.42, noise(at / 260.0)) * smoothstep(150.0, 260.0, r) * k3_;
-  grass = mix(grass, vec3(.19, .125, .070) * (.75 + .5 * mix(.5, noise(at / 1.7), k2_)), max(earth * .8, path));
+  float scrub = smoothstep(.50, .72, fbm(at / 41.0 + 23.0, 3)) * smoothstep(.55, .75, (k2_ > 0.0 ? mix(.5, noise(at / 1.7) * .6 + noise(at / .7) * .4, k2_) : .5)) * smoothstep(90.0, 160.0, r) * .85;
+  grass = mix(grass, vec3(.018, .040, .012) * (.7 + .9 * (k2_ > 0.0 ? mix(.5, noise(at / 1.1), k2_) : .5)), scrub);
+  float earth = max(smoothstep(.66, .76, fbm(at / 31.0 + 41.0, uOct - 1)), smoothstep(.96, .88, n.y) * smoothstep(.45, .65, mid));
+  float path = k3_ <= 0.0 || r < 150.0 ? 0.0 : (1.0 - smoothstep(.004, .016, abs(noise(at / 170.0 + 5.0) + .08 * noise(at / 19.0) - .54))) * step(.42, noise(at / 260.0)) * smoothstep(150.0, 260.0, r) * k3_;
+  grass = mix(grass, vec3(.19, .125, .070) * (.75 + .5 * (k2_ > 0.0 ? mix(.5, noise(at / 1.7), k2_) : .5)), max(earth * .8, path));
   // Woods further off than the trees themselves are drawn: a closed roof of crowns, lit on one side, dark between.
-  float wood = woodland_(at.xz) + (mid - .5) * 3.0 + (mix(.5, noise(at / 7.0), k3_) - .5) * 1.6, inland = smoothstep(12.0, 60.0, -offshore_(at.xz));
+  float wood = woodland_(at.xz) + (mid - .5) * 3.0 + ((k3_ > 0.0 ? mix(.5, noise(at / 7.0), k3_) : .5) - .5) * 1.6, inland = smoothstep(12.0, 60.0, -offshore_(at.xz));
   float woods = smoothstep(-.3, .25, wood) * smoothstep(230.0, 420.0, r) * inland * (1.0 - rock);
-  if (uSun.y > .0) {
+  if (uSun.y > .0 && uOct > 3 && r > 230.0) {
     // Their shadow falls on the meadow beside them.
     vec2 to = at.xz + uSun.xz / max(uSun.y, .15) * 11.0;
     grass *= 1.0 - .3 * smoothstep(-.25, .15, woodland_(to) + (mid - .5) * 3.0) * smoothstep(230.0, 420.0, r) * inland * (1.0 - woods);
   }
   if (woods > 0.0) {
     float k = 1.0 - smoothstep(3.0, 20.0, foot);
-    float crown = mix(.5, noise(at / 6.5), k), small = mix(.5, noise(at / 2.3), k2_);
+    float crown = (k > 0.0 ? mix(.5, noise(at / 6.5), k) : .5), small = (k2_ > 0.0 ? mix(.5, noise(at / 2.3), k2_) : .5);
     vec3 leaf = mix(vec3(.006, .019, .007), vec3(.040, .072, .018), smoothstep(.3, .75, crown * .65 + small * .2 + mid * .25));
     leaf = mix(leaf, vec3(.085, .080, .024), smoothstep(.62, .8, noise(at / 47.0)) * .5);
     grass = mix(grass, leaf, woods);
@@ -157,7 +160,7 @@ void main() {
   // Less of the sky reaches into the corner where the pad meets the ground.
   col *= 1.0 - .45 * exp(-max(out_, 0.0) / 2.2) * step(${SEA - 1}.0, above);
   // Spray along the foot of the cliffs.
-  col = mix(col, (sunny * max(mu, 0.0) + blue) * .2, (1.0 - smoothstep(.0, 1.7, above * .9 - 1.3 * sin(uTime * .7 + at.z * .11 + at.x * .07))) * smoothstep(.35, .7, noise(vec3(at.xz / 3.0, uTime * .4)) * .6 + noise(at / 1.3) * .4) * step(above, 4.0));
+  if (above < 4.0) col = mix(col, (sunny * max(mu, 0.0) + blue) * .2, (1.0 - smoothstep(.0, 1.7, above * .9 - 1.3 * sin(uTime * .7 + at.z * .11 + at.x * .07))) * smoothstep(.35, .7, noise(vec3(at.xz / 3.0, uTime * .4)) * .6 + noise(at / 1.3) * .4) * step(above, 4.0));
   gl_FragColor = vec4(haze_(col, way), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

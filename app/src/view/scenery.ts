@@ -27,10 +27,10 @@ const FINE = 390;
 /** Shapes of many colours, drawn in one go. Each colour is a little blotchy, as weather leaves it. */
 class Heap {
   private parts: THREE.BufferGeometry[] = []; private thin: THREE.BufferGeometry[] = [];
-  add(g: THREE.BufferGeometry, color: Color) {
+  add(g: THREE.BufferGeometry, color: Color, over = false) {
     const x = g.index ? g.toNonIndexed() : g; x.deleteAttribute('uv');
-    // A box's underside is never seen.
-    if (g.type === 'BoxGeometry') for (const name of ['position', 'normal']) { const a = x.attributes[name]!.array as Float32Array, kept = new Float32Array(90); kept.set(a.subarray(0, 54)); kept.set(a.subarray(72), 54); x.setAttribute(name, new THREE.BufferAttribute(kept, 3)); }
+    // A box's underside is never seen, unless it hangs over something.
+    if (g.type === 'BoxGeometry' && !over) for (const name of ['position', 'normal']) { const a = x.attributes[name]!.array as Float32Array, kept = new Float32Array(90); kept.set(a.subarray(0, 54)); kept.set(a.subarray(72), 54); x.setAttribute(name, new THREE.BufferAttribute(kept, 3)); }
     const p = x.attributes.position!, n = p.count, c = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { const k = 0.84 + 0.3 * wave(p.getX(i) * 0.9 + p.getY(i) * 1.7, p.getZ(i) * 0.9 - p.getY(i)); c.set([color[0] * k, color[1] * k, color[2] * k * 0.98], i * 3); }
     x.setAttribute('color', new THREE.BufferAttribute(c, 3));
@@ -244,14 +244,14 @@ export function camp(size: Size): { group: THREE.Group; taken: Keep } {
   };
   /** A building: plinth, walls, windows in their frames, a door, a parapet, things on the roof, pipes and a ladder. */
   const block = (x: number, z: number, turn: number, w: number, h: number, d: number, wall: Color) => {
-    const put = (a: number, b: number, c: number, dx: number, y: number, dz: number, col: Color) => near.add(new THREE.BoxGeometry(a, b, c).translate(dx, y, dz).rotateY(turn).translate(x, 0, z), col);
+    const put = (a: number, b: number, c: number, dx: number, y: number, dz: number, col: Color, over = false) => near.add(new THREE.BoxGeometry(a, b, c).translate(dx, y, dz).rotateY(turn).translate(x, 0, z), col, over);
     const pane = (a: number, b: number, dx: number, y: number, f: number, out: number, col: Color) => near.add(new THREE.PlaneGeometry(a, b).rotateY(f > 0 ? 0 : Math.PI).translate(dx, y, f * (d / 2 + out)).rotateY(turn).translate(x, 0, z), col);
     put(w + 0.3, 0.5, d + 0.3, 0, 0.25, 0, VERGE); put(w, h, d, 0, h / 2, 0, wall);
-    put(w + 0.5, 0.3, d + 0.5, 0, h + 0.15, 0, GREY); for (const e of [-1, 1]) { put(w + 0.5, 0.4, 0.2, 0, h + 0.5, e * (d / 2 + 0.15), GREY); put(0.2, 0.4, d + 0.5, e * (w / 2 + 0.15), h + 0.5, 0, GREY); }
+    put(w + 0.5, 0.3, d + 0.5, 0, h + 0.15, 0, GREY, true); for (const e of [-1, 1]) { put(w + 0.5, 0.4, 0.2, 0, h + 0.5, e * (d / 2 + 0.15), GREY); put(0.2, 0.4, d + 0.5, e * (w / 2 + 0.15), h + 0.5, 0, GREY); }
     const storeys = Math.max(1, Math.floor((h - 0.8) / 2.6)), across = Math.max(2, Math.floor(w / 2.4));
     for (const f of [-1, 1]) for (let j = 0; j < storeys; j++) for (let i = 0; i < across; i++) {
       const dx = ((i + 0.5) / across - 0.5) * (w - 1), y = 1.7 + j * 2.6;
-      if (!j && i === 0) { put(1.3, 2.4, 0.12, dx, 1.2, f * (d / 2 + 0.02), STEEL); put(1.05, 2.2, 0.06, dx, 1.1, f * (d / 2 + 0.09), RUST); put(0.08, 0.2, 0.06, dx + 0.36, 1.1, f * (d / 2 + 0.14), WHITE); put(1.9, 0.12, 1, dx, 2.6, f * (d / 2 + 0.5), STEEL); put(1.8, 0.16, 0.9, dx, 0.08, f * (d / 2 + 0.55), VERGE); continue; }
+      if (!j && i === 0) { put(1.3, 2.4, 0.12, dx, 1.2, f * (d / 2 + 0.02), STEEL); put(1.05, 2.2, 0.06, dx, 1.1, f * (d / 2 + 0.09), RUST); put(0.08, 0.2, 0.06, dx + 0.36, 1.1, f * (d / 2 + 0.14), WHITE); put(1.9, 0.12, 1, dx, 2.6, f * (d / 2 + 0.5), STEEL, true); put(1.8, 0.16, 0.9, dx, 0.08, f * (d / 2 + 0.55), VERGE); continue; }
       pane(1.45, 1.3, dx, y, f, 0.02, STEEL); pane(1.25, 1.1, dx, y, f, 0.05, GLASS); pane(0.07, 1.1, dx, y, f, 0.07, STEEL); put(1.65, 0.1, 0.22, dx, y - 0.72, f * (d / 2 + 0.08), VERGE);
     }
     for (const e of [-1, 1]) { put(0.14, h, 0.14, e * (w / 2 + 0.08), h / 2, d / 2 - 0.4, STEEL); for (let i = 0; i < 6; i++) put(0.05, 0.05, d * 0.3, e * (w / 2 + 0.03), h * 0.55 + i * 0.12, -d * 0.15, DARK); put(0.2, 0.9, 0.7, e * (w / 2 + 0.1), 1.2, -d * 0.2, GREY); }

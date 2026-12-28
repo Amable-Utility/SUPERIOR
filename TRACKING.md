@@ -323,3 +323,6 @@ Weights are ours, paths are planned by the core and flown in calm air.
   sea, cliffs and rock stacks, woods, hangars, tank yard, roads with signs, dishes, solar panels, ship and platform, birds, falls and mist.
   Only drawn: physics, core and bridge are untouched. Large pad at most 187,840 triangles and 182 draws, under 0.1 ms of scene code per frame,
   about 22 kB more to download (packed). Details and weak points in `docs/GRAPHICS.md`. It is not photographic: see the weak points.
+- **2026-12-28** **New grass and undergrowth** at the cliff coast and on the drone's field: real blades, ten kinds of herbs and shrubs, stones,
+  bent by wind, fans and engines, kept off roads and rock. By the owner's word, looks from above come before close-up detail.
+  Moving the drawing to WebGPU was discussed: possible later, piece by piece, with WebGL2 kept for older browsers.

@@ -67,8 +67,8 @@ surfaces and land. Volumetrics cost the most, so they get what is left of the bu
 - The height the game shows is still counted from the launch site, not from the hill below.
 - A wreck breaks up on level ground at the height of the place it hits. It does not slide down the slope.
 - Trees (pine, oak, palm), bushes, boulders and grass are grown by `app/src/view/plants.ts` from one number for each place. Trees and
-  boulders have three levels of detail. Plants bend in the same wind as the windsock. The grass is a 44 m square that
-  follows the camera.
+  boulders have three levels of detail. Plants bend in the same wind as the windsock. The grass has its own files, see "The cliff coast"; it
+  follows the camera too.
 - What the drone can hit comes from the same list (`app/src/field.ts`), in the size of each kind of tree.
 - Triangles went down: Saturn V 150,000, drone field 75,000.
 
@@ -144,7 +144,15 @@ Frame rates were not measured. Worst of build view, launch, ground camera and cl
 
 Download: the script grew from 1,160 to about 1,217 kB (329 to 350 kB packed). No new files.
 Cost per pixel, counted from the code and not timed: a ground pixel works out about 50 noise values (more on rock), a sea pixel 10 to 20 more than
-before. On an ordinary graphics card this is the part to watch; lower quality steps do not yet remove it.
+before. On an ordinary graphics card this is the part to watch. Since then rock is only worked out where there is rock, fine detail only where a
+pixel is small enough to show it, and lower quality steps leave out layers. The effect on frame rate has not been timed on a real card.
+
+Grass and undergrowth (`grass.ts`, `herbs.ts`), at the coast and on the drone's field: squares of plants that follow the camera and wrap around, so
+nothing is made or moved by the processor. Real blades close by, painted tufts further out, both fading into the colour of the ground. At the coast a
+map with one point every 2 m gives the height of the land and where nothing grows: roads, pad, buildings, steep rock. Ten kinds of herbs and shrubs
+grow in patches, with small stones between them. The wind bends them; a drone's fans and a rocket's engines press them flat (looks only, the flight
+is not affected). About 78,000 triangles and 5 draw calls at the coast. With them the large pad seen from low down draws 238,135 triangles in 121 calls,
+and the drone's field 83,542 in 78 (74,742 in 77 before).
 
 Known weak points: rock and concrete look coarse from a few metres; painted woods can look blotchy from above; the sea by the cliffs is smooth
 with soft foam; the waterfall is thin. Landing: see `app/src/view/view.ts` (`sunk`). A rocket that comes down off the cliffs is drawn on the sea or

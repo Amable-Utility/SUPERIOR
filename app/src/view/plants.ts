@@ -3,18 +3,19 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Site } from '../contract.ts';
 import { TREES, dice, spotsAt, type Spot, type Tree } from '../field.ts';
+import { chart, meadow, type Floor } from './grass.ts';
+import { undergrowth } from './herbs.ts';
 import { STILL } from './shade.ts';
 import { Coat, dress } from './surface.ts';
 
-type Picture = 'needles' | 'leaf' | 'frond' | 'bush' | 'grass';
+type Picture = 'needles' | 'leaf' | 'frond' | 'bush';
 /** Leaves or grass painted on a small picture with holes. The strip on the left is bark. */
 function paint(kind: Picture, dry: boolean): THREE.Texture {
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!, rnd = dice(11);
-  const tint = (l: number) => dry ? `hsl(${36 + rnd() * 16} ${22 + rnd() * 10}% ${l * 0.9 + 10}%)` : `hsl(${72 + rnd() * 26} ${34 + rnd() * 16}% ${l * (kind === 'grass' ? 0.95 : 1.35) + 3}%)`;
+  const tint = (l: number) => dry ? `hsl(${36 + rnd() * 16} ${22 + rnd() * 10}% ${l * 0.9 + 10}%)` : `hsl(${72 + rnd() * 26} ${34 + rnd() * 16}% ${l * 1.35 + 3}%)`;
   const leaf = (px: number, py: number, a: number, b: number, l: number) => { x.fillStyle = tint(l); x.save(); x.translate(px, py); x.rotate(rnd() * 7); x.beginPath(); x.ellipse(0, 0, a, b, 0, 0, 7); x.fill(); x.restore(); };
   const line = (l: number, w: number, ...p: [number, number][]) => { x.strokeStyle = tint(l); x.lineWidth = w; x.beginPath(); x.moveTo(...p[0]!); if (p.length > 2) x.quadraticCurveTo(...p[1]!, ...p[2]!); else x.lineTo(...p[1]!); x.stroke(); };
-  if (kind === 'grass') for (let i = 0; i < 70; i++) { const at = 20 + rnd() * 216, tall = 90 + rnd() * 150, lean = (rnd() - 0.5) * 110; line(24 + rnd() * 12, 3 + rnd() * 4, [at, 256], [at, 256 - tall * 0.6], [at + lean, 256 - tall]); }
-  else if (kind === 'bush') {
+  if (kind === 'bush') {
     x.strokeStyle = '#3d3324'; for (let i = 0; i < 16; i++) { x.lineWidth = 2 + rnd() * 4; x.beginPath(); x.moveTo(128, 256); x.quadraticCurveTo(128 + (rnd() - 0.5) * 80, 190, 128 + (rnd() - 0.5) * 190, 70 + rnd() * 110); x.stroke(); }
     // Lighter towards the top, where the sun is.
     for (let i = 0; i < 1500; i++) { const a = Math.PI * (1 + rnd()), r = Math.sqrt(rnd()) * (96 + 26 * Math.sin(a * 7)), px = 128 + Math.cos(a) * r, py = 214 + Math.sin(a) * r * 1.35 + rnd() * 40; leaf(px, py, 3 + rnd() * 6, 2 + rnd() * 2.4, 10 + (1 - py / 256) * 22 + rnd() * 9); }
@@ -32,9 +33,9 @@ function paint(kind: Picture, dry: boolean): THREE.Texture {
   return t;
 }
 const kept = new Map<string, THREE.MeshStandardMaterial>();
-function material(kind: Picture, dry: boolean, extra: { sway?: number; around_m?: number }) {
+function material(kind: Picture, dry: boolean, extra: { sway?: number }) {
   const key = kind + dry; let m = kept.get(key);
-  if (!m) { m = new THREE.MeshStandardMaterial({ map: paint(kind, dry), alphaTest: kind === 'grass' || kind === 'bush' ? 0.45 : 0.4, roughness: 0.95, side: kind === 'grass' || kind === 'bush' ? THREE.FrontSide : THREE.DoubleSide }); dress(m, extra); kept.set(key, m); }
+  if (!m) { m = new THREE.MeshStandardMaterial({ map: paint(kind, dry), alphaTest: kind === 'bush' ? 0.45 : 0.4, roughness: 0.95, side: kind === 'bush' ? THREE.FrontSide : THREE.DoubleSide }); dress(m, extra); kept.set(key, m); }
   return m;
 }
 
@@ -130,37 +131,34 @@ export class Grove {
   readonly group = new THREE.Group();
   private crowds: Crowd[] = []; private last = p3(1e9, 0, 0); private lastZoom = 0; private low: number;
   /** The grass around the camera, and where the camera may be for it to lie on the ground. */
-  private turf: THREE.Object3D[] = []; aloft = false; private keep: ((x: number, z: number) => boolean) | null;
-  constructor(site: Pick<Site, 'id' | 'surface'>, low: number, from: number, reach: number, more: number, grass: boolean, keep: ((x: number, z: number) => boolean) | null = null, woods: Spot[] = []) {
-    this.low = low; this.keep = keep; const dry = site.surface !== 'coast', g = this.group, spots = spotsAt(site, from, reach, more).map(x => ({ ...x, spots: x.spots.filter(p => keep ? keep(p.x, p.z) : !(p.x < 0 && Math.abs(p.z) < 34 && from > 40)) }));
+  private turf: THREE.Object3D[] = []; private herbs: THREE.Object3D[] = []; private floor: Floor | null; aloft = false; private keep: ((x: number, z: number) => boolean) | null;
+  constructor(site: Pick<Site, 'id' | 'surface'>, low: number, from: number, reach: number, more: number, grass: boolean, keep: ((x: number, z: number) => boolean) | null = null, woods: Spot[] = [], floor: Floor | null = null) {
+    this.low = low; this.keep = keep; this.floor = floor; const dry = site.surface !== 'coast', g = this.group, spots = spotsAt(site, from, reach, more).map(x => ({ ...x, spots: x.spots.filter(p => keep ? keep(p.x, p.z) : !(p.x < 0 && Math.abs(p.z) < 34 && from > 40)) }));
     // A temperate coast has no palms, and it has woods of its own.
     if (keep) for (const x of spots) if (x.name === 'tree') x.spots = [...x.spots.map(p => p.kind === 'palm' ? { ...p, kind: 'oak' as const } : p), ...woods];
     for (const { name, spots: all } of spots) {
       if (name === 'tree') for (const kind of Object.keys(TREES) as Tree[]) { const mine = all.filter(p => p.kind === kind); if (mine.length) this.crowds.push(new Crowd(g, kind, [0, 1, 2].map(k => tree(kind, k)), material(kind === 'pine' ? 'needles' : kind === 'oak' ? 'leaf' : 'frond', dry, { sway: 0.012 }), mine, low, this.keep ? [22, 70] : [40, 130])); }
       if (name === 'rock') for (let s = 0; s < 3; s++) this.crowds.push(new Crowd(g, 'rock', [0, 1, 2].map(k => rock(s, k)), stone, all.filter((_, i) => i % 3 === s), low, [14, 60]));
-      if (name === 'shrub') g.add(...bunches('bush', dry, all, low, !!keep));
+      if (name === 'shrub') g.add(...bushes(dry, all, low, !!keep));
     }
-    if (grass && site.surface !== 'dry_lakebed') { const rnd = dice(23), n = dry ? 900 : keep ? 2600 : 5200; this.turf = bunches('grass', dry, Array.from({ length: n }, () => ({ x: (rnd() - 0.5) * AROUND, z: (rnd() - 0.5) * AROUND, turn: rnd() * 6, size: 0.6 + rnd() * 0.8 })), low); g.add(...this.turf); }
+    if (grass && site.surface !== 'dry_lakebed') { const map = chart(floor); this.turf = meadow(dry, low, floor, 1, map); g.add(...this.turf); if (floor) { this.herbs = undergrowth(low, map); g.add(...this.herbs); } }
   }
   /** `x, y, z`: the camera, in metres from the pad. `zoom`: how much closer things look than to the eye. */
   update(x: number, y: number, z: number, zoom: number) {
-    if (this.keep) for (const t of this.turf) t.visible = this.keep(x, z) && y - this.low < 60;
+    // From high up neither can be told from the ground.
+    const high = y - this.low - (this.floor?.(x, z) ?? 0); for (const t of this.turf) t.visible = high < 40; for (const t of this.herbs) t.visible = high < 90;
     if (Math.hypot(this.last.x - x, this.last.y - y, this.last.z - z) < 6 + Math.abs(y) * 0.04 && Math.abs(zoom / this.lastZoom - 1) < 0.2) return;
     this.last.set(x, y, z); this.lastZoom = zoom; for (const c of this.crowds) c.sort(x, y - this.low, z, this.aloft ? zoom * 2.5 : zoom);
   }
 }
-/** Grass follows the camera: a square this wide around it, which wraps around as it moves, m. */
-const AROUND = 44;
-
 /** Bunches of crossed pictures, a few faces each. */
-function bunches(kind: 'bush' | 'grass', dry: boolean, spots: Spot[], low: number, few = false): THREE.Object3D[] {
-  const sheets = kind === 'bush' ? (few ? 2 : 4) : 2, wide = kind === 'bush' ? 1.5 : 0.34, tall = kind === 'bush' ? 1.15 : 0.13, rnd = dice(23);
+function bushes(dry: boolean, spots: Spot[], low: number, few = false): THREE.Object3D[] {
+  const sheets = few ? 2 : 4, wide = 1.5, tall = 1.15, rnd = dice(23);
   const g = mergeGeometries(Array.from({ length: sheets * 2 }, (_, i) => new THREE.PlaneGeometry(wide, tall).translate(0, tall / 2 - tall * 0.07, 0).rotateY(i * Math.PI / sheets)));
   // Each sheet has two faces, and all are lit from above like the ground, not like upright boards.
   const n = g.attributes.normal!; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
-  const m = new THREE.InstancedMesh(g, material(kind, dry, kind === 'grass' ? { sway: 4, around_m: AROUND } : { sway: 0.05 }), spots.length); m.frustumCulled = false; m.receiveShadow = kind === 'bush';
+  const m = new THREE.InstancedMesh(g, material('bush', dry, { sway: 0.05 }), spots.length); m.frustumCulled = false; m.receiveShadow = true;
   spots.forEach((p, i) => m.setMatrixAt(i, new THREE.Matrix4().compose(p3(p.x, low, p.z), new THREE.Quaternion().setFromAxisAngle(p3(0, 1, 0), p.turn), p3(p.size, p.size * (0.75 + rnd() * 0.5), p.size))));
-  if (kind === 'grass') return [m];
   const dark = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0).scale(0.6, 0.45, 0.6).translate(0, 0.35, 0), lump, spots.length); dark.instanceMatrix = m.instanceMatrix; dark.frustumCulled = false; dark.layers.set(STILL);
   return [m, dark];
 }

@@ -4,6 +4,7 @@ import type { BodyPose, DroneLook, Layout, Moment, Site, V3 } from '../contract.
 import { DroneModel } from './drone.ts';
 import { corners } from './corners.ts';
 import { Fire } from './fire.ts';
+import { blast } from './grass.ts';
 import { SUN, air, lightAt, mist, saveTime, sunlight, savedTime, sunAt, veil } from './light.ts';
 import type { Light, TimeOfDay } from './light.ts';
 import { Hills } from './hills.ts';
@@ -380,9 +381,21 @@ export class View {
     const mu = dot(r, s); air.uAirAt.value.copy(u.uPad.value); air.uAirAt.value.y = H; air.uDrift.value.set(8, 5).multiplyScalar(this.clock); air.uMist.value = this.quality ? mist(this.time, this.surface) : 0; air.uAirH.value = H; air.uAirUp.value.set(r.x, r.y, r.z); air.uAirTo.value.set(s.x, s.y, s.z); air.uAirSun.value.set(...sunlight(H, mu)).multiplyScalar(SUN); air.uAirDim.value = SUN * 0.045 * smooth(-0.1, 0.2, mu);
     const wide = this.rocket.layout?.diameter_m ?? 1, soot = !this.flyer && this.place.ground_y ? this.moment ? smooth(-1, 4, this.moment.time_s) * 0.3 + 0.7 : 0.7 : 0;
     skin.uHome.value.set(-target.x, groundY - target.y, -target.z); skin.uScorch.value.set(Math.max(2.6, wide * 2.4), soot, -groundY);
-    skin.uTime.value = this.clock; this.hills.sink(groundY); this.hills.mesh.position.set(-target.x, -target.y, -target.z);
+    this.push(groundY); skin.uTime.value = this.clock; this.hills.sink(groundY); this.hills.mesh.position.set(-target.x, -target.y, -target.z);
     (this.flyer ? this.field : this.place).grove?.update(eye.x, eye.y, eye.z, Math.tan(fov * Math.PI / 360) / 0.45);
     return [e, H];
+  }
+  /** Air along the ground, from the engines or the drone's fans, lays the grass flat around it. */
+  private push(groundY: number) {
+    const f = this.flyer, b = this.moment?.bodies[0];
+    if (f) {
+      // Speed of the air below fans that hold this much, by momentum theory, over 0.45 m2 of fans.
+      const speed = Math.sqrt(f.fans.reduce((a, x) => a + Math.max(x.thrust_n, 0), 0) / (2 * 1.2 * 0.45)), high = Math.max(f.position.y, 0);
+      blast.value.set(f.position.x, f.position.z, clamp(speed / 6, 0, 0.85) * smooth(4, 0.3, high), 1.1 + high * 0.7);
+    } else if (b?.engine_on) {
+      const wide = this.rocket.layout?.diameter_m ?? 1, high = Math.max(b.position.y - groundY, 0);
+      blast.value.set(b.position.x, b.position.z, Math.exp(-high / (wide * 25)), wide * 14 + high * 0.4);
+    } else blast.value.z = 0;
   }
   /** Sun, sky and reflections for this height. Done again only when they have changed enough to see. */
   private relight(H: number, up: V3) {
