@@ -118,6 +118,13 @@ impl World {
             b.ignition = Ignition::Spent;
             (b.burnout_at, b.burn_time, b.released, b.due_at) = (None, 0.0, 0, None);
             b.swivel = [0.0; 2];
+            (b.home, b.back_at) = (false, None);
+            if self.returns && side.keeps > 0.0 && left[0] > 0.0 && self.beside[set].spent_at.is_some() {
+                let e = &side.rocket.stages[0].engine;
+                (b.ignition, b.restarts) = (Ignition::Stopped, e.restarts);
+                (b.engines, b.throttle) = (e.count, e.throttle[1]);
+                b.back_at = Some(self.time() + super::CLEAR_S);
+            }
             b.dropped = Some(Dropped { set, number, left: left.clone() });
             self.bodies.push(b);
         }

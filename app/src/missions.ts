@@ -42,6 +42,11 @@ const pair = (): Design => {
   return { ...d, name: 'Two ways home', wind: 'light', goal: { aim: 'height', height_m: 3000 }, build: { loose: true, stages: [top, { stack: ['interstage', 'tank_storable', 'engine_jasper'], surface: [{ part: 'own_hopperlegs', on: 1, offset_y_m: 0.05 }] }] },
     program: program({ stages_by_rule: true, stages_return: true, rules: [{ when: [{ what: 'speed_m_s', above: true, value: 45 }], act: { type: 'hold_speed', m_s: 45 } }, { when: [{ what: 'height_m', above: true, value: 500 }], act: { type: 'stage' } }] }) };
 };
+/** A crewed rocket between two boosters that come back. */
+const trio = (): Design => {
+  const d = hopper(), stack = d.build.stages[0]!.stack, surface = d.build.stages[0]!.surface;
+  return { ...d, name: 'Three ways home', goal: { aim: 'height', height_m: 3000 }, build: { loose: true, stages: [{ stack, surface: [] }], sides: [{ stack, surface, count: 2 }] }, program: program({ stages_return: true, sides_keep: 0.6 }) };
+};
 const soft = (o: Outcome, m_s: number) => !!o.landed && o.landed.whole && o.landed.speed_m_s <= m_s, pad = (o: Outcome) => o.start === 'pad';
 
 export const missions: Mission[] = [
@@ -54,6 +59,7 @@ export const missions: Mission[] = [
   { id: 'crew', name: 'A crew in space', text: 'Take someone above 100 km and bring them down in one piece, at 12 m/s or slower.', help: 'Lantern carries one person.', design: () => fromPreset('lantern'), done: o => pad(o) && o.crew > 0 && o.top_m > 100_000 && soft(o, 12) },
   { id: 'hop', name: 'Hop', text: 'Climb above 500 m and stand on the ground again, on the engine alone, at 3 m/s or slower.', help: 'Hopper has a control rule for it. The engine has to swivel, and push with less than the rocket weighs.', design: hopper, done: o => pad(o) && o.top_m > 500 && !!o.landed?.stands && soft(o, 3) },
   { id: 'both', name: 'Two ways home', text: 'Drop the first stage and have it land standing, on its engine. Climb above 2 km with the rest and land that in one piece too.', help: 'Control rules, on the Path screen: the first stage climbs gently, lets go at 500 m and comes back.', design: pair, done: o => pad(o) && o.top_m > 2000 && soft(o, 9) && o.back.count > 0 && o.back.speed_m_s <= 3 },
+  { id: 'trio', name: 'Three ways home', text: 'Drop two side boosters and have both land standing, on their engines. Climb above 2 km with the rest and land that in one piece too.', help: 'Control rules, on the Path screen: the boosters stop with 60% of their propellant left.', design: trio, done: o => pad(o) && o.top_m > 2000 && soft(o, 12) && o.back.count > 1 && o.back.speed_m_s <= 3 },
   { id: 'orbit', name: 'Into orbit', text: 'Reach an orbit that stays above 150 km.', help: 'Tandem gets two people there.', design: () => fromPreset('tandem'), done: o => pad(o) && !!o.orbit && o.orbit.low_m >= 150_000 },
   { id: 'lander', name: 'Moon landing', text: 'From an orbit round the Moon, touch down at 4 m/s or slower.', help: 'Press Land here, or try it by hand.', design: lander, done: o => o.moon_m_s !== null && o.moon_m_s <= 4 },
   { id: 'round_moon', name: 'Round the Moon', text: 'Leave from Earth and enter an orbit round the Moon.', help: 'With Meridian: set the heading to the Moon on the Path screen. In orbit, choose Fly on, then To the Moon. When close, Stay at the Moon.', design: () => fromPreset('meridian'), done: o => pad(o) && o.round_moon },

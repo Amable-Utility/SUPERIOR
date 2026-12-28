@@ -112,7 +112,7 @@ when legs swing out, the ground is level, and legs do not touch the launch pad.
 
 A dropped first stage can do the same. It waits 2 s for the rest to get away, lights its engine at the least push, turns upright and comes down as above. The
 engine leans against the turning force of the air, which gyroscopes would show, and the speed is kept so low that a lean of ten degrees, with the legs
-out, takes at most half of what the engine can hold. Left out: the exhaust of the stage above, and side boosters coming back. There are no
+out, takes at most half of what the engine can hold. Side boosters can come back the same way: they stop with a chosen share of propellant left. Left out: the exhaust of the stage above. There are no
 thrusters or steering fins for the way down, so the engine burns all the way; that costs propellant and suits stages dropped low.
 
 ## Air brakes

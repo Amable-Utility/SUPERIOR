@@ -21,9 +21,9 @@ const LEGS_AT_S: f64 = 4.0;
 impl World {
     pub(super) fn begin_home(&mut self, i: usize) {
         let b = &self.bodies[i];
-        let e = &self.rocket.stages[b.stages.end - 1].engine;
+        let e = &self.ship(b).stages[b.stages.end - 1].engine;
         let here = self.environment.at(b.state.position);
-        let m = self.rocket.mass(b.stages.clone(), &self.left);
+        let m = self.ship(b).mass(b.stages.clone(), self.tanks(b));
         let least =
             e.thrust(b.burn_time.max(5.0), e.throttle[0], here.air.pressure_pa) * f64::from(b.engines);
         let most = e.thrust(b.burn_time.max(5.0), e.throttle[1], here.air.pressure_pa) * f64::from(b.engines);
@@ -64,7 +64,11 @@ impl World {
     pub(super) fn legs_out(&mut self, i: usize) {
         let stages = self.bodies[i].stages.clone();
         let mut any = false;
-        for l in self.rocket.stages[stages].iter_mut().flat_map(|s| &mut s.legs) {
+        let ship = match &self.bodies[i].dropped {
+            Some(d) => &mut *self.rocket.sides[d.set].rocket,
+            None => &mut self.rocket,
+        };
+        for l in ship.stages[stages].iter_mut().flat_map(|s| &mut s.legs) {
             any |= !l.out;
             l.out = true;
         }
@@ -75,11 +79,11 @@ impl World {
 
     /// Torque of the air that turns it round, falling tail first at 1 m/s and leaning ten degrees, with its legs out.
     fn turned_by_air(&self, i: usize, here: &Surroundings, cg: f64) -> f64 {
+        let ship = self.ship(&self.bodies[i]);
         let stages = self.bodies[i].stages.clone();
         let flow = vec3(0.17, -0.985, 0.0);
-        let mut torque =
-            aero::air_load(&self.rocket, stages.clone(), cg, &here.air, flow, Vec3::ZERO).torque.z;
-        for l in self.rocket.stages[stages].iter().flat_map(|s| &s.legs).filter(|l| !l.out) {
+        let mut torque = aero::air_load(ship, stages.clone(), cg, &here.air, flow, Vec3::ZERO).torque.z;
+        for l in ship.stages[stages].iter().flat_map(|s| &s.legs).filter(|l| !l.out) {
             let open = crate::legs::Legs { out: true, ..l.clone() };
             let by = |l: &crate::legs::Legs| l.air(here.air.density_kg_m3, flow, Vec3::ZERO, cg).1.z;
             torque += by(&open) - by(l);
@@ -101,7 +105,7 @@ impl World {
             self.legs_out(i);
         }
         let b = &self.bodies[i];
-        let e = &self.rocket.stages[b.stages.end - 1].engine;
+        let e = &self.ship(b).stages[b.stages.end - 1].engine;
         if sink > 0.0 && v.dot(v) + 2.0 * g * gap < DROP * DROP {
             self.bodies[i].ignition = Ignition::Stopped;
             return;
@@ -110,7 +114,7 @@ impl World {
             |level: f64| e.thrust(b.burn_time, level, here.air.pressure_pa) * f64::from(b.engines) / m.mass;
         let [low, high] = e.throttle;
         let (least, most) = (push(low), push(high));
-        let arm = self.rocket.stages[b.stages.end - 1].back - m.station;
+        let arm = self.ship(b).stages[b.stages.end - 1].back - m.station;
         // Falling tail first, fins and open legs turn it round. Only as fast as the engine can hold against that.
         let turns = self.turned_by_air(i, here, m.station).max(1e-6);
         let holds = HELD * g * m.mass * sin(e.gimbal_deg.to_radians()) * arm;
@@ -134,7 +138,7 @@ impl World {
         // The turning force of the air shows in the readings of the gyroscopes. The engine leans against it.
         let wind = b.state.attitude.conj().rotate(b.state.velocity - here.air_velocity);
         let air =
-            aero::air_load(&self.rocket, b.stages.clone(), m.station, &here.air, wind, b.state.spin).torque;
+            aero::air_load(self.ship(b), b.stages.clone(), m.station, &here.air, wind, b.state.spin).torque;
         turn = [turn[0] - air.z / hold, turn[1] + air.x / hold];
         let (size, limit) = (libm::hypot(turn[0], turn[1]), sin(e.gimbal_deg.to_radians()));
         if size > limit {

@@ -44,6 +44,6 @@ export function cleanProgram(raw: unknown): Program | undefined {
   const rules = (Array.isArray(p.rules) ? p.rules : []).filter((r: Rule) => Array.isArray(r?.when) && r.when.length > 0 && r.when.length <= 4 && r.when.every(good) && r.act?.type in acts && (amount(r.act) === null || Number.isFinite(amount(r.act))))
     .slice(0, 24).map(r => ({ when: r.when.map(w => ({ what: w.what, above: w.above !== false, value: w.value })), act: makeAct(r.act.type, amount(r.act) ?? undefined) }));
   const start = cleanStart(p.start);
-  const out: Program = { rules, start, stages_by_rule: p.stages_by_rule === true, parachutes_by_rule: p.parachutes_by_rule === true, ...(p.stages_return === true && { stages_return: true }) };
+  const out: Program = { rules, start, stages_by_rule: p.stages_by_rule === true, parachutes_by_rule: p.parachutes_by_rule === true, ...(p.stages_return === true && { stages_return: true }), ...(Number.isFinite(p.sides_keep) && p.sides_keep! > 0 && { sides_keep: within(p.sides_keep!, 0.01, 0.9) }) };
   return rules.length || start || out.stages_by_rule || out.parachutes_by_rule || out.stages_return ? out : undefined;
 }

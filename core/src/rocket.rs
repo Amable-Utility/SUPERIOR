@@ -1399,7 +1399,15 @@ impl Catalog {
             all.add_all(one, f64::from(s.count));
         }
         let turn = s.turn_deg.to_radians();
-        rocket.sides.push(Side { rocket: Box::new(own), count: s.count, front, off, turn, attached: true });
+        rocket.sides.push(Side {
+            rocket: Box::new(own),
+            count: s.count,
+            front,
+            off,
+            turn,
+            attached: true,
+            keeps: 0.0,
+        });
         Ok(())
     }
 

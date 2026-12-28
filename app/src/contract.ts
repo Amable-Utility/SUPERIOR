@@ -355,6 +355,8 @@ export interface Program {
   parachutes_by_rule: boolean;
   /** Stages dropped with propellant left land on their engines. */
   stages_return?: boolean;
+  /** Side boosters that can come back stop with this share of their propellant left. */
+  sides_keep?: number;
 }
 
 // ---- many flights with small differences ----

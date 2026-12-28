@@ -17,6 +17,8 @@ pub struct Program {
     pub parachutes_by_rule: bool,
     /// Stages that are dropped with propellant left come down on their engines.
     pub stages_return: bool,
+    /// Side boosters that can come back stop with this share of their propellant left.
+    pub sides_keep: f64,
 }
 
 /// Another beginning than on the pad.
@@ -63,6 +65,9 @@ impl World {
     pub fn program(&mut self, p: &Program) -> Result<(), String> {
         self.orders.rules = Rules::new(p.rules.clone())?;
         self.returns = p.stages_return;
+        for s in self.rocket.sides.iter_mut().filter(|s| p.stages_return && s.can_return()) {
+            s.keeps = if p.sides_keep.is_finite() { p.sides_keep.clamp(0.0, 0.9) } else { 0.0 };
+        }
         if p.stages_by_rule {
             self.autopilot.staging = false;
         }

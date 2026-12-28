@@ -40,6 +40,8 @@ pub struct Side {
     /// Distance from the main axis to theirs.
     pub off: f64,
     pub turn: f64,
+    /// They stop with this share of their propellant left, for the way home.
+    pub keeps: f64,
     /// False once they have been dropped.
     pub attached: bool,
 }
@@ -54,6 +56,12 @@ impl Side {
     /// From the main axis to that of booster `n`.
     pub fn out(&self, n: u32) -> Vec3 {
         self.turned(n).rotate(vec3(self.off, 0.0, 0.0))
+    }
+
+    /// Whether their engine can set them down: it swivels and can be stopped.
+    pub fn can_return(&self) -> bool {
+        let e = &self.rocket.stages[0].engine;
+        e.gimbal_deg > 0.0 && !matches!(e.class(), Class::None | Class::Solid) && e.restarts > 0
     }
 
     /// Boosters push. Pods only come along.
@@ -72,7 +80,8 @@ impl Side {
             Class::None => 0.0,
             Class::Solid => s.engine.burn_time(),
             _ => {
-                s.propellant() * (1.0 - s.engine.residual) / (f64::from(s.engine.count) * s.engine.flow(1.0))
+                s.propellant() * (1.0 - s.engine.residual.max(self.keeps))
+                    / (f64::from(s.engine.count) * s.engine.flow(1.0))
             }
         }
     }
@@ -83,7 +92,7 @@ impl Side {
         let used = match s.engine.class() {
             Class::None => 0.0,
             Class::Solid => s.engine.burnt_share(time),
-            _ => (1.0 - s.engine.residual) * (time / self.burn_time()).clamp(0.0, 1.0),
+            _ => (1.0 - s.engine.residual.max(self.keeps)) * (time / self.burn_time()).clamp(0.0, 1.0),
         };
         s.propellant() * (1.0 - used)
     }

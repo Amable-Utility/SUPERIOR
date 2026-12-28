@@ -569,17 +569,19 @@ impl World {
 
     fn ignite(&mut self, i: usize) {
         let time_s = self.time();
-        let b = &mut self.bodies[i];
-        if matches!(self.rocket.stages[b.stages.end - 1].engine.kind, Kind::None) {
+        let stage = self.bodies[i].stages.end - 1;
+        let whole = self.bodies[i].dropped.is_none();
+        if matches!(self.ship(&self.bodies[i]).stages[stage].engine.kind, Kind::None) {
             return;
         }
+        let b = &mut self.bodies[i];
         match b.ignition {
             Ignition::Ready => {}
             Ignition::Stopped if b.restarts > 0 => b.restarts -= 1,
             _ => return,
         }
         if !matches!(b.phase, Phase::Down | Phase::Crashing) {
-            let first = b.ignition == Ignition::Ready && b.stages.end == self.rocket.stages.len();
+            let first = whole && b.ignition == Ignition::Ready && b.stages.end == self.rocket.stages.len();
             b.ignition = Ignition::Burning;
             let stage = b.stages.end - 1;
             self.events.push(Event { time_s, body: i, kind: EventKind::Ignition { stage } });
@@ -620,7 +622,7 @@ impl World {
         upper.throttle = engine.throttle[1];
         upper.engines = engine.count;
         lower.ignition = Ignition::Spent;
-        if self.returns && self.left[split] > self.unusable(split) {
+        if self.returns && self.left[split] > self.unusable(0, split) {
             lower.ignition = Ignition::Stopped;
             lower.back_at = Some(self.time() + CLEAR_S);
         }
@@ -665,7 +667,8 @@ impl World {
             self.steer();
         } else if self.bodies[i].home && self.bodies[i].ignition == Ignition::Burning {
             let here = self.environment.at(self.bodies[i].state.position);
-            let m = self.rocket.mass(self.bodies[i].stages.clone(), &self.left);
+            let b = &self.bodies[i];
+            let m = self.ship(b).mass(b.stages.clone(), self.tanks(b));
             self.steer_home(i, &here, &m);
         }
         let stage = self.bodies[i].stages.end - 1;
@@ -679,7 +682,11 @@ impl World {
             self.burn_sides();
         }
         if burn.running {
-            self.left[stage] = self.left_at(i, before, &burn, 1.0);
+            let left = self.left_at(i, before, &burn, 1.0);
+            match &mut self.bodies[i].dropped {
+                Some(d) => d.left[stage] = left,
+                None => self.left[stage] = left,
+            }
             self.bodies[i].burn_time += DT;
             self.note_burnout(i, stage);
         }
@@ -809,25 +816,25 @@ impl World {
     fn plan_burn(&self, i: usize) -> Burn {
         let b = &self.bodies[i];
         let stage = b.stages.end - 1;
-        let e = &self.rocket.stages[stage].engine;
+        let e = &self.ship(&self.bodies[i]).stages[stage].engine;
         if b.ignition != Ignition::Burning {
             return Burn { share: 0.0, running: false };
         }
         let need = e.flow(b.throttle) * f64::from(b.engines) * DT;
-        let usable = self.left[stage] - self.unusable(stage);
+        let usable = self.tanks(b)[stage] - self.unusable(i, stage);
         let share = if need > 0.0 { (usable / need).clamp(0.0, 1.0) } else { 1.0 };
         Burn { share, running: true }
     }
 
-    fn unusable(&self, stage: usize) -> f64 {
-        let s = &self.rocket.stages[stage];
+    fn unusable(&self, i: usize, stage: usize) -> f64 {
+        let s = &self.ship(&self.bodies[i]).stages[stage];
         s.propellant() * s.engine.residual
     }
 
     /// Propellant left in the burning stage part way through a step.
     fn left_at(&self, i: usize, before: f64, burn: &Burn, share_of_step: f64) -> f64 {
         let b = &self.bodies[i];
-        let s = &self.rocket.stages[b.stages.end - 1];
+        let s = &self.ship(&self.bodies[i]).stages[b.stages.end - 1];
         if !burn.running {
             before
         } else if let Kind::Solid { .. } = s.engine.kind {
@@ -839,10 +846,10 @@ impl World {
 
     fn note_burnout(&mut self, i: usize, stage: usize) {
         let b = &self.bodies[i];
-        let e = &self.rocket.stages[stage].engine;
+        let e = &self.ship(&self.bodies[i]).stages[stage].engine;
         let empty = match e.kind {
             Kind::Solid { .. } => b.burn_time >= e.burn_time(),
-            _ => self.left[stage] <= self.unusable(stage) + 1e-9,
+            _ => self.tanks(b)[stage] <= self.unusable(i, stage) + 1e-9,
         };
         if empty {
             let time = self.time() + DT;
@@ -871,12 +878,12 @@ impl World {
         if !burn.running && !beside {
             return self.ship(b).mass(stages, self.tanks(b));
         }
-        let mut left = self.left.clone();
+        let mut left = self.tanks(b).to_vec();
         left[stage] = self.left_at(i, left[stage], burn, share_of_step);
         if beside {
             self.sides_left_at(&mut left, share_of_step);
         }
-        self.rocket.mass(stages, &left)
+        self.ship(b).mass(stages, &left)
     }
 
     fn thrust(&self, i: usize, burn: &Burn, share_of_step: f64, ambient_pa: f64) -> f64 {
@@ -884,7 +891,7 @@ impl World {
         if !burn.running {
             return 0.0;
         }
-        let e = &self.rocket.stages[b.stages.end - 1].engine;
+        let e = &self.ship(&self.bodies[i]).stages[b.stages.end - 1].engine;
         e.thrust(b.burn_time + share_of_step * DT, b.throttle, ambient_pa) * f64::from(b.engines) * burn.share
     }
 
