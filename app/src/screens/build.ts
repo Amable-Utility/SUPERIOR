@@ -7,7 +7,8 @@ import { climb, type Climb } from '../improve.ts';
 import { improveWindow } from './improve.ts';
 import { spreadWindow } from './spread.ts';
 import { airWindow } from './tables.ts';
-import { fileName, objText, saveFile } from '../save.ts';
+import { drawingWindow } from './drawing.ts';
+import { fileName, saveFile, stlFile } from '../save.ts';
 import { cleanSet, finishes, ownShapes, setOf, fitsAt, goodWeight, isSurface, isOwn, partList, parts, placeFor, toBuild, toItems, type Item } from '../kit.ts';
 import { force } from '../flight.ts';
 import { makeScreen } from './make.ts';
@@ -33,7 +34,7 @@ export function buildScreen(app: App, root: HTMLElement) {
   const fitBox = h('input', { type: 'checkbox', id: 'part-fits', checked: true, onchange: () => { onlyFits = fitBox.checked; drawParts(); } });
   const makeOne = h('button', { type: 'button', class: 'tool make', onclick: () => make(null) }, icon('plus') as unknown as Node, 'Make a part');
   const filters = h('div', { class: 'row filters' }, makeOne, pickKind, find, h('label', { class: 'check', for: 'part-fits' }, fitBox, 'Only what fits'));
-  const facts = h('div', { class: 'facts' }), stack = h('ol', { class: 'cards stack' }), rocket = h('div', { class: 'whole' }, h('div', {}, h('button', { type: 'button', class: 'better', onclick: () => improver.open() }, 'Improve this rocket'), ' ', h('button', { type: 'button', class: 'better', onclick: () => many.open() }, 'Many flights'), facts), stack), stuff = h('div', { class: 'grid stuff' }), seams = h('div', { class: 'grid seams' }), balance = h('div', { class: 'balance' });
+  const facts = h('div', { class: 'facts' }), stack = h('ol', { class: 'cards stack' }), rocket = h('div', { class: 'whole' }, h('div', {}, h('button', { type: 'button', class: 'better', onclick: () => improver.open() }, 'Improve this rocket'), ' ', h('button', { type: 'button', class: 'better', onclick: () => many.open() }, 'Many flights'), ' ', h('button', { type: 'button', class: 'better', onclick: () => void drawing.open() }, 'Drawing'), facts), stack), stuff = h('div', { class: 'grid stuff' }), seams = h('div', { class: 'grid seams' }), balance = h('div', { class: 'balance' });
   const tabs = choice<Tab>('Show', [['parts', 'Parts'], ['rocket', 'Rocket'], ['balance', 'Air and balance'], ['stuff', 'Materials'], ['seams', 'Joints']], t => { dock.dataset.tab = t; tabs.set(t); shut(false); if (t === 'rocket') drawStack(); if (t === 'balance') void drawBalance(); });
   const cut = h('button', { type: 'button', class: 'tool', 'aria-pressed': 'false', 'aria-label': 'Look inside', title: 'Look inside', onclick: async () => {
     const on = !view.rocket.isOpen;
@@ -41,9 +42,10 @@ export function buildScreen(app: App, root: HTMLElement) {
     if (on) app.busy('Loading the insides');
     await view.rocket.setCut(on); app.busy(null); view.redraw();
   } }, icon('cut') as unknown as Node, h('span', {}, 'Look inside'));
+  const snap = iconButton('camera', 'Save a picture of the view', () => void app.photo());
   const whole = iconButton('look', 'Show the whole rocket', () => view.frame());
   const fold = iconButton('down', 'Hide the panel', () => shut(!dock.classList.contains('shut')));
-  const dock = h('section', { class: 'panel dock', 'aria-label': 'Build', 'data-tab': 'parts' }, h('div', { class: 'head' }, tabs.el, filters, h('div', { class: 'row ends' }, cut, whole, fold)), pick, cards, rocket, balance, stuff, seams);
+  const dock = h('section', { class: 'panel dock', 'aria-label': 'Build', 'data-tab': 'parts' }, h('div', { class: 'head' }, tabs.el, filters, h('div', { class: 'row ends' }, cut, snap, whole, fold)), pick, cards, rocket, balance, stuff, seams);
   tabs.set('parts');
   function shut(on: boolean) { dock.classList.toggle('shut', on); fold.replaceChildren(icon(on ? 'up' : 'down') as unknown as Node); fold.setAttribute('aria-label', on ? 'Show the panel' : 'Hide the panel'); fold.title = on ? 'Show the panel' : 'Hide the panel'; fitPanels(); view.frame(); }
   // A wheel that only goes up and down also moves the row of cards.
@@ -180,7 +182,7 @@ export function buildScreen(app: App, root: HTMLElement) {
       weightField(`weight-${i}`, p.display, w[p.id]?.[0] ?? 0, it.dry_kg, (d, kg) => reweigh(d, i, x => { if (kg === undefined) delete x.dry_kg; else x.dry_kg = kg; })),
       more(String(i), p.display, it, p.length_m, w[p.id]?.[1] ?? 0, x => x, i),
       ...(isOwn(p) ? [h('button', { type: 'button', onclick: () => make(p.id) }, 'Change its shape')] : []),
-      h('button', { type: 'button', title: 'For 3D printing and drawing programs, life size in millimetres', onclick: async () => { app.say(await saveFile(fileName(p.display, 'obj'), objText([view.rocket.bodies()[partIndex(i)]!], 1, view.rocket.bodies()[partIndex(i)]!))); } }, 'Save its shape'),
+      h('button', { type: 'button', title: 'For 3D printing and drawing programs, life size in millimetres', onclick: async () => { app.say(await saveFile(fileName(p.display, 'stl'), stlFile([view.rocket.bodies()[partIndex(i)]!], 1, view.rocket.bodies()[partIndex(i)]!))); } }, 'Save its shape'),
       h('div', { class: 'acts' },
         iconButton('up', 'Move up', () => move(i, -1), i === 0 ? { disabled: true } : {}), iconButton('down', 'Move down', () => move(i, 1), i === all.length - 1 ? { disabled: true } : {}),
         iconButton('zoom', 'Look closer', () => select(i, true)), iconButton('bin', 'Remove', () => { void store.restack(`removing ${p.display}`, x => { x.splice(i, 1); }).then(() => select(null)); })),
@@ -254,7 +256,7 @@ export function buildScreen(app: App, root: HTMLElement) {
       drawFacts();
     }, 350);
   }
-  const many = spreadWindow(app), airTable = airWindow(app);
+  const many = spreadWindow(app), airTable = airWindow(app), drawing = drawingWindow(app);
   const improver = improveWindow(app, () => { flyTurn++; flyKey = ''; }, () => { flyAhead(); drawFacts(); });
 
   function drawStuff() {

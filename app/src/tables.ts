@@ -29,7 +29,7 @@ export function readTable(text: string): Table {
 
 const column = (t: Table, names: RegExp, not?: RegExp) => t.heads.findIndex(x => names.test(x) && !not?.test(x));
 /** Metres, m/s and degrees Celsius from what the name of the column says. */
-const scale = (head = '') => /knot|\bkts?\b|sknt/.test(head) ? 0.514444 : /km\/h|kph/.test(head) ? 1 / 3.6 : /mph/.test(head) ? 0.44704 : /\b(ft|feet)\b/.test(head) ? 0.3048 : /\bkm\b/.test(head) ? 1000 : 1;
+export const scale = (head = '') => /knot|\bkts?\b|sknt/.test(head) ? 0.514444 : /km\/h|kph/.test(head) ? 1 / 3.6 : /mph/.test(head) ? 0.44704 : /\b(ft|feet)\b/.test(head) ? 0.3048 : /\bkm\b/.test(head) ? 1000 : 1;
 const celsius = (head = '') => /\(k\)|\bk\b|kelvin/.test(head) ? (x: number) => x - 273.15 : /°f|\bf\b|fahrenheit/.test(head) ? (x: number) => (x - 32) / 1.8 : (x: number) => x;
 /** One row for each value of the first column, rising. */
 const rising = <T extends number[]>(rows: T[]) => { const seen = new Set<number>(); return rows.filter(r => !seen.has(r[0]!) && seen.add(r[0]!)).sort((a, b) => a[0]! - b[0]!); };

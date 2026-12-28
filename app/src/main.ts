@@ -10,7 +10,7 @@ import { flyScreen } from './screens/fly.ts';
 import { menuScreen } from './screens/menu.ts';
 import { pathScreen } from './screens/path.ts';
 import { Store, emptyDesign, forSharing, fromPreset, readDesign, withOwn } from './store.ts';
-import { fileName, objText, saveFile } from './save.ts';
+import { fileName, objText, saveFile, stlFile } from './save.ts';
 import { h, iconButton, mass, short, toClipboard } from './ui.ts';
 import { blow, padWind } from './view/site.ts';
 import { View } from './view/view.ts';
@@ -24,6 +24,8 @@ export interface App {
   say(text: string): void;
   busy(text: string | null): void;
   /** Work out a path to the aim and make it the design's path. */
+  /** Save the view as a picture. */
+  photo(): Promise<void>;
   plan(): Promise<Estimate>;
 }
 
@@ -65,6 +67,7 @@ async function start(given: unknown) {
     },
     say(text) { toast.textContent = text; toast.classList.add('on'); clearTimeout(sayTimer); sayTimer = window.setTimeout(() => toast.classList.remove('on'), 2600 + text.length * 45); },
     busy(text) { work.textContent = text ?? ''; work.classList.toggle('on', !!text); },
+    async photo() { const p = await view.photo(); app.say(p ? await saveFile(fileName(store.design.name, 'png'), p) : 'The picture could not be taken.'); },
     async plan() {
       const d = store.design, q = request(app);
       const e = await core.estimate({ build: q.build, site: q.site, limit_g: d.limit_g, azimuth_deg: d.azimuth_deg, goal: d.goal });
@@ -84,7 +87,7 @@ async function start(given: unknown) {
     h('div', { class: 'row' }, h('button', { type: 'button', onclick: async () => { code.value = JSON.stringify({ schema: 'superior/build@1', ...forSharing(store.design) }); code.select(); app.say(await toClipboard(code.value) ? 'Design copied.' : 'Copy the selected text to keep it.'); } }, 'Copy this design'),
       h('button', { type: 'button', onclick: () => { const d = readDesign(code.value); if (d) load(d); else app.say('That text is not a rocket design.'); } }, 'Open pasted design'), h('button', { type: 'button', onclick: () => menu.close() }, 'Close')),
     h('h2', {}, 'Save files'), h('p', { class: 'hint' }, 'The outer shape of the whole rocket, for 3D printing and drawing programs. In millimetres.'),
-    h('div', { class: 'row' }, h('label', { class: 'inline', for: 'obj-size' }, 'Size', objSize), h('button', { type: 'button', onclick: async () => { if (!store.items.length) { app.say('Nothing on the base yet.'); return; } const text = await saveFile(fileName(store.design.name, 'obj'), objText(view.rocket.bodies(), Number(objSize.value), view.rocket.group)); menu.close(); app.say(text); } }, 'Save the shape (OBJ)')));
+    h('div', { class: 'row' }, h('label', { class: 'inline', for: 'obj-size' }, 'Size', objSize), (['STL', 'OBJ'] as const).map(kind => h('button', { type: 'button', onclick: async () => { if (!store.items.length) { app.say('Nothing on the base yet.'); return; } const text = await saveFile(fileName(store.design.name, kind.toLowerCase()), (kind === 'STL' ? stlFile : objText)(view.rocket.bodies(), Number(objSize.value), view.rocket.group)); menu.close(); app.say(text); } }, `Save the shape (${kind})`))));
   menu.addEventListener('click', e => { if (e.target === menu) menu.close(); });
   at('bar').append(h('button', { type: 'button', class: 'rockets', onclick: () => { code.value = ''; menu.showModal(); } }, 'Rockets'), undo, redo);
   const plainName = h('span', { hidden: true }, 'Drone test'), sub = at('sub'); at('bar-name').append(name, plainName);

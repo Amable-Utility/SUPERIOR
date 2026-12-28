@@ -19,7 +19,7 @@ code for all of it: theirs is under the GPL.
 | Easy interface | Have |
 | Balance point and centre of pressure, live | Have, in the tab "Air and balance" |
 | Height, speed, acceleration from a flight in the background while designing | Have, with a warning when a rocket becomes unstable on the way up. Steered rockets need a path first |
-| Side and rear drawing with zoom and turning | **Partly**: small side drawing, and the 3D view |
+| Side and rear drawing with zoom and turning | Have: drawing with sizes, from the side and behind, zoom and turning |
 | Many components | Have, plus own parts |
 | Trapezoidal, elliptical, free-form and tube fins | Have |
 | Canted fins that spin the rocket | Have |
@@ -33,16 +33,16 @@ code for all of it: theirs is under the GPL.
 | Realistic wind | Have: wind by height and Dryden gusts, other gusts for every seed |
 | What each part does to stability, drag and spin | Have, at five Mach numbers |
 | Graphs with presets | Have |
-| CSV export | Have, 19 columns |
+| CSV export | Have, 30 columns, and own formulas over all of them |
 | Own code during a flight | **Missing** |
 | Export to RockSim and RASAero II | **Missing** |
-| Export to OBJ for 3D printing | Have, whole rocket to scale or one part. Shapes have thin surfaces and are not checked for printing |
+| Export to OBJ for 3D printing | Have, STL too: whole rocket to scale or one part. Shapes have thin surfaces and are not checked for printing |
 | *Planned there:* flight animation | Have |
 | *Planned there:* better supersonic support | Have, not better proven near Mach 1 |
-| *Planned there:* import of measured flights | **Missing** |
+| *Planned there:* import of measured flights | Have, CSV from flight computers and other programs |
 | *Planned there:* hybrids | Have as presets. Water rockets missing |
 | *Planned there:* guide for a first design | **Missing** |
-| *Planned there:* saving pictures and drawings | **Missing** |
+| *Planned there:* saving pictures and drawings | Have: PNG of the view, SVG of graphs and drawing |
 | *Planned there:* flow computation (CFD) | **Missing**, not planned for the browser |
 
 ## Who we compare with

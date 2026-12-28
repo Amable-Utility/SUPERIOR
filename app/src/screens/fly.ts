@@ -40,7 +40,7 @@ export function flyScreen(app: App, root: HTMLElement) {
   const crash = h('input', { type: 'checkbox', id: 'crash-test', onchange: () => void ready() }), crashRow = h('label', { class: 'check', for: 'crash-test' }, crash, 'Crash test: parachutes stay packed');
   const seek = h('input', { type: 'range', id: 'replay', min: 0, max: 1, step: 0.1, value: 0, 'aria-label': 'Replay: time in the flight', oninput: () => { shown = Number(seek.value); setPause(true); view.fire.clear(); view.redraw(); } });
   const seekRow = h('label', { class: 'seek', for: 'replay' }, 'Replay', seek);
-  const buttons = h('div', { class: 'controls' }, seekRow, h('div', { class: 'row' }, go, crashRow, pause, speeds.el, cams.el, mute, hands));
+  const buttons = h('div', { class: 'controls' }, seekRow, h('div', { class: 'row' }, go, crashRow, pause, speeds.el, cams.el, mute, iconButton('camera', 'Save a picture of the view', () => void app.photo()), hands));
   const card = h('section', { class: 'card', 'aria-label': 'Result' }), controls = h('section', { class: 'panel dock', 'aria-label': 'Flight' }, card, read, buttons);
   root.append(title, controls);
   cams.set('chase'); speeds.set(1);

@@ -296,3 +296,6 @@ Weights are ours, paths are planned by the core and flown in calm air.
   table is in use, since the table would not follow the changes.
 - **2026-12-28** Fixed: after any change on the Path screen the test flight never ended, because the Build screen started its own in the same
   place. Each has its own now, and a test guards it.
+- **2026-12-28** Graphs: 11 more values, own formulas (own small parser, `app/src/formula.ts`), flights read from a file, saved as SVG. A drawing with
+  sizes, a picture of the view, shapes as STL. The private page lets only some kinds of files through, OBJ not among them:
+  saving a shape failed there until now. Files of other kinds get `.txt` or `.zip` added, and the message says so.

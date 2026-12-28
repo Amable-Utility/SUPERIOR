@@ -375,3 +375,26 @@ test('tables: measured weather, air tables, finish and fin edges', async () => {
   const place = { latitude_deg: 33, longitude_deg: -107, altitude_m: 1400, wind: 'calm' as const };
   await core.land({ ...place, weather }, []); await assert.rejects(core.land({ ...place, weather: { ...weather, ground_c: 200 } }, []), /temperatures/);
 });
+
+test('formulas over a flight, flights read from a file, and shapes as STL', async () => {
+  const { formula } = await vite.ssrLoadModule('/src/formula.ts') as typeof import('../src/formula.ts'), rec = await vite.ssrLoadModule('/src/record.ts') as typeof import('../src/record.ts'), save = await vite.ssrLoadModule('/src/save.ts') as typeof import('../src/save.ts');
+  const time = Array.from({ length: 101 }, (_, i) => i / 10), known = ['time', 'speed'], run = (t: string) => formula(t, known)(n => n === 'time' ? time : time.map(x => 3 * x), time), end = (t: string) => run(t).at(-1)!;
+  const near = (t: string, x: number) => assert.ok(Math.abs(end(t) - x) < 1e-9, `${t}: ${end(t)}`);
+  near('1 + 2 * 3 ^ 2 - 4 / 2', 17); near('-2 ^ 2', -4); near('2 ^ 3 ^ 2', 512); near('8 - 3 - 2', 3); near('(1 + 2) * -3', -9); near('1.5e1 + .5', 15.5); near('sin(30) + max(1, 2)', 2.5);
+  near('rate(speed)', 3); near('total(speed)', 150); near('highest(speed) - lowest(speed)', 30); near('mean(speed)', 15); near('at(speed, 5)', 15); near('ago(speed, 4)', 18); near('smooth(speed, 0)', 30); assert.ok(Number.isNaN(run('ago(speed, 4)')[0]));
+  assert.ok(Math.abs(run('smooth(speed, 2)')[50]! - 15) < 1e-9);
+  for (const bad of ['', '1 +', 'nonsense', 'sqrt(1, 2)', '(1', '1 2', 'constructor(1)', 'alert(1)', '1 $ 2']) assert.throws(() => run(bad), Error, bad);
+
+  const { flight: f, found } = rec.readFlight('x', '# Simulation 1\n# Time (s),Altitude (ft),Vertical velocity (m/s),Total acceleration (m/s²),Thrust (N),Mass (g)\n# Event IGNITION occurred at t=0 seconds\n0,100,0,5,20,500\n0.1,110,1,NaN,30,499\n# Event BURNOUT\n0.2,130,2,5,0,498\n');
+  assert.deepEqual(found, ['time', 'height', 'climb speed', 'engine push', 'weight']); const at = (id: string, i: number) => f.rows[i]![rec.columnAt.get(id)!]!;
+  assert.ok(f.rows.length === 3 && Math.abs(at('height', 2) - 9.144) < 1e-9 && at('climb', 1) === 1 && Math.abs(at('thrust', 1) - 0.03) < 1e-12 && Math.abs(at('mass', 0) - 0.5) < 1e-12 && Number.isNaN(at('felt', 0)));
+  assert.throws(() => rec.readFlight('x', 'a,b\n1,2\n2,3\n3,4'));
+  // What we write we can read again.
+  const again = rec.readFlight('y', f.csv()).flight; assert.equal(again.rows.length, 3); assert.ok(Math.abs(again.rows[2]![rec.columnAt.get('height')!]! - 9.144) < 1e-6);
+
+  const THREE = await import('three'), g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(1, 2, 3))); const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)); m.scale.x = -1; m.position.x = 5; g.add(m);
+  const d = new DataView(await save.stlFile([g], 1, g).arrayBuffer()), n = d.getUint32(80, true); assert.equal(n, 24); assert.equal(d.byteLength, 84 + 50 * n);
+  // The space inside, added up from the triangles, is right only if all of them face outwards.
+  let v = 0; for (let i = 0; i < n; i++) { const p = Array.from({ length: 9 }, (_, j) => d.getFloat32(84 + 50 * i + 12 + 4 * j, true)) as number[]; const [a, b, c, e, h, k, x, y, z] = p as [number, number, number, number, number, number, number, number, number]; v += (a * (h * z - k * y) - b * (e * z - k * x) + c * (e * y - h * x)) / 6; }
+  assert.ok(Math.abs(v / 1e9 - 7) < 1e-4, String(v));
+});

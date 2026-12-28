@@ -240,6 +240,9 @@ export class View {
   held = false;
   advance(dt: number) { this.clock += dt; this.step = dt; for (const f of this.frames) f(dt); this.arrange(); }
 
+  /** The picture on screen now, as a file. */
+  photo(): Promise<Blob | null> { this.arrange(); this.paint(); return new Promise(r => this.canvas.toBlob(r, 'image/png')); }
+
   private paint() {
     if (this.capture !== 'no') { const seen = this.sky.capture(this.renderer, this.capture === 'now'); if (seen) { this.scene.environment = seen; this.capture = 'no'; } }
     this.sky.render(this.renderer, this.camera, this.canvas.clientWidth, this.canvas.clientHeight);

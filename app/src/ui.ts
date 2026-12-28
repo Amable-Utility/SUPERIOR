@@ -32,7 +32,7 @@ export function clock(s: number, sign = true) {
 const icons: Record<string, string> = {
   undo: 'M7 5 3 9l4 4M3 9h8a5 5 0 0 1 0 10H8', redo: 'M13 5l4 4-4 4M17 9H9a5 5 0 0 0 0 10h3', up: 'M10 16V4M5 9l5-5 5 5', down: 'M10 4v12M5 11l5 5 5-5',
   bin: 'M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11', cut: 'M10 2v16M10 3a4 6 0 0 1 4 6v8h-4M7 4.5C5 6 5 8 5 9v8', look: 'M4 7V4h3M13 4h3v3M16 13v3h-3M7 16H4v-3', plus: 'M10 4v12M4 10h12',
-  play: 'M6 4l10 6-10 6z', pause: 'M7 4v12M13 4v12', sound: 'M3 8v4h3l4 3V5L6 8zM13 7a4 4 0 0 1 0 6', mute: 'M3 8v4h3l4 3V5L6 8zM13 8l4 4M17 8l-4 4', out: 'M4 10h12', close: 'M5 5l10 10M15 5L5 15', zoom: 'M9 4a5 5 0 1 0 0 10A5 5 0 0 0 9 4zM13 13l4 4', good: 'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM7 10l2.2 2.2L13.4 8', warn: 'M10 3l7.5 13.5h-15zM10 8.5v3.5M10 14.4v.1', copy: 'M7 7V3h10v10h-4M3 7h10v10H3z', open: 'M3 5h5l2 2h7v9H3z',
+  play: 'M6 4l10 6-10 6z', pause: 'M7 4v12M13 4v12', sound: 'M3 8v4h3l4 3V5L6 8zM13 7a4 4 0 0 1 0 6', mute: 'M3 8v4h3l4 3V5L6 8zM13 8l4 4M17 8l-4 4', out: 'M4 10h12', close: 'M5 5l10 10M15 5L5 15', zoom: 'M9 4a5 5 0 1 0 0 10A5 5 0 0 0 9 4zM13 13l4 4', good: 'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM7 10l2.2 2.2L13.4 8', warn: 'M10 3l7.5 13.5h-15zM10 8.5v3.5M10 14.4v.1', camera: 'M3 6h3l1.5-2h5L14 6h3v10H3zM10 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', copy: 'M7 7V3h10v10h-4M3 7h10v10H3z', open: 'M3 5h5l2 2h7v9H3z',
 };
 export function icon(name: string): SVGSVGElement {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI!, 'path') as SVGPathElement;
