@@ -41,9 +41,16 @@ const kinds = [WATERS.ocean, WATERS.coast, WATERS.shelf].map(optics), pond = opt
 export const waterGlsl = /* glsl */`
 const vec3 WA[3] = vec3[3](${kinds.map(k => vec(k.a)).join(', ')});
 const vec3 WB[3] = vec3[3](${kinds.map(k => vec(k.bb)).join(', ')});
+// The four corners of a square of noise at once: much cheaper than one by one.
+vec4 corners_(vec2 i) {
+  vec4 a = fract((i.x + vec4(0.0, 1.0, 0.0, 1.0)) * .1031), b = fract((i.y + vec4(0.0, 0.0, 1.0, 1.0)) * .1030);
+  vec4 d = a * (b + 33.33) + b * (a + 33.33) + a * (a + 33.33);
+  return fract((a + b + 2.0 * d) * (a + d));
+}
 float noise2_(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(vec3(i, 1.0)), hash(vec3(i + vec2(1, 0), 1.0)), f.x), mix(hash(vec3(i + vec2(0, 1), 1.0)), hash(vec3(i + 1.0, 1.0)), f.x), f.y);
+  vec4 h = corners_(i);
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
 }
 /* The light of the clear sky from the way r, seen from the sea: the same scattering as the sky's, in one step. */
 vec3 skyward_(vec3 r, vec3 up) {
@@ -64,8 +71,8 @@ float shelf_(float s, vec2 p) {
 /* Value noise and its slopes in one go: x the value, yz how it rises. */
 vec3 noised_(vec2 p) {
   vec2 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0), du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
-  float a = hash(vec3(i, 1.0)), b = hash(vec3(i + vec2(1, 0), 1.0)), c = hash(vec3(i + vec2(0, 1), 1.0)), e = hash(vec3(i + 1.0, 1.0)), k = a - b - c + e;
-  return vec3(a + (b - a) * u.x + (c - a) * u.y + k * u.x * u.y, du * (vec2(b - a, c - a) + k * u.yx));
+  vec4 h = corners_(i); float k = h.x - h.y - h.z + h.w;
+  return vec3(h.x + (h.y - h.x) * u.x + (h.z - h.x) * u.y + k * u.x * u.y, du * (h.yz - h.x + k * u.yx));
 }
 // The wind waves: length m, and way off the wind, rad.
 const float WL[10] = float[10](37.0, 23.0, 14.3, 9.1, 5.7, 3.55, 2.23, 1.39, .83, .49);
@@ -91,8 +98,9 @@ vec2 waves_(vec2 p, vec2 view, float dy, float foot, float mss, vec2 wind, vec2 
     rough_ -= steep * steep * .5 * keep * keep;
   }
   for (int i = 0; i < 10; i++) {
-    if (i >= uOct * 2) break;
     float L = WL[i];
+    // The lengths fall: once one is too small for the picture, so are all after it.
+    if (i >= uOct + 4 || L * L < 10.0 * foot * foot) break;
     float c = cos(WO[i]), s = sin(WO[i]); vec2 way = vec2(wind.x * c - wind.y * s, wind.x * s + wind.y * c), across = vec2(-way.y, way.x);
     // A dot of the picture is stretched along the way of looking.
     float ca = dot(way, view), dot2 = foot * foot * (1.0 + ca * ca * squeeze), keep = clamp((L * L / dot2 - 10.0) / 40.0, 0.0, 1.0);
@@ -181,8 +189,9 @@ vec3 sea_(vec3 p, vec3 up, vec3 d, float t, int kind, float depth, float tone, f
   if (close > 0.0 && uOct > 3) {
     vec2 q = p.xz - wind * uTime * 2.5; q = vec2(dot(q, wind), dot(q, vec2(-wind.y, wind.x)));
     // Where a high wave stands in a gusty patch, torn into flecks.
-    float born = noise2_(vec2(q.x / 3.5, q.y / 8.0)) * .7 + noise2_(q / 17.0) * .3;
-    float here = smoothstep(.93 - speed * .022, 1.02 - speed * .022, born) * smoothstep(.1, .45, wh_) * smoothstep(.42, .72, noise2_(q / .35) * .55 + noise2_(q / 1.3 + 3.0) * .45);
+    float here = 0.0;
+    if (wh_ > .1) here = smoothstep(.93 - speed * .022, 1.02 - speed * .022, noise2_(vec2(q.x / 3.5, q.y / 8.0)) * .7 + noise2_(q / 17.0) * .3) * smoothstep(.1, .45, wh_);
+    if (here > 0.0) here *= smoothstep(.42, .72, noise2_(q / .35) * .55 + noise2_(q / 1.3 + 3.0) * .45);
     cap = mix(cap, here * .75, close);
   }
   float foam = clamp(max(white, cap), 0.0, 1.0);
