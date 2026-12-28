@@ -33,6 +33,7 @@ mod program;
 pub use program::{Program, Start};
 mod home;
 mod touchdown;
+mod warm;
 
 /// Length of one step. Fixed, so a flight always repeats exactly.
 pub const DT: f64 = 1.0 / 240.0;
@@ -174,6 +175,12 @@ pub enum EventKind {
         stage: usize,
         speed_m_s: f64,
     },
+    /// The skin of a part is hotter than its material stands.
+    TooHot {
+        stage: usize,
+        index: usize,
+        surface: bool,
+    },
     Region {
         region: Region,
     },
@@ -219,6 +226,10 @@ pub struct Summary {
     pub touchdown_speed_m_s: Option<f64>,
     /// Highest airspeed as a share of the speed at which a fin begins to flutter.
     pub max_flutter: f64,
+    /// The skin that came closest to what it stands.
+    pub skin: Option<crate::heat::Hottest>,
+    /// How much of the heat shield has charred away, of how much, m.
+    pub shield_m: Option<[f64; 2]>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -323,6 +334,8 @@ pub struct World {
     commands: Vec<Command>,
     events: Vec<Event>,
     summary: Summary,
+    /// Of every section, once it has flown.
+    warm: Vec<crate::heat::Warm>,
     guide: Option<Guide>,
     in_orbit: bool,
     flying_on: bool,
@@ -389,6 +402,7 @@ impl World {
             commands: vec![],
             events: vec![],
             summary: Summary::default(),
+            warm: vec![],
             guide: None,
             in_orbit: false,
             flying_on: false,
@@ -502,6 +516,7 @@ impl World {
         for i in 0..self.bodies.len() {
             self.advance(i);
         }
+        self.warm_up();
         self.tick += 1;
     }
 
@@ -1434,6 +1449,7 @@ impl World {
             spin_hz: b.state.spin.y / core::f64::consts::TAU,
             region: b.region,
             flow: here.air.flow_regime(2.0 * rocket.radius),
+            skin_k: std::ptr::eq(b, &self.bodies[0]).then(|| self.skin_now()).flatten(),
             moon: self.environment.moon.as_ref().map(|m| {
                 let seen = m.seen(b.state.position, b.state.velocity, self.time());
                 let c = &self.pad_compass;
@@ -1564,4 +1580,6 @@ pub struct Telemetry {
     pub region: Region,
     pub flow: FlowRegime,
     pub moon: Option<NearMoon>,
+    /// Hottest skin, K.
+    pub skin_k: Option<f64>,
 }

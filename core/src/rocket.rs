@@ -2,6 +2,7 @@
 //! Stations run from the nose tip towards the tail, as in the asset files.
 
 use crate::brakes::Brakes;
+use crate::heat::{self, Skin};
 use crate::joints::{JointReport, Section, Strengths, Wall, is_wall};
 use crate::legs::Legs;
 use crate::maker::{Made, Materials, Preset, Sketch};
@@ -843,6 +844,41 @@ impl Catalog {
         out
     }
 
+    /// The outside of a part with so much skin, and so large a blunt end.
+    fn skin(&self, p: &Part, area: f64, face: f64) -> Skin {
+        let outer = p.made_of.iter().any(|m| m.what.contains("outer skin"));
+        let is_skin = |m: &&Piece| {
+            if outer {
+                m.what.contains("outer skin")
+            } else {
+                is_wall(&m.what) || p.category == "fins" || p.category == "wings"
+            }
+        };
+        let mut out = Skin::default();
+        let mut most = 0.0;
+        for m in p.made_of.iter().filter(is_skin) {
+            if !self.strengths.strength_pa.contains_key(&m.material) || area <= 0.0 {
+                continue;
+            }
+            let (heat, stands) = heat::of_material(&m.material);
+            out.holds += m.volume_m3 / area * self.densities[&m.material] * heat;
+            if m.volume_m3 > most {
+                (most, out.stands_k) = (m.volume_m3, stands);
+            }
+        }
+        for m in &p.made_of {
+            if m.what == "heat shield" && face > 0.0 {
+                out.shield = [m.volume_m3 / face, self.densities[&m.material]];
+            } else if let Some(carries) = heat::cover_of(&m.material).filter(|_| area > 0.0) {
+                // Hydrogen tanks have theirs on the inside.
+                if !m.what.contains("hydrogen") && !m.what.contains("base") {
+                    out.cover += m.volume_m3 / area / carries;
+                }
+            }
+        }
+        out
+    }
+
     fn weigh_part(&self, p: &Part) -> (f64, f64) {
         let of = |m: &Piece| self.densities[&m.material] * m.volume_m3;
         let mass: f64 = p.made_of.iter().map(of).sum();
@@ -1106,6 +1142,7 @@ impl Catalog {
                     shut: ["tank", "motor", "solid", "capsule", "booster"]
                         .iter()
                         .any(|w| p.category.contains(w)),
+                    skin: self.skin(p, 2.0 * PI * radius * length, PI * radius * radius),
                 });
                 if p.category == "escape" {
                     escape_tower = Some(lump);
@@ -1204,6 +1241,7 @@ impl Catalog {
                         legs: Some((legs, first + on)),
                         rides: None,
                         shut: false,
+                        skin: Skin::default(),
                     });
                     dry.push(lump);
                     feet.push(legs);
@@ -1231,6 +1269,7 @@ impl Catalog {
                         legs: None,
                         rides: Some(first + on),
                         shut: false,
+                        skin: self.skin(p, 2.0 * f64::from(b.count) * b.wide_m * b.tall_m, 0.0),
                     });
                     dry.push(lump);
                     plates.push(b);
@@ -1267,6 +1306,7 @@ impl Catalog {
                     legs: None,
                     rides: None,
                     shut: false,
+                    skin: self.skin(p, f64::from(f.count) * (f.root + f.tip) * f.span, 0.0),
                 });
                 dry.push(lump);
                 fins.push(f);

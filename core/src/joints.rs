@@ -2,6 +2,7 @@
 //! with: their volume and length give the metal in a cut through them, and its strength gives the rest.
 
 use crate::breakup::{Contact, Joint, Piece, Rig, Strength};
+use crate::heat::Skin;
 use crate::legs::Legs;
 use crate::math::{Vec3, vec3};
 use crate::rocket::{Fins, Lump, Rocket};
@@ -103,6 +104,7 @@ pub struct Section {
     pub rides: Option<usize>,
     /// Keeps water out by itself, even when it is torn off.
     pub shut: bool,
+    pub skin: Skin,
 }
 
 /// A joint of a build, for the builder screen.

@@ -210,6 +210,8 @@ export function flyScreen(app: App, root: HTMLElement) {
     const e = view.ears; ambience.set({ surface: store.site.surface, time: view.time, wind: padWind(store.design.weather, store.site.altitude_m)?.hard ?? WIND[store.design.wind], height_m: e.y, speed_m_s: view.mode === 'onboard' ? speed_m_s : view.mode === 'chase' ? speed_m_s * 0.2 : 0, beach_m: BEACH_M - e.x, noisy });
   }
 
+  /** Names the part, how hot it got and what it stands. */
+  const heated = (k: NonNullable<Look['summary']['skin']>) => { const p = store.facts.layout.parts.find(p => p.stage === k.stage && p.index === k.index && p.surface === k.surface)?.part, c = (x: number) => `${num(x - 273.15)} °C`; return `${p?.display ?? 'one part'}, ${c(k.hottest_k)}; ${k.hottest_k > k.stands_k ? 'more than' : 'stands'} ${k.hottest_k > k.stands_k ? 'the ' : ''}${c(k.stands_k)}${k.hottest_k > k.stands_k ? ' it stands' : ''}`; };
   function finish() {
     if (record && flights[0] !== record) flights = [record, ...flights].slice(0, 6);
     const l = looks.at(-1)!, s = l.summary, o = events.find(e => e.type === 'orbit'), d = events.find(e => e.type === 'touchdown' && !e.body), moon = events.find(e => e.type === 'moon_landing' && !e.body), no = events.some(e => e.type === 'no_liftoff');
@@ -222,7 +224,8 @@ export function flyScreen(app: App, root: HTMLElement) {
     // What the climb measured says nothing about a flight that began in orbit.
     const climb: [string, string][] = spaceStart() ? [] : [...(o?.type === 'orbit' && !d ? [['Orbit', `${num(o.low_m / 1000)} by ${num(o.high_m / 1000)} km`], ['Tilt to the equator', `${num(o.inclination_deg, 1)}°`]] as [string, string][] : [['Highest point', far(s.apogee_m)] as [string, string]]),
       ['Top speed', `${num(s.max_speed_m_s)} m/s`], ['Most the crew felt in flight', `${num(s.max_felt_acceleration_m_s2 / 9.80665, 1)} g`], ['Most air pressure', `${short(s.max_dynamic_pressure_pa / 1000)} kPa`],
-      ...(s.max_flutter > 0 ? [['Fins', s.max_flutter >= 1 ? `may shake: ${num(s.max_flutter * 100)}% of the speed they stand` : `reached ${num(s.max_flutter * 100)}% of the speed where they may shake`]] as [string, string][] : [])];
+      ...(s.max_flutter > 0 ? [['Fins', s.max_flutter >= 1 ? `may shake: ${num(s.max_flutter * 100)}% of the speed they stand` : `reached ${num(s.max_flutter * 100)}% of the speed where they may shake`]] as [string, string][] : []),
+      ...(s.skin && s.skin.hottest_k > 320 ? [['Hottest skin', heated(s.skin)]] as [string, string][] : []), ...(s.shield_m ? [['Heat shield', `${short(s.shield_m[0] * 1000)} of ${num(s.shield_m[1] * 1000)} mm charred away`]] as [string, string][] : [])];
     const back = standing(l, events), rows: [string, string][] = [...climb,
       ...(moon?.type === 'moon_landing' ? [['Speed on touching the Moon', `${num(moon.speed_m_s, 1)} m/s`], ['Propellant left', `${num(tank)} kg`]] as [string, string][] : []),
       ...(d?.type === 'touchdown' ? [['Touchdown speed', `${num(d.speed_m_s, 1)} m/s`], ['Distance from the pad', far(Math.abs(end[0]))]] as [string, string][] : []), ...(back.count ? [['Dropped stage', `stands, ${num(back.speed_m_s, 1)} m/s at touchdown`]] as [string, string][] : []), ['Flight time', clock(l.time_s, false)]];

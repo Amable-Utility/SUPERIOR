@@ -157,6 +157,9 @@ pub struct Sketch {
     /// Thickness of a capsule's heat shield.
     #[serde(default)]
     pub shield_m: f64,
+    /// Cork glued over the outside, against the heat of fast air.
+    #[serde(default)]
+    pub cork_m: f64,
     /// Outside thickness of wings, whose walls are `wall_m`.
     #[serde(default)]
     pub thick_m: f64,
@@ -487,7 +490,11 @@ impl Sketch {
         if self.wall_m >= widest {
             return Err("the wall is thicker than the part".into());
         }
-        if !good(self.load_kg, 0.0, 1e6) || !good(self.shield_m, 0.0, 1.0) || self.crew > 20 {
+        if !good(self.load_kg, 0.0, 1e6)
+            || !good(self.shield_m, 0.0, 1.0)
+            || !good(self.cork_m, 0.0, 0.1)
+            || self.crew > 20
+        {
             return Err("a part can carry up to 1,000 t and 20 people".into());
         }
         Ok(())
@@ -519,6 +526,9 @@ impl Sketch {
             made.push(json!({ "what": what, "material": material, "volume_m3": m3, "at_m": at }));
         };
         put("shell", &self.material, metal, length - balance);
+        if self.cork_m > 0.0 {
+            put("cork cover", "cork", metal / self.wall_m * self.cork_m, length - balance);
+        }
         // A square ring, three walls thick, at each end that joins another part.
         let ring = |r: f64| 2.0 * PI * r * 9.0 * self.wall_m * self.wall_m;
         // A part that ends in a point carries nothing in front.

@@ -156,10 +156,11 @@ The 436 km between plan and flight come from the plan: it flies the rocket as a 
 1. **Weights of the large rockets are on the light side**, and stay so (owner): they fly well.
 2. **High orbits come out lopsided** for engines that can only be lit once or twice, because the climb uses one long burn.
 3. **Drag** agrees with measured rockets within about 15% away from the speed of sound and is up to 35% too high close to it.
-4. **Landing on the sea counts as solid ground.** Rockets do not collide with cliffs, buildings, trees or their own dropped stages.
+4. Rockets do not collide with cliffs, buildings, trees or their own dropped stages.
 5. **Game controllers** were only tested with a simulated one.
 6. **Frame rate on a real graphics card** was never measured. The limits per frame are 250,000 triangles, 200 draws and 0.3 ms of processor time.
-7. **Heating** on the way back is not modelled.
+7. **Heating** only warns: hot parts keep their strength. By our formulas Space Shot (411 C on fibre that stands 127 C) and Tandem (344 C on aluminium that
+   stands 177 C) get too hot on the way up. Not tuned away; a cork cover on own parts helps.
 8. The Moon is a smooth ball for landings, its far side is a mirror picture of the near side, and small craters are made up.
 
 ## To do
@@ -200,3 +201,5 @@ Side boosters that land, folded legs moving the balance point, choice of time st
   Measured with half of it: the flight times of First Flight, Two Step, Space Shot and Lantern change by 0.15% at most.
 - **2026-12-28** The sea is water now (`core/src/water.rs`, `sea.rs`): rockets float, sink or break in it. New mission "Splashdown". Seen in the app:
   First Flight and the capsule of Lantern float, off Florida and off the cliff coast. Still to draw: a splash, and foam round what floats.
+- **2026-12-28** Heat from fast air (`core/src/heat.rs`): skin temperature of every part, a warning, a curve in the graphs, heat shields that char, and a cork cover
+  as a choice in the part maker.

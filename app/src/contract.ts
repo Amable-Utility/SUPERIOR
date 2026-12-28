@@ -205,6 +205,8 @@ export interface Telemetry {
   climb_m_s: number;
   mach: number;
   dynamic_pressure_pa: number;
+  /** Hottest skin. */
+  skin_k: number | null;
   angle_of_attack_deg: number;
   thrust_n: number;
   felt_g: number;
@@ -279,6 +281,7 @@ export type FlightEvent = { time_s: number; body: number } & (
   | { type: 'boost_end' }
   | { type: 'entry' }
   | { type: 'flutter'; stage: number; speed_m_s: number }
+  | { type: 'too_hot'; stage: number; index: number; surface: boolean }
   | { type: 'region'; region: string }
   | { type: 'apogee'; height_m: number }
   | { type: 'parachute'; index: number }
@@ -305,6 +308,10 @@ export interface Summary {
   touchdown_speed_m_s: number | null;
   /** Highest airspeed as a share of the speed at which a fin begins to flutter. */
   max_flutter: number;
+  /** The skin that came closest to what it stands. */
+  skin: { stage: number; index: number; surface: boolean; hottest_k: number; stands_k: number } | null;
+  /** How much of the heat shield has charred away, and how thick it was. */
+  shield_m: [number, number] | null;
 }
 
 export interface Look {
@@ -540,6 +547,8 @@ export interface Sketch {
   crew?: number;
   /** Heat shield of a capsule. */
   shield_m?: number;
+  /** Cork glued over the outside. */
+  cork_m?: number;
   /** Outside thickness of wings. */
   thick_m?: number;
   separates?: boolean;

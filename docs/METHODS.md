@@ -143,3 +143,17 @@ end fill in about 4 s. Left out: waves, leaks through crushed walls, and walls t
 Where the sea is: near a coastal site, a drawn shoreline that the picture shares. Elsewhere, a map in cells of half a degree, read from the picture of
 the Earth (`tools/sea.py`). White sea ice counts as land, and the far sea lies as high as the launch site.
 
+## Heat from fast air
+
+Every part has one skin temperature. A blunt end that meets the air first is heated as Sutton and Graves found (NASA TR R-376, 1971): 1.7415e-4 x root of
+(density / radius) x speed cubed. Skin along the flow is heated by the rubbing that also slows it (Reynolds analogy): half the friction factor x 1.24.
+In very thin air no more heat comes than the molecules carry. Skin gives heat back by glowing. Cork, foam and ablator lying over it hold heat back.
+
+Checked against aircraft: a cabin at Mach 2.02 and 17 km settles between 85 and 105 C (Concorde: 90 to 100), skin at Mach 3.2 and 24 km between 230 and
+320 C (SR-71: the same range over most of it).
+
+Each material has a temperature at which about half of its strength is left (rounded handbook values; for glued fibres, where the glue softens). The game
+says so when a part gets hotter, but the part does not lose strength yet. Our estimates: a heat shield chars at 1,900 K and takes 12 MJ with every
+kilogram; the sides behind a blunt end get 15% of the heat. Left out: the very tip of a nose, front edges of fins, shocks from one part on
+another, heat that flows on into the tanks.
+

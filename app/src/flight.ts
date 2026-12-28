@@ -107,6 +107,7 @@ export function headline(e: FlightEvent): string | null {
     case 'orbit': return 'In orbit';
     case 'boost_end': return 'Burn complete';
     case 'entry': return 'Back into the air';
+    case 'too_hot': return e.body ? null : 'Its skin is hotter than it stands';
     case 'flutter': return e.body ? null : 'The fins may begin to shake';
     case 'apogee': return e.body ? null : 'Highest point';
     case 'parachute': return e.body ? null : e.index ? 'Main parachutes open' : 'First parachute open';

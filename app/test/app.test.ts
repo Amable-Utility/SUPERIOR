@@ -549,3 +549,13 @@ test('the cliff coast: the sea lies where the picture has it', async () => {
   const high = await core.land({ latitude_deg: 39.6, longitude_deg: 142, altitude_m: 35, wind: 'calm', surface: 'cliffs' }, at);
   high.forEach((h, i) => assert.ok(Math.abs(h - (i % 2 ? -SEA : 0)) < 0.01, `${at[i]}: ${h}`));
 });
+
+test('fast air heats the skin, and cork is weighed', async () => {
+  const s = new shop.Store(core, shop.fromPreset('space_shot')); await s.refresh();
+  const end = (await flight.flyTest({ store: s, core } as never, () => true))!.end;
+  // Nearly six times the speed of sound at 30 km: glued fibres do not stand that bare.
+  assert.ok(end.skin!.hottest_k > 500 && end.skin!.hottest_k < 900 && end.skin!.stands_k === 400, JSON.stringify(end.skin));
+  const tube = own('own_corked', 'Corked', 'tube', { outline_m: [[0, 0.5], [2, 0.5]] }), [bare, corked] = await core.ownParts([tube, { ...tube, id: 'own_corked2', cork_m: 0.01 }]);
+  const kg = (m: typeof bare) => 'part' in m! ? m.facts.weight_kg : NaN;
+  assert.ok(Math.abs(kg(corked) - kg(bare) - 2 * Math.PI * 0.4985 * 2 * 0.01 * 480) < 0.3, `${kg(bare)} ${kg(corked)}`);
+});

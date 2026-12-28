@@ -23,6 +23,7 @@ pub mod effects;
 pub mod environment;
 pub mod fold;
 pub mod guidance;
+pub mod heat;
 pub mod joints;
 pub mod land;
 pub mod legs;
