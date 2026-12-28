@@ -263,7 +263,7 @@ void main() {
     pond = smoothstep(.66, .9, k.a);
     float stripe = sin(at.x * 1.9) * (1.0 - smoothstep(.25, 1.0, foot)) + sin(at.z * .23 + noise(at / 40.0) * 4.0) * .6;
     c = mix(c, mix(vec3(.040, .068, .017), vec3(.085, .10, .034), coarse) * (1.0 + .07 * stripe) * (.85 + .3 * rough_), mown);
-    vec3 bare_ = uPlace == 0 ? vec3(.17, .10, .052) : uPlace == 1 ? vec3(.30, .25, .17) : vec3(.34, .17, .085), stone = uPlace == 0 ? vec3(.36, .31, .23) : uPlace == 1 ? vec3(.33, .30, .24) : vec3(.37, .25, .16);
+    vec3 bare_ = uPlace == 0 ? vec3(.17, .10, .052) : uPlace == 1 ? vec3(.17, .125, .075) : vec3(.42, .25, .14), stone = uPlace == 0 ? vec3(.36, .31, .23) : uPlace == 1 ? vec3(.36, .32, .25) : vec3(.36, .24, .155);
     c = mix(c, bare_ * (.78 + .44 * rough_), earth_);
     c = mix(c, stone * (.68 + .3 * rough_ + .16 * coarse + .2 * (mix(.5, noise(at / .45), 1.0 - smoothstep(.08, .4, foot)) - .5)), road);
     c *= 1.0 - .82 * clamp(soot, 0.0, 1.0);
@@ -303,7 +303,12 @@ void main() {
       col = mix(col, vec3(.005, .016, .012) * (sunny * max(mu, 0.0) * lit + blue) / 3.1416 + blue / 3.1416 * (1.0 + 1.4 * graze) * graze * 2.0 + sunny * lit * .5 * graze * pow(max(dot(reflect(d, nn), uSun), 0.0), 200.0), pond);
     }
   }
-  gl_FragColor = vec4(haze_(col, way), 1.0);
+  // The air of each place: moist on the island, clear and dry over the dry lake, warm with dust in the red valley.
+  // Towards the edge of the square it is the sky's air again, or the edge would show from high up.
+  float mine = 1.0 - smoothstep(uSpan * .2, uSpan * .48, max(abs(at.x), abs(at.z)));
+  vec3 seen = haze_(col, way * (1.0 - mine * (uPlace == 1 ? .5 : uPlace == 2 ? .45 : 0.0)));
+  if (uPlace == 2) seen *= mix(vec3(1.0), vec3(1.09, .98, .85), (1.0 - exp(-t / 9000.0)) * mine);
+  gl_FragColor = vec4(seen, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -369,7 +374,7 @@ export class Terra {
     const shade = new THREE.DataTexture(new Uint8Array(n * n).fill(255), n, n, THREE.RedFormat); shade.magFilter = shade.minFilter = THREE.LinearFilter; shade.needsUpdate = true;
     const colour = new THREE.Texture(picture); colour.flipY = false; colour.colorSpace = THREE.SRGBColorSpace; colour.anisotropy = 4; colour.needsUpdate = true;
     this.map = picture; this.u.uRise.value = rise; this.u.uTerraShade.value = shade; this.sky.u.uTerra.value = colour; this.sky.u.uTerraN.value = data;
-    this.u.uSpan.value = g.span; this.u.uStep.value = g.step; this.u.uPlace.value = id === 'kauai' ? 0 : id === 'alvord' ? 1 : 2;
+    this.u.uSpan.value = g.span; this.u.uStep.value = g.step; this.u.uPlace.value = site.surface === 'coast' ? 0 : site.surface === 'dry_lakebed' ? 1 : 2;
     this.heights = g; this.lit.set(0, 0, 0); this.ranges(g);
     this.sky.setLand(); this.mesh.visible = true; this.onReady();
   }

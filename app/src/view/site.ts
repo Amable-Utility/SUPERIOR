@@ -215,9 +215,9 @@ export class Place {
       this.coast ??= new Coast(this.sky!, this.puff);
       const c = this.coast.around(size, layout.length_m); c.group.position.y = low; g.add(c.group); taken = c.taken; near = c.near; this.raised = MOUNDS[size];
       this.vapour = vapour(this.puff, wide); g.add(this.vapour);
-    } else if (site.terrain === 'kauai') jobs.push(put('models/scenery/assembly_hall.glb', 620, low, 260, Math.PI / 2));
+    } else if (site.terrain && site.surface === 'coast') jobs.push(put('models/scenery/assembly_hall.glb', 620, low, 260, Math.PI / 2));
     else if (site.surface === 'coast') jobs.push(put('models/scenery/assembly_hall.glb', -5000, low, 180, Math.PI / 2));
-    else if (site.surface !== 'concrete') jobs.push(put('models/scenery/hangar.glb', -70, low, -50, 0.9).then(still), put('models/scenery/ground_station.glb', 46, low, -42, 0.4).then(still));
+    else if (site.surface !== 'concrete' && !site.terrain) jobs.push(put('models/scenery/hangar.glb', -70, low, -50, 0.9).then(still), put('models/scenery/ground_station.glb', 46, low, -42, 0.4).then(still));
     // The real places grow their own plants (flora).
     const grove = site.terrain ? null : cliffs ? new Grove(site, low, big ? 90 : mid ? 45 : 22, 420, 0.25, true, (x, z) => !taken!(x, z) && x < coastAt(z) - 14 && !(z < 0 && x < 0 && x > z && Math.hypot(x, z) < 500), near, (x, z) => taken!(x, z) || x > coastAt(z) - 1 ? null : landAt(x, z)) : new Grove(site, low, big ? 150 : 45, 900, 1, false);
     if (grove) g.add(grove.group);

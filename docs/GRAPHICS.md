@@ -315,3 +315,14 @@ measured ground takes none.
 - Plants start outside the ring and keep off the roads. These are own designs, after how real launch places look from
   above; nothing is copied from them.
 - To fit the budget the ground's tiles went from 32 to 24 squares a side.
+
+### The two deserts
+
+- **Alvord**: a graded square, tyre tracks fanning out over the bed, one straight track north to south, a gravel road
+  west, soot under the engines. Guyed masts, containers, trailers, a water truck, a row of tanks, a control post behind
+  its bank, a wind sock and posts with a rope. Little on purpose.
+- **Wadi Rum**: spoil and soot at both ends of the trench, rails on a bank running 1.5 km to a hall (the way is chosen
+  from the heights: the flattest, towards the highest wall), four masts, a tank yard behind banks, a compound with a
+  row of trees against the wind, many faint tracks. Fallen blocks of red rock at the cliffs' feet, little dry scrub.
+- **Air**: at these two the haze over the measured square is halved, with a warm tint of dust in the red valley; towards
+  the square's edge it is the sky's air again, so that no edge shows from high up.
