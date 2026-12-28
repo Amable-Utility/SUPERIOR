@@ -1990,6 +1990,18 @@
    "kind": "picture",
    "bytes": 268635,
    "sha256": "429e8b2dd035309f1f4ed3060ed1500847581e5c2954e2febae894a63ea8af22"
+  },
+  {
+   "path": "sky/moon_colour.webp",
+   "kind": "picture",
+   "bytes": 774426,
+   "sha256": "3eb059a7ffece97cb6914b6863838a0ddd536eef2eb8a999461d670f2d8aba04"
+  },
+  {
+   "path": "sky/moon_height.webp",
+   "kind": "picture",
+   "bytes": 3784148,
+   "sha256": "4962d3e81282f2f57115529ca9e230bc18441aa0b64f4cef16f2c2c5f187b89e"
   }
  ]
 }
