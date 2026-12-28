@@ -257,3 +257,12 @@ Software renderer, 1280x800, one frame of a ground view (the sky alone with the 
 What did it: the level of each height map is worked out in the shader (handing the card the slopes was dearest); the
 round Moon behind is not drawn when the ground covers it; long shadows per corner; nothing is worked out in full
 shadow; one plane for each map except in narrow bands; the craft is drawn first.
+
+## Leaves and grass at their real brightness (2026-12-28)
+
+Real leaves give back only 5 to 10% of visible light. The crowns did not: their picture's mean was (.07, .17, .02) and
+a second reading of it, meant to make bunches lighter and darker, lifted that by another 1.6 times, to about .23. The
+second reading now has a mean of one, and the colour is set so that a crown gives back about (.04, .065, .02). Grass,
+herbs, painted woods and turf went down with them (grass blades about .10). The exposure was not changed: it sets 18%
+grey rather bright, but lowering it would dim the rocket, the pad and the sky as well. Trunks are a quarter thinner,
+trees differ in height (never taller than the shape the drone can hit), and a few boughs hang under broad crowns.

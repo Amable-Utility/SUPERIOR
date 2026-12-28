@@ -128,15 +128,15 @@ void main() {
   float along = at.z + at.x * .7, crack = noise(vec3(along / 3.6 + noise(at / 5.0) * .5, level / 45.0, 1.0)), seam = noise(vec3(along / 11.0 + 4.0, level / 60.0, 2.0));
   stone *= mix(1.0, (.66 + .34 * smoothstep(.0, .14, abs(crack - .5))) * (.75 + .5 * seam), 1.0 - smoothstep(1.5, 9.0, foot));
   }
-  vec3 grass = mix(vec3(.052, .098, .020), vec3(.165, .185, .050), smoothstep(.3, .75, fbm(at / 61.0, uOct - 1)));
-  grass = mix(grass, vec3(.23, .20, .085), smoothstep(.62, .8, big) * .6);
+  vec3 grass = mix(vec3(.038, .070, .018), vec3(.112, .126, .040), smoothstep(.3, .75, fbm(at / 61.0, uOct - 1)));
+  grass = mix(grass, vec3(.17, .15, .068), smoothstep(.62, .8, big) * .6);
   // The meadows: dry and green by patches, scrub in clumps, earth where it is worn or steep, and tracks trodden through.
   float k2_ = 1.0 - smoothstep(.6, 6.0, foot), k3_ = 1.0 - smoothstep(2.0, 14.0, foot);
   float patch_ = fbm(at / 23.0 + 11.0, uOct - 1), dry = smoothstep(.50, .66, patch_) * k3_;
-  grass = mix(grass, vec3(.20, .155, .060) * (.8 + .4 * mid), dry * .7);
+  grass = mix(grass, vec3(.155, .122, .052) * (.8 + .4 * mid), dry * .7);
   // Scrub: small bushes each to itself, thicker here than there.
   float scrub = smoothstep(.50, .72, fbm(at / 41.0 + 23.0, 3)) * smoothstep(.55, .75, (k2_ > 0.0 ? mix(.5, noise(at / 1.7) * .6 + noise(at / .7) * .4, k2_) : .5)) * smoothstep(90.0, 160.0, r) * .85;
-  grass = mix(grass, vec3(.018, .040, .012) * (.7 + .9 * (k2_ > 0.0 ? mix(.5, noise(at / 1.1), k2_) : .5)), scrub);
+  grass = mix(grass, vec3(.014, .030, .011) * (.7 + .9 * (k2_ > 0.0 ? mix(.5, noise(at / 1.1), k2_) : .5)), scrub);
   float earth = max(smoothstep(.66, .76, fbm(at / 31.0 + 41.0, uOct - 1)), smoothstep(.96, .88, n.y) * smoothstep(.45, .65, mid));
   float path = k3_ <= 0.0 || r < 150.0 ? 0.0 : (1.0 - smoothstep(.004, .016, abs(noise(at / 170.0 + 5.0) + .08 * noise(at / 19.0) - .54))) * step(.42, noise(at / 260.0)) * smoothstep(150.0, 260.0, r) * k3_;
   grass = mix(grass, vec3(.19, .125, .070) * (.75 + .5 * (k2_ > 0.0 ? mix(.5, noise(at / 1.7), k2_) : .5)), max(earth * .8, path));
@@ -153,7 +153,7 @@ void main() {
     // Bunches of leaves, which also fray the edges of the crowns.
     float bunch = k2_ > 0.0 ? mix(.5, noise(at / 1.9), k2_) : .5, speck = k4_ > 0.0 ? mix(.5, noise(at / .65), k4_) : .5;
     vec4 c = k > 0.0 ? mix(vec4(.62, 0.0, 0.0, .5), crowns_(at.xz + (vec2(bunch, speck) - .5) * 2.4), k) : vec4(.62, 0.0, 0.0, .5);
-    vec3 leaf = mix(vec3(.034, .070, .020), vec3(.080, .100, .020), c.w * c.w) * (.6 + .55 * sqrt(c.x)) * (.45 + 1.1 * bunch) * (.7 + .6 * speck) * (.75 + .5 * noise(at / 47.0));
+    vec3 leaf = mix(vec3(.026, .050, .019), vec3(.056, .072, .020), c.w * c.w) * (.6 + .55 * sqrt(c.x)) * (.45 + 1.1 * bunch) * (.7 + .6 * speck) * (.75 + .5 * noise(at / 47.0));
     grass = mix(grass, leaf, woods);
     n = normalize(n + (vec3(c.y, 0.0, c.z) * .8 * k + vec3(bunch - .5, 0.0, speck - .5) * 1.4 * k2_) * woods);
   }
@@ -204,7 +204,7 @@ const NEAR = 260;
 let leafy: THREE.MeshStandardMaterial | null = null;
 /** The material of the far trees' pictures. */
 export function foliage(): THREE.MeshStandardMaterial {
-  if (!leafy) { leafy = new THREE.MeshStandardMaterial({ map: crowns(), alphaTest: 0.36, roughness: 1, side: THREE.DoubleSide, color: 0xd4dcc0, vertexColors: true }); dress(leafy, { clean: true }); }
+  if (!leafy) { leafy = new THREE.MeshStandardMaterial({ map: crowns(), alphaTest: 0.36, roughness: 1, side: THREE.DoubleSide, color: 0x98a48c, vertexColors: true }); dress(leafy, { clean: true }); }
   return leafy;
 }
 /** The woods: the far trees to draw, and the near ones for the grove to grow. */

@@ -42,7 +42,9 @@ export function canopy(dry = false, sway = 0): THREE.MeshStandardMaterial {
     // Ragged at the edge, closed in the middle; larger bunches lighter and darker over the small leaves.
     s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', `
 	if (diffuseColor.a < .7 && abs(dot(normalize(vNormal), normalize(vViewPosition))) < .55) discard;
-	diffuseColor.a = 1.0; diffuseColor.rgb *= .35 + .65 * texture2D(map, vMapUv * .23 + .37).g / .085;`);
+	diffuseColor.a = 1.0; diffuseColor.rgb *= .35 + .65 * texture2D(map, vMapUv * .23 + .37).g / ${dry ? '.15' : '.171'};
+	// Real leaves give back 5 to 10% of the light. The picture's mean is .07, .17, .02: this brings a crown to about .04, .065, .02.
+	diffuseColor.rgb *= vec3(${dry ? '.6, .56, .7' : '.55, .39, .95'});`);
   };
   m.customProgramCacheKey = () => name + ' canopy';
   kept.set(key, m); return m;

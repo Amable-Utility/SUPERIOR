@@ -112,7 +112,7 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
       // Lagoons keep away from the pad and from the beach.
       float wet = fbm(vec3(p.xz / 2600.0, 9.0), uOct) - .4 * (1.0 - smoothstep(700.0, 1500.0, away)) - .4 * smoothstep(-420.0, -120.0, p.x - shore), lagoon = smoothstep(.57, .575, wet);
       here *= 1.0 - lagoon;
-      c = mix(vec3(.070, .105, .036), vec3(.19, .21, .082), big * .6 + mid * .5 - .05);
+      c = mix(vec3(.052, .076, .030), vec3(.135, .148, .066), big * .6 + mid * .5 - .05);
       // Loose sand with the last plants on it, then wet sand, then foam that comes and goes with each wave.
       float out_ = p.x - shore, tide = 5.0 * sin(uTime * .32 + 5.0 * noise(vec3(p.z / 60.0, 2.0, uTime * .05)));
       c = mix(c, vec3(.48, .41, .30), smoothstep(-150.0, -20.0, out_ + (mid - .5) * 130.0));
@@ -133,7 +133,7 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
       float out_ = offshore_(p.xz);
       // Only well inland: nearer the edge the mesh has cliffs, and sea below them.
       here = 1.0 - smoothstep(-58.0, -48.0, inland_(p.xz));
-      c = mix(vec3(.030, .060, .018), vec3(.11, .13, .04), big * .7 + mid * .3);
+      c = mix(vec3(.024, .046, .016), vec3(.078, .092, .033), big * .7 + mid * .3);
       shoal_ = near * exp(-max(out_, 0.0) / 38.0);
       // Surf: a broken wash against the rocks, and fine lace drifting out, thinner the further from them.
       if (out_ > -4.0 && out_ < 140.0) {

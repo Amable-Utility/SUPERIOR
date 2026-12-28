@@ -20,7 +20,7 @@ export const MOUNDS: Record<Size, { x: number; z: number; spread: number; high: 
 const CAMP: Record<Size, number> = { big: 1, mid: 0.62, small: 0.45 };
 
 type Color = [number, number, number];
-const WHITE: Color = [0.6, 0.595, 0.565], CREAM: Color = [0.5, 0.45, 0.35], GREY: Color = [0.27, 0.285, 0.29], STEEL: Color = [0.14, 0.15, 0.16], DARK: Color = [0.035, 0.038, 0.042], GLASS: Color = [0.025, 0.05, 0.072], GRASS: Color = [0.075, 0.13, 0.028], VERGE: Color = [0.27, 0.255, 0.215], RED: Color = [0.42, 0.045, 0.02], ORANGE: Color = [0.55, 0.2, 0.02], YELLOW: Color = [0.6, 0.38, 0.02], CELL: Color = [0.015, 0.03, 0.085], RUST: Color = [0.14, 0.065, 0.028];
+const WHITE: Color = [0.6, 0.595, 0.565], CREAM: Color = [0.5, 0.45, 0.35], GREY: Color = [0.27, 0.285, 0.29], STEEL: Color = [0.14, 0.15, 0.16], DARK: Color = [0.035, 0.038, 0.042], GLASS: Color = [0.025, 0.05, 0.072], GRASS: Color = [0.052, 0.088, 0.024], VERGE: Color = [0.27, 0.255, 0.215], RED: Color = [0.42, 0.045, 0.02], ORANGE: Color = [0.55, 0.2, 0.02], YELLOW: Color = [0.6, 0.38, 0.02], CELL: Color = [0.015, 0.03, 0.085], RUST: Color = [0.14, 0.065, 0.028];
 
 /** Further from the pad than this, the fine details are not drawn, m. */
 const FINE = 390;

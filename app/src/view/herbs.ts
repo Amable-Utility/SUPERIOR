@@ -86,7 +86,7 @@ function plants(kinds: readonly Plant[], around: number, sway: number, share: st
   // Each kind has its own places, with a few strays between them.
   rooted(m, ' herbs ' + kinds.join(), map, `vCell = floor(fract(pick_ * 3.7 + own_ * .22) * ${kinds.length}.0); p *= step(${share}, patch_(spot * .11 + 5.0) * .7 + own_ * .3) * (.65 + .6 * own_);`, s => {
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n\tnormal = normalize(vNormal);')
-      .replace('#include <map_fragment>', `vec2 uv_ = vec2((vMapUv.x + floor(vCell + .5)) / ${kinds.length}.0, vMapUv.y); diffuseColor *= textureGrad(map, uv_, dFdx(vMapUv) / vec2(${kinds.length}.0, 1.0), dFdy(vMapUv) / vec2(${kinds.length}.0, 1.0)); diffuseColor.rgb *= vTint * mix(.62, 1.05, vMapUv.y);`);
+      .replace('#include <map_fragment>', `vec2 uv_ = vec2((vMapUv.x + floor(vCell + .5)) / ${kinds.length}.0, vMapUv.y); diffuseColor *= textureGrad(map, uv_, dFdx(vMapUv) / vec2(${kinds.length}.0, 1.0), dFdy(vMapUv) / vec2(${kinds.length}.0, 1.0)); diffuseColor.rgb *= vec3(.7, .68, .8) * vTint * mix(.62, 1.05, vMapUv.y);`);
   });
   return m;
 }
