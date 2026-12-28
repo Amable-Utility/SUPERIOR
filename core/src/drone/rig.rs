@@ -168,7 +168,7 @@ pub fn build(file: &File, lumps: &[Lump]) -> Rig {
         };
         let [w, h, d] = first.size;
         let area = (w * h + h * d + w * d) / 2.0;
-        pieces.push(Piece { mass, at: middle, turning, area, contacts, barrel: None });
+        pieces.push(Piece { mass, at: middle, turning, area, contacts, barrel: None, hull: None });
     }
 
     let mut joints = Vec::new();

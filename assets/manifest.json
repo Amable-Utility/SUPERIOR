@@ -82,6 +82,12 @@
    "sha256": "dfe76eb0291432469847d94d914d77a6275795f6c5764ed6385c0ad9c1b45532"
   },
   {
+   "path": "environment/sea.json",
+   "kind": "data",
+   "bytes": 12860,
+   "sha256": "cb4af5bae1d7aec79d4383fba5e5048d27fce3e69984e97ad35af5c4d5967131"
+  },
+  {
    "path": "environment/sites.json",
    "kind": "data",
    "bytes": 1629,

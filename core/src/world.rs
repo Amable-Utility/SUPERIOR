@@ -185,6 +185,8 @@ pub enum EventKind {
     },
     Touchdown {
         speed_m_s: f64,
+        /// Into water.
+        water: bool,
     },
     /// One of the player's own rules acted.
     Rule {
@@ -1142,7 +1144,8 @@ impl World {
             if i == 0 {
                 self.summary.touchdown_speed_m_s = Some(speed_m_s);
             }
-            self.emit(i, EventKind::Touchdown { speed_m_s });
+            let water = self.environment.over_sea(self.bodies[i].rest.0);
+            self.emit(i, EventKind::Touchdown { speed_m_s, water });
         }
     }
 
@@ -1173,6 +1176,9 @@ impl World {
             spin,
         );
         wreck.clear_ground();
+        if self.environment.over_sea(position) {
+            wreck.over_water();
+        }
         let canopy = self.canopy(i, velocity.norm());
         let holds = |&(s, _): &(usize, usize)| {
             let c = &rocket.sections[s];
@@ -1344,6 +1350,7 @@ impl World {
                 ground: to_scene.rotate(l.origin - self.foot),
                 pieces: pieces.collect(),
                 joints: l.wreck.loads(),
+                water: l.wreck.on_water().then(|| if l.wreck.sunk(0) { "sunk" } else { "afloat" }),
             }
         };
         BodyView {
@@ -1499,6 +1506,8 @@ pub struct LandingView {
     pub pieces: Vec<PieceView>,
     /// Broken ones first, in the order they went. Then the rest, hardest pressed first.
     pub joints: Vec<JointLoad>,
+    /// In water: `afloat` or `sunk`. That goes for the first part.
+    pub water: Option<&'static str>,
 }
 
 /// One part, or one fin of a set.

@@ -215,9 +215,9 @@ export function flyScreen(app: App, root: HTMLElement) {
     const l = looks.at(-1)!, s = l.summary, o = events.find(e => e.type === 'orbit'), d = events.find(e => e.type === 'touchdown' && !e.body), moon = events.find(e => e.type === 'moon_landing' && !e.body), no = events.some(e => e.type === 'no_liftoff');
     readout(l); time.textContent = clock(l.time_s);
     state = 'done'; seek.max = String(l.time_s); seek.value = seek.max; show(); fit(); sound.set(0, 1, 0, false);
-    const joints = l.bodies[0]!.landing?.joints, lost = joints?.filter(j => j.broke).length ?? 0, hard = d?.type === 'touchdown' && d.speed_m_s > 12, end = place(l);
+    const joints = l.bodies[0]!.landing?.joints, lost = joints?.filter(j => j.broke).length ?? 0, wet = l.bodies[0]!.landing?.water, hard = d?.type === 'touchdown' && d.speed_m_s > 12, end = place(l);
     const crew = store.facts.layout.parts.reduce((n, p) => n + (p.part.crew ?? 0), 0), won = award(outcome(store.design, crew, looks, events, Math.abs(end[0])), store.design.name);
-    const name = moon?.type === 'moon_landing' ? (moon.speed_m_s < 4 ? 'You landed on the Moon' : 'You hit the Moon') : o?.type === 'orbit' && !d ? 'You are in orbit' : no ? 'It stayed on the pad' : lost ? `It broke into ${lost + 1} pieces` : hard ? 'A hard landing' : d ? 'Safe landing' : 'End of the flight';
+    const name = moon?.type === 'moon_landing' ? (moon.speed_m_s < 4 ? 'You landed on the Moon' : 'You hit the Moon') : o?.type === 'orbit' && !d ? 'You are in orbit' : no ? 'It stayed on the pad' : wet === 'sunk' ? 'It sank' : lost ? `It broke into ${lost + 1} pieces` : hard ? 'A hard landing' : wet ? 'Splashdown: it floats' : d ? 'Safe landing' : 'End of the flight';
     const tank = looks.findLast(x => !x.bodies[0]!.down)?.bodies[0]!.propellant_kg ?? 0;
     // What the climb measured says nothing about a flight that began in orbit.
     const climb: [string, string][] = spaceStart() ? [] : [...(o?.type === 'orbit' && !d ? [['Orbit', `${num(o.low_m / 1000)} by ${num(o.high_m / 1000)} km`], ['Tilt to the equator', `${num(o.inclination_deg, 1)}°`]] as [string, string][] : [['Highest point', far(s.apogee_m)] as [string, string]]),

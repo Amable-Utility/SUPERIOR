@@ -1103,6 +1103,9 @@ impl Catalog {
                     fins: None,
                     legs: None,
                     rides: None,
+                    shut: ["tank", "motor", "solid", "capsule", "booster"]
+                        .iter()
+                        .any(|w| p.category.contains(w)),
                 });
                 if p.category == "escape" {
                     escape_tower = Some(lump);
@@ -1200,6 +1203,7 @@ impl Catalog {
                         fins: None,
                         legs: Some((legs, first + on)),
                         rides: None,
+                        shut: false,
                     });
                     dry.push(lump);
                     feet.push(legs);
@@ -1226,6 +1230,7 @@ impl Catalog {
                         fins: None,
                         legs: None,
                         rides: Some(first + on),
+                        shut: false,
                     });
                     dry.push(lump);
                     plates.push(b);
@@ -1261,6 +1266,7 @@ impl Catalog {
                     fins: Some((f, first + on)),
                     legs: None,
                     rides: None,
+                    shut: false,
                 });
                 dry.push(lump);
                 fins.push(f);

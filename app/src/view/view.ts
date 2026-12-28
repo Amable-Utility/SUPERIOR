@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { BodyPose, DroneLook, Layout, Moment, Site, V3 } from '../contract.ts';
 import { Holes } from './holes.ts';
+import { SEA, coastAt } from './coastline.ts';
 import { DroneModel } from './drone.ts';
 import { corners } from './corners.ts';
 import { Fire } from './fire.ts';
@@ -279,8 +280,8 @@ export class View {
   /** The pad stands above the ground around it. A body coming down needs that height back before it lands. */
   private sunk(b: BodyPose, groundY: number): number {
     const k = b.landing || b.down ? 1 : b.velocity.y < 0 && !b.engine_on ? 1 - smooth(20, 400, b.position.y) : 0;
-    // On the cliff coast the drawn ground also differs from the core's: the sea below it, the hills above.
-    return (-groundY * (1 - smooth(1500, 6000, len(b.position))) - (this.facing === 'cliffs' ? this.place.floor(b.position.x, b.position.z) : 0)) * k;
+    // On the cliff coast the drawn ground also differs from the core's: the hills above it. The core knows the sea.
+    return (-groundY * (1 - smooth(1500, 6000, len(b.position))) - (this.facing === 'cliffs' ? this.place.floor(b.position.x, b.position.z) + (b.position.x > coastAt(b.position.z) ? SEA : 0) : 0)) * k;
   }
   private settle(b: BodyPose, groundY: number): BodyPose {
     const low = (p: V3) => v(p.x, p.y - by, p.z), by = this.sunk(b, groundY);

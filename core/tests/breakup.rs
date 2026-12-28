@@ -49,6 +49,7 @@ fn pair(holds: f64) -> Rig {
         area: 0.0,
         contacts,
         barrel: None,
+        hull: None,
     };
     Rig {
         pieces: vec![

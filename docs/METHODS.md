@@ -130,3 +130,16 @@ the speed of the air it would push down in hovering (Leishman, Principles of Hel
 against weight times speed adds 0.75 (cd / cl) x tip speed, with cl 0.6 and cd 0.03 along the whole blade: our estimates for small blades. That makes a
 drag factor of 0.8 to 1.1 on the circle the blades sweep. The blades weigh as thin carbon shells, and have to fit into the part folded.
 
+## Water
+
+Rockets that come down in the sea float, sink or break there. Three things push on every part: the weight of the water it takes the place of
+(Archimedes); drag with the density of sea water (1.1 across a barrel, 0.82 on a flat face); and the blow of hitting the surface, from the growth of
+the water that has to move along (von Karman, NACA TN 321, 1929): pi x density x radius x speed squared per metre for a barrel lying flat, at first
+touch. Checked by hand in `core/tests/water.rs`: floating depth, speed left after the blow, the first push, and sinking speed.
+
+Our estimates: flat ends are wet all over after 20% of their radius; bobbing dies out with 10% of critical damping; torn off parts that are open at an
+end fill in about 4 s. Left out: waves, leaks through crushed walls, and walls that fold from the blow of the water.
+
+Where the sea is: near a coastal site, a drawn shoreline that the picture shares. Elsewhere, a map in cells of half a degree, read from the picture of
+the Earth (`tools/sea.py`). White sea ice counts as land, and the far sea lies as high as the launch site.
+

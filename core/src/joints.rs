@@ -101,6 +101,8 @@ pub struct Section {
     pub legs: Option<(Legs, usize)>,
     /// The section it is part of when it hits something.
     pub rides: Option<usize>,
+    /// Keeps water out by itself, even when it is torn off.
+    pub shut: bool,
 }
 
 /// A joint of a build, for the builder screen.
@@ -166,6 +168,11 @@ impl Rocket {
                 area: c.radius * c.length + PI * c.radius * c.radius / 2.0,
                 contacts: self.rims(c, height(c.front), height(back), &s),
                 barrel: Some([height(back), height(c.front), c.radius]),
+                hull: Some((
+                    [back, c.front]
+                        .map(|x| self.radius_at(x.clamp(c.front + c.length * 1e-3, back - c.length * 1e-3))),
+                    c.shut,
+                )),
             });
             if let Some(&(above, _)) = from.last() {
                 let (a, b): (&Section, _) = (&self.sections[above], c);
@@ -309,6 +316,7 @@ fn fin(f: &Fins, c: &Section, angle: f64, length: f64, s: &Strengths) -> (Piece,
             })
             .to_vec(),
         barrel: None,
+        hull: None,
     };
     let joint = Joint {
         name: String::new(),

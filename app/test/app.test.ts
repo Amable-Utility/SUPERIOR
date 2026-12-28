@@ -536,9 +536,16 @@ test('missions: the suggested rockets can do them, and not by standing still', a
     return outcome(s.design, s.facts.layout.parts.reduce((n, p) => n + (p.part.crew ?? 0), 0), looks, events, Math.abs(flight.place(l)[0]));
   };
   const lean = (deg: number, azimuth: number) => (d: import('../src/contract.ts').Design) => ({ ...d, rail_elevation_deg: deg, azimuth_deg: azimuth });
-  for (const [id, change] of [['up_down', null], ['air', null], ['space', null], ['crew', null], ['orbit', null], ['home', lean(85, 240)], ['hop', null], ['exact', null], ['both', null]] as const) {
+  for (const [id, change] of [['up_down', null], ['air', null], ['space', null], ['crew', null], ['orbit', null], ['home', lean(85, 240)], ['hop', null], ['exact', null], ['both', null], ['splash', null]] as const) {
     const m = missions.find(x => x.id === id)!, o = await fly((change ?? (d => d))(m.design()));
     assert.ok(m.done(o), `${id} ${JSON.stringify(o)}`);
   }
   assert.equal(missions.filter(m => m.done({ start: 'pad', crew: 1, top_m: 0, felt_g: 1, orbit: null, landed: null, back: { count: 0, speed_m_s: 0 }, round_moon: false, moon_m_s: null })).length, 0);
+});
+
+test('the cliff coast: the sea lies where the picture has it', async () => {
+  const { coastAt, SEA } = await import('../src/view/coastline.ts'), at: [number, number][] = [];
+  for (let z = -6000; z <= 6000; z += 97) at.push([coastAt(z) - 0.5, z], [coastAt(z) + 0.5, z]);
+  const high = await core.land({ latitude_deg: 39.6, longitude_deg: 142, altitude_m: 35, wind: 'calm', surface: 'cliffs' }, at);
+  high.forEach((h, i) => assert.ok(Math.abs(h - (i % 2 ? -SEA : 0)) < 0.01, `${at[i]}: ${h}`));
 });

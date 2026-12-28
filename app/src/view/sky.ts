@@ -106,7 +106,7 @@ vec3 ground(vec3 p, vec3 n, vec3 up, vec3 d, float t, out float water) {
     if (k3 > 0.0) fine = mix(fine, fine * .45 + noise(q * 13.0) * .25 + noise(q * 41.0) * .3, k3);
     float here = 1.0; vec3 c;
     if (uLand == 0) {          // Florida coast: scrub, lagoons, a beach and the Atlantic
-      float shore = 1250.0 + 260.0 * (fbm(vec3(p.z / 900.0, 0.0, 1.0), 3) - .5) + p.z * .12;
+      float shore = 1250.0 + 90.0 * sin(p.z / 410.0 + .4) + 60.0 * sin(p.z / 1130.0 + 2.0) + p.z * .12;   // as in core/src/sea.rs
       here = 1.0 - smoothstep(-4.0, 4.0, p.x - shore);
       // Lagoons keep away from the pad and from the beach.
       float wet = fbm(vec3(p.xz / 2600.0, 9.0), uOct) - .4 * (1.0 - smoothstep(700.0, 1500.0, away)) - .4 * smoothstep(-420.0, -120.0, p.x - shore), lagoon = smoothstep(.57, .575, wet);

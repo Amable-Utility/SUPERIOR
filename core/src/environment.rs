@@ -8,6 +8,7 @@ use crate::earth::{Compass, Planet};
 use crate::land::Land;
 use crate::math::{Quat, Vec3, vec3};
 use crate::moon::Moon;
+use crate::sea::Sea;
 use crate::weather::{Measured, Weather};
 use crate::wind::{Gusts, Wind};
 
@@ -20,6 +21,8 @@ pub struct Environment {
     pub ground_m: f64,
     /// Hills around it. `None` means level everywhere.
     pub land: Option<Land>,
+    /// `None` means that there is ground everywhere.
+    pub sea: Option<Sea>,
     pub gusts: Option<Gusts>,
     /// Time of the step being worked out. Gusts blow past with it.
     pub clock_s: f64,
@@ -53,6 +56,7 @@ impl Environment {
             wind: Wind::bundled(wind)?,
             ground_m,
             land: None,
+            sea: None,
             gusts: None,
             clock_s: 0.0,
             thicker: 1.0,
@@ -89,6 +93,12 @@ impl Environment {
         Ok(())
     }
 
+    /// The place of a launch site, planet-fixed, and its directions.
+    pub fn site(&self, latitude_deg: f64, longitude_deg: f64) -> (Vec3, Compass) {
+        let foot = self.planet.position(latitude_deg, longitude_deg, self.ground_m);
+        (foot, self.planet.locate(foot).1)
+    }
+
     /// The air at a height above sea level.
     pub fn air(&self, altitude_m: f64) -> Air {
         let usual = self.atmosphere.at(altitude_m);
@@ -98,7 +108,13 @@ impl Environment {
 
     /// How much higher the ground is than the launch site, below a place in the planet-fixed frame.
     pub fn rise(&self, position: Vec3) -> f64 {
-        self.land.map_or(0.0, |l| l.rise_at(position))
+        let sea = self.sea.and_then(|s| s.level(position));
+        sea.unwrap_or_else(|| self.land.map_or(0.0, |l| l.rise_at(position)))
+    }
+
+    /// Whether there is water below a place in the planet-fixed frame.
+    pub fn over_sea(&self, position: Vec3) -> bool {
+        self.sea.is_some_and(|s| s.level(position).is_some())
     }
 
     pub fn spin(&self) -> Vec3 {

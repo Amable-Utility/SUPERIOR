@@ -75,6 +75,7 @@ export interface Site {
   longitude_deg: number;
   altitude_m: number;
   rail_length_m: number;
+  /** `coast` and `cliffs` have the sea to their east. */
   surface: string;
   /** Scenery of its own, drawn in place of the plain ground of its kind. */
   scenery?: 'cliffs';
@@ -259,7 +260,7 @@ export interface BodyView {
   /** Sets still fixed to it. The propellant is that of one booster. */
   sides: { set: number; on: boolean; propellant_kg: number }[];
   /** From the first touch of the ground on. `ground` is that place. Broken joints come first. */
-  landing: { ground: V3; pieces: PieceView[]; joints: JointLoad[] } | null;
+  landing: { ground: V3; pieces: PieceView[]; joints: JointLoad[]; /** In water. Goes for the first part. */ water: 'afloat' | 'sunk' | null } | null;
 }
 
 export type FlightEvent = { time_s: number; body: number } & (
@@ -281,7 +282,7 @@ export type FlightEvent = { time_s: number; body: number } & (
   | { type: 'region'; region: string }
   | { type: 'apogee'; height_m: number }
   | { type: 'parachute'; index: number }
-  | { type: 'touchdown'; speed_m_s: number }
+  | { type: 'touchdown'; speed_m_s: number; /** Into water. */ water: boolean }
   | { type: 'legs_out' }
   /** Landing on the engine is not possible here and now. */
   | { type: 'no_landing' }
