@@ -43,8 +43,9 @@ export function graphWindow(app: App) {
     mine = [o, ...mine.filter(x => x.id !== o.id)].slice(0, 50); saveOwn(mine); own = [o.id]; fSaid.textContent = ''; list(); draw();
   }
   const body = h('div', { class: 'plots' }), key = h('p', { class: 'legend' }), versusRow = h('label', { class: 'inline', for: 'graph-versus' }, 'Compare with', versus);
-  const el = h('dialog', { class: 'graphs', 'aria-label': 'Graphs of the flight' }, h('div', { class: 'row' }, pick.el, what, h('label', { class: 'inline', for: 'graph-along' }, 'Against', along), versusRow, shiftRow, h('div', { class: 'row ends' }, h('button', { type: 'button', title: 'A flight computer’s table, or one from another program', onclick: () => file.click() }, 'Open a measured flight'), file, asTable), h('div', { class: 'row ends' }, h('button', { type: 'button', onclick: async () => { app.say(await saveFile(fileName(`${flights[0]!.name} graphs`, 'svg'), picture())); } }, 'Save the graphs (SVG)'),
-    h('button', { type: 'button', onclick: async () => { app.say(await saveFile(fileName(flights[0]!.name, 'csv'), flights[0]!.csv())); } }, 'Save the table (CSV)'), iconButton('close', 'Close', () => el.close()))), maker, key, body);
+  const save = (what: string, more: string, kind: 'svg' | 'csv', text: () => string) => h('button', { type: 'button', onclick: async () => { app.say(await saveFile(fileName(flights[0]!.name + more, kind), text())); } }, what);
+  const el = h('dialog', { class: 'graphs', 'aria-label': 'Graphs of the flight' }, h('div', { class: 'row' }, pick.el, what, h('label', { class: 'inline', for: 'graph-along' }, 'Against', along), versusRow, shiftRow, h('div', { class: 'row ends' }, iconButton('close', 'Close', () => el.close()))), maker, key, body,
+    h('div', { class: 'row' }, asTable, h('button', { type: 'button', title: 'A flight computer’s table, or one from another program', onclick: () => file.click() }, 'Open a measured flight'), file, h('div', { class: 'row ends' }, save('Save the graphs (SVG)', ' graphs', 'svg', picture), save('Save the table (CSV)', '', 'csv', () => flights[0]!.csv()))));
   el.addEventListener('click', e => { if (e.target === el) el.close(); });
   document.body.append(el);
 
@@ -81,7 +82,7 @@ export function graphWindow(app: App) {
     const all = lines.flat(), xs = all.map(p => p[0]), ys = all.map(p => p[1]), low = (v: number[]) => v.reduce((m, x) => Math.min(m, x), Infinity), high = (v: number[]) => v.reduce((m, x) => Math.max(m, x), -Infinity);
     if (!all.length) { svg.remove(); box.append(h('p', { class: 'hint' }, 'There is nothing to show for this.')); return box; }
     const x0 = Math.min(0, low(xs)), x1 = Math.max(high(xs), x0 + 1e-6); let y0 = Math.min(0, low(ys)), y1 = Math.max(high(ys), y0 + 1e-6);
-    let W = 0, H = 0; const L = 52, R = 12, T = 8, B = 22, X = (x: number) => L + (x - x0) / (x1 - x0) * (W - L - R), Y = (y: number) => H - B - (y - y0) / (y1 - y0) * (H - T - B);
+    let W = 0, H = 0; const L = 52, R = 12, T = against === 'time' ? 20 : 8, B = 22, X = (x: number) => L + (x - x0) / (x1 - x0) * (W - L - R), Y = (y: number) => H - B - (y - y0) / (y1 - y0) * (H - T - B);
     const el = (tag: string, props: Record<string, string | number>, text?: string) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(props)) e.setAttribute(k, String(v)); if (text) e.textContent = text; return e; };
     const cross = el('line', { class: 'cross', y1: T }), dots = lines.map((_, i) => el('circle', { class: i ? 'then' : 'now', r: 4 }));
     function paint() {
@@ -91,7 +92,7 @@ export function graphWindow(app: App) {
       for (const v of yt) out.push(el('line', { class: v === 0 ? 'zero' : 'rule', x1: L, x2: W - R, y1: Y(v), y2: Y(v) }), el('text', { x: L - 7, y: Y(v) + 4, 'text-anchor': 'end' }, place(v, yt)));
       const xt = ticks(x0, x1, W / 90);
       for (const v of xt) out.push(el('text', { x: X(v), y: H - 6, 'text-anchor': X(v) > W - 34 ? 'end' : 'middle' }, place(v, xt) + (v === xt.at(-1) && a.unit ? ` ${a.unit}` : '')));
-      if (against === 'time') { let free = -1e9; for (const m of now.marks) { const x = X(m.time_s); out.push(el('line', { class: 'mark', x1: x, x2: x, y1: T, y2: H - B })); const wide = m.name.length * 6.2 + 8, left = x + wide > W - R; if ((left ? x - wide : x) > free) { out.push(el('text', { class: 'mark', x: left ? x - 4 : x + 4, y: T + 9, 'text-anchor': left ? 'end' : 'start' }, m.name)); free = left ? x : x + wide; } } }
+      if (against === 'time') { let free = -1e9; for (const m of now.marks) { const x = X(m.time_s); out.push(el('line', { class: 'mark', x1: x, x2: x, y1: 2, y2: H - B })); const wide = m.name.length * 6.2 + 8, left = x + wide > W - R; if ((left ? x - wide : x) > free) { out.push(el('text', { class: 'mark', x: left ? x - 4 : x + 4, y: 11, 'text-anchor': left ? 'end' : 'start' }, m.name)); free = left ? x : x + wide; } } }
       lines.forEach((l, i) => l.length && out.unshift(el('path', { class: i ? 'then' : 'now', d: 'M' + thin(l, W).map(p => `${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join('L') })));
       cross.setAttribute('y2', String(H - B)); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.replaceChildren(...out, cross, ...dots); point(null);
     }

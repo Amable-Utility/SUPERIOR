@@ -79,7 +79,7 @@ export function pathScreen(app: App, root: HTMLElement) {
   const bin = h('button', { type: 'button', class: 'tool', onclick: () => remove() }, 'Delete point');
   const chart = h('div', { class: 'chart' }, h('div', { class: 'bar' }, tools.el, bin, zoom.el), canvas, hint), dock = h('section', { class: 'panel dock', 'aria-label': 'Flight path' }, chart, settings);
   root.append(dock);
-  const fitPanels = () => { if (innerWidth > 640) { view.setInsets({ left: 0, right: 0, top: 20, bottom: innerHeight - dock.getBoundingClientRect().top }); view.frame(); } };
+  const fitPanels = () => { if (innerWidth > 640) { view.setInsets({ left: 0, right: 0, top: 60, bottom: innerHeight - dock.getBoundingClientRect().top }); view.frame(); } };
   const say = () => { hint.textContent = !store.facts?.steers ? 'This rocket has no steering, so its path follows from the lean of the rail and the wind. The line shows where it goes.' : { move: 'Drag a point. Double-click the line to add one. Drag the background to pan, scroll to zoom.', lasso: 'Draw a loop around some points, then drag any of them to move the group.', draw: 'Draw a new stretch of path. It replaces the part of the line between its two ends.' }[tool]; };
 
   const size = () => ({ w: canvas.clientWidth, h: canvas.clientHeight, l: 58, r: 16, t: 14, b: 34 });
@@ -112,7 +112,7 @@ export function pathScreen(app: App, root: HTMLElement) {
     for (let y = Math.max(0, Math.ceil(box.y0 / sy) * sy); y <= box.y1; y += sy) { const Y = toY(y); c.beginPath(); c.moveTo(s.l, Y); c.lineTo(s.w - s.r, Y); c.stroke(); c.fillText(km(y, sy), s.l - 8, Y + 4); }
     c.textAlign = 'left'; c.fillText('Height, km', s.l + 6, s.t + 12); c.textAlign = 'right'; c.fillText('Distance along the ground, km', s.w - s.r - 4, s.h - s.b - 8);
     c.save(); c.beginPath(); c.rect(s.l - 6, s.t, s.w - s.l - s.r + 12, s.h - s.t - s.b + 6); c.clip();
-    if (box.y1 > 100_000) { c.strokeStyle = soft; c.setLineDash([2, 5]); c.beginPath(); c.moveTo(s.l, toY(1e5)); c.lineTo(s.w - s.r, toY(1e5)); c.stroke(); c.setLineDash([]); c.textAlign = 'left'; c.fillStyle = soft; c.fillText('Edge of space', s.l + 6, toY(1e5) - 6); }
+    if (box.y1 > 100_000) { c.strokeStyle = soft; c.setLineDash([2, 5]); c.beginPath(); c.moveTo(s.l, toY(1e5)); c.lineTo(s.w - s.r, toY(1e5)); c.stroke(); c.setLineDash([]); c.textAlign = 'right'; c.fillStyle = soft; c.fillText('Edge of space', s.w - s.r - 6, toY(1e5) - 6); }
     const line = (pts: P[]) => { c.beginPath(); pts.forEach((p, i) => { const [x, y] = px(p); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); };
     c.lineJoin = 'round';
     if (test) { c.strokeStyle = hot; c.lineWidth = 3.5; c.globalAlpha = 0.9; line(test.track.map(t => [t[0], t[1]])); c.globalAlpha = 1; }

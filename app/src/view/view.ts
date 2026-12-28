@@ -12,6 +12,7 @@ import type { Light, TimeOfDay } from './light.ts';
 import { Hills } from './hills.ts';
 import { drawSkins, skin } from './surface.ts';
 import { about, add, clamp, cross, dot, len, mix, padAxes, scale, smooth, sub, turn, unit, upAt, v } from './math.ts';
+import { LandingAid } from './landing.ts';
 import { GROUND, SHADOW, castAll } from './outline.ts';
 import { Pictures } from './pictures.ts';
 import { Rocket } from './rocket.ts';
@@ -49,6 +50,8 @@ export class View {
   /** Models whose dark corners still have to be worked out. */
   private corners = { rocket: false, place: -1, drone: false };
   moment: Moment | null = null;
+  /** The ring and grid of a landing. `descends`: the body on show comes down on its engine. */
+  readonly aid = new LandingAid(); descends = false;
   private splash = new Splash(); private splashed = 0; private wet = new Set<number>();
   /** A body the camera looks at through a long lens ('Sun', a planet, 'Moon' or 'Earth'), from beside the rocket. */
   gazeAt: string | null = null;
@@ -67,7 +70,7 @@ export class View {
   private origin = v();
   private axes: [V3, V3, V3] = padAxes(28.6, -80.6);
   private shaded = '';
-  private mid = 0; private canopy = 0; private ruin: V3 | null = null; private moonSide = false; private swing: { yaw: number; pitch: number } | null = null;
+  private mid = 0; private canopy = 0; private low = 0; private ruin: V3 | null = null; private moonSide = false; private swing: { yaw: number; pitch: number } | null = null;
   /** The land around the pad is painted by the sky and takes no shadows. This sheet lays them under a wreck. */
   private holes = new Holes();
   private shadowed = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.42 }));
@@ -94,7 +97,7 @@ export class View {
     this.scene.add(this.splash.group, this.sky.mesh, this.space.group, this.hills.mesh, this.sun, this.sun.target, this.rocket.group, this.place.group, this.fire.group, this.drone.group, this.field.group);
     // Hides whatever dug itself into the ground: it writes only depth, after the ground and before the wreck.
     const lid = new THREE.Mesh(this.shadowed.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })); lid.renderOrder = -1; this.shadowed.add(lid);
-    this.scene.add(this.holes.group);
+    this.scene.add(this.holes.group, this.aid.mesh);
     this.shadowed.receiveShadow = true; this.shadowed.visible = false; this.scene.add(this.shadowed);
     this.drone.group.visible = this.field.group.visible = false;
     this.setQuality(location.search === '?test' ? 0 : matchMedia('(pointer: coarse)').matches ? 1 : 2);
@@ -303,7 +306,7 @@ export class View {
     cam.aspect = w / h;
     const i = this.insets;
     cam.setViewOffset(w, h, (i.right - i.left) / 2, (i.bottom - i.top) / 2, w, h);
-    if (this.flyer) { this.shadowed.visible = false; return this.arrangeDrone(this.flyer); }
+    if (this.flyer) { this.shadowed.visible = false; this.aid.hide(); return this.arrangeDrone(this.flyer); }
 
     // Where the ground is: straight below the rocket by its real height, whatever the shape of the Earth.
     let up = v(0, 1, 0), centre = v(0, groundY - EARTH_R, 0), target = v(0, this.look, 0);
@@ -331,7 +334,7 @@ export class View {
         centre = add(b.landing.ground, up, -EARTH_R - this.drawn(b.landing.ground.x, b.landing.ground.z));
       } else { this.ruin = this.swing = null; centre = add(centre, up, this.sunk(b, groundY)); }
       if (this.mode === 'orbit') target = v(0, this.look, 0);
-    } else this.mid = this.canopy = 0;
+    } else this.mid = this.canopy = this.low = 0;
 
     // The sky is fixed and the Earth turns.
     const north = this.north(), late = m && this.mode !== 'orbit' ? m.time_s : 0, spun = (d: V3) => about(d, north, -7.292115e-5 * late);
@@ -356,7 +359,9 @@ export class View {
     if (atMoon && !this.moonSide) { this.yaw = Math.atan2(dot(this.sunDir, east), dot(this.sunDir, south)) + 0.7; this.pitch = 0.3; }
     this.moonSide = atMoon;
     const round = (yaw: number, pitch: number) => add(add(scale(east, Math.sin(yaw) * Math.cos(pitch)), south, Math.cos(yaw) * Math.cos(pitch)), over, Math.sin(pitch));
-    let eye = add(target, round(this.yaw, this.pitch), this.dist + (this.mode === 'chase' ? this.canopy * 1.8 : 0)), fov = FOV, camUp = over, near = Math.max(0.05, this.dist * 0.02);
+    // Low over the ground, take the ring below into the picture.
+    this.low += ((this.mode === 'chase' ? this.aid.room : 0) - this.low) * 0.06; if (this.low > 0.05) target = add(target, over, -this.low * 0.45);
+    let eye = add(target, round(this.yaw, this.pitch), this.dist + (this.mode === 'chase' ? this.canopy * 1.8 + this.low * 2.4 : 0)), fov = FOV, camUp = over, near = Math.max(0.05, this.dist * 0.02);
     if (m && b && l && this.mode === 'ground') {
       const far = Math.max(70, l.length_m * 4.2);
       eye = add(v(Math.sin(this.yaw) * far, groundY + 2.2, Math.cos(this.yaw) * far), v());
@@ -395,6 +400,7 @@ export class View {
     if (atMoon) { const from = sub(eye, toMoon!), d = len(from) - 1_737_400 - this.space.ground(from); if (d < lowest) eye = add(eye, over, lowest - d); }
     const [e] = this.shoot(eye, target, camUp, up, centre, lowest, fov, near, groundY, m ? m.time_s : this.clock, toMoon);
     const o = this.origin; eye = add(o, e);
+    this.guide(b, l, o, atMoon ? toMoon : null, over, east, south, groundY, w, h);
 
     if (this.place.arm) this.place.arm.rotation.y += ((m ? 1.9 : 0) - this.place.arm.rotation.y) * (calm.matches ? 1 : 0.03);
     this.rocket.pose(m?.bodies ?? null, o);
@@ -424,6 +430,15 @@ export class View {
     if (key !== this.shaded) { this.shaded = key; this.sun.shadow.needsUpdate = true; }
     this.water(o); this.fire.sunSeen(this.sunDir, this.camera); this.fire.update(m, o, this.clock, groundY, l, this.mode === 'ground' ? 60 : this.dist);
     return true;
+  }
+
+  /** The ring on the ground below a rocket that comes down on its engine. On the Earth it lies as high as the concrete round the pad. */
+  private guide(b: BodyPose | undefined, l: Layout | null, o: V3, moon: V3 | null, up: V3, east: V3, south: V3, groundY: number, w: number, h: number) {
+    const m = this.moment; if (!m || !b || !l || !this.descends || b.landing || this.flyer) { this.aid.hide(); return; }
+    const R = moon ? 1_737_400 : EARTH_R, p = b.position, flat = (x: number, z: number) => groundY + 0.36 + this.drawn(x, z) - (x * x + z * z) / (2 * R);
+    const under = moon ? add(moon, up, R + this.space.ground(sub(p, moon))) : v(p.x, flat(p.x, p.z), p.z);
+    const high = moon ? (a: number, c: number) => { const d = add(add(sub(under, moon), east, a), south, c); return R + this.space.ground(d) - len(d); } : (a: number, c: number) => flat(p.x + east.x * a + south.x * c, p.z + east.z * a + south.z * c) - under.y;
+    this.aid.show(sub(under, o), up, east, south, Math.max(0, dot(sub(p, under), up)), l.stages[b.stages[0]]!.top_m - l.stages[b.stages[1] - 1]!.bottom_m, this.clock, high, this.camera, w, h);
   }
 
   /** Point the camera, never from under the ground, and tell the sky about it. Gives the camera's place from the target and its height. */
