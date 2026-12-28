@@ -151,6 +151,9 @@ pub struct Parachute {
     /// The same canopy opening further, not a second one.
     #[serde(rename = "replaces_previous", default)]
     pub replaces: bool,
+    /// A cloth wing that glides: span and depth. Its drag factor counts on this area.
+    #[serde(rename = "wing_m", default)]
+    pub wing: Option<[f64; 2]>,
 }
 
 impl Parachute {

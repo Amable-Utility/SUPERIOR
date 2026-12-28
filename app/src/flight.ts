@@ -83,7 +83,7 @@ export function between(a: Look, b: Look, k: number): Moment {
     const y = b.bodies[i], same = y && !x.down;
     return {
       stages: x.stages, position: same ? mix(x.position_scene_m, y.position_scene_m, k) : x.position_scene_m, attitude: same ? blend(x.attitude_scene, y.attitude_scene, k) : x.attitude_scene,
-      engine_on: x.engine_on, engines: x.engines, throttle: x.throttle, swivel: x.swivel, parachute: x.parachute, legs_out: x.legs_out, brakes: x.brakes, escape_tower: x.escape_tower, down: x.down,
+      engine_on: x.engine_on, engines: x.engines, throttle: x.throttle, swivel: x.swivel, parachute: x.parachute, legs_out: x.legs_out, brakes: x.brakes, bank: x.bank, escape_tower: x.escape_tower, down: x.down,
       velocity: y ? scale(sub(y.position_scene_m, x.position_scene_m), 1 / dt) : { x: 0, y: 0, z: 0 }, sides: x.sides, landing: landing(x, y, k),
     };
   });

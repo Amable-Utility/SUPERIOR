@@ -164,7 +164,7 @@ The 436 km between plan and flight come from the plan: it flies the rocket as a 
 8. The Moon is a smooth ball for landings, its far side is a mirror picture of the near side, and small craters are made up.
 
 ## To do
-Folded legs moving the balance point, choice of time step, better search for steered rockets, thrust by height for imported motors, gliding recovery, folding in the air, collisions with buildings and cliffs.
+Folded legs moving the balance point, choice of time step, better search for steered rockets, thrust by height for imported motors, folding in the air, collisions with buildings and cliffs.
 
 ## Log
 - **2026-12-27** Assets, atmosphere, flight core, part kit, path planning, interiors, weights, playable app, drone, joints that break,
@@ -207,3 +207,4 @@ Folded legs moving the balance point, choice of time step, better search for ste
   as a choice in the part maker.
 - **2026-12-28** Side boosters come back: they stop with a chosen share of their propellant left, drop off, and land on their engines. Mission "Three ways home".
   Boosters of one set swing their legs out together, at the moment the first of them needs to.
+- **2026-12-28** Gliding wing (`core/src/world/glide.rs`): a cloth wing that steers back to the pad and lands against the wind. Mission "Glide home".

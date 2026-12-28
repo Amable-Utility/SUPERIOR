@@ -200,7 +200,9 @@ fn side_boosters_come_back() {
             let broke = l.map_or(0, |l| l.joints.iter().filter(|j| j.broke).count());
             println!(
                 "{wind} {keeps}, booster {body}: {speed:?} m/s, upright {up:.3}, broke {broke}, {:.0} kg left, top {:.0} m, {:.0} s",
-                s.bodies[body].propellant_kg, w.summary().apogee_m, w.time()
+                s.bodies[body].propellant_kg,
+                w.summary().apogee_m,
+                w.time()
             );
             let stands = speed.is_some_and(|v| v < 2.5) && up > 0.99 && broke == 0;
             assert_eq!(stands, keeps > 0.0, "{seen:?}");

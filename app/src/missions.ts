@@ -31,6 +31,12 @@ const braked = (): Design => {
   const s = fresh('brakes', 0.3048, 'own_brakes'); s.wall_m = 0.003;
   return { ...d, name: 'First Flight with air brakes', own: [...d.own, { ...s, name: 'Air brakes' }], program: program({ rules: [{ when: [{ what: 'time_s', above: true, value: 1 }], act: { type: 'top_at', m: 2000 } }] }) };
 };
+/** A cloth wing in place of the parachutes. */
+const glider = (): Design => {
+  const d = fromPreset('first_flight'), first = d.build.stages[0]!, s = fresh('recovery', 0.3048, 'own_wingbay');
+  first.stack = first.stack.map(p => p === 'recovery_bay' ? 'own_wingbay' : p);
+  return { ...d, name: 'First Flight with a wing', own: [...d.own, { ...s, name: 'Wing bay', outline_m: [[0, 0.1524], [0.7, 0.1524]], chutes: [{ diameter_m: 3.6, cd: 1, wing_m: [5.5, 1.9] }] }], rail_elevation_deg: 86 };
+};
 const hopper = (): Design => ({
   ...fromPreset('meridian'), name: 'Hopper', limit_g: null, own: [{ ...fresh('legs', 3.2, 'own_hopperlegs'), name: 'Hopper legs' }],
   build: { loose: true, stages: [{ stack: ['capsule_lantern', 'tank_storable', 'engine_jasper'], surface: [{ part: 'own_hopperlegs', on: 1, offset_y_m: 0.05 }] }] },
@@ -53,6 +59,7 @@ export const missions: Mission[] = [
   { id: 'up_down', name: 'Up and down', text: 'Climb above 1 km and land in one piece, at 9 m/s or slower.', help: 'First Flight can do this as it is.', design: () => fromPreset('first_flight'), done: o => pad(o) && o.top_m > 1000 && soft(o, 9) },
   { id: 'exact', name: 'On the mark', text: 'Turn round between 1,950 and 2,050 m, and land in one piece.', help: 'This First Flight has air brakes, and a control rule that turns it round at 2,000 m.', design: braked, done: o => pad(o) && Math.abs(o.top_m - 2000) <= 50 && !!o.landed?.whole },
   { id: 'home', name: 'Back home', text: 'Climb above 1 km and land within 100 m of the pad.', help: 'Lean the rail into the wind: about 85°, heading 240°.', design: () => fromPreset('first_flight'), done: o => pad(o) && o.top_m > 1000 && !!o.landed?.whole && o.landed.away_m <= 100 },
+  { id: 'glide', name: 'Glide home', text: 'Climb above 1 km and land within 50 m of the pad at 8 m/s or slower, without an engine. A snapped fin is allowed.', help: 'This First Flight has a gliding wing. It steers to the pad by itself and lands against the wind.', design: glider, done: o => pad(o) && o.top_m > 1000 && !!o.landed && o.landed.speed_m_s <= 8 && o.landed.away_m <= 50 && !o.landed.stands },
   { id: 'splash', name: 'Splashdown', text: 'Climb above 1 km, come down in the sea in one piece, and float.', help: 'On the Florida coast the beach is 1.3 km east of the pad.', design: () => ({ ...fromPreset('first_flight'), name: 'First Flight to the sea', site: 'florida_north', rail_elevation_deg: 76, azimuth_deg: 90 }), done: o => pad(o) && o.top_m > 1000 && !!o.landed?.whole && o.landed.floats === true },
   { id: 'air', name: 'From an aircraft', text: 'Let go of a rocket in the air and climb above 20 km.', help: 'On the Path screen, choose where it starts from.', design: () => ({ ...fromPreset('first_flight'), name: 'Air launch', rail_elevation_deg: 86, program: program({ start: { at: 'air', height_m: 12_000, speed_m_s: 230 } }) }), done: o => o.start === 'air' && o.top_m > 20_000 },
   { id: 'space', name: 'Edge of space', text: 'Climb above 100 km from the ground.', help: 'Space Shot is made for this.', design: () => fromPreset('space_shot'), done: o => pad(o) && o.top_m > 100_000 },

@@ -26,6 +26,7 @@ use std::ops::Range;
 
 mod beside;
 mod brake;
+pub mod glide;
 use beside::{Dropped, SideBurn};
 mod orbit;
 pub use orbit::Heading;
@@ -283,6 +284,7 @@ struct Body {
     /// Coming down on Earth on the engine, and when a dropped stage begins with that.
     home: bool,
     back_at: Option<f64>,
+    glide: glide::Glide,
 }
 
 /// A body since it touched the ground, in a flat world around that place.
@@ -385,6 +387,7 @@ impl World {
             dropped: None,
             home: false,
             back_at: None,
+            glide: Default::default(),
         };
         let mut world = Self {
             left: rocket.full_tanks(),
@@ -671,6 +674,7 @@ impl World {
             let m = self.ship(b).mass(b.stages.clone(), self.tanks(b));
             self.steer_home(i, &here, &m);
         }
+        self.steer_glide(i);
         let stage = self.bodies[i].stages.end - 1;
         let burn = self.plan_burn(i);
         let before = self.tanks(&self.bodies[i])[stage];
@@ -970,8 +974,13 @@ impl World {
         let (swivel, lean) = (b.swivel, rocket.engine_lean);
         let mut settling = aero::settling_rate(rocket, stages.clone(), &m0, &here.air, speed);
         let canopy = self.canopy(i, speed);
+        let ([lift, more], bank) = (self.lift(i, speed), b.glide.bank);
+        let canopy = canopy + more;
         let line = m0.station - rocket.parachute_station;
-        settling += here.air.density_kg_m3 * speed * canopy * (1.0 / m0.mass + line * line / m0.transverse);
+        settling += here.air.density_kg_m3
+            * speed
+            * canopy.hypot(lift)
+            * (1.0 / m0.mass + line * line / m0.transverse);
 
         let (mut felt, mut total) = (0.0, 0.0);
         let next = body::step(&b.state, DT, settling, |s, share| {
@@ -998,7 +1007,11 @@ impl World {
             if canopy > 0.0 {
                 let arm = vec3(0.0, cg - rocket.parachute_station, 0.0);
                 let v = through_air + s.spin.cross(arm);
-                let pull = v * (-0.5 * here.air.density_kg_m3 * v.norm() * canopy);
+                let mut pull = v * (-0.5 * here.air.density_kg_m3 * v.norm() * canopy);
+                if lift > 0.0 && v.norm() > 0.1 {
+                    let up = s.attitude.conj().rotate(here.compass.up);
+                    pull += glide::lifts(v, up, bank) * (0.5 * here.air.density_kg_m3 * v.dot(v) * lift);
+                }
                 air.force += pull;
                 air.torque += arm.cross(pull);
             }
@@ -1382,6 +1395,7 @@ impl World {
             position_scene_m: to_scene.rotate(from_pad),
             attitude_scene: (to_scene * attitude).unit(),
             parachute: b.released.checked_sub(1),
+            bank: b.glide.bank,
             down: b.phase == Phase::Down,
             engine_on: b.ignition == Ignition::Burning,
             engines: b.engines,
@@ -1482,6 +1496,8 @@ pub struct Snapshot {
 
 #[derive(Clone, Debug, Serialize)]
 pub struct BodyView {
+    /// How far a cloth wing leans into a turn, rad, positive to the right.
+    pub bank: f64,
     /// First stage and one past the last, counted from the nose. Every side booster counts as one more after them.
     pub stages: [usize; 2],
     /// Tail of the complete rocket, planet-fixed. Place part models from here with `base_y_m`.

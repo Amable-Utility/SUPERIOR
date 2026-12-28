@@ -60,6 +60,29 @@ function rotor([n, long, wide]: [number, number, number]): THREE.Group {
   return g;
 }
 
+/** A cloth wing of open cells on lines. It flies towards +z, and what hangs from it is at the middle. */
+function clothWing([span, chord]: [number, number]): THREE.Group {
+  const g = new THREE.Group(), far = span * 0.75, half = span / 2 / far, cells = Math.max(7, Math.min(31, Math.round(span / chord * 4) | 1)), fine = 4, across = cells * fine;
+  // One round of the section: from the trailing edge over the top to the open nose, and back below.
+  const top = [1, 0.85, 0.65, 0.45, 0.28, 0.14, 0.05, 0.01], ring: [number, number][] = [...top.map((x): [number, number] => [x, thick(x)]), ...[0.05, 0.14, 0.3, 0.5, 0.75, 1].map((x): [number, number] => [x, -0.35 * thick(x)])];
+  function thick(x: number) { return 0.9 * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1015 * x ** 4); }
+  const at: number[] = [], paint: number[] = [], id: number[] = [], on = (a: number, r: number, z: number) => [Math.sin(a) * (far + r), Math.cos(a) * (far + r), z];
+  const shades = [new THREE.Color(0xe2571e), new THREE.Color(0xf1efe8)];
+  for (let i = 0; i <= across; i++) {
+    const a = (i / across * 2 - 1) * half, puff = Math.sin(Math.PI * (i % fine) / fine), tip = Math.sqrt(Math.max(0.1, 1 - Math.pow(Math.abs(i / across * 2 - 1), 6))), c = shades[(Math.abs(i / fine - cells / 2) > cells * 0.3) ? 0 : 1]!;
+    for (const [x, y] of ring) { at.push(...on(a, y * chord * tip * (0.86 + 0.3 * puff), (0.35 - x * (0.97 + 0.03 * puff)) * chord * (0.75 + 0.25 * tip))); paint.push(c.r, c.g, c.b); }
+  }
+  const n = ring.length;
+  for (let i = 0; i < across; i++) for (let k = 0; k < n; k++) { if (k === 7) continue; const a = i * n + k, b = i * n + (k + 1) % n; id.push(a, a + n, b, b, a + n, b + n); }
+  const shape = new THREE.BufferGeometry(); shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setAttribute('color', new THREE.Float32BufferAttribute(paint, 3)); shape.setIndex(id); shape.computeVertexNormals();
+  const cloth = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide })); cloth.castShadow = true;
+  const lines: number[] = [], knot = far * 0.12;
+  for (let i = 0; i <= cells; i += 2) { const a = (i / cells * 2 - 1) * half, x = Math.sign(a) * span * 0.03; for (const c of [0.1, 0.38, 0.68, 0.98]) lines.push(...on(a, -0.35 * thick(c) * chord, (0.35 - c) * chord), x, knot, 0); }
+  for (const x of [-1, 1]) lines.push(x * span * 0.03, knot, 0, 0, 0, 0);
+  const cords = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lines, 3)), new THREE.LineBasicMaterial({ color: 0xd9d5c8, transparent: true, opacity: 0.7 }));
+  g.add(cloth, cords); return g;
+}
+
 export class Rocket {
   readonly group = new THREE.Group();
   layout: Layout | null = null;
@@ -152,6 +175,7 @@ export class Rocket {
         const group = new THREE.Group(); group.visible = false;
         this.chutes.push({ stage: p.stage, index, group });
         this.group.add(group);
+        if (r.wing_m) { group.add(clothWing(r.wing_m)); return; }
         if (r.rotor_m) { group.add(rotor(r.rotor_m)); return; }
         if (r.strip_m) { group.add(ribbon(...r.strip_m)); return; }
         const n = r.count ?? 1;
@@ -271,10 +295,15 @@ export class Rocket {
       const top = this.layout.stages[b.stages[0]]!.top_m - (b.escape_tower ? 0 : this.tower.length && b.stages[0] === 0 ? this.towerLength() : 0);
       const at = sub(add(b.position, turn(b.attitude, v(0, top, 0))), origin), speed = len(b.velocity);
       const up = speed > 1 ? unit(scale(b.velocity, -1)) : v(0, 1, 0);
-      if (b === bodies![0]) this.canopy_m = this.layout.parts.filter(p => p.stage === c.stage).reduce((a, p) => { const r = p.part.recovery?.[c.index]; return r ? r.rotor_m ? r.rotor_m[1] * 0.5 : r.strip_m ? r.strip_m[0] : r.diameter_m * (c.index ? 2.35 : 1.6) : a; }, 0);
+      if (b === bodies![0]) this.canopy_m = this.layout.parts.filter(p => p.stage === c.stage).reduce((a, p) => { const r = p.part.recovery?.[c.index]; return r ? r.wing_m ? r.wing_m[0] * 0.85 : r.rotor_m ? r.rotor_m[1] * 0.5 : r.strip_m ? r.strip_m[0] : r.diameter_m * (c.index ? 2.35 : 1.6) : a; }, 0);
       c.group.visible = true; for (const m of c.group.children) (m.userData.wave as ((speed: number) => void) | undefined)?.(speed);
       c.group.position.set(at.x, at.y, at.z);
-      c.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(up.x, up.y, up.z));
+      const wing = this.layout.parts.find(p => p.stage === c.stage && p.part.recovery?.[c.index]?.wing_m);
+      if (!wing) { c.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(up.x, up.y, up.z)); continue; }
+      // It hangs along its pull: lift, leaning into the turn, and a quarter as much drag.
+      const back = new THREE.Vector3(up.x, up.y, up.z), lift = new THREE.Vector3(0, 1, 0).addScaledVector(back, -back.y); if (lift.lengthSq() < 1e-6) lift.set(1, 0, 0);
+      lift.normalize().applyAxisAngle(back, -b.bank).addScaledVector(back, 0.27).normalize(); const right = lift.clone().cross(back.clone().negate()).normalize();
+      c.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, lift, right.clone().cross(lift)));
     }
   }
   /** Legs take a moment to swing out. */

@@ -223,6 +223,9 @@ pub struct Canopy {
     /// the blades sweep.
     #[serde(default)]
     pub rotor_m: Option<[f64; 3]>,
+    /// A cloth wing that glides back to the pad: span and depth. Its drag factor is worked out.
+    #[serde(default)]
+    pub wing_m: Option<[f64; 2]>,
     pub cd: f64,
     /// Opens on the way down at this height above the ground. At the top of the flight if there is none.
     #[serde(default)]
@@ -667,6 +670,7 @@ impl Sketch {
                             cd: 0.785,
                             strip_m: None,
                             rotor_m: None,
+                            wing_m: None,
                             at_m: None,
                             kg: None,
                         },
@@ -675,6 +679,7 @@ impl Sketch {
                             cd: 2.2,
                             strip_m: None,
                             rotor_m: None,
+                            wing_m: None,
                             at_m: Some(500.0),
                             kg: None,
                         },
@@ -687,6 +692,17 @@ impl Sketch {
                     }
                     // The round cloth of the same area.
                     c.diameter_m = (4.0 * long * wide / PI).sqrt();
+                }
+                for c in &mut chutes {
+                    let Some([span, chord]) = c.wing_m else { continue };
+                    if !(0.3..=60.0).contains(&span) || !(1.5..=6.0).contains(&(span / chord)) {
+                        return Err(
+                            "a gliding wing is 30 cm to 60 m wide, and 1.5 to 6 times as wide as deep".into(),
+                        );
+                    }
+                    c.diameter_m = (4.0 * span * chord / PI).sqrt();
+                    c.cd = crate::world::glide::factors([span, chord], 0.0)[1];
+                    (c.strip_m, c.rotor_m) = (None, None);
                 }
                 let mut blades = 0.0;
                 for c in &mut chutes {
@@ -722,8 +738,12 @@ impl Sketch {
                 let nylon = density("ripstop_nylon")?;
                 let known: f64 =
                     chutes.iter().filter_map(|c| c.kg).map(|kg| kg.clamp(0.0, 1e4) / nylon).sum();
-                let cloth: f64 =
-                    chutes.iter().filter(|c| c.kg.is_none() && c.rotor_m.is_none()).map(round).sum();
+                let cloth: f64 = chutes
+                    .iter()
+                    .filter(|c| c.kg.is_none() && c.rotor_m.is_none())
+                    // Cells: an upper and a lower cloth, and ribs between them.
+                    .map(|c| round(c) * if c.wing_m.is_some() { 2.5 } else { 1.0 })
+                    .sum();
                 // A streamer hangs on one short line, which weighs next to nothing.
                 let lines: f64 = chutes
                     .iter()
@@ -743,7 +763,7 @@ impl Sketch {
                 if lines > 0.0 {
                     put("lines", "aramid_cord", lines * LINES_M, length / 2.0);
                 }
-                let pull: f64 = chutes.iter().map(|c| c.cd * round(c)).sum();
+                let pull: f64 = chutes.iter().map(|c| round(c) * c.wing_m.map_or(c.cd, |_| 0.55)).sum();
                 facts.lands_kg = Some(0.5 * AIR * 64.0 * pull / G0);
                 let last = chutes.len() - 1;
                 part["recovery"] = json!(
@@ -756,7 +776,7 @@ impl Sketch {
                                 Some(m) => json!({ "event": "descent_below_agl", "altitude_m": m }),
                             };
                             json!({ "id": if i == last { "main" } else { "drogue" }, "diameter_m": c.diameter_m,
-                                "cd": c.cd, "deploy": deploy, "strip_m": c.strip_m, "rotor_m": c.rotor_m })
+                                "cd": c.cd, "deploy": deploy, "strip_m": c.strip_m, "rotor_m": c.rotor_m, "wing_m": c.wing_m })
                         })
                         .collect::<Vec<_>>()
                 );

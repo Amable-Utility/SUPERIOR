@@ -157,3 +157,12 @@ says so when a part gets hotter, but the part does not lose strength yet. Our es
 kilogram; the sides behind a blunt end get 15% of the heat. Left out: the very tip of a nose, front edges of fins, shocks from one part on
 another, heat that flows on into the tanks.
 
+## Gliding wing
+
+A cloth wing of open cells takes the place of a parachute. Lift factor 0.55 flying by itself; drag factor 0.11 for cells, cloth and lines, plus the drag that lift
+costs any wing: lift squared / (pi x 0.85 x width / depth). With both brakes pulled: 1.0 and 0.15 more. These are our rounded values for ram-air
+wings. Lift stands at right angles to the air flow and leans into turns by up to 26 degrees; nothing else turns it.
+
+The pilot is a small computer. It flies to a point downwind of the pad, circles there, turns against the wind 26 s before the ground, weaves if it has
+height to spare, and pulls the brakes in the last 1.2 s. In ten test flights from 2.5 km, in still air and light wind, it lands within 50 m of the pad.
+Left out: a wing that folds up in rough air, and the slow drift of its trim. The rocket comes down moving forward and tips over, which often snaps a fin.
