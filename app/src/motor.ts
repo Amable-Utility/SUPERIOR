@@ -1,4 +1,4 @@
-// Thrust curves of real motors, in the two kinds of files that rocket programs share: RASP (.eng) and RockSim (.rse).
+// Thrust curves of real motors, in the two kinds of files that rocket programs share: .eng and .rse.
 import type { Motor } from './contract.ts';
 import { all, kid, readXml, xmlText } from './files.ts';
 

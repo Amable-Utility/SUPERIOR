@@ -1,5 +1,5 @@
 // Design files with the ending .ork. Written from the published description of that format, not from the program's code:
-// https://openrocket.readthedocs.io/en/latest/dev_guide/file_specification.html
+// It follows the published description of that file format.
 import type { Build, BuildStage, Canopy, Design, Layout, Motor, Sketch, Weights } from './contract.ts';
 import { kid, readXml, unzip, xmlText, zip, type Node } from './files.ts';
 import { fitsName, readRse, sameName, standIn, writeRse } from './motor.ts';

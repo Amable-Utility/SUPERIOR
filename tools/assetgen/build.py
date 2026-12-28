@@ -280,7 +280,7 @@ def manifest():
     files = []
     for p in sorted(OUT.rglob("*")):
         rel = p.relative_to(OUT).as_posix()
-        if p.is_file() and p.name not in ("manifest.json", "README.md"):
+        if p.is_file() and p.name != "manifest.json":
             raw = p.read_bytes()
             files.append({"path": rel, "kind": kinds.get(p.suffix, "source"), "bytes": len(raw),
                           "sha256": hashlib.sha256(raw).hexdigest(),

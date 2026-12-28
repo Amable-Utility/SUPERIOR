@@ -1,95 +1,76 @@
 # SUPERIOR
 
-A 3D build-a-rocket simulator that runs in the browser. Build a rocket from parts, or draw your own parts, plan its path, launch it, and
-see why it flew as it did.
+A 3D build-a-rocket simulator that runs in the browser. Build a rocket from ready parts or draw your own, plan its path, launch it, and see why it flew as it did.
 
-A game and simulator for play and learning with virtual designs. It is not a tool for designing real hardware.
+**[Play it now](https://claude.ai/artifact/62YnafDnyhh1BNWK1YTzFj)**, or build the single file below and play offline.
 
 ![The four small ready-made rockets](docs/previews/builds.jpg)
 
-## Play
-Take `SUPERIOR.html` out of the release zip and double-click it. It needs a browser with WebGL 2 and nothing else.
-First flight, controls and saving are in [HOW TO PLAY.txt](app/release/HOW%20TO%20PLAY.txt).
-To build your own rocket, follow [Your first rocket](docs/FIRST_ROCKET.md).
+For play and learning, with virtual designs only. It is not a tool for designing real hardware.
 
-## Build from source
+## What it can do
+- **Build**: ready-made parts, or your own noses, tubes, tanks, engines, fins, wings, legs and parachutes. Weight comes from volume and material.
+- **Motors**: open `.eng` and `.rse` files, or look up real thrust curves at ThrustCurve.org by name.
+- **Fly**: full 3D motion with stages, side boosters, wind, gusts, engine landings, orbits and a flight to the Moon.
+- **Control**: draw the path by hand, set rules, or write a few lines of code that run during the flight.
+- **Learn**: stability, drag and flutter, graphs, many flights with small changes, a search for a better design, and crashes that bend and break parts.
+- **Places**: Kauaʻi, the Alvord Desert and Wadi Rum from measured land, an invented cliff coast, the Moon and the solar system.
+
+![Parts](docs/previews/parts.jpg)
+
+## Run it
 You need Node 22.18 or newer, and Rust with the browser target:
 
 ```bash
 rustup target add wasm32-unknown-unknown
 ```
 
-Run the game. This also compiles the flight core, and prints the address to open:
-
 ```bash
 cd app && npm install && npm run dev
 ```
 
-Make the single file for players, `app/release/out/SUPERIOR.zip`:
+To pack the whole game into one file that opens with a double click (`app/release/out/SUPERIOR.zip`), run this in `app/`:
 
 ```bash
 npm run release
 ```
 
-Build it into `app/dist`, then look at the result. This build needs a web server, which the second command starts:
+## Build on it
+This project is finished, and no further updates are planned. You are free to fork it, change it and share or sell what you make, under the [Apache License 2.0](LICENSE). Keep the licence and the [NOTICE](NOTICE) file, and say what you changed. Pictures and data from others keep their own terms, listed in the notice.
+
+| Folder | Holds |
+|---|---|
+| `core/` | Flight simulation in Rust. Works without the game |
+| `bridge/` | Questions and answers between game and core, as JSON |
+| `app/` | The game: TypeScript, Three.js, Vite |
+| `assets/` | Parts, rockets, models and launch sites. Made by the tools, so do not edit by hand |
+| `tools/` | Python and Node tools that make the assets |
+| `tests/` | Tests of the assets |
+
+Good places to start:
+- **A new part or ready-made rocket**: `tools/assetgen/build.py`, then `python3 tools/assetgen/build.py`
+- **Physics**: `core/src/world.rs`, `drag.rs` and `propulsion.rs`
+- **A new achievement**: `app/src/missions.ts`
+- **A new launch site**: `tools/terrain.py`
+- **Flights without the window**: `node tools/fly.mjs two_step --csv flight.csv` in `app/`
+
+Run the checks before you share a change:
 
 ```bash
-npm run build
-npx vite preview
+cargo test && node core/check-wasm.mjs
 ```
 
-Check it. From `app/`:
-
 ```bash
-npm run check
-npm test
+cd app && npm run check && npm test
 ```
 
-From the root of the repository, the flight core, and that browser and native builds agree bit for bit:
-
 ```bash
-cargo test
-node core/check-wasm.mjs
-```
-
-Rebuild and test the parts, models and data (Python 3 with `numpy`, `pillow` and `pytest`):
-
-```bash
-python3 tools/assetgen/build.py
 python3 -m pytest -q
 ```
 
-Fly without the window, from `app/`. It takes a design saved as text, an OpenRocket file or the name of a ready-made rocket. Without a
-design it lists its options:
+The Python tools need `numpy`, `pillow` and `pytest`.
 
-```bash
-node tools/fly.mjs two_step --csv flight.csv
-```
-
-## What is where
-| Folder | Holds |
-|---|---|
-| `core/` | Flight simulation in Rust |
-| `bridge/` | Calls from the game to the core |
-| `app/` | The game: TypeScript, Three.js, Vite |
-| `assets/` | Parts, rockets, models, launch sites and other data. See [assets/README.md](assets/README.md) |
-| `tools/` | Python and Node tools that make and check the assets |
-| `tests/` | Tests of the assets |
-| `docs/` | Methods, sources and plans |
-| `dev/` | Comparisons with other programs and measured rockets. Not part of the game |
-
-[SUPERIOR.md](SUPERIOR.md) has the goal and the decisions, [TRACKING.md](TRACKING.md) the status, and
-[docs/TECH_STACK.md](docs/TECH_STACK.md) the reasons for the tools.
-
-## How the physics was checked
-The world comes first, without a rocket: gravity, orbits, falling and spinning bodies and the air are compared with textbook answers and
-published tables. Rockets are flown after that, and nothing is adjusted to make a result match.
-
-- [Results and known faults](TRACKING.md#world-physics-checks-no-rocket-involved): our number beside the expected one.
-- [Methods](docs/METHODS.md): every formula, who published it, and the limits we know of.
-- [Sources](docs/SOURCES.md): where the numbers come from, and which of them are estimates.
-
-It is not exact. For example, drag comes out up to 35% too high near the speed of sound, and hot parts keep their strength.
-
-## Licence
-[Apache License 2.0](LICENSE). Data and pictures from others keep their own terms, listed in [docs/SOURCES.md](docs/SOURCES.md).
+## Known limits
+- Drag near the speed of sound can be 10 to 35% off.
+- Rockets do not collide with cliffs, buildings or trees. Heat only gives a warning.
+- It runs slowly on built-in graphics. Firefox, Safari and Mac have not been tested.

@@ -121,7 +121,7 @@ fn vertical_flights_match_the_point_mass_estimate() {
 
 // ---- against the published sources ----
 //
-// Nothing in the simulation is adjusted to pass these. Where a limit is wide, TRACKING.md says why.
+// Nothing in the simulation is adjusted to pass these.
 
 fn reference(id: &str, elevation: f64, wind: &str) -> (Value, Summary) {
     let text = real::data(&format!("vehicles/{id}.json"));

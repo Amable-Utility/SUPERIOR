@@ -62,7 +62,7 @@ def extent(rel):
 
 def test_manifest_matches_files():
     on_disk = {p.relative_to(A).as_posix() for p in A.rglob("*")
-               if p.is_file() and p.name not in ("manifest.json", "README.md")}
+               if p.is_file() and p.name != "manifest.json"}
     assert on_disk == {f["path"] for f in MANIFEST}
     for f in MANIFEST:
         assert hashlib.sha256((A / f["path"]).read_bytes()).hexdigest() == f["sha256"], f["path"]

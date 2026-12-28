@@ -1,7 +1,7 @@
 // How water looks: its own colour from what it absorbs and scatters, the bed seen through it, the mirror of the sky on
 // a surface of waves, the glitter of the Sun, light through crests and white water. The sea drawn by the sky and the sea
 // and ponds drawn by the land of the real places use the same code, so that they meet without a seam.
-// Sources are named in docs/GRAPHICS.md, "Water". Only the picture has waves: the flight core knows none.
+// Only the picture has waves: the flight core knows none.
 
 /** Red, green and blue stand for these wavelengths, nm. */
 export const WAVELENGTHS = [610, 550, 465] as const;

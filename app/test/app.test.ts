@@ -402,7 +402,7 @@ test('formulas over a flight, flights read from a file, and shapes as STL', asyn
   assert.ok(Math.abs(v / 1e9 - 7) < 1e-4, String(v));
 });
 
-test('OpenRocket designs and motor files, read and written', async () => {
+test('designs in .ork files and motor files, read and written', async () => {
   const ork = await vite.ssrLoadModule('/src/ork.ts') as typeof import('../src/ork.ts'), motor = await vite.ssrLoadModule('/src/motor.ts') as typeof import('../src/motor.ts'), files = await vite.ssrLoadModule('/src/files.ts') as typeof import('../src/files.ts');
   const [m] = motor.readMotors('; a remark\nK100 54 300 0 0.8 1.5 Us\n 0.1 150\n 4 100\n 5 0\n;\n'); assert.ok(m && m.name === 'K100' && m.maker === 'Us' && m.diameter_m === 0.054 && m.curve.length === 4);
   for (const text of [motor.writeEng([m!]), motor.writeRse(m!)]) { const [n] = motor.readMotors(text); assert.deepEqual(n, m); }
@@ -426,7 +426,7 @@ test('OpenRocket designs and motor files, read and written', async () => {
   const ring = (r: number, t: number) => Math.PI * (r * r - (r - t) ** 2), hand = 700 * ring(0.04, 0.002) + 0.5 + 0.067 * Math.PI / 4 + 600 * 3 * 0.004 * 0.015 + 700 * 0.3 * ring(0.028, 0.0005) + 1.5, nose = o.build.stages[0]!.set_weights![0]!.dry_kg!;
   assert.ok(Math.abs(s.facts.report!.volume!.total_kg - hand - nose) < 1e-6); assert.ok(nose > 0.08 && nose < 0.12, String(nose));
   assert.equal(o.own[1]!.chutes![0]!.at_m, 150); const fin = o.build.stages[0]!.surface![0]!; assert.ok(fin.on === 2 && Math.abs(fin.offset_y_m - 0.05) < 1e-9);
-  // Written for OpenRocket and read again, this rocket and a ready-made one with two stages are the same.
+  // Written as an .ork file and read again, this rocket and a ready-made one with two stages are the same.
   for (const [now, know] of [[s, 1e-6], [new shop.Store(core, shop.fromPreset('two_step')), 0.01]] as const) {
     await now.refresh(); const w = await ork.writeOrk(now.design, now.facts.layout, now.facts.weights), b = new Uint8Array(await w.blob.arrayBuffer()); assert.ok((await files.unzip(b)).has('thrustcurves/superior1.rse'));
     const back = await ork.readOrk(b, []), t = new shop.Store(core, { ...shop.emptyDesign(), build: back.build, own: back.own }); await t.refresh();
@@ -435,7 +435,7 @@ test('OpenRocket designs and motor files, read and written', async () => {
   await assert.rejects(() => ork.readOrk(new TextEncoder().encode('<a/>'), [])); await assert.rejects(() => ork.readOrk(new Uint8Array([0x50, 0x4b, 1, 2]), []));
 });
 
-test('side boosters are kept, laid out, flown and written for OpenRocket', async () => {
+test('side boosters are kept, laid out, flown and written as an .ork file', async () => {
   const kit = await vite.ssrLoadModule('/src/kit.ts') as typeof import('../src/kit.ts'), ork = await vite.ssrLoadModule('/src/ork.ts') as typeof import('../src/ork.ts');
   const one = shop.fromPreset('first_flight'), alone = { stack: ['nose_von_karman', 'recovery_bay', 'engine_solid'], surface: [{ part: 'fins_small', on: 2, offset_y_m: 0.03 }] }, d = shop.readDesign(JSON.stringify({ ...one, build: { ...one.build, sides: [{ ...alone, count: 3, up_m: 0.1, turn_deg: 30, gap_m: 0.02 }] } }))!;
   assert.equal(d.build.sides!.length, 1); assert.equal(shop.readDesign(JSON.stringify({ ...one, build: { ...one.build, sides: [{ stack: ['nope'], count: 2 }] } })), null);
@@ -451,7 +451,7 @@ test('side boosters are kept, laid out, flown and written for OpenRocket', async
   const attached = kit.withBoosters(look.bodies.map(b => ({ ...b, position: b.position_scene_m, attitude: b.attitude_scene, velocity: { x: 0, y: 0, z: 0 } })), all); assert.deepEqual(attached.map(b => b.stages), [[0, 1], [1, 2], [2, 3], [3, 4]]);
   for (let i = 0; i < 12; i++) { look = await core.run('test', 1); seen.push(...look.events.map(e => e.type)); }
   assert.ok(seen.includes('side_burnout') && seen.includes('sides_away')); assert.deepEqual(look.bodies.map(b => b.stages), [[0, 1], [1, 2], [2, 3], [3, 4]]); assert.deepEqual(look.bodies[0]!.sides, []);
-  // Written for OpenRocket and read again.
+  // Written as an .ork file and read again.
   const w = await ork.writeOrk(d, l, s.facts.weights), back = await ork.readOrk(new Uint8Array(await w.blob.arrayBuffer()), []), side = back.build.sides![0]!; assert.equal(side.count, 3); assert.ok(Math.abs(side.up_m! - 0.1) < 1e-6 && Math.abs(side.gap_m! - 0.02) < 1e-9 && side.turn_deg === 30);
   const t = new shop.Store(core, { ...shop.emptyDesign(), build: back.build, own: back.own }); await t.refresh(); assert.deepEqual(t.facts.problems, []);
   const [a, b] = [s.facts.report!, t.facts.report!]; assert.ok(Math.abs(b.volume!.total_kg / a.volume!.total_kg - 1) < 0.01); assert.ok(Math.abs(b.sides[0]!.thrust_n / a.sides[0]!.thrust_n - 1) < 0.02, `${b.sides[0]!.thrust_n} ${a.sides[0]!.thrust_n}`);
@@ -485,7 +485,7 @@ test('control rules: kept in a design, cleaned from files, and obeyed in flight'
   assert.ok(up.lifted && up.track[0]![1] > 4900 && up.landed);
 });
 
-test('a streamer falls faster than a parachute, and survives OpenRocket files', async () => {
+test('a streamer falls faster than a parachute, and survives .ork files', async () => {
   const s = new shop.Store(core, shop.fromPreset('first_flight')); await s.refresh();
   const bay = (chutes: object[], long = 0.5) => ({ ...own('own_ribbon', 'Ribbon', 'recovery', { outline_m: [[0, 0.1524], [long, 0.1524]], chute_m: 1, chutes }) });
   const land = async (chutes: object[], long?: number) => {

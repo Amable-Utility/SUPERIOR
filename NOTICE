@@ -1,0 +1,71 @@
+SUPERIOR
+Sources and credits
+
+All 3D models are our own, made by the code in tools/assetgen. Rockets, parts and engines are our own designs with invented
+names. Every data file says where its numbers come from: published, derived (calculated) or estimated (our judgement).
+Formulas name their sources in the comments of the code.
+
+WORLD
+- US Standard Atmosphere 1976
+  Used for: Air up to 86 km
+  Licence: Public domain
+  Copied files: No
+- NRLMSISE-00, run through pymsis (https://github.com/SWxTREC/pymsis) 0.13.0
+  Used for: Air above 86 km
+  Licence: Model public domain, pymsis MIT
+  Copied files: No, only computed averages: tools/assetgen/data/nrlmsise00.json
+- WGS-84 and EGM-96
+  Used for: Shape and gravity of the Earth
+  Licence: Public
+  Copied files: No
+- Natural Earth 1:110m land, via world-atlas 2.0.2
+  Used for: Continents
+  Licence: Public domain
+  Copied files: Yes: tools/assetgen/data/land-110m.json
+
+SKY SEEN FROM SPACE
+Packed by tools/sky.py into assets/sky/.
+- d3-celestial (https://github.com/ofrohn/d3-celestial), from the Hipparcos catalogue
+  Used for: 5,044 stars to magnitude 6: place, brightness, colour
+  Licence: BSD 3-Clause, kept beside the files
+  Copied files: Yes, repacked
+- NASA Visible Earth: Blue Marble and Earth at Night, as shipped with three-globe (https://github.com/vasturiano/three-globe) (MIT)
+  Used for: Land by day, town lights by night
+  Licence: NASA pictures, free to use, no endorsement
+  Copied files: Yes, made smaller
+- CGI Moon Kit (https://svs.gsfc.nasa.gov/4720), NASA's Scientific Visualization Studio
+  Used for: Colour and height of the whole Moon (moon_colour.webp, moon_height.webp)
+  Licence: NASA picture, free to use, no endorsement
+  Copied files: Yes, made smaller
+- astropy (https://www.astropy.org)
+  Used for: Places of the Moon and five planets on 20 March 2025
+  Licence: BSD 3-Clause
+  Copied files: No, only the results
+- JPL Solar System Dynamics (https://ssd.jpl.nasa.gov) and NASA planetary fact sheets (https://nssdc.gsfc.nasa.gov/planetary/factsheet/)
+  Used for: Paths of the planets, the Moon's start, sizes, tilts, turning, gravity
+  Licence: Facts from NASA, free to use, no endorsement
+  Copied files: Numbers only
+
+Satellites: heights and tilts are those of real orbits. Where each one is along its orbit is made up. The Milky Way, aurora and glowing air are drawn by our own code.
+
+REAL LAUNCH SITES
+Packed by tools/terrain.py into assets/terrain/: squares of 41 km round the launch pads on Kauaʻi (Hawaii), in the Alvord Desert (Oregon) and in
+Wadi Rum (Jordan). The places are real; no real launch pad is shown.
+- Copernicus DEM GLO-30 (https://registry.opendata.aws/copernicus-dem/)
+  Used for: Heights and shores, one point every 32 m
+  Licence: Free with notice: © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved
+  Copied files: Yes, resampled
+- Sentinel-2 L2A (https://registry.opendata.aws/sentinel-2-l2a-cogs/)
+  Used for: Colour from above, 10 m a pixel: the middle of several clear days, with the sunlight on slopes taken out
+  Licence: Free with notice: contains modified Copernicus Sentinel data 2023–2025
+  Copied files: Yes, changed
+
+STRENGTH OF JOINTS
+Riveted seams keep 70% of the plate's strength; published tests give 56 to 85%. Soil strength is the textbook formula for
+stiff clay (Prandtl). Carbon, rubber and the springiness of parts are estimates, marked in tools/assetgen/weights.py.
+
+LEFT OUT ON PURPOSE
+Propellant mixtures, mixture ratios, chamber temperatures, grain geometry and manufacturing steps. They are not in this
+repository. tests/test_assets.py guards against this.
+
+Licences of the code and typeface inside the game: app/release/LICENCES.txt.

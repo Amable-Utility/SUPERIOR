@@ -1,4 +1,4 @@
-/** The first design, step by step. The same steps stand in docs/FIRST_ROCKET.md. */
+/** The first design, step by step. */
 export const firstRocket: [string, string][] = [
   ['Start empty.', 'On the Build screen press Make a part and choose Nose. Set Widest to 0.1 m, Length to 0.5 m and Wall to 1.5 mm, then Add to the rocket.'],
   ['Give it a way down.', 'Make a part, Parachutes. It comes in the width of your nose. Set Length to 0.8 m and the main parachute to 1.6 m wide. Lands gently with should be more than your rocket weighs once its propellant is gone.'],

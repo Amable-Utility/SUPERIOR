@@ -67,7 +67,7 @@ kinds = {".glb": "model", ".json": "data", ".f32": "heightfield", ".png": "mask"
 files = []
 for p in sorted(ROOT.rglob("*")):
     rel = p.relative_to(ROOT).as_posix()
-    if p.is_file() and p.name not in ("manifest.json", "README.md"):
+    if p.is_file() and p.name != "manifest.json":
         raw = p.read_bytes()
         files.append({**old.get(rel, {"path": rel, "kind": kinds.get(p.suffix, "source")}),
                       "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()})

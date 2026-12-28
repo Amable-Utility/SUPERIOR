@@ -2,7 +2,7 @@
 // Options: --csv <file>  every value of the flight as a table, or of every flight with --many
 //          --many <n>    this many flights with small differences     --seed <n>  another number, other differences
 //          --wind calm|light|jet_stream   --gusts none|light|moderate|severe   --rail <degrees>  90 is straight up
-//          --ork <file>  save the design for OpenRocket               --json      results as JSON
+//          --ork <file>  save the design as an .ork file             --json      results as JSON
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
