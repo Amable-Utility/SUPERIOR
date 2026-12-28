@@ -127,7 +127,7 @@ export function marks(terra: Terra): Mark[] {
     // Ground scraped bare where things are stood and parked.
     { kind: 'road', area: box4(345, -232, 62, 46), strength: 0.7 }, { kind: 'road', area: box4(590, 262, 34, 46), strength: 0.8 },
     ...[[130, -140], [-130, -130]].flatMap(([x, z]): Mark[] => [{ kind: 'road', area: box4(x!, z!, 24, 24), strength: 0.8 }]),
-    ...[pool(62, 250, 30, 19), pool(-162, 66, 21, 27)].flatMap((area): Mark[] => [{ kind: 'road', line: [...area, area[0]!], wide: 6, strength: 0.6 }, { kind: 'water', area }]),
+    ...[pool(62, 250, 30, 19), pool(-162, 66, 21, 27)].flatMap((area): Mark[] => [{ kind: 'dirt', line: [...area, area[0]!], wide: 4, strength: 0.4 }, { kind: 'water', area }]),
     // Drains in the turf.
     ...([[[24, 110], [50, 232]], [[-110, 45], [-144, 62]], [[-105, -10], [-205, -20]], [[105, -10], [206, -24]]] as Point[][]).map((line): Mark => ({ kind: 'soot', line, wide: 2.2, strength: 0.45 })),
   ];
