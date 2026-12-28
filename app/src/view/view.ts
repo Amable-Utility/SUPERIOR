@@ -122,8 +122,12 @@ export class View {
   get picture(): Picture { return this.pace.choice; }
   setPicture(p: Picture) { this.pace.choose(p); this.setQuality(this.pace.step); this.redraw(); }
 
+  /** Told in plain words when something to look at did not load. */
+  onTrouble: ((what: string) => void) | null = null;
+  private land(site: Site, q: number) { this.terra.set(site, q).catch((e: unknown) => this.onTrouble?.(`The land around the pad did not load. ${(e as Error).message ?? e}`)); }
+
   private setQuality(q: number) {
-    this.quality = q; this.sky.quality(q); if (q < 2) this.post.rest(); this.terra?.setQuality(q); if (this.site) void this.terra.set(this.site, q); this.fire.amount = [0.4, 0.7, 1][q]!; this.fire.soft(q > 0);
+    this.quality = q; this.sky.quality(q); if (q < 2) this.post.rest(); this.terra?.setQuality(q); if (this.site) this.land(this.site, q); this.fire.amount = [0.4, 0.7, 1][q]!; this.fire.soft(q > 0);
     skin.uDetail.value = q; this.place.shade.quality(q);
     this.sun.shadow.mapSize.setScalar(q ? 2048 : 1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.shaded = '';
   }
@@ -152,7 +156,7 @@ export class View {
   private stand(site: Site) {
     this.face(site);
     this.axes = padAxes(site.latitude_deg, site.longitude_deg); this.latitude = site.latitude_deg; this.surface = site.surface;
-    this.sky.setSurface(site.scenery ?? site.surface); skin.uDust.value.set(...(DUST[site.surface] ?? DUST.concrete!)); this.lit = ''; this.turnSun(); void this.hills.set(site); this.site = site; void this.terra.set(site, this.quality);
+    this.sky.setSurface(site.scenery ?? site.surface); skin.uDust.value.set(...(DUST[site.surface] ?? DUST.concrete!)); this.lit = ''; this.turnSun(); void this.hills.set(site); this.site = site; this.land(site, this.quality);
   }
   setTime(t: TimeOfDay) { this.time = t; saveTime(t); this.turnSun(); this.redraw(); }
   /** Where the Sun stands at the start. The Earth turns under it while a flight goes on. */

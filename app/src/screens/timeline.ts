@@ -38,7 +38,7 @@ export class FlightLog {
       if (e.body) continue;
       if (e.type === 'liftoff') this.lifted = true;
       if (e.type === 'parachute') this.chute = Math.max(this.chute, e.index);
-      if (e.type === 'touchdown') this.over = e.water ? 'In the water' : 'Landed'; if (e.type === 'moon_landing') this.over = 'On the Moon'; if (e.type === 'hit_body') this.over = 'The end';
+      if (e.type === 'touchdown') this.over = e.water ? 'In the water' : e.speed_m_s > 12 || b.landing?.joints.some(j => j.broke) ? 'Crashed' : 'Landed'; if (e.type === 'moon_landing') this.over = 'On the Moon'; if (e.type === 'hit_body') this.over = 'The end';
       const name = this.short(e); if (name && !this.marks.some(m => m.name === name && e.time_s - m.t < 1)) this.marks.push({ t: e.time_s, name });
       if (turning.includes(e.type)) at = e.time_s;
     }

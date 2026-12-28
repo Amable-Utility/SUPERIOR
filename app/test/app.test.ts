@@ -224,6 +224,22 @@ test('on the pad the height is zero and the crew feels one g', async () => {
   assert.ok(log.samples.at(-1)!.h > 1); assert.equal(log.samples.at(-1)!.h, log.above(sense(l)!, l));
 });
 
+test('hitting the ground hard is not called landing, and a stopped core says so', async () => {
+  const { FlightLog } = await vite.ssrLoadModule('/src/screens/timeline.ts') as typeof import('../src/screens/timeline.ts');
+  const s = new shop.Store(core, shop.fromPreset('first_flight')); await s.refresh();
+  for (const [parachutes, end] of [[true, 'Landed'], [false, 'Crashed']] as const) {
+    const log = new FlightLog(s.facts.layout.stages.length, 1, false); let l = await core.launch('test', { ...flight.request({ core, store: s } as never), parachutes }); log.add(l);
+    await core.command('test', { type: 'ignite' }); for (let i = 0; i < 1500 && !l.bodies[0]!.down; i++) log.add(l = await core.run('test', 0.5));
+    assert.equal(log.phases.at(-1)!.name, end);
+  }
+  const { startEngine } = await vite.ssrLoadModule('/src/engine.ts') as typeof import('../src/engine.ts');
+  // The smallest program that has all the right names and does nothing but stop.
+  const s_ = (t: string) => [t.length, ...new TextEncoder().encode(t)], part = (id: number, x: number[]) => [id, x.length, ...x];
+  const broken = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, ...part(1, [2, 96, 1, 127, 1, 127, 96, 0, 1, 127]), ...part(3, [3, 0, 1, 1]), ...part(5, [1, 0, 1]),
+    ...part(7, [4, ...s_('memory'), 2, 0, ...s_('room'), 0, 0, ...s_('answer'), 0, 1, ...s_('answer_at'), 0, 2]), ...part(10, [3, 4, 0, 65, 0, 11, 3, 0, 0, 11, 4, 0, 65, 0, 11])]);
+  const quiet = console.error; console.error = () => {}; try { assert.match((JSON.parse((await startEngine(broken.buffer))('{}')) as { error: string }).error, /Reload the page/); } finally { console.error = quiet; }
+});
+
 test('a rocket the player built is kept when another is opened, ready ones are not', async () => {
   const had = (globalThis as { localStorage?: unknown }).localStorage, box = new Map<string, string>();
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v) } });

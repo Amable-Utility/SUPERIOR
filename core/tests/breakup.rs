@@ -247,6 +247,29 @@ fn loose_parts_do_not_lie_inside_each_other() {
     }
 }
 
+/// A part made far too light by hand is blown about by the air, but never out of the world.
+#[test]
+fn a_part_of_one_gram_survives_a_crash_as_numbers() {
+    let text = r#"{"schema":"superior/build@1","id":"x","name":"x","description":"","stages":[{"stack":["capsule_tandem"]},
+        {"stack":["adapter_320_320","tandem_tank_fuel","tandem_tank_oxidizer","engine_quartz"],"set_weights":[{"on":0,"dry_kg":0.001}]},
+        {"stack":["adapter_320_390","booster_onyx"]}]}"#;
+    let r = superior_core::rocket::Catalog::bundled().assemble(&Build::from_json(text).unwrap()).unwrap();
+    for (speed, lean) in [(130.0, 80.0), (130.0, 100.0), (60.0, 30.0)] {
+        let mut w = Wreck::new(
+            r.rig(0..3, &r.full_tanks()).rig,
+            Vec3::ZERO,
+            vec3(0.0, -speed / 2.0, speed),
+            Quat::about_z(f64::to_radians(lean)),
+            Vec3::ZERO,
+        );
+        w.clear_ground();
+        for i in 0..1200 {
+            tick(&mut w);
+            assert!(w.energy().is_finite(), "{speed} m/s, {lean} deg: lost after {i} steps");
+        }
+    }
+}
+
 /// Not a check, only numbers to look at: `cargo test --test breakup how_hard -- --ignored --nocapture`.
 #[test]
 #[ignore]

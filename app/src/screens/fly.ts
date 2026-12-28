@@ -130,7 +130,8 @@ export function flyScreen(app: App, root: HTMLElement) {
 
   async function ready() {
     const mine = ++visit;
-    state = 'wait'; roaming = replaying = byHand = mapped = false; expected = null; due = null; burnAt = Infinity; map.set(null); sky = null; noGaze(); gaze.hidden = true; looks = []; events = []; told = passed = 0; shown = 0; fastest = 50; log = newLog(); warp = 1; at_ = 0; ended = slowed = false; speeds.set(1); setPause(false); title.textContent = ''; view.fire.clear(); show();
+    state = 'wait'; roaming = replaying = byHand = mapped = false; expected = null; due = null; burnAt = Infinity; map.set(null); sky = null; noGaze(); gaze.hidden = true; looks = []; events = []; told = passed = 0; shown = 0; fastest = 50; log = newLog(); warp = 1; at_ = 0; ended = slowed = false; speeds.set(1); setPause(false); title.textContent = ''; title.classList.remove('go'); view.fire.clear(); show();
+    line.set(log, null, 0, false); drawMap(); time.textContent = clock(spaceStart() ? 0 : -COUNT_S); root.classList.toggle('empty', !store.items.length); tell();
     go.disabled = true;
     const bad = store.facts.problems;
     if (!store.items.length) { title.replaceChildren('There is no rocket on the pad yet. ', h('button', { type: 'button', class: 'link', onclick: () => void app.quick() }, 'Take First Flight'), ' or ', h('button', { type: 'button', class: 'link', onclick: () => app.rockets() }, 'open another'), '.'); view.moment = null; return; }

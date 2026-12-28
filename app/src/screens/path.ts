@@ -42,10 +42,11 @@ export function pathScreen(app: App, root: HTMLElement) {
   const lowest = (km: number) => { if (km < 150) app.say('An orbit needs at least 150 km, to stay clear of the air.'); return Math.max(km, 150) * 1000; };
   const height = field('goal-height', 'Height', 'km', { min: 1, max: 2000, step: 5 }, x => void store.edit('the height', d => { d.goal = { aim: d.goal.aim, height_m: d.goal.aim === 'orbit' ? lowest(x) : x * 1000 }; }).then(guess));
   const head = field('heading', 'Compass heading', '°', { min: 0, max: 360, step: 0.1 }, x => void store.edit('the heading', d => { d.azimuth_deg = x; }).then(guess));
-  const toMoon = h('button', { type: 'button', title: 'Turn the launch so that the orbit leads past the Moon', onclick: async () => {
+  const toMoon = h('button', { type: 'button', title: 'Turn the launch so that the orbit leads past the Moon. From any other orbit the way there costs far more.', onclick: async () => {
     const to = await app.core.moonHeading(request(app).site); if (to === null) return;
     await store.edit('the heading', d => { d.azimuth_deg = Math.round(to * 10) / 10; if (d.goal.aim !== 'orbit') d.goal = { aim: 'orbit', height_m: 190_000 }; }); void guess(); app.say('Heading set for the Moon. In orbit, choose “Fly on”, then “To the Moon”.');
   } }, 'To the Moon');
+  const moonHint = h('p', { class: 'hint' }, 'Going to the Moon? Press this before the launch.');
   const limit = field('crew-limit', 'Most g allowed', 'g', { min: 1.5, max: 20, step: 0.5 }, x => void store.edit('the g limit', d => { d.limit_g = x; }).then(guess));
   const noLimit = h('input', { type: 'checkbox', id: 'no-limit', onchange: () => void store.edit('the g limit', d => { d.limit_g = noLimit.checked ? null : 4; }).then(guess) });
   const rail = field('rail', 'Angle of the launch rail', '° (90 is straight up)', { min: 60, max: 90, step: 0.5 }, x => void store.edit('the launch rail', d => { d.rail_elevation_deg = x; }).then(fly));
@@ -66,7 +67,7 @@ export function pathScreen(app: App, root: HTMLElement) {
   const again = h('button', { type: 'button', class: 'wide', onclick: () => void guess() }, 'Estimate the path again');
   const steerOnly = h('div', { class: 'group' }, goal.el, height.el, limit.el, h('label', { class: 'check', for: 'no-limit' }, noLimit, 'No limit'), again);
   const result = h('div', { class: 'result', role: 'status' });
-  const settings = h('div', { class: 'plan' }, result, steerOnly, h('div', { class: 'group' }, fromRow, fromHigh.el, fromFast.el, orbit.el, rail.el, h('div', { class: 'heading' }, head.el, toMoon),
+  const settings = h('div', { class: 'plan' }, result, steerOnly, h('div', { class: 'group' }, fromRow, fromHigh.el, fromFast.el, orbit.el, rail.el, h('div', { class: 'heading' }, head.el, toMoon), moonHint,
     h('label', { class: 'field', for: 'site' }, h('span', {}, 'Launch from'), site), h('div', { class: 'field gusts' }, h('span', {}, 'Wind'), wind, realDay), h('div', { class: 'field gusts' }, h('span', {}, 'Gusts'), gusts, otherDay), h('label', { class: 'field', for: day.id }, h('span', {}, 'Time of day'), day), ownRules));
 
   // ---- the chart ----
@@ -213,7 +214,7 @@ export function pathScreen(app: App, root: HTMLElement) {
   function tell() {
     const g = store.design.goal, s = test?.end;
     if (inOrbit() && !store.facts.problems.length) { result.classList.remove('wait'); result.replaceChildren(h('b', {}, store.design.program!.start!.at === 'moon_orbit' ? 'Waits above the Moon' : 'Waits above the Earth'), h('p', {}, 'Go to Fly and take over by hand.')); return; }
-    if (!test || !s) { result.replaceChildren(h('b', {}, store.facts.problems.length ? 'This rocket cannot fly yet' : 'No test flight yet'), h('p', {}, store.facts.problems[0] ?? '')); return; }
+    if (!test || !s) { result.replaceChildren(h('b', {}, !store.items.length ? 'No rocket yet' : store.facts.problems.length ? 'This rocket cannot fly yet' : 'No test flight yet'), h('p', {}, !store.items.length ? 'Build one or open one first. Its path is planned here.' : store.facts.problems[0] ?? '')); return; }
     const o = test.orbit, aim = store.facts.steers && g.aim === 'orbit';
     const title = o ? `Reaches orbit, ${num(o.low_m / 1000)} by ${num(o.high_m / 1000)} km` : !test.lifted ? 'It does not leave the pad' : `Climbs to ${far(s.apogee_m)}${aim ? ', but not to orbit' : ''}`;
     const notes = [`Fastest ${num(s.max_speed_m_s)} m/s. Felt on board: up to ${short(s.max_felt_acceleration_m_s2 / 9.80665)} g.`,
@@ -225,7 +226,7 @@ export function pathScreen(app: App, root: HTMLElement) {
 
   async function refresh() {
     const d = store.design, st = store.facts.steers;
-    const s = d.program?.start, air = !st && s?.at === 'air' ? s : null, high = s && s.at !== 'air' ? s : null; steerOnly.hidden = !st || !!high; rail.el.hidden = st || !!high; toMoon.hidden = !st || !!high; from.options[1]!.hidden = st; from.value = air ? 'air' : high?.at ?? 'pad'; fromHigh.el.hidden = fromFast.el.hidden = !air; orbit.el.hidden = !high; chart.hidden = !!high; dock.classList.toggle('alone', !!high); if (high) orbit.i.value = String(high.height_m / 1000); if (air) { fromHigh.i.value = String(air.height_m); fromFast.i.value = String(air.speed_m_s); } rail.i.min = air ? '-90' : '60'; rail.el.querySelector('span')!.textContent = air ? 'Nose points' : 'Angle of the launch rail'; rail.el.querySelector('em')!.textContent = air ? '° above level' : '° (90 is straight up)';
+    const s = d.program?.start, air = !st && s?.at === 'air' ? s : null, high = s && s.at !== 'air' ? s : null; steerOnly.hidden = !st || !!high; rail.el.hidden = st || !!high; toMoon.hidden = !st || !!high; moonHint.hidden = toMoon.hidden || d.goal.aim !== 'orbit'; from.options[1]!.hidden = st; from.value = air ? 'air' : high?.at ?? 'pad'; fromHigh.el.hidden = fromFast.el.hidden = !air; orbit.el.hidden = !high; chart.hidden = !!high || !store.items.length; dock.classList.toggle('alone', chart.hidden); if (high) orbit.i.value = String(high.height_m / 1000); if (air) { fromHigh.i.value = String(air.height_m); fromFast.i.value = String(air.speed_m_s); } rail.i.min = air ? '-90' : '60'; rail.el.querySelector('span')!.textContent = air ? 'Nose points' : 'Angle of the launch rail'; rail.el.querySelector('em')!.textContent = air ? '° above level' : '° (90 is straight up)';
     ownRules.textContent = d.program?.rules.length ? `Control rules (${d.program.rules.length})` : 'Control rules'; tools.el.hidden = bin.hidden = !st;
     goal.set(d.goal.aim); height.i.value = String(Math.round(d.goal.height_m / 100) / 10); head.i.value = String(d.azimuth_deg);
     limit.i.value = d.limit_g === null ? '' : String(d.limit_g); limit.i.disabled = d.limit_g === null; noLimit.checked = d.limit_g === null; rail.i.value = String(d.rail_elevation_deg);

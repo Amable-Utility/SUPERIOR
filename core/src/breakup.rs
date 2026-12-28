@@ -760,7 +760,10 @@ impl Wreck {
             pushes[o.piece].1 += o.at.cross(o.force) + o.twist;
         }
         let through = back.rotate(c.velocity - wind);
-        let blow = through * (-0.5 * density * BLUFF * through.norm());
+        // The air cannot take away more speed than there is, however light the piece.
+        let area: f64 = c.pieces.iter().map(|&i| self.rig.pieces[i].area).sum();
+        let slows = (0.5 * density * BLUFF * through.norm()).min(0.2 * mass / (area.max(1e-9) * dt));
+        let blow = through * -slows;
         let wets = self.water && near;
         let motion = Motion {
             up: back.rotate(vec3(0.0, 1.0, 0.0)),

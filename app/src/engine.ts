@@ -15,10 +15,15 @@ export async function startEngine(program: ArrayBuffer): Promise<Ask> {
   const x = instance.exports as unknown as Exports;
   const write = new TextEncoder(), read = new TextDecoder();
   return question => {
-    const bytes = write.encode(question);
-    const at = x.room(bytes.length);
-    new Uint8Array(x.memory.buffer, at, bytes.length).set(bytes);
-    const len = x.answer();
-    return read.decode(new Uint8Array(x.memory.buffer, x.answer_at(), len));
+    try {
+      const bytes = write.encode(question);
+      const at = x.room(bytes.length);
+      new Uint8Array(x.memory.buffer, at, bytes.length).set(bytes);
+      const len = x.answer();
+      return read.decode(new Uint8Array(x.memory.buffer, x.answer_at(), len));
+    } catch (e) {
+      console.error(e);
+      return JSON.stringify({ error: 'The flight core stopped. Reload the page to go on. Your rocket is kept.' });
+    }
   };
 }

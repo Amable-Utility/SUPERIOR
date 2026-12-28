@@ -5,8 +5,6 @@
 <title>Superior rocket simulator</title>
 <meta name="claude:search" content="A 3D rocket simulator. Build a rocket: stack capsules, tanks, stages and engines, weigh them by material density, estimate or hand-draw a flight path, then launch and watch from several cameras. Realistic physics, invented rockets. Quiet slate panels over a daylight launch site.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500&display=swap">
 </head>
 <body data-mode="menu">
 <canvas id="scene" aria-label="3D view. Drag to turn, scroll to zoom."></canvas>
@@ -28,6 +26,13 @@
 <div id="toast" role="status" popover="manual"></div>
 <dialog id="menu" aria-label="Rockets"></dialog>
 <div id="boot"><div><p class="mark">Superior</p><p id="boot-text" role="status">Loading</p><div class="track"><i id="boot-bar"></i></div><small>For play and learning. Not a tool for designing real rockets.</small></div></div>
+<script>
+// Says so when the game itself cannot be loaded. It never runs once the game has begun.
+addEventListener('error', e => {
+  const t = document.getElementById('boot-text');
+  if (t.textContent === 'Loading' && (e.target === window || e.target.tagName === 'SCRIPT')) t.textContent = location.protocol === 'file:' ? 'This page does not work from a folder. Open SUPERIOR.html instead, or use a current Chrome, Edge or Firefox.' : 'The game did not load. Check the connection and reload the page. It needs a current Chrome, Edge, Firefox or Safari.';
+}, true);
+</script>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

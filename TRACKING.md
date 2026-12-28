@@ -223,3 +223,7 @@ Folded legs moving the balance point, choice of time step, better search for ste
   guide. New players start with First Flight ready on the pad. Own rockets are kept on a shelf and can be saved to a file. The picture starts by the
   kind of graphics card and follows how fast it runs, and can be set by hand. After a flight the next achievement is offered.
 - **2026-12-28** The four-fan craft and everything for it is gone (owner). Its code is in the history before this entry.
+- **2026-12-28** A review before handing the game out found twelve faults; eleven are mended. Air could throw a very light loose piece so hard that the
+  flight lost its numbers (`breakup.rs`: air never takes away more speed than there is, `a_part_of_one_gram_survives_a_crash_as_numbers`). The typeface now
+  comes with the game, so nothing waits for another server. The page says so when it cannot start, when the land does not load and when the core stops.
+  A hard landing is called "Crashed" in the line of the flight. The twelfth, a hard edge under a rocket landed on a slope, is with the graphics.

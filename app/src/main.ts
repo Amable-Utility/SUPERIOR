@@ -58,6 +58,7 @@ async function start(given: unknown) {
   const store = new Store(core, readDesign(given) ?? Store.saved() ?? emptyDesign());
   let view: View;
   try { view = new View(at('scene') as HTMLCanvasElement); } catch { throw new Error('This browser has no 3D graphics (WebGL 2) switched on, and the simulator needs it.'); }
+  view.onTrouble = t => app.say(t);
   view.hills.survey = (site, at) => core.land({ latitude_deg: site.latitude_deg, longitude_deg: site.longitude_deg, altitude_m: site.altitude_m, wind: 'calm', surface: site.surface }, at);
 
   const roots = { menu: at('menu-screen'), build: at('build'), path: at('path'), fly: at('fly') };
@@ -194,11 +195,11 @@ async function start(given: unknown) {
   window.addEventListener('keydown', e => {
     const typing = /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName) && (e.target as HTMLInputElement).type !== 'range';
     const rocket = mode !== 'menu';
-    if (typing || menu.open) return;
+    if (typing || document.querySelector('dialog[open]')) return;
     if (!rocket) { if (!e.ctrlKey && !e.metaKey && !e.altKey && screens[mode].key?.(e.key)) e.preventDefault(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) store.redo(); else store.undo(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); store.redo(); }
-    else if (!e.ctrlKey && !e.metaKey && (e.target as HTMLElement).tagName !== 'BUTTON' && screens[mode].key?.(e.key)) e.preventDefault();
+    else if (!e.ctrlKey && !e.metaKey && !/BUTTON|SUMMARY/.test((e.target as HTMLElement).tagName) && screens[mode].key?.(e.key)) e.preventDefault();
   });
 
   await app.go('menu');

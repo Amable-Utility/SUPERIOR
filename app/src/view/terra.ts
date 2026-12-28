@@ -364,7 +364,8 @@ export class Terra {
     this.mesh.visible = false; this.heights = null; this.drop();
     if (!id) return;
     const url = Object.entries(colours).find(([k]) => k.endsWith(`/${id}_colour.webp`))?.[1]; if (!url) return;
-    const [t, blob] = await Promise.all([terrain(id), fetch(url).then(r => r.blob())]);
+    let t: Awaited<ReturnType<typeof terrain>>, blob: Blob;
+    try { [t, blob] = await Promise.all([terrain(id), fetch(url).then(r => { if (!r.ok) throw new Error(`${r.status}`); return r.blob(); })]); } catch (e) { if (key === this.key) this.key = ''; throw e; }
     const picture = await createImageBitmap(blob, quality ? {} : { resizeWidth: 2048, resizeHeight: 2048, resizeQuality: 'high' });
     if (key !== this.key) { picture.close(); return; }
     const g = new Heights(t), n = g.cells + 1;
