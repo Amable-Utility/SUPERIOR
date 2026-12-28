@@ -126,10 +126,9 @@ impl Environment {
         Quat::about_z(self.planet.spin_rad_s * time_s)
     }
 
-    /// Pull of the Earth, and of the Moon where it is at that time.
+    /// Pull of the Earth, and of the Moon, the Sun and the planets where they are at that time.
     pub fn gravity(&self, position: Vec3, time_s: f64) -> Vec3 {
-        let earth = self.planet.gravity(position);
-        self.moon.as_ref().map_or(earth, |m| earth + m.pull(position, time_s))
+        self.moon.as_ref().map_or_else(|| self.planet.gravity(position), |m| m.gravity(&self.planet, position, time_s))
     }
 
     pub fn at(&self, position: Vec3) -> Surroundings {

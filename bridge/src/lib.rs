@@ -156,6 +156,18 @@ enum Question {
         slot: Slot,
         longest_s: f64,
     },
+    /// The Sun and the planets from the rocket.
+    Sky {
+        slot: Slot,
+    },
+    /// The Sun's planets so many days after the start of the game's sky.
+    SolarSystem {
+        days: f64,
+    },
+    /// Where the rocket is among them.
+    OnMap {
+        slot: Slot,
+    },
     /// Weigh a drone and work out how hard each fan has to work.
     DroneReport {
         loading: Loading,
@@ -217,7 +229,7 @@ fn environment(s: &Site) -> Result<Environment, String> {
     let mut e = Environment::earth(&s.wind, s.altitude_m)?;
     e.land = Land::around(&e.planet, s.latitude_deg, s.longitude_deg, s.altitude_m, &s.surface);
     e.sea = Some(Sea::around(&e.planet, s.latitude_deg, s.longitude_deg, s.altitude_m, &s.surface));
-    e.moon = s.sun_longitude_deg.filter(|l| l.is_finite()).map(|l| Moon::new(&e.planet, l));
+    e.moon = s.sun_longitude_deg.filter(|l| l.is_finite()).map(|l| Moon::new(l));
     if let Some(m) = &s.weather {
         e.measure(m)?;
     }
@@ -364,6 +376,14 @@ impl Bridge {
             }
             Question::MoonStay { slot } => {
                 to_json(self.worlds.get(&slot).ok_or("nothing is on the pad")?.moon_stay())
+            }
+            Question::Sky { slot } => to_json(self.worlds.get(&slot).ok_or("nothing is on the pad")?.sky()),
+            Question::OnMap { slot } => to_json(self.worlds.get(&slot).and_then(World::on_map)),
+            Question::SolarSystem { days } => {
+                if !(-73_000.0..=9_000.0).contains(&days) {
+                    return Err("the paths of the planets are known from 1825 to 2049".into());
+                }
+                to_json(superior_core::planets::map(days * 86_400.0))
             }
             Question::Ahead { slot, longest_s } => {
                 to_json(self.worlds.get(&slot).ok_or("nothing is on the pad")?.ahead(longest_s.min(2e6)))

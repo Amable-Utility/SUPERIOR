@@ -6,7 +6,7 @@ Status: `done`, `next`, `todo`, `blocked`.
 ## Now
 A main menu leads to the rocket test (Build, Path, Fly) and the drone test. Rockets start on an empty base, from own or
 ready-made parts. The three large rockets, their parts, the launch tower and the hall are our own designs.
-After reaching orbit a flight can go on, also to the Moon and round it.
+After reaching orbit a flight can go on: round the Moon, down to its ground, or away round the Sun. All planets are there.
 Rule (owner): world physics first. When a rocket disagrees with a known answer, trace the cause. Never tune to match.
 Next: see "To do" at the end. Notes on comparisons with other programs and measured rockets are kept apart in `dev/`,
 which is not part of the game and need not be made public.
@@ -52,7 +52,7 @@ which is not part of the game and need not be made public.
 | Free-molecular drag for thin air (`Air::flow_regime` already says when) | todo |
 | Drag worked out from the actual parts | done, `core/src/drag.rs`. Up to 35% high near the speed of sound for one rocket, see the log |
 | WASM build running in a Web Worker | done, same results as native, bit for bit |
-| Moon: moves on its real ellipse, pulls, can be reached, orbited and hit | done, `core/src/moon.rs` |
+| Moon: moves under Earth and Sun, 60 km off the real one after 300 days, pulls, can be reached, orbited and hit | done, `core/src/moon.rs` |
 
 Speed: about 3 microseconds per step natively, so a 5-minute flight takes 0.2 s.
 
@@ -145,12 +145,24 @@ A rocket standing under its own weight, or dropped at 0.5 m/s, breaks nothing. N
 
 | Check | Ours | Expected |
 |---|---|---|
-| Place after 1, 3, 7 days | 68, 564, 3,520 km off | almanac (we use a plain ellipse round the Earth) |
+| Place after 7, 30, 300 days | 1, 8, 60 km off | JPL Horizons |
 | Gravity on its surface | 1.62 m/s2 | 1.62 m/s2 |
-| Meridian, one burn of 3,162 m/s from a 190 km orbit | passes 1,936 km above the Moon after 2.97 days | 1,500 km planned |
-| Braking burn of 838 m/s at the lowest point | 1,919 by 1,954 km | circle at 1,936 km |
+| Meridian, one burn of 3,162 m/s from a 190 km orbit | passes 1,875 km above the Moon after 2.99 days | 1,500 km planned |
+| Braking burn of 835 m/s at the lowest point | 1,853 by 1,898 km | circle at 1,875 km |
+| Meridian with a lander, from the pad | touches the Moon at 2.98 m/s with 1,202 kg of propellant left | at most 4 m/s |
 
-The 436 km between plan and flight come from the plan: it flies the rocket as a point that burns exactly forward.
+The 375 km between plan and flight come from the plan: it flies the rocket as a point that burns exactly forward.
+
+## Sun and planets
+`cargo test --test planets`, `core/src/planets.rs`, window "Solar system".
+
+| Check | Ours | Expected |
+|---|---|---|
+| Earth closest to and farthest from the Sun | 147.100 and 152.097 million km, at 30.29 and 29.29 km/s | 147.095 and 152.100, at 30.29 and 29.29 |
+| Earth's year, tilt, off a circle by | 365.256 days, 23.44 degrees, 0.0167 | the same |
+| Places of all planets over 300 days | at most 0.075 degrees off (Saturn), Earth 0.006 | JPL Horizons |
+
+The paths of Uranus and Neptune follow the centre of mass of the system, not the Sun: 1 million km, under a minute of arc from here.
 
 ## Known issues
 1. **Weights of the large rockets are on the light side**, and stay so (owner): they fly well.
@@ -161,7 +173,9 @@ The 436 km between plan and flight come from the plan: it flies the rocket as a 
 6. **Frame rate on a real graphics card** was never measured. The limits per frame are 250,000 triangles, 200 draws and 0.3 ms of processor time.
 7. **Heating** only warns: hot parts keep their strength. By our formulas Space Shot (411 C on fibre that stands 127 C) and Tandem (344 C on aluminium that
    stands 177 C) get too hot on the way up. Not tuned away; a cork cover on own parts helps.
-8. The Moon is a smooth ball for landings, its far side is a mirror picture of the near side, and small craters are made up.
+8. The Moon is a smooth ball for landings, and small craters are made up.
+9. Rockets fly through planets and the Sun without harm. There is no planner for trips to other planets.
+10. The sunlight stands up to 0.35 degrees from the Sun's place among the stars. Which side a planet shows is not the real one.
 
 ## To do
 Folded legs moving the balance point, choice of time step, better search for steered rockets, thrust by height for imported motors, folding in the air, collisions with buildings and cliffs.
@@ -209,3 +223,7 @@ Folded legs moving the balance point, choice of time step, better search for ste
   Boosters of one set swing their legs out together, at the moment the first of them needs to.
 - **2026-12-28** Gliding wing (`core/src/world/glide.rs`): a cloth wing that steers back to the pad and lands against the wind. Mission "Glide home".
 - **2026-12-28** The Moon is drawn from its measured colour and height maps, with a mesh from 120 km down to touchdown, self shadows and stones.
+- **2026-12-28** The solar system (`core/src/planets.rs`): Sun and eight planets on their real ellipses, checked against JPL Horizons and NASA's fact
+  sheets, pulling on whatever flies far out; the Moon now feels the Sun. Window "Solar system" with a map to scale. Missions are achievements now, earned by
+  any flight. "Meridian with a lander" goes from the pad to the Moon's ground. On the way there a fault came out: the landing's rule for
+  the last metres took over 40 km up and throttled down, so landings from high orbits hit the ground at 1,400 m/s.

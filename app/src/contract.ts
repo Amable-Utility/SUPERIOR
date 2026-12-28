@@ -229,6 +229,10 @@ export interface NearMoon { to_m: V3; height_m: number; speed_m_s: number; orbit
 /** A burn that leads to the Moon, times from now. */
 /** The path to come: seconds from now, the rocket and the Moon. */
 export interface Ahead { track: [number, V3, V3][]; closest: [number, number] | null; hits: 'moon' | 'earth' | null }
+/** The Sun or a planet from the rocket, in the axes the pad had at lift-off. */
+export interface SkyBody { name: string; to_m: V3; radius_m: [number, number]; pole: V3; turned_deg: number; lit_from_sun: V3 }
+/** A planet on the map: distances in Sun distances (AU), axes of the plane of the Earth's path. `path_au` is one round from now in 180 equal times. */
+export interface MapPlanet { name: string; at_au: V3; speed_m_s: number; sun_au: number; closest_au: number; farthest_au: number; roundness: number; path_tilt_deg: number; axis_tilt_deg: number; year_days: number; turn_h: number; radius_m: number; gravity_m_s2: number; path_au: V3[] }
 export interface Trip { wait_s: number; by_m_s: number; arrive_s: number; pass_m: number }
 
 export interface BodyView {
@@ -649,6 +653,8 @@ export interface Moment {
   dynamic_pressure_pa: number;
   /** From the rocket to the middle of the Moon, in the axes the pad had at lift-off. */
   moon_m: V3 | null;
+  /** The Sun first, then the planets. Only once in orbit. */
+  sky?: SkyBody[] | null;
 }
 
 // ---- the drone ----

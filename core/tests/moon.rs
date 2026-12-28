@@ -11,22 +11,21 @@ use superior_core::world::{Command, EventKind, LaunchPad, Program, Start, World}
 
 fn sky() -> Environment {
     let mut e = Environment::earth("calm", 3.0).unwrap();
-    e.moon = Some(Moon::new(&e.planet, 0.0));
+    e.moon = Some(Moon::new(0.0));
     e
 }
 
-/// Places from astropy 7's built-in ephemeris, 1, 3 and 7 days after 20 March 2025, 9:01 UTC.
+/// Places from JPL Horizons, 1, 3, 7, 30 and 300 days after 20 March 2025, 9:01 UTC.
 #[test]
 fn it_goes_where_the_real_one_went() {
     let m = sky().moon.unwrap();
-    for (days, want) in [
-        (1.0, vec3(-81_840_448.0, -342_078_516.0, -187_889_990.0)),
-        (3.0, vec3(87_787_792.0, -332_586_635.0, -181_763_503.0)),
-        (7.0, vec3(338_066_983.0, -122_484_533.0, -65_291_249.0)),
-    ] {
-        let off = (m.at(days * 86400.0).0 - want).norm();
-        println!("after {days} days: {:.0} km off", off / 1e3);
-        assert!(off < 0.012 * want.norm() * (days / 3.0f64).max(1.0), "{days} days: {off} m");
+    let real: serde_json::Value = serde_json::from_str(include_str!("data/horizons.json")).unwrap();
+    for (k, most_km) in [(0, 1.0), (1, 60.0), (2, 100.0), (3, 200.0), (4, 1000.0), (5, 5000.0)] {
+        let days = real["days"][k].as_f64().unwrap();
+        let w = |i: usize| real["bodies"]["moon"][k][i].as_f64().unwrap() * 1e3;
+        let off = (m.at(days * 86400.0).0 - vec3(w(0), w(1), w(2))).norm() / 1e3;
+        println!("after {days} days: {off:.0} km off");
+        assert!(off < most_km, "{days} days: {off} km");
     }
     // The velocity is the slope of the place.
     let (a, b) = (m.at(2e5 - 1.0).0, m.at(2e5 + 1.0).0);
@@ -96,7 +95,7 @@ fn meridian_gets_to_the_moon() {
         azimuth_deg: 0.0,
     };
     let mut air = Environment::earth("calm", 3.0).unwrap();
-    let moon = Moon::new(&air.planet, -50.0);
+    let moon = Moon::new(-50.0);
     let site = air.planet.position(pad.latitude_deg, pad.longitude_deg, 0.0);
     let azimuth = moon.azimuth_deg(site, &air.planet.locate(site).1);
     air.moon = Some(moon);
@@ -164,7 +163,7 @@ fn meridian_gets_to_the_moon() {
 
 fn lander(stack: &str, height_m: f64) -> World {
     let mut e = Environment::earth("calm", 3.0).unwrap();
-    e.moon = Some(Moon::new(&e.planet, 0.0));
+    e.moon = Some(Moon::new(0.0));
     let pad = LaunchPad {
         latitude_deg: 28.6,
         longitude_deg: -80.6,
@@ -222,5 +221,39 @@ fn it_lands_on_the_engine() {
         // Upright on the ground.
         let b = &w.sync_out().bodies[0];
         println!("{:?}", b.attitude_scene);
+    }
+}
+
+/// From the high orbit that a trip from Earth ends in, with a heavier lander.
+#[test]
+fn it_lands_from_a_high_orbit_too() {
+    for (stack, height_m) in [
+        (r#"["capsule_lantern","tank_storable","tank_storable","engine_topaz"]"#, 1470e3),
+        (r#"["capsule_lantern","tank_storable","tank_storable","engine_topaz"]"#, 400e3),
+        (r#"["capsule_lantern","tank_storable","tank_storable","engine_opal"]"#, 1470e3),
+    ] {
+        let mut w = lander(stack, height_m);
+        w.sync_in(&[Command::Land]);
+        let mut touch = None;
+        for k in 0..60_000 {
+            w.run(if touch.is_none() && k > 5 { 5.0 } else { 1.0 });
+            let s = w.sync_out();
+            let b = &s.bodies[0];
+            if let Some(m) = b.telemetry.as_ref().and_then(|t| t.moon).filter(|m| m.height_m < 45e3 && k % 5 == 0) {
+                println!("{:.0} s {:.0} m {:.1} m/s {:.2} {} {:.0} kg", s.time_s, m.height_m, m.speed_m_s, b.throttle, b.engine_on, b.mass_kg);
+            }
+            for e in &s.events {
+                println!("{e:?}");
+                if let EventKind::MoonLanding { speed_m_s } = e.kind {
+                    touch = Some(speed_m_s);
+                }
+            }
+            if touch.is_some() {
+                break;
+            }
+        }
+        let v = touch.expect("it came down");
+        println!("{height_m} m: {v} m/s");
+        assert!(v < 4.0, "{v}");
     }
 }

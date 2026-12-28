@@ -7,7 +7,9 @@ import { request } from './flight.ts';
 import { buildScreen } from './screens/build.ts';
 import { droneScreen } from './screens/drone.ts';
 import { flyScreen } from './screens/fly.ts';
+import { farther } from './missions.ts';
 import { missionsWindow } from './screens/missions.ts';
+import { solarWindow } from './screens/solar.ts';
 import { menuScreen } from './screens/menu.ts';
 import { pathScreen } from './screens/path.ts';
 import { Store, emptyDesign, forSharing, fromPreset, readDesign, withOwn } from './store.ts';
@@ -120,8 +122,8 @@ async function start(given: unknown) {
   } });
   const put = async (d: ReturnType<typeof fromPreset>) => { await store.edit('opening another rocket', x => { delete x.program; Object.assign(x, withOwn(d, x.own)); }); view.frame(); };
   const load = (d: ReturnType<typeof fromPreset>) => { menu.close(); void put(d).then(() => { if (mode !== 'build') void app.go(mode); }); };
-  const goals = missionsWindow(app, put);
-  menu.append(h('h2', {}, 'Open a rocket'), h('div', { class: 'presets' }, h('button', { type: 'button', onclick: () => load(emptyDesign()) }, h('b', {}, 'Empty base'), h('span', {}, 'Start with nothing and build your own, with ready parts or parts you make.')), presets.map(p => h('button', { type: 'button', onclick: () => load(fromPreset(p.id)) }, h('b', {}, p.name), h('span', {}, p.description)))),
+  const goals = missionsWindow(app, put), solar = solarWindow(app, () => mode === 'fly' ? view.moment?.time_s ?? 0 : 0);
+  menu.append(h('h2', {}, 'Open a rocket'), h('div', { class: 'presets' }, h('button', { type: 'button', onclick: () => load(emptyDesign()) }, h('b', {}, 'Empty base'), h('span', {}, 'Start with nothing and build your own, with ready parts or parts you make.')), presets.map(p => h('button', { type: 'button', onclick: () => load(fromPreset(p.id)) }, h('b', {}, p.name), h('span', {}, p.description))), h('button', { type: 'button', onclick: () => load(farther()) }, h('b', {}, 'Meridian with a lander'), h('span', {}, 'Our moon rocket with a lander for one on top. It can go from the pad to the ground of the Moon.'))),
     h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => opener.click() }, 'Open a file'), opener, h('span', { class: 'hint' }, 'Rocket designs (.ork) and thrust curves of motors (.eng, .rse).')),
     h('details', { class: 'guide' }, h('summary', {}, 'How to build your first rocket'), h('ol', {}, firstRocket.map(([a, b]) => h('li', {}, h('b', {}, a), ' ', b)))),
     h('h2', {}, 'Save or share a design'), h('p', { class: 'hint' }, 'Your design is kept in this browser. To keep it elsewhere or send it to someone, copy its text. To open one, paste its text here.'), code,
@@ -137,7 +139,7 @@ async function start(given: unknown) {
       if (!list.length) { app.say('This rocket has no solid motor.'); return; } const text = await saveFile(fileName(`${store.design.name} motors`, 'eng'), writeEng(list)); menu.close(); app.say(text);
     } }, 'Save its motors (.eng)')));
   menu.addEventListener('click', e => { if (e.target === menu) menu.close(); });
-  at('bar').append(h('button', { type: 'button', class: 'rockets', onclick: () => { code.value = ''; menu.showModal(); } }, 'Rockets'), h('button', { type: 'button', onclick: () => goals.open() }, 'Missions'), undo, redo);
+  at('bar').append(h('button', { type: 'button', class: 'rockets', onclick: () => { code.value = ''; menu.showModal(); } }, 'Rockets'), h('button', { type: 'button', onclick: () => goals.open() }, 'Achievements'), h('button', { type: 'button', onclick: () => void solar.open() }, 'Solar system'), undo, redo);
   const plainName = h('span', { hidden: true }, 'Drone test'), sub = at('sub'); at('bar-name').append(name, plainName);
   const title = () => {
     const drone = mode === 'drone', f = store.facts; name.hidden = drone; plainName.hidden = !drone;

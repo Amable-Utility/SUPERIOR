@@ -167,6 +167,10 @@ dialog.wide { width: min(780px, calc(100vw - 24px)); }
 .cond input { width: 7em; }
 .cond select { width: auto; }
 
-/* ---- missions ---- */
-.missions { list-style: none; padding: 0; display: grid; gap: 6px; } .missions li { display: grid; grid-template-columns: 24px 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; } .missions p { margin: 2px 0 0; } .missions i { width: 22px; height: 22px; border: 1px solid var(--rule); border-radius: 50%; display: grid; place-items: center; } .missions i svg { width: 14px; height: 14px; } .missions .done i { background: var(--hot); border-color: var(--hot); color: #1b232c; }
+/* ---- solar system ---- */
+.solar .split { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 18px; } .solar canvas { width: 100%; height: min(52vh, 440px); touch-action: none; cursor: grab; background: #0b0f14; border-radius: 8px; } .solar .picks { gap: 4px; flex-wrap: wrap; } .solar .facts { margin: 10px 0 0; display: grid; gap: 4px; } .solar .facts div { display: flex; justify-content: space-between; gap: 10px; } .solar .facts dt { color: var(--soft); } .solar .facts dd { margin: 0; } .solar input[type=range] { flex: 1; }
+@media (max-width: 760px) { .solar .split { grid-template-columns: 1fr; } .solar canvas { height: 34vh; } }
+/* ---- achievements ---- */
+.earned { height: 4px; border-radius: 2px; background: var(--rule); overflow: hidden; } .earned span { display: block; height: 100%; background: var(--hot); } .missions summary { color: var(--soft); cursor: pointer; margin-top: 4px; } .missions details button { margin-top: 6px; }
+.missions { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px; } .missions li { display: grid; grid-template-columns: 24px 1fr; gap: 12px; align-items: start; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; } .missions p { margin: 2px 0 0; } .missions i { width: 22px; height: 22px; border: 1px solid var(--rule); border-radius: 50%; display: grid; place-items: center; } .missions i svg { width: 14px; height: 14px; } .missions .done i { background: var(--hot); border-color: var(--hot); color: #1b232c; }
 .won { display: flex; align-items: center; gap: 8px; color: var(--hot); }

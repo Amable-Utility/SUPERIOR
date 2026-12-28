@@ -196,7 +196,8 @@ impl World {
                     // Going up again, as the least push is more than the weight, or so low that it may drop.
                     self.stop_burn();
                     self.descent = Some(Descent::Fall);
-                } else if o.v.norm() < 2.0 * down && low < high {
+                } else if o.v.norm() < (2.0 * down).min(100.0) && low < high {
+                    // Only for the last metres: high up, this rule would allow any speed.
                     let m = self.rocket.mass(b.stages.clone(), &self.left).mass;
                     let e = &self.rocket.stages[b.stages.end - 1].engine;
                     let full = e.thrust(b.burn_time, high, 0.0) * f64::from(b.engines);
