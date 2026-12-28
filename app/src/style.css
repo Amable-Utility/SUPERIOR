@@ -170,7 +170,7 @@ dialog.wide { width: min(780px, calc(100vw - 24px)); }
 .rules > li > div:first-child { display: grid; gap: 6px; flex: 1; min-width: 0; }
 .sheet .row > select, #fly .gaze { width: auto; }
 .motors { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; max-height: 40vh; overflow: auto; } .motors:empty { display: none; } .motors button { width: 100%; text-align: left; padding: 8px 12px; } .motors b { display: block; } .motors span { font-size: 13px; color: var(--soft); }
-.words { margin: 10px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: 13px; color: var(--soft); } .words dt { color: var(--ink); } .words dd { margin: 0; }
+details.guide > textarea { margin: 6px 0 4px; } .words { margin: 10px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: 13px; color: var(--soft); } .words dt { color: var(--ink); } .words dd { margin: 0; }
 .rules .none { border-style: dashed; }
 .cond { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .cond > span { width: 3em; color: var(--soft); }
